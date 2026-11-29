@@ -78,13 +78,16 @@ export function assessReportingCompleteness(params: {
   const periodStartStr = toISODateLocal(periodStart);
   const periodEndStr = toISODateLocal(periodEnd);
 
-  const from = periodStartStr > recentStart ? periodStartStr : recentStart;
   const to = periodEndStr < todayStr ? periodEndStr : todayStr;
 
-  // A week belongs to the period when its collection day (the Wednesday it
-  // starts on) falls inside it.
+  // A week is checked when any of its days (Wednesday–Tuesday; logs can be
+  // dated any day of the week) fall inside the period, as long as it started
+  // inside the recent window. A range starting mid-week still checks that
+  // week, so its missing logs are listed and it can't count as fully logged.
   const checked = weeks
-    .filter((w) => w.startStr >= from && w.startStr <= to)
+    .filter(
+      (w) => w.startStr >= recentStart && w.startStr <= to && w.endStr >= periodStartStr
+    )
     .sort((a, b) => a.startStr.localeCompare(b.startStr));
 
   // Baseline: settled weeks before the recent window, used only to skip
@@ -125,6 +128,8 @@ export function assessReportingCompleteness(params: {
   if (byWeek.length > 0) {
     const s = new Date(`${byWeek[0].startStr}T00:00:00`);
     const dayBefore = toISODateLocal(new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1));
+    // If the first week overlapping the period still has gaps, no stretch of
+    // the period is fully logged.
     if (dayBefore >= periodStartStr) completeThrough = dayBefore;
   }
 

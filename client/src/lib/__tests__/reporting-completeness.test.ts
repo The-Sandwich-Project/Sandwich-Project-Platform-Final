@@ -74,17 +74,37 @@ describe('assessReportingCompleteness', () => {
     expect(r.completeThrough).toBe('2026-11-03');
   });
 
-  it('ignores weeks outside the period', () => {
+  it('checks weeks that overlap the period and ignores the rest', () => {
     const r = assessReportingCompleteness({
       weeks,
       periodStart: new Date(2026, 10, 23),
       periodEnd: new Date(2026, 10, 29, 23, 59),
       today,
     });
-    expect(r.weeksChecked).toBe(1);
-    expect(r.missingLogs).toBe(3);
-    // Nov 23–24 come before the gappy week that starts Wed Nov 25
-    expect(r.completeThrough).toBe('2026-11-24');
+    // Nov 23–24 belong to the week of Nov 18, which overlaps the range and
+    // is missing Alpha, so it's checked and nothing counts as fully logged
+    expect(r.weeksChecked).toBe(2);
+    expect(r.missingLogs).toBe(1 + 3);
+    expect(r.completeThrough).toBeNull();
+  });
+
+  it('lists a missing log from a week that starts before a mid-week range', () => {
+    // Range starts Thursday Nov 19; Alpha's Nov 18–24 week overlaps it
+    const r = assessReportingCompleteness({
+      weeks: [
+        ...baseline,
+        week('2026-11-11', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-18', [['Alpha', false], ['Beta', true]]),
+        week('2026-11-25', [['Alpha', true], ['Beta', true]]),
+      ],
+      periodStart: new Date(2026, 10, 19),
+      periodEnd: new Date(2026, 10, 29, 23, 59),
+      today,
+    });
+    expect(r.byWeek.map((w) => w.startStr)).toEqual(['2026-11-18']);
+    expect(r.byWeek[0].missing).toEqual(['Alpha']);
+    // Even though the later week is complete, the range isn't fully logged
+    expect(r.completeThrough).toBeNull();
   });
 
   it('has no fully logged date when the gap starts in the first week', () => {

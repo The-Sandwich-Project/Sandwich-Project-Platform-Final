@@ -251,12 +251,15 @@ export function compareRecentWeeks(
       const friday = new Date(`${week.weekStartDate}T12:00:00`);
       const thursday = new Date(friday);
       thursday.setDate(friday.getDate() + 6);
+      // The collection Wednesday inside this Friday–Thursday bucket
       const wednesday = new Date(friday);
-      wednesday.setDate(friday.getDate() - 2);
+      wednesday.setDate(friday.getDate() + 5);
+      const iso = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       return {
         total: week.totalSandwiches,
-        endStr: `${thursday.getFullYear()}-${String(thursday.getMonth() + 1).padStart(2, '0')}-${String(thursday.getDate()).padStart(2, '0')}`,
-        wednesdayStr: wednesday.toISOString().split('T')[0],
+        endStr: iso(thursday),
+        wednesdayStr: iso(wednesday),
       };
     })
     .filter((w) => w.endStr <= lastCountableDay && !isInExcludedWeek(w.wednesdayStr).excluded)

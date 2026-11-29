@@ -38,4 +38,18 @@ describe('compareRecentWeeks', () => {
   it('returns null without 8 countable weeks', () => {
     expect(compareRecentWeeks(collections, '2026-11-12', 4)).toBeNull();
   });
+
+  it('skips the bucket that holds Thanksgiving week, not the one after', () => {
+    // Thanksgiving 2026 is Thu Nov 26, so the excluded collection week is
+    // Wed Nov 25. Its Fri–Thu bucket is Nov 20–26; Dec 2 is in Nov 27–Dec 3.
+    const holiday = [
+      '2026-10-07', '2026-10-14', '2026-10-21', '2026-10-28',
+      '2026-11-04', '2026-11-11', '2026-11-18', '2026-11-25', '2026-12-02',
+    ].map((d) => col(d, d === '2026-11-25' ? 50 : d === '2026-12-02' ? 2000 : 1000));
+    const r = compareRecentWeeks(holiday, '2026-12-03', 4)!;
+    // Dec 2 is counted (recent side = Dec 2, Nov 18, Nov 11, Nov 4)
+    expect(r.throughDate).toBe('2026-12-03');
+    expect(r.recentAvg).toBe(Math.round((2000 + 1000 * 3) / 4));
+    expect(r.priorAvg).toBe(1000);
+  });
 });

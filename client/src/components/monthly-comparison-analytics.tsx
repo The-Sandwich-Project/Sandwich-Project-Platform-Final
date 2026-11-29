@@ -631,7 +631,9 @@ export default function MonthlyComparisonAnalytics() {
           </div>
         )}
 
-        {(selectedMonthAnalysis.isCurrentMonth || (completeness?.missingLogs ?? 0) > 0) && (
+        {(selectedMonthAnalysis.isCurrentMonth ||
+          showGroupCaveat ||
+          (completeness?.missingLogs ?? 0) > 0) && (
           <div className="mb-4">
             <ReportingCompletenessNotice
               completeness={completeness}
