@@ -11,7 +11,12 @@
  * Only recent weeks are checked (the current month, and at least the last
  * four weeks). A host that skipped a week months ago most likely didn't
  * collect; a host missing from this week most likely hasn't logged yet.
+ *
+ * Planned no-collection weeks (Thanksgiving, Christmas, etc., from
+ * excluded-weeks) are skipped entirely: no host is expected to log then.
  */
+
+import { isInExcludedWeek } from './excluded-weeks';
 
 export interface GridHostWeek {
   location: string;
@@ -84,9 +89,14 @@ export function assessReportingCompleteness(params: {
   // dated any day of the week) fall inside the period, as long as it started
   // inside the recent window. A range starting mid-week still checks that
   // week, so its missing logs are listed and it can't count as fully logged.
+  const isHolidayWeek = (w: GridWeek) => isInExcludedWeek(w.startStr).excluded;
   const checked = weeks
     .filter(
-      (w) => w.startStr >= recentStart && w.startStr <= to && w.endStr >= periodStartStr
+      (w) =>
+        w.startStr >= recentStart &&
+        w.startStr <= to &&
+        w.endStr >= periodStartStr &&
+        !isHolidayWeek(w)
     )
     .sort((a, b) => a.startStr.localeCompare(b.startStr));
 
@@ -94,7 +104,7 @@ export function assessReportingCompleteness(params: {
   // hosts that don't log most weeks (their gaps aren't "missing").
   const history = new Map<string, { seen: number; logged: number }>();
   for (const w of weeks) {
-    if (w.startStr >= recentStart) continue;
+    if (w.startStr >= recentStart || isHolidayWeek(w)) continue;
     for (const s of w.submissionStatus) {
       const h = history.get(s.location) ?? { seen: 0, logged: 0 };
       h.seen++;

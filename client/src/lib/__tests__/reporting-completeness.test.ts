@@ -6,7 +6,8 @@ import {
   type GridWeek,
 } from '../reporting-completeness';
 
-// Sunday, Nov 29 2026. Weeks start on Wednesdays.
+// Sunday, Nov 29 2026. Weeks start on Wednesdays. The week of Wed Nov 25 is
+// Thanksgiving week, a planned no-collection week, so it's never checked.
 const today = new Date(2026, 10, 29, 12);
 
 function week(startStr: string, rows: [string, boolean][]): GridWeek {
@@ -61,15 +62,16 @@ describe('assessReportingCompleteness', () => {
       periodEnd: new Date(2026, 10, 29, 23, 59),
       today,
     });
+    // Thanksgiving week (Nov 25) is skipped
     expect(r.checkedFrom).toBe('2026-11-04');
-    expect(r.checkedTo).toBe('2026-11-25');
-    expect(r.weeksChecked).toBe(4);
-    // Rare (1/8 weeks) is never expected; NewHost has no history but is expected
-    expect(r.expectedLogs).toBe(4 * 2 + 1);
-    // Beta 11/04, Alpha 11/18, Alpha + Beta + NewHost 11/25
-    expect(r.missingLogs).toBe(5);
-    expect(r.byWeek[0].startStr).toBe('2026-11-25');
-    expect(r.byWeek[0].missing).toEqual(['Alpha', 'Beta', 'NewHost']);
+    expect(r.checkedTo).toBe('2026-11-18');
+    expect(r.weeksChecked).toBe(3);
+    // Rare (1/8 weeks) is never expected
+    expect(r.expectedLogs).toBe(3 * 2);
+    // Beta 11/04, Alpha 11/18
+    expect(r.missingLogs).toBe(2);
+    expect(r.byWeek[0].startStr).toBe('2026-11-18');
+    expect(r.byWeek[0].missing).toEqual(['Alpha']);
     // Beta's 11/04 gap is the earliest, so only Nov 1–3 is fully logged
     expect(r.completeThrough).toBe('2026-11-03');
   });
@@ -82,9 +84,10 @@ describe('assessReportingCompleteness', () => {
       today,
     });
     // Nov 23–24 belong to the week of Nov 18, which overlaps the range and
-    // is missing Alpha, so it's checked and nothing counts as fully logged
-    expect(r.weeksChecked).toBe(2);
-    expect(r.missingLogs).toBe(1 + 3);
+    // is missing Alpha, so it's checked and nothing counts as fully logged.
+    // Thanksgiving week is skipped.
+    expect(r.weeksChecked).toBe(1);
+    expect(r.missingLogs).toBe(1);
     expect(r.completeThrough).toBeNull();
   });
 
@@ -110,12 +113,56 @@ describe('assessReportingCompleteness', () => {
   it('has no fully logged date when the gap starts in the first week', () => {
     const r = assessReportingCompleteness({
       weeks,
-      periodStart: new Date(2026, 10, 25),
+      periodStart: new Date(2026, 10, 18),
       periodEnd: new Date(2026, 10, 29, 23, 59),
       today,
     });
-    expect(r.missingLogs).toBe(3);
+    expect(r.missingLogs).toBe(1);
     expect(r.completeThrough).toBeNull();
+  });
+
+  it('does not expect logs in a planned no-collection week', () => {
+    // Nobody logged Thanksgiving week; that's not missing, and it doesn't
+    // hold back the fully logged date for the weeks before it
+    const r = assessReportingCompleteness({
+      weeks: [
+        ...baseline,
+        week('2026-11-04', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-11', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-18', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-25', [['Alpha', false], ['Beta', false]]),
+      ],
+      periodStart: new Date(2026, 10, 1),
+      periodEnd: new Date(2026, 10, 29, 23, 59),
+      today,
+    });
+    expect(r.weeksChecked).toBe(3);
+    expect(r.missingLogs).toBe(0);
+    expect(r.byWeek).toEqual([]);
+    expect(r.completeThrough).toBeNull();
+  });
+
+  it('does not count holiday weeks against how often a host logs', () => {
+    // Settled history before the recent window (from Jan 25): Christmas
+    // (Dec 23) and New Year's (Dec 30) weeks are planned breaks. Counting
+    // them, Gamma logged 1 of 5 weeks (20%, below the 25% bar) and would
+    // never be expected; skipping them it's 1 of 3, so a gap is listed.
+    const feb = new Date(2027, 1, 21, 12);
+    const r = assessReportingCompleteness({
+      weeks: [
+        week('2026-12-23', [['Gamma', false]]),
+        week('2026-12-30', [['Gamma', false]]),
+        week('2027-01-06', [['Gamma', true]]),
+        week('2027-01-13', [['Gamma', false]]),
+        week('2027-01-20', [['Gamma', false]]),
+        week('2027-02-03', [['Gamma', false]]),
+      ],
+      periodStart: new Date(2027, 1, 1),
+      periodEnd: new Date(2027, 1, 21, 23, 59),
+      today: feb,
+    });
+    expect(r.byWeek.map((w) => w.startStr)).toEqual(['2027-02-03']);
+    expect(r.byWeek[0].missing).toEqual(['Gamma']);
   });
 
   it('does not treat old skipped weeks as missing', () => {
@@ -143,7 +190,8 @@ describe('assessReportingCompleteness', () => {
       periodEnd: new Date(2026, 10, 29, 23, 59),
       today,
     });
-    expect(r.missingLogs).toBe(3);
+    // Alpha 11/18; Thanksgiving week isn't counted
+    expect(r.missingLogs).toBe(1);
     expect(r.completeThrough).toBe('2026-11-17');
   });
 });
