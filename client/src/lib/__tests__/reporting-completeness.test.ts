@@ -8,7 +8,7 @@ import {
 // Sunday, Nov 29 2026. Weeks start on Wednesdays.
 const today = new Date(2026, 10, 29, 12);
 
-function week(startStr: string, rows: [string, boolean, number?][]): GridWeek {
+function week(startStr: string, rows: [string, boolean][]): GridWeek {
   const s = new Date(`${startStr}T00:00:00`);
   const e = new Date(s);
   e.setDate(s.getDate() + 6);
@@ -16,32 +16,28 @@ function week(startStr: string, rows: [string, boolean, number?][]): GridWeek {
   return {
     startStr,
     endStr,
-    submissionStatus: rows.map(([location, hasSubmitted, sandwiches]) => ({
-      location,
-      hasSubmitted,
-      sandwiches: sandwiches ?? 0,
-    })),
+    submissionStatus: rows.map(([location, hasSubmitted]) => ({ location, hasSubmitted })),
   };
 }
 
-// Settled baseline weeks (before Nov 1): Alpha logs ~500 every week,
-// Beta logs ~200 every other week, Rare logs once in eight weeks.
+// Settled baseline weeks (before Nov 1): Alpha logs every week, Beta every
+// other week, Rare once in eight weeks.
 const baseline: GridWeek[] = [
   '2026-09-02', '2026-09-09', '2026-09-16', '2026-09-23',
   '2026-09-30', '2026-10-07', '2026-10-14', '2026-10-21',
 ].map((d, i) =>
   week(d, [
-    ['Alpha', true, 480 + i * 5],
-    ['Beta', i % 2 === 0, i % 2 === 0 ? 200 : 0],
-    ['Rare', i === 3, i === 3 ? 100 : 0],
+    ['Alpha', true],
+    ['Beta', i % 2 === 0],
+    ['Rare', i === 3],
   ])
 );
 
 const recent: GridWeek[] = [
-  week('2026-10-28', [['Alpha', true, 500], ['Beta', true, 210], ['Rare', false]]),
-  week('2026-11-04', [['Alpha', true, 490], ['Beta', false], ['Rare', false]]),
-  week('2026-11-11', [['Alpha', true, 505], ['Beta', true, 190], ['Rare', false]]),
-  week('2026-11-18', [['Alpha', false], ['Beta', true, 205], ['Rare', false]]),
+  week('2026-10-28', [['Alpha', true], ['Beta', true], ['Rare', false]]),
+  week('2026-11-04', [['Alpha', true], ['Beta', false], ['Rare', false]]),
+  week('2026-11-11', [['Alpha', true], ['Beta', true], ['Rare', false]]),
+  week('2026-11-18', [['Alpha', false], ['Beta', true], ['Rare', false]]),
   week('2026-11-25', [['Alpha', false], ['Beta', false], ['Rare', false], ['NewHost', false]]),
 ];
 
@@ -57,7 +53,7 @@ describe('recentWindowStart', () => {
 });
 
 describe('assessReportingCompleteness', () => {
-  it('flags missing recent host logs in month-to-date and estimates them', () => {
+  it('lists missing recent host logs in month-to-date by week', () => {
     const r = assessReportingCompleteness({
       weeks,
       periodStart: new Date(2026, 10, 1),
@@ -71,12 +67,10 @@ describe('assessReportingCompleteness', () => {
     expect(r.expectedLogs).toBe(4 * 2 + 1);
     // Beta 11/04, Alpha 11/18, Alpha + Beta + NewHost 11/25
     expect(r.missingLogs).toBe(5);
-    expect(r.unestimatedLogs).toBe(1);
-    // Baseline includes the settled Oct 28 week: Alpha median 500 × rate 1,
-    // twice; Beta median 200 × rate 5/9, twice
-    expect(r.estimatedOutstanding).toBe(Math.round(500 * 2 + 200 * (5 / 9) * 2));
     expect(r.byWeek[0].startStr).toBe('2026-11-25');
-    expect(r.byWeek[0].missing.map((m) => m.location)).toEqual(['Alpha', 'Beta', 'NewHost']);
+    expect(r.byWeek[0].missing).toEqual(['Alpha', 'Beta', 'NewHost']);
+    // Beta's 11/04 gap is the earliest, so only Nov 1–3 is fully logged
+    expect(r.completeThrough).toBe('2026-11-03');
   });
 
   it('ignores weeks outside the period', () => {
@@ -88,6 +82,19 @@ describe('assessReportingCompleteness', () => {
     });
     expect(r.weeksChecked).toBe(1);
     expect(r.missingLogs).toBe(3);
+    // Nov 23–24 come before the gappy week that starts Wed Nov 25
+    expect(r.completeThrough).toBe('2026-11-24');
+  });
+
+  it('has no fully logged date when the gap starts in the first week', () => {
+    const r = assessReportingCompleteness({
+      weeks,
+      periodStart: new Date(2026, 10, 25),
+      periodEnd: new Date(2026, 10, 29, 23, 59),
+      today,
+    });
+    expect(r.missingLogs).toBe(3);
+    expect(r.completeThrough).toBeNull();
   });
 
   it('does not treat old skipped weeks as missing', () => {
@@ -99,21 +106,24 @@ describe('assessReportingCompleteness', () => {
     });
     expect(r.weeksChecked).toBe(0);
     expect(r.missingLogs).toBe(0);
-    expect(r.estimatedOutstanding).toBe(0);
+    expect(r.completeThrough).toBeNull();
   });
 
-  it('only owes the remainder for a partial log', () => {
+  it('compares through the end of the last fully logged week', () => {
     const r = assessReportingCompleteness({
       weeks: [
         ...baseline,
-        week('2026-11-25', [['Alpha', false, 300], ['Beta', true, 200], ['Rare', true, 50]]),
+        week('2026-11-04', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-11', [['Alpha', true], ['Beta', true]]),
+        week('2026-11-18', [['Alpha', false], ['Beta', true]]),
+        week('2026-11-25', [['Alpha', false], ['Beta', false]]),
       ],
-      periodStart: new Date(2026, 10, 25),
-      periodEnd: new Date(2026, 10, 29),
+      periodStart: new Date(2026, 10, 1),
+      periodEnd: new Date(2026, 10, 29, 23, 59),
       today,
     });
-    expect(r.missingLogs).toBe(1);
-    expect(r.estimatedOutstanding).toBe(Math.round(497.5 - 300));
+    expect(r.missingLogs).toBe(3);
+    expect(r.completeThrough).toBe('2026-11-17');
   });
 });
 

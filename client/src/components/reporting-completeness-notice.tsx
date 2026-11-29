@@ -1,10 +1,5 @@
-import { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { AlertTriangle, Info } from 'lucide-react';
 import type { ReportingCompleteness } from '@/lib/reporting-completeness';
-
-function fmtNum(n: number): string {
-  return Math.round(n).toLocaleString();
-}
 
 function fmtDay(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', {
@@ -22,15 +17,15 @@ export function ReportingCompletenessNotice({
   completeness,
   showGroupCaveat,
   latestGroupEntry,
-  compact = false,
+  onCompareThrough,
 }: {
   completeness: ReportingCompleteness | null;
   showGroupCaveat: boolean;
   /** YYYY-MM-DD of the most recent collection with a group count, if known */
   latestGroupEntry?: string | null;
-  compact?: boolean;
+  /** When given (and there's a fully logged date), offer to compare only through it */
+  onCompareThrough?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const hasMissing = !!completeness && completeness.missingLogs > 0;
 
   if (!hasMissing && !showGroupCaveat) return null;
@@ -54,43 +49,31 @@ export function ReportingCompletenessNotice({
                 </span>
               )}
             </p>
-            {!compact && (
-              <p className="text-xs text-amber-800 mt-0.5">
-                From the weekly monitor. Recent totals are low until these come in
-                {completeness.estimatedOutstanding > 0 && (
-                  <>
-                    {' '}— at their usual size they&apos;d add about{' '}
-                    <strong>{fmtNum(completeness.estimatedOutstanding)}</strong> sandwiches
-                  </>
-                )}
-                {completeness.unestimatedLogs > 0 &&
-                  ` (${completeness.unestimatedLogs} with no recent history to estimate from)`}
-                .
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-800 hover:text-amber-950"
-            >
-              {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              {open ? 'Hide' : 'Show'} missing locations
-            </button>
-            {open && (
-              <ul className="mt-2 space-y-1.5 text-xs">
-                {completeness.byWeek.map((w) => (
-                  <li key={w.startStr}>
-                    <span className="font-medium">Week of {fmtDay(w.startStr)}:</span>{' '}
-                    {w.missing
-                      .map((m) =>
-                        m.estimate !== null && m.estimate > 0
-                          ? `${m.location} (~${fmtNum(m.estimate)})`
-                          : m.location
-                      )
-                      .join(', ')}
-                  </li>
-                ))}
-              </ul>
+            <p className="text-xs text-amber-800 mt-0.5">
+              From the weekly monitor. These weeks will look low until the logs are entered.
+            </p>
+            <ul className="mt-2 space-y-1 text-xs">
+              {completeness.byWeek.map((w) => (
+                <li key={w.startStr}>
+                  <span className="font-medium">Week of {fmtDay(w.startStr)}:</span>{' '}
+                  {w.missing.join(', ')}
+                </li>
+              ))}
+            </ul>
+            {onCompareThrough && completeness.completeThrough && (
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="text-xs text-amber-800">
+                  Every host&apos;s log is in through{' '}
+                  <strong>{fmtDay(completeness.completeThrough)}</strong>.
+                </span>
+                <button
+                  type="button"
+                  onClick={onCompareThrough}
+                  className="w-fit rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  Compare through {fmtDay(completeness.completeThrough)} instead
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -103,8 +86,6 @@ export function ReportingCompletenessNotice({
             They&apos;re logged after each event, often days later, so recent group totals
             (and the overall total) can rise as they come in
             {latestGroupEntry && <> — the latest group count on file is from {fmtDay(latestGroupEntry)}</>}.
-            {hasMissing &&
-              " The weekly monitor only tracks host locations, so group events aren't part of the estimate above."}
           </p>
         </div>
       )}

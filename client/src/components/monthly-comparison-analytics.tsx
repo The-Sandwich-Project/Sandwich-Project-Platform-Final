@@ -313,8 +313,7 @@ export default function MonthlyComparisonAnalytics() {
 
   // Selected month analysis
   // Host logs the weekly monitor says haven't been entered yet for this
-  // month (only recent weeks are checked), so the projection doesn't treat
-  // a lagging log as a slow month.
+  // month (only recent weeks are checked), shown as a caveat.
   const selectedMonthStart = useMemo(
     () => new Date(selectedYear, selectedMonth, 1),
     [selectedYear, selectedMonth]
@@ -324,7 +323,6 @@ export default function MonthlyComparisonAnalytics() {
     [selectedYear, selectedMonth]
   );
   const completeness = useReportingCompleteness(selectedMonthStart, selectedMonthEnd);
-  const outstanding = completeness?.estimatedOutstanding ?? 0;
   const showGroupCaveat = periodNeedsGroupCaveat(selectedMonthEnd, new Date());
   const latestGroupEntry = useMemo(() => {
     let latest: string | null = null;
@@ -364,12 +362,10 @@ export default function MonthlyComparisonAnalytics() {
     const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
     const monthProgressRatio = isCurrentMonth ? dayOfMonth / daysInSelectedMonth : 1;
 
-    // Calculate projected totals for current month if it's incomplete.
-    // Host logs not entered yet belong to the days already elapsed, so they're
-    // added before scaling up to a full month.
+    // Calculate projected totals for current month if it's incomplete
     const projectedSelectedMonthTotal = isCurrentMonth
-      ? Math.round((selectedMonthData.totalSandwiches + outstanding) / monthProgressRatio)
-      : selectedMonthData.totalSandwiches + outstanding;
+      ? Math.round(selectedMonthData.totalSandwiches / monthProgressRatio)
+      : selectedMonthData.totalSandwiches;
 
     // For partial months, calculate SAME PERIOD last year (not full month)
     // This compares Jan 1-25, 2026 to Jan 1-25, 2025 (same day cutoff)
@@ -505,14 +501,8 @@ export default function MonthlyComparisonAnalytics() {
       projectedSelectedMonthTotal,
       // Same-period comparison data (for partial months)
       prevYearSamePeriodTotal: isCurrentMonth ? prevYearSamePeriodTotal : (prevYearMonth?.totalSandwiches || 0),
-      // Same-period YoY counting host logs not entered yet
-      yearOverYearPercentAdjusted:
-        outstanding > 0 && prevYearSamePeriodTotal > 0
-          ? ((selectedMonthData.totalSandwiches + outstanding - prevYearSamePeriodTotal) /
-              prevYearSamePeriodTotal) * 100
-          : null,
     };
-  }, [monthlyAnalytics, selectedMonth, selectedYear, outstanding]);
+  }, [monthlyAnalytics, selectedMonth, selectedYear]);
 
   // Monthly trends chart data
   const monthlyTrends = useMemo(() => {
@@ -634,13 +624,8 @@ export default function MonthlyComparisonAnalytics() {
                 Viewing an incomplete month — {Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of {selectedMonthName} recorded so far
               </p>
               <p className="text-xs text-blue-600 mt-0.5">
-                Totals shown are entered to date. Year-over-year compares the same dates last year; other comparisons use a projected full month based on current pace
-                {outstanding > 0 && ', counting host logs the weekly monitor says haven\'t been entered yet'}.
-                {selectedMonthAnalysis.yearOverYearPercentAdjusted !== null && (
-                  <> With those logs, year-over-year would be about{' '}
-                    {selectedMonthAnalysis.yearOverYearPercentAdjusted > 0 ? '+' : ''}
-                    {selectedMonthAnalysis.yearOverYearPercentAdjusted.toFixed(1)}%.</>
-                )}
+                Totals shown are entered to date. Year-over-year compares the same dates last year; other comparisons use a projected full month based on current pace.
+                {(completeness?.missingLogs ?? 0) > 0 && ' Logs not entered yet (listed below) will make the month look lower than it is.'}
               </p>
             </div>
           </div>

@@ -5,8 +5,8 @@
  * historical one: some host locations haven't entered this week's (or even
  * last week's) log yet. This uses the weekly-monitoring grid (one row per
  * active host, Wednesday–Tuesday weeks) to find host logs that are missing
- * from the recent part of a period, and estimates what they would add from
- * each host's typical week.
+ * from the recent part of a period, so the page can say which logs are
+ * still outstanding for which weeks. It doesn't estimate their size.
  *
  * Only recent weeks are checked (the current month, and at least the last
  * four weeks). A host that skipped a week months ago most likely didn't
@@ -16,8 +16,6 @@
 export interface GridHostWeek {
   location: string;
   hasSubmitted: boolean;
-  /** Individual sandwiches logged for this host in this week */
-  sandwiches?: number;
 }
 
 export interface GridWeek {
@@ -28,18 +26,11 @@ export interface GridWeek {
   submissionStatus: GridHostWeek[];
 }
 
-export interface MissingHostLog {
-  location: string;
-  /** Sandwiches this log would likely add (host's typical week × how often it logs); null if no history */
-  estimate: number | null;
-  /** Share of baseline weeks this host logged, 0–1; null if no history */
-  submissionRate: number | null;
-}
-
 export interface MissingWeek {
   startStr: string;
   endStr: string;
-  missing: MissingHostLog[];
+  /** Host locations with no log for this week yet */
+  missing: string[];
 }
 
 export interface ReportingCompleteness {
@@ -49,10 +40,13 @@ export interface ReportingCompleteness {
   weeksChecked: number;
   expectedLogs: number;
   missingLogs: number;
-  /** Sum of the estimates for missing logs, rounded */
-  estimatedOutstanding: number;
-  /** Missing logs from hosts with no recent history to estimate from */
-  unestimatedLogs: number;
+  /**
+   * YYYY-MM-DD: the last day before the earliest week that still has a
+   * missing host log, i.e. the end of the last fully logged stretch.
+   * Comparing through this date keeps both sides complete. Null when nothing
+   * is missing, or when the gap starts in the period's first week.
+   */
+  completeThrough: string | null;
   byWeek: MissingWeek[];
 }
 
@@ -70,13 +64,6 @@ export function recentWindowStart(today: Date): string {
   const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   const lookback = new Date(today.getFullYear(), today.getMonth(), today.getDate() - MIN_LOOKBACK_DAYS);
   return toISODateLocal(firstOfMonth < lookback ? firstOfMonth : lookback);
-}
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 export function assessReportingCompleteness(params: {
@@ -100,62 +87,45 @@ export function assessReportingCompleteness(params: {
     .filter((w) => w.startStr >= from && w.startStr <= to)
     .sort((a, b) => a.startStr.localeCompare(b.startStr));
 
-  // Baseline: weeks before the recent window, where logs are settled.
-  const baselineWeeks = weeks.filter((w) => w.startStr < recentStart);
-  const baseline = new Map<string, { typical: number | null; rate: number | null }>();
-  const hostHistory = new Map<string, { counts: number[]; weeksSeen: number; weeksLogged: number }>();
-  for (const w of baselineWeeks) {
+  // Baseline: settled weeks before the recent window, used only to skip
+  // hosts that don't log most weeks (their gaps aren't "missing").
+  const history = new Map<string, { seen: number; logged: number }>();
+  for (const w of weeks) {
+    if (w.startStr >= recentStart) continue;
     for (const s of w.submissionStatus) {
-      const h = hostHistory.get(s.location) ?? { counts: [], weeksSeen: 0, weeksLogged: 0 };
-      h.weeksSeen++;
-      if (s.hasSubmitted) {
-        h.weeksLogged++;
-        if ((s.sandwiches ?? 0) > 0) h.counts.push(s.sandwiches as number);
-      }
-      hostHistory.set(s.location, h);
+      const h = history.get(s.location) ?? { seen: 0, logged: 0 };
+      h.seen++;
+      if (s.hasSubmitted) h.logged++;
+      history.set(s.location, h);
     }
-  }
-  for (const [loc, h] of hostHistory) {
-    baseline.set(loc, {
-      typical: median(h.counts),
-      rate: h.weeksSeen > 0 ? h.weeksLogged / h.weeksSeen : null,
-    });
   }
 
   let expectedLogs = 0;
   let missingLogs = 0;
-  let estimatedOutstanding = 0;
-  let unestimatedLogs = 0;
   const byWeek: MissingWeek[] = [];
 
   for (const w of checked) {
-    const missing: MissingHostLog[] = [];
+    const missing: string[] = [];
     for (const s of w.submissionStatus) {
-      const b = baseline.get(s.location);
-      const rate = b?.rate ?? null;
-      // A host that rarely logs isn't "missing" when it doesn't.
-      if (rate !== null && rate < MIN_SUBMISSION_RATE_TO_FLAG) continue;
+      const h = history.get(s.location);
+      if (h && h.seen > 0 && h.logged / h.seen < MIN_SUBMISSION_RATE_TO_FLAG) continue;
       expectedLogs++;
       if (s.hasSubmitted) continue;
       missingLogs++;
-      let estimate: number | null = null;
-      if (b && b.typical !== null && rate !== null) {
-        // Partial logs (e.g. Dunwoody needs two) only owe the remainder.
-        estimate = Math.max(0, b.typical - (s.sandwiches ?? 0)) * rate;
-        estimatedOutstanding += estimate;
-      } else {
-        unestimatedLogs++;
-      }
-      missing.push({
-        location: s.location,
-        estimate: estimate === null ? null : Math.round(estimate),
-        submissionRate: rate,
-      });
+      missing.push(s.location);
     }
     if (missing.length > 0) {
-      missing.sort((a, b) => (b.estimate ?? -1) - (a.estimate ?? -1));
+      missing.sort((a, b) => a.localeCompare(b));
       byWeek.push({ startStr: w.startStr, endStr: w.endStr, missing });
     }
+  }
+
+  // byWeek is oldest-first here; the day before the earliest gappy week.
+  let completeThrough: string | null = null;
+  if (byWeek.length > 0) {
+    const s = new Date(`${byWeek[0].startStr}T00:00:00`);
+    const dayBefore = toISODateLocal(new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1));
+    if (dayBefore >= periodStartStr) completeThrough = dayBefore;
   }
 
   return {
@@ -164,8 +134,7 @@ export function assessReportingCompleteness(params: {
     weeksChecked: checked.length,
     expectedLogs,
     missingLogs,
-    estimatedOutstanding: Math.round(estimatedOutstanding),
-    unestimatedLogs,
+    completeThrough,
     byWeek: byWeek.reverse(), // most recent first
   };
 }

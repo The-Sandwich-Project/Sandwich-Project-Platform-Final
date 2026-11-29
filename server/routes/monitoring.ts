@@ -438,13 +438,6 @@ router.get('/grid-report/:weeks', async (req, res) => {
               matches.length > 0
                 ? matches[matches.length - 1].collectionDate
                 : undefined,
-            // Individual sandwiches logged for this host this week. The
-            // Analytics tab uses it to estimate what a missing log would
-            // likely add (a host's typical week).
-            sandwiches: matches.reduce(
-              (sum, m) => sum + (Number(m.individualSandwiches) || 0),
-              0
-            ),
           };
         });
 
