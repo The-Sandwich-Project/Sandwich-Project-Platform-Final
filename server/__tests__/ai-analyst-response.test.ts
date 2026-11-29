@@ -48,6 +48,21 @@ describe('normalizeAnalystFinalResponse', () => {
     ]);
   });
 
+  it('adds no table note when the table itself is dropped', () => {
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'No rows',
+        table: {
+          title: 'Wide',
+          columns: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
+          rows: [],
+        },
+      })
+    );
+    expect(result?.response).toEqual({ analysis: 'No rows' });
+    expect(result?.notes).toEqual([]);
+  });
+
   it('returns null for cut-off JSON so the caller retries', () => {
     expect(
       normalizeAnalystFinalResponse('{"analysis":"We collected')

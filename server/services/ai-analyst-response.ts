@@ -60,10 +60,14 @@ export function normalizeAnalystFinalResponse(
   };
 
   if (candidate.table != null) {
+    const tableNotes: string[] = [];
     const table = aiAnalystTableSchema.safeParse(
-      repairTable(candidate.table, notes)
+      repairTable(candidate.table, tableNotes)
     );
-    if (table.success) response.table = table.data;
+    if (table.success) {
+      response.table = table.data;
+      notes.push(...tableNotes);
+    }
     else issues.push('dropped table that did not fit the contract');
   }
   if (candidate.chart != null) {
