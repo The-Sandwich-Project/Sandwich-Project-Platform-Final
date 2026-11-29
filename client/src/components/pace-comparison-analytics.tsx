@@ -34,6 +34,9 @@ import {
   parseCollectionDate,
 } from '@/lib/analytics-utils';
 import { downloadCsv } from '@/lib/csv-download';
+import { useReportingCompleteness } from '@/hooks/useReportingCompleteness';
+import { periodNeedsGroupCaveat } from '@/lib/reporting-completeness';
+import { ReportingCompletenessNotice } from '@/components/reporting-completeness-notice';
 
 
 type PresetKey = 'ytd' | 'mtd' | 'qtd' | 'last7' | 'last30' | 'last90' | 'custom';
@@ -299,6 +302,23 @@ export default function PaceComparisonAnalytics() {
     [collections, priorPeriod]
   );
 
+  // Host logs the weekly monitor says are still missing from the recent part
+  // of this period, and what they'd likely add. Last year's window is
+  // settled, so without this a period ending today always looks low.
+  const completeness = useReportingCompleteness(currentPeriod.start, currentPeriod.end);
+  const outstanding = completeness?.estimatedOutstanding ?? 0;
+  const adjustedTotal = curr.total + outstanding;
+  const showGroupCaveat = periodNeedsGroupCaveat(currentPeriod.end, now);
+  const latestGroupEntry = useMemo(() => {
+    let latest: string | null = null;
+    for (const c of collections) {
+      if (calculateGroupSandwiches(c) <= 0) continue;
+      const d = String(c.collectionDate ?? '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!latest || d > latest)) latest = d;
+    }
+    return latest;
+  }, [collections]);
+
   // Year-end projection (only meaningful for YTD)
   const projection = useMemo(() => {
     if (preset !== 'ytd') return null;
@@ -311,8 +331,10 @@ export default function PaceComparisonAnalytics() {
         ? 366
         : 365);
     const projected = Math.round((curr.total / dayOfYear) * daysInYear);
-    return { projected, dayOfYear, daysInYear };
-  }, [curr.total, preset, now]);
+    // Same pace, counting host logs that haven't been entered yet
+    const projectedAdjusted = Math.round((adjustedTotal / dayOfYear) * daysInYear);
+    return { projected, projectedAdjusted, dayOfYear, daysInYear };
+  }, [curr.total, adjustedTotal, preset, now]);
 
   // Monthly chart data
   const monthly = useMemo(() => {
@@ -338,6 +360,12 @@ export default function PaceComparisonAnalytics() {
           ? `You're ahead of this time last year by ${fmtNum(diff)} sandwiches (${fmtPct(yoyPct)}).`
           : `You're behind this time last year by ${fmtNum(Math.abs(diff))} sandwiches (${fmtPct(yoyPct)}).`
       );
+      if (outstanding > 0 && completeness) {
+        const adjPct = pct(adjustedTotal, ly.total);
+        lines.push(
+          `${completeness.missingLogs} recent host ${completeness.missingLogs === 1 ? "log hasn't" : "logs haven't"} been entered yet. At their usual size they'd add ~${fmtNum(outstanding)}, putting you at ${fmtPct(adjPct)} vs last year.`
+        );
+      }
     }
     const indivPct = pct(curr.individual, ly.individual);
     const groupPct = pct(curr.group, ly.group);
@@ -363,7 +391,7 @@ export default function PaceComparisonAnalytics() {
       );
     }
     return lines;
-  }, [curr, ly, projection, isLoading, ANNUAL_GOAL]);
+  }, [curr, ly, projection, isLoading, ANNUAL_GOAL, outstanding, adjustedTotal, completeness]);
 
   if (isLoading) {
     return (
@@ -380,6 +408,7 @@ export default function PaceComparisonAnalytics() {
   }
 
   const yoyPctTotal = pct(curr.total, ly.total);
+  const yoyPctAdjusted = pct(adjustedTotal, ly.total);
   const ppPctTotal = pct(curr.total, pp.total);
   const yoyTone = trendTone(yoyPctTotal);
   const headline =
@@ -445,11 +474,42 @@ export default function PaceComparisonAnalytics() {
       ['Collection entries', curr.entries, ly.entries, '', pp.entries, ''],
     ];
 
+    if (completeness && completeness.missingLogs > 0) {
+      rows.push(
+        [],
+        ['NOT ENTERED YET (weekly monitor)'],
+        ['Expected host logs checked', completeness.expectedLogs],
+        ['Missing host logs', completeness.missingLogs],
+        ['Estimated sandwiches outstanding', outstanding],
+        ['Total incl. estimate', adjustedTotal, ly.total, fmtPct(yoyPctAdjusted)]
+      );
+      for (const w of completeness.byWeek) {
+        rows.push([
+          `Week of ${w.startStr}`,
+          w.missing
+            .map((m) => (m.estimate ? `${m.location} (~${m.estimate})` : m.location))
+            .join('; '),
+        ]);
+      }
+    }
+    if (showGroupCaveat) {
+      rows.push(
+        [],
+        [
+          'Note: group event sandwich counts may not be entered up to today yet' +
+            (latestGroupEntry ? ` (latest group count on file: ${latestGroupEntry})` : ''),
+        ]
+      );
+    }
+
     if (projection) {
       rows.push(
         [],
         ['YEAR-END PACE'],
         ['Projected total', projection.projected],
+        ...(outstanding > 0
+          ? [['Projected incl. logs not entered yet', projection.projectedAdjusted]]
+          : []),
         ['Annual goal', ANNUAL_GOAL],
         ['Day of year', projection.dayOfYear],
         ['Days in year', projection.daysInYear],
@@ -575,8 +635,15 @@ export default function PaceComparisonAnalytics() {
               {curr.entries > 0 && (
                 <p className="text-sm text-slate-600">
                   Based on {curr.entries.toLocaleString()} collection{' '}
-                  {curr.entries === 1 ? 'entry' : 'entries'} through{' '}
+                  {curr.entries === 1 ? 'entry' : 'entries'} entered through{' '}
                   {fmtDate(currentPeriod.end)}.
+                </p>
+              )}
+              {outstanding > 0 && (
+                <p className="text-sm text-slate-700">
+                  Counting ~{fmtNum(outstanding)} from host logs not entered yet:{' '}
+                  <strong>~{fmtNum(adjustedTotal)}</strong>
+                  {yoyPctAdjusted !== null && <> ({fmtPct(yoyPctAdjusted)} vs last year)</>}.
                 </p>
               )}
             </div>
@@ -592,6 +659,13 @@ export default function PaceComparisonAnalytics() {
               <SnapshotStat label="Same dates last year" value={ly.total} />
               <TrendPill pct={yoyPctTotal} diff={curr.total - ly.total} />
             </div>
+          </div>
+          <div className="mt-4">
+            <ReportingCompletenessNotice
+              completeness={completeness}
+              showGroupCaveat={showGroupCaveat}
+              latestGroupEntry={latestGroupEntry}
+            />
           </div>
         </CardContent>
       </Card>
@@ -619,6 +693,7 @@ export default function PaceComparisonAnalytics() {
           <ComparisonCard
             title="Individual"
             current={curr.individual}
+            note={outstanding > 0 ? `+~${fmtNum(outstanding)} expected from logs not entered yet` : undefined}
             comparisons={[
               {
                 shortLabel: 'Last year',
@@ -631,6 +706,7 @@ export default function PaceComparisonAnalytics() {
           <ComparisonCard
             title="Group events"
             current={curr.group}
+            note={showGroupCaveat ? 'Recent group counts may not be entered yet' : undefined}
             comparisons={[
               {
                 shortLabel: 'Last year',
@@ -776,6 +852,11 @@ export default function PaceComparisonAnalytics() {
                   }}
                 />
               </div>
+              {outstanding > 0 && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Counting host logs not entered yet, pace is closer to ~{fmtNum(projection.projectedAdjusted)}.
+                </p>
+              )}
               <p className="mt-2 text-sm text-slate-600">
                 {projection.projected >= ANNUAL_GOAL
                   ? `Projected to exceed the goal by ${fmtNum(projection.projected - ANNUAL_GOAL)} sandwiches.`
@@ -795,6 +876,13 @@ export default function PaceComparisonAnalytics() {
             </CardTitle>
             <CardDescription>
               Each month only counts through the same day-of-month so the comparison stays fair.
+              {(outstanding > 0 || showGroupCaveat) && (
+                <span className="block mt-1 text-amber-700">
+                  Recent weeks are still filling in
+                  {outstanding > 0 && <> — ~{fmtNum(outstanding)} from host logs not entered yet</>}
+                  {showGroupCaveat && <>{outstanding > 0 ? ', plus' : ' —'} group counts that may lag</>}.
+                </span>
+              )}
               {monthlyYtdPct !== null && (
                 <span className="block mt-1 font-medium text-slate-700">
                   YTD total is {fmtPct(monthlyYtdPct)} vs the same point last year (
@@ -913,9 +1001,11 @@ function ComparisonCard({
   title,
   current,
   comparisons,
+  note,
 }: {
   title: string;
   current: number;
+  note?: string;
   comparisons: { shortLabel: string; detail?: string; value: number; pct: number | null }[];
 }) {
   return (
@@ -925,6 +1015,7 @@ function ComparisonCard({
       </CardHeader>
       <CardContent className="pt-4">
         <div className="text-3xl font-bold text-slate-900 tabular-nums">{fmtNum(current)}</div>
+        {note && <p className="mt-1 text-xs text-amber-700">{note}</p>}
         <div className="mt-4 space-y-2">
           {comparisons.map((c, i) => {
             const tone = trendTone(c.pct);

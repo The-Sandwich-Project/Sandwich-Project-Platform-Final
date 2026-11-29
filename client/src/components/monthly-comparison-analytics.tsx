@@ -42,6 +42,9 @@ import {
   Activity,
   Info,
 } from 'lucide-react';
+import { useReportingCompleteness } from '@/hooks/useReportingCompleteness';
+import { periodNeedsGroupCaveat } from '@/lib/reporting-completeness';
+import { ReportingCompletenessNotice } from '@/components/reporting-completeness-notice';
 import type { SandwichCollection } from '@shared/schema';
 import {
   calculateGroupSandwiches,
@@ -309,6 +312,30 @@ export default function MonthlyComparisonAnalytics() {
   }, [monthlyAnalytics, selectedYear, selectedMonth]);
 
   // Selected month analysis
+  // Host logs the weekly monitor says haven't been entered yet for this
+  // month (only recent weeks are checked), so the projection doesn't treat
+  // a lagging log as a slow month.
+  const selectedMonthStart = useMemo(
+    () => new Date(selectedYear, selectedMonth, 1),
+    [selectedYear, selectedMonth]
+  );
+  const selectedMonthEnd = useMemo(
+    () => new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999),
+    [selectedYear, selectedMonth]
+  );
+  const completeness = useReportingCompleteness(selectedMonthStart, selectedMonthEnd);
+  const outstanding = completeness?.estimatedOutstanding ?? 0;
+  const showGroupCaveat = periodNeedsGroupCaveat(selectedMonthEnd, new Date());
+  const latestGroupEntry = useMemo(() => {
+    let latest: string | null = null;
+    for (const c of collections) {
+      if (calculateGroupSandwiches(c) <= 0) continue;
+      const d = String(c.collectionDate ?? '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!latest || d > latest)) latest = d;
+    }
+    return latest;
+  }, [collections]);
+
   const selectedMonthAnalysis = useMemo(() => {
     if (!monthlyAnalytics) return null;
 
@@ -337,10 +364,12 @@ export default function MonthlyComparisonAnalytics() {
     const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
     const monthProgressRatio = isCurrentMonth ? dayOfMonth / daysInSelectedMonth : 1;
 
-    // Calculate projected totals for current month if it's incomplete
+    // Calculate projected totals for current month if it's incomplete.
+    // Host logs not entered yet belong to the days already elapsed, so they're
+    // added before scaling up to a full month.
     const projectedSelectedMonthTotal = isCurrentMonth
-      ? Math.round(selectedMonthData.totalSandwiches / monthProgressRatio)
-      : selectedMonthData.totalSandwiches;
+      ? Math.round((selectedMonthData.totalSandwiches + outstanding) / monthProgressRatio)
+      : selectedMonthData.totalSandwiches + outstanding;
 
     // For partial months, calculate SAME PERIOD last year (not full month)
     // This compares Jan 1-25, 2026 to Jan 1-25, 2025 (same day cutoff)
@@ -476,8 +505,14 @@ export default function MonthlyComparisonAnalytics() {
       projectedSelectedMonthTotal,
       // Same-period comparison data (for partial months)
       prevYearSamePeriodTotal: isCurrentMonth ? prevYearSamePeriodTotal : (prevYearMonth?.totalSandwiches || 0),
+      // Same-period YoY counting host logs not entered yet
+      yearOverYearPercentAdjusted:
+        outstanding > 0 && prevYearSamePeriodTotal > 0
+          ? ((selectedMonthData.totalSandwiches + outstanding - prevYearSamePeriodTotal) /
+              prevYearSamePeriodTotal) * 100
+          : null,
     };
-  }, [monthlyAnalytics, selectedMonth, selectedYear]);
+  }, [monthlyAnalytics, selectedMonth, selectedYear, outstanding]);
 
   // Monthly trends chart data
   const monthlyTrends = useMemo(() => {
@@ -599,9 +634,25 @@ export default function MonthlyComparisonAnalytics() {
                 Viewing an incomplete month — {Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of {selectedMonthName} recorded so far
               </p>
               <p className="text-xs text-blue-600 mt-0.5">
-                Totals shown are actuals to date. Comparisons use projected full-month estimates based on current pace.
+                Totals shown are entered to date. Year-over-year compares the same dates last year; other comparisons use a projected full month based on current pace
+                {outstanding > 0 && ', counting host logs the weekly monitor says haven\'t been entered yet'}.
+                {selectedMonthAnalysis.yearOverYearPercentAdjusted !== null && (
+                  <> With those logs, year-over-year would be about{' '}
+                    {selectedMonthAnalysis.yearOverYearPercentAdjusted > 0 ? '+' : ''}
+                    {selectedMonthAnalysis.yearOverYearPercentAdjusted.toFixed(1)}%.</>
+                )}
               </p>
             </div>
+          </div>
+        )}
+
+        {(selectedMonthAnalysis.isCurrentMonth || (completeness?.missingLogs ?? 0) > 0) && (
+          <div className="mb-4">
+            <ReportingCompletenessNotice
+              completeness={completeness}
+              showGroupCaveat={showGroupCaveat}
+              latestGroupEntry={latestGroupEntry}
+            />
           </div>
         )}
 
