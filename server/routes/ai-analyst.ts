@@ -10,7 +10,6 @@ import type {
 import { PERMISSIONS } from '@shared/auth-utils';
 import {
   aiAnalystRequestSchema,
-  aiAnalystResponseSchema,
   type AnalystDataset,
 } from '@shared/ai-analyst-contract';
 import { checkPermission } from '@shared/unified-auth-utils';
@@ -20,6 +19,7 @@ import {
   runAnalystQuery,
 } from '../services/ai-analyst-query-runner';
 import type { AnalystRelation } from '../services/ai-analyst-sql-guard';
+import { normalizeAnalystFinalResponse } from '../services/ai-analyst-response';
 import { logger } from '../utils/production-safe-logger';
 import type { AuthenticatedRequest } from '../types/express';
 
@@ -137,22 +137,13 @@ Data semantics:
 - Exclude soft-deleted records automatically; both relations already do this.
 - For request lead time, only treat created_at as reliable for web-form records created on or after 2025-08-25 Eastern time. Exclude external_id beginning planning-sheet: or manual-, and non-null manual_entry_source. The schema has no separate actual-event-date field, so completed-event analysis uses effective_event_date.
 
-Use the available records and fields as needed. For any table or chart, return valid JSON only at the end with:
+Use the available records and fields as needed. Your final message must ALWAYS be a single JSON object and nothing else (no code fences, no text before or after it), even when the answer is plain text:
 {
   "analysis": "concise written answer",
-  "table": { "title": "optional", "columns": ["..."], "rows": [["...", 123]] },
-  "chart": { "type": "bar|line|pie", "title": "optional", "data": [{"name": "label", "value": 123}], "description": "optional" }
+  "table": { "title": "Table title", "columns": ["..."], "rows": [["...", 123]] },
+  "chart": { "type": "bar|line|pie", "title": "Chart title", "data": [{"name": "label", "value": 123}], "description": "optional" }
 }
-Omit table/chart when unnecessary. Never include raw SQL in the JSON.`;
-}
-
-function parseFinalResponse(content: string | null) {
-  if (!content) return { success: false as const };
-  try {
-    return aiAnalystResponseSchema.safeParse(JSON.parse(content));
-  } catch {
-    return { success: false as const };
-  }
+"table" and "chart" are optional; omit them when unnecessary. When included, each needs a title. Tables: at most 8 columns and 50 rows, every row the same length as columns, cells are strings or numbers (no nulls). Charts: at most 60 points, values are non-negative numbers. Never include raw SQL in the JSON.`;
 }
 
 function auditQueryMetadata(
@@ -245,9 +236,9 @@ aiAnalystRouter.post(
         { role: 'user', content: parsedRequest.data.message },
       ];
       const client = getOpenAIClient();
-      let finalResponse:
-        | ReturnType<typeof aiAnalystResponseSchema.safeParse>
-        | { success: false } = { success: false };
+      let finalResponse: ReturnType<typeof normalizeAnalystFinalResponse> =
+        null;
+      let lastFinishReason: string | null | undefined;
 
       let modelTurns = 0;
       while (modelTurns < MAX_ANALYST_MODEL_TURNS) {
@@ -262,10 +253,21 @@ aiAnalystRouter.post(
           reasoning_effort: 'minimal',
         });
         const assistantMessage = completion.choices[0]?.message;
+        lastFinishReason = completion.choices[0]?.finish_reason;
         if (!assistantMessage) break;
 
         if (!assistantMessage.tool_calls?.length) {
-          finalResponse = parseFinalResponse(assistantMessage.content);
+          finalResponse = normalizeAnalystFinalResponse(
+            assistantMessage.content
+          );
+          if (!finalResponse) {
+            // Empty or unusable answer (e.g. the token budget ran out):
+            // record it and let the forced final-answer call below retry.
+            messages.push({
+              role: 'assistant',
+              content: assistantMessage.content ?? '',
+            });
+          }
           break;
         }
 
@@ -325,21 +327,42 @@ aiAnalystRouter.post(
         });
       }
 
-      if (!finalResponse.success) {
+      if (!finalResponse) {
         const completion = await client.chat.completions.create({
           model: 'gpt-5',
-          messages,
+          messages: [
+            ...messages,
+            {
+              role: 'user',
+              content:
+                'Stop querying. Using only the query results above, reply now with the final JSON object described in the instructions. Keep the analysis concise.',
+            },
+          ],
           tools: ANALYST_TOOLS,
           tool_choice: 'none',
-          max_completion_tokens: 4_000,
+          max_completion_tokens: 6_000,
           reasoning_effort: 'minimal',
         });
-        finalResponse = parseFinalResponse(
+        lastFinishReason = completion.choices[0]?.finish_reason;
+        finalResponse = normalizeAnalystFinalResponse(
           completion.choices[0]?.message.content ?? null
         );
       }
 
-      if (!finalResponse.success) {
+      if (finalResponse?.issues.length) {
+        logger.warn('AI Analyst final response needed repair', {
+          userId: req.user.id,
+          issues: finalResponse.issues,
+        });
+      }
+
+      if (!finalResponse) {
+        logger.error('AI Analyst produced no usable final response', {
+          userId: req.user.id,
+          modelTurns,
+          queryCount: queryLog.length,
+          finishReason: lastFinishReason,
+        });
         return res.status(502).json({
           error:
             'AI Analyst could not produce a valid final response. Please try a narrower question.',
@@ -375,7 +398,7 @@ aiAnalystRouter.post(
       );
 
       return res.json({
-        ...finalResponse.data,
+        ...finalResponse.response,
         datasets,
         unavailableDatasets: [],
         dataQualityNotes: [
