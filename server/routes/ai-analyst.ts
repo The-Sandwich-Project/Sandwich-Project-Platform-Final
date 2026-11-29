@@ -257,9 +257,11 @@ aiAnalystRouter.post(
         if (!assistantMessage) break;
 
         if (!assistantMessage.tool_calls?.length) {
-          finalResponse = normalizeAnalystFinalResponse(
-            assistantMessage.content
-          );
+          // A reply cut off by the token limit is never a finished answer.
+          finalResponse =
+            lastFinishReason === 'length'
+              ? null
+              : normalizeAnalystFinalResponse(assistantMessage.content);
           if (!finalResponse) {
             // Empty or unusable answer (e.g. the token budget ran out):
             // record it and let the forced final-answer call below retry.
@@ -344,9 +346,12 @@ aiAnalystRouter.post(
           reasoning_effort: 'minimal',
         });
         lastFinishReason = completion.choices[0]?.finish_reason;
-        finalResponse = normalizeAnalystFinalResponse(
-          completion.choices[0]?.message.content ?? null
-        );
+        finalResponse =
+          lastFinishReason === 'length'
+            ? null
+            : normalizeAnalystFinalResponse(
+                completion.choices[0]?.message.content ?? null
+              );
       }
 
       if (finalResponse?.issues.length) {
@@ -404,6 +409,7 @@ aiAnalystRouter.post(
         dataQualityNotes: [
           'Analysis used complete authorized non-deleted event and collection records through server-mediated read-only queries.',
           'Results may be bounded by query row limits; totals and grouped results can still use the full matching population.',
+          ...finalResponse.notes,
         ],
       });
     } catch (error) {

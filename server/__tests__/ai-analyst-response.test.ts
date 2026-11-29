@@ -43,6 +43,43 @@ describe('normalizeAnalystFinalResponse', () => {
     expect(result?.response.table?.title).toBe('Results');
     expect(result?.response.table?.rows).toHaveLength(50);
     expect(result?.response.table?.rows[0]).toEqual(['', 0]);
+    expect(result?.notes).toEqual([
+      'The table shows the first 50 of 70 rows; ask a narrower question to see the rest.',
+    ]);
+  });
+
+  it('returns null for cut-off JSON so the caller retries', () => {
+    expect(
+      normalizeAnalystFinalResponse('{"analysis":"We collected')
+    ).toBeNull();
+    expect(
+      normalizeAnalystFinalResponse('```json\n{"analysis":"We coll')
+    ).toBeNull();
+  });
+
+  it('only accepts numbers or numeric strings as chart values', () => {
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Chart',
+        chart: {
+          type: 'bar',
+          title: 'Counts',
+          data: [
+            { name: 'A', value: '1,200' },
+            { name: 'B', value: '' },
+            { name: 'C', value: true },
+            { name: 'D', value: 5 },
+          ],
+        },
+      })
+    );
+    expect(result?.response.chart?.data).toEqual([
+      { name: 'A', value: 1200 },
+      { name: 'D', value: 5 },
+    ]);
+    expect(result?.notes).toEqual([
+      'The chart leaves out 2 points with no usable value.',
+    ]);
   });
 
   it('drops a chart it cannot repair but keeps the analysis', () => {
