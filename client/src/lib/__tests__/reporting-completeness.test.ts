@@ -165,6 +165,26 @@ describe('assessReportingCompleteness', () => {
     expect(r.byWeek[0].missing).toEqual(['Gamma']);
   });
 
+  it('skips New Year\'s week when it starts in December', () => {
+    // Jan 1, 2027 falls in the week of Wed Dec 30, 2026
+    const jan = new Date(2027, 0, 10, 12);
+    const r = assessReportingCompleteness({
+      weeks: [
+        week('2026-12-02', [['Alpha', true]]),
+        week('2026-12-09', [['Alpha', true]]),
+        week('2026-12-16', [['Alpha', true]]),
+        week('2026-12-23', [['Alpha', false]]),
+        week('2026-12-30', [['Alpha', false]]),
+        week('2027-01-06', [['Alpha', true]]),
+      ],
+      periodStart: new Date(2026, 11, 28),
+      periodEnd: new Date(2027, 0, 10, 23, 59),
+      today: jan,
+    });
+    expect(r.missingLogs).toBe(0);
+    expect(r.weeksChecked).toBe(1);
+  });
+
   it('does not treat old skipped weeks as missing', () => {
     const r = assessReportingCompleteness({
       weeks,
