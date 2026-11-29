@@ -61,6 +61,7 @@ import { usePageSession } from '@/hooks/usePageSession';
 import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { useCollectionsData } from '@/hooks/useCollectionsData';
+import { useLastCountableDay } from '@/hooks/useReportingCompleteness';
 
 export default function ImpactDashboard() {
   // Track page session for activity logging
@@ -77,6 +78,9 @@ export default function ImpactDashboard() {
 
   // Use shared collections data hook
   const { collections, hosts, stats, hybridStats, refetchCollections } = useCollectionsData();
+  // Weekly chart: leave out weeks that haven't ended or still have host logs
+  // missing (per the weekly monitor), so the chart doesn't end on a fake drop.
+  const { lastCountableDay } = useLastCountableDay();
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -622,6 +626,14 @@ export default function ImpactDashboard() {
                         });
 
                         return Object.entries(weeklyData)
+                          .filter(([weekKey]) => {
+                            // Week runs Monday–Sunday; count it only once it's
+                            // over and fully logged
+                            const sunday = new Date(weekKey + 'T12:00:00');
+                            sunday.setDate(sunday.getDate() + 6);
+                            const sundayStr = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, '0')}-${String(sunday.getDate()).padStart(2, '0')}`;
+                            return sundayStr <= lastCountableDay;
+                          })
                           .map(([weekKey, data]) => ({
                             week: new Date(weekKey + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }),
                             sandwiches: data.sandwiches,
@@ -662,6 +674,11 @@ export default function ImpactDashboard() {
                   </ResponsiveContainer>
                   <div className="mt-4 text-sm text-gray-600">
                     <p>Showing last 16 weeks of collection activity • Week starting Monday</p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Weeks that haven&apos;t ended yet, or that still have host logs missing per the weekly monitor, are left out
+                      (showing weeks through{' '}
+                      {new Date(`${lastCountableDay}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}).
+                    </p>
                   </div>
                 </CardContent>
               </Card>

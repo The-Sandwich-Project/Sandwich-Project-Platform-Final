@@ -42,6 +42,9 @@ import {
   Activity,
   Info,
 } from 'lucide-react';
+import { useReportingCompleteness } from '@/hooks/useReportingCompleteness';
+import { periodNeedsGroupCaveat } from '@/lib/reporting-completeness';
+import { ReportingCompletenessNotice } from '@/components/reporting-completeness-notice';
 import type { SandwichCollection } from '@shared/schema';
 import {
   calculateGroupSandwiches,
@@ -309,6 +312,28 @@ export default function MonthlyComparisonAnalytics() {
   }, [monthlyAnalytics, selectedYear, selectedMonth]);
 
   // Selected month analysis
+  // Host logs the weekly monitor says haven't been entered yet for this
+  // month (only recent weeks are checked), shown as a caveat.
+  const selectedMonthStart = useMemo(
+    () => new Date(selectedYear, selectedMonth, 1),
+    [selectedYear, selectedMonth]
+  );
+  const selectedMonthEnd = useMemo(
+    () => new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999),
+    [selectedYear, selectedMonth]
+  );
+  const completeness = useReportingCompleteness(selectedMonthStart, selectedMonthEnd);
+  const showGroupCaveat = periodNeedsGroupCaveat(selectedMonthEnd, new Date());
+  const latestGroupEntry = useMemo(() => {
+    let latest: string | null = null;
+    for (const c of collections) {
+      if (calculateGroupSandwiches(c) <= 0) continue;
+      const d = String(c.collectionDate ?? '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!latest || d > latest)) latest = d;
+    }
+    return latest;
+  }, [collections]);
+
   const selectedMonthAnalysis = useMemo(() => {
     if (!monthlyAnalytics) return null;
 
@@ -599,9 +624,22 @@ export default function MonthlyComparisonAnalytics() {
                 Viewing an incomplete month — {Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of {selectedMonthName} recorded so far
               </p>
               <p className="text-xs text-blue-600 mt-0.5">
-                Totals shown are actuals to date. Comparisons use projected full-month estimates based on current pace.
+                Totals shown are entered to date. Year-over-year compares the same dates last year; other comparisons use a projected full month based on current pace.
+                {(completeness?.missingLogs ?? 0) > 0 && ' Logs not entered yet (listed below) will make the month look lower than it is.'}
               </p>
             </div>
+          </div>
+        )}
+
+        {(selectedMonthAnalysis.isCurrentMonth ||
+          showGroupCaveat ||
+          (completeness?.missingLogs ?? 0) > 0) && (
+          <div className="mb-4">
+            <ReportingCompletenessNotice
+              completeness={completeness}
+              showGroupCaveat={showGroupCaveat}
+              latestGroupEntry={latestGroupEntry}
+            />
           </div>
         )}
 

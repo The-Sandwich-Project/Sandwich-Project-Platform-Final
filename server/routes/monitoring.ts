@@ -446,6 +446,10 @@ router.get('/grid-report/:weeks', async (req, res) => {
 
       return {
         weekRange: { startDate, endDate },
+        // YYYY-MM-DD bounds, so clients can match weeks to collection dates
+        // without re-deriving the server's timezone
+        startStr,
+        endStr,
         weekLabel,
         submissionStatus,
       };
