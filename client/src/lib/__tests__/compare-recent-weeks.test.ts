@@ -1,0 +1,41 @@
+jest.mock('@/lib/logger', () => ({
+  logger: { log: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
+}));
+
+import { compareRecentWeeks } from '../analytics-utils';
+import type { SandwichCollection } from '@shared/schema';
+
+// One collection per Wednesday; weeks run Friday–Thursday.
+function col(date: string, n: number): SandwichCollection {
+  return { collectionDate: date, individualSandwiches: n, hostName: 'Alpha' } as unknown as SandwichCollection;
+}
+
+// Wednesdays Sep 30 – Nov 25 2026 (Thanksgiving week Nov 25 may be an excluded week)
+const weds = [
+  '2026-09-30', '2026-10-07', '2026-10-14', '2026-10-21',
+  '2026-10-28', '2026-11-04', '2026-11-11', '2026-11-18',
+];
+
+describe('compareRecentWeeks', () => {
+  const collections = weds.map((d, i) => col(d, i < 4 ? 1000 : 1100));
+
+  it('compares the last 4 countable weeks with the 4 before', () => {
+    const r = compareRecentWeeks(collections, '2026-11-19', 4)!;
+    expect(r.recentAvg).toBe(1100);
+    expect(r.priorAvg).toBe(1000);
+    expect(r.pct).toBeCloseTo(10);
+    expect(r.throughDate).toBe('2026-11-19');
+  });
+
+  it('skips weeks ending after the last countable day', () => {
+    // A partly logged Nov 18 week would drag the recent side down
+    const withPartial = [...collections.slice(0, 7), col('2026-11-18', 200), col('2026-09-23', 1000)];
+    const r = compareRecentWeeks(withPartial, '2026-11-17', 4)!;
+    expect(r.throughDate).toBe('2026-11-12');
+    expect(r.recentAvg).toBe(Math.round((1000 + 1100 * 3) / 4));
+  });
+
+  it('returns null without 8 countable weeks', () => {
+    expect(compareRecentWeeks(collections, '2026-11-12', 4)).toBeNull();
+  });
+});

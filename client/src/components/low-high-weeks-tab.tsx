@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLastCountableDay } from '@/hooks/useReportingCompleteness';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -94,11 +95,15 @@ interface PreparedData {
   lowThreshold: number;
   highThreshold: number;
   availableYears: number[]; // every year present in the unfiltered dataset
+  /** Recent weeks left out because they hadn't ended or were still missing host logs */
+  skippedRecentWeeks: number;
 }
 
 function prepareData(
   collections: SandwichCollection[],
   selectedYears: Set<number>,
+  /** YYYY-MM-DD; a week counts only if it ends (Thursday) on or before this */
+  lastCountableDay: string,
 ): PreparedData {
   // Bucket every collection into Friday-start weeks
   const buckets = new Map<string, WeekBucket>();
@@ -136,8 +141,23 @@ function prepareData(
     b.records += 1;
   }
 
+  // Leave out weeks that haven't ended or still have host logs missing (per
+  // the weekly monitor): a partly logged week would look like a low week and
+  // drag down that week-of-year's average and the low/high cutoffs.
+  const weekEndStr = (fridayKey: string) => {
+    const f = new Date(`${fridayKey}T12:00:00`);
+    f.setDate(f.getDate() + 6);
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+  };
+  let skippedRecentWeeks = 0;
+  const countable = Array.from(buckets.values()).filter((w) => {
+    if (weekEndStr(w.weekStart) <= lastCountableDay) return true;
+    skippedRecentWeeks++;
+    return false;
+  });
+
   // Treat very-thinly-recorded weeks (< 3 records) as incomplete and drop
-  const weeks = Array.from(buckets.values()).filter((w) => w.records >= 3);
+  const weeks = countable.filter((w) => w.records >= 3);
 
   // Stats across all included weeks
   const totals = weeks.map((w) => w.total).sort((a, b) => a - b);
@@ -198,6 +218,7 @@ function prepareData(
     lowThreshold,
     highThreshold,
     availableYears: Array.from(allYears).sort((a, b) => a - b),
+    skippedRecentWeeks,
   };
 }
 
@@ -428,6 +449,7 @@ function YearPicker({ available, selected, onChange }: YearPickerProps) {
 
 export default function LowHighWeeksTab() {
   const { collections, isLoading } = useCollectionsData();
+  const { lastCountableDay } = useLastCountableDay();
 
   const [viewMode, setViewMode] = useState<ViewMode>('both');
   const [windowMode, setWindowMode] = useState<WindowMode>('2024-2025');
@@ -464,8 +486,8 @@ export default function LowHighWeeksTab() {
   };
 
   const prepared = useMemo(
-    () => prepareData(collections ?? [], selectedYears),
-    [collections, selectedYears],
+    () => prepareData(collections ?? [], selectedYears, lastCountableDay),
+    [collections, selectedYears, lastCountableDay],
   );
 
   if (isLoading) {
@@ -516,6 +538,10 @@ export default function LowHighWeeksTab() {
       ['Low threshold (33rd percentile)', prepared.lowThreshold],
       ['High threshold (67th percentile)', prepared.highThreshold],
       ['Note', 'Weeks with fewer than 3 records are excluded as incomplete.'],
+      [
+        'Note',
+        `Weeks ending after ${lastCountableDay} are excluded: not finished yet, or host logs still missing per the weekly monitor.`,
+      ],
       [],
     ];
 
@@ -737,6 +763,14 @@ export default function LowHighWeeksTab() {
         </span>
         <span className="ml-auto">
           Weeks with fewer than 3 records are treated as incomplete and excluded.
+          {prepared.skippedRecentWeeks > 0 && (
+            <>
+              {' '}
+              {prepared.skippedRecentWeeks} recent{' '}
+              {prepared.skippedRecentWeeks === 1 ? 'week is' : 'weeks are'} also left out (not
+              finished yet, or host logs still missing per the weekly monitor).
+            </>
+          )}
         </span>
       </div>
     </div>

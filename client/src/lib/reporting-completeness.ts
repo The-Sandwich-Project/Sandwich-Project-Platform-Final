@@ -146,3 +146,20 @@ export function periodNeedsGroupCaveat(periodEnd: Date, today: Date): boolean {
   const cutoff = new Date(today.getFullYear(), today.getMonth(), today.getDate() - GROUP_LAG_WARNING_DAYS);
   return periodEnd >= cutoff;
 }
+
+/** YYYY-MM-DD shifted by whole days (local time). */
+export function addDaysISO(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return toISODateLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+}
+
+/**
+ * The last day weekly figures can safely include: yesterday (a week that
+ * hasn't ended isn't finished), pulled back to the last fully logged date
+ * when recent host logs are still missing. A week counts only if it ends on
+ * or before this day.
+ */
+export function lastCountableDay(completeThrough: string | null, today: Date): string {
+  const yesterday = addDaysISO(toISODateLocal(today), -1);
+  return completeThrough && completeThrough < yesterday ? completeThrough : yesterday;
+}

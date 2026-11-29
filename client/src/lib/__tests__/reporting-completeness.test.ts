@@ -1,5 +1,6 @@
 import {
   assessReportingCompleteness,
+  lastCountableDay,
   periodNeedsGroupCaveat,
   recentWindowStart,
   type GridWeek,
@@ -132,5 +133,17 @@ describe('periodNeedsGroupCaveat', () => {
     expect(periodNeedsGroupCaveat(new Date(2026, 10, 29), today)).toBe(true);
     expect(periodNeedsGroupCaveat(new Date(2026, 9, 31), today)).toBe(true);
     expect(periodNeedsGroupCaveat(new Date(2026, 8, 30), today)).toBe(false);
+  });
+});
+
+describe('lastCountableDay', () => {
+  it('is yesterday when nothing is missing', () => {
+    expect(lastCountableDay(null, today)).toBe('2026-11-28');
+  });
+  it('pulls back to the last fully logged date', () => {
+    expect(lastCountableDay('2026-11-17', today)).toBe('2026-11-17');
+  });
+  it('never goes past yesterday', () => {
+    expect(lastCountableDay('2026-11-29', today)).toBe('2026-11-28');
   });
 });
