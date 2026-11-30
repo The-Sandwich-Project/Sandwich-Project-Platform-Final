@@ -749,7 +749,9 @@ export interface ReminderContact {
  */
 function pickDunwoodyContacts(
   allContacts: HostContactRow[],
-  targetGroups: string[]
+  targetGroups: string[],
+  // Email reminders need an address; text reminders can match by phone.
+  reachable: (c: HostContactRow) => boolean = (c) => !!c.email
 ): HostContactRow[] {
   const targetContacts: HostContactRow[] = [];
 
@@ -760,15 +762,15 @@ function pickDunwoodyContacts(
         (c) =>
           c.name?.toLowerCase().includes('lisa') &&
           c.name?.toLowerCase().includes('hiles') &&
-          c.email
+          reachable(c)
       );
     } else if (group === 'stephanie') {
       match = allContacts.find(
-        (c) => c.name?.toLowerCase().includes('stephanie') && c.email
+        (c) => c.name?.toLowerCase().includes('stephanie') && reachable(c)
       );
     } else if (group === 'marcy') {
       match = allContacts.find(
-        (c) => c.name?.toLowerCase().includes('marcy') && c.email
+        (c) => c.name?.toLowerCase().includes('marcy') && reachable(c)
       );
     }
     if (match) targetContacts.push(match);
@@ -776,8 +778,8 @@ function pickDunwoodyContacts(
 
   if (targetContacts.length === 0) {
     const primaryContact =
-      allContacts.find((c) => c.isPrimary && c.email) ||
-      allContacts.find((c) => c.email);
+      allContacts.find((c) => c.isPrimary && reachable(c)) ||
+      allContacts.find(reachable);
     if (primaryContact) targetContacts.push(primaryContact);
   }
 
@@ -815,7 +817,11 @@ export async function getReminderContacts(
       .select()
       .from(hostContacts)
       .where(eq(hostContacts.hostId, hostRecord[0].id));
-    const picked = pickDunwoodyContacts(allContacts, ['lisa', 'stephanie', 'marcy']);
+    const picked = pickDunwoodyContacts(
+      allContacts,
+      ['lisa', 'stephanie', 'marcy'],
+      (c) => !!(c.email || c.phone)
+    );
     return picked.length
       ? { contacts: picked.map(toReminderContact) }
       : { contacts: [], error: 'No contacts found for Dunwoody/PTC' };

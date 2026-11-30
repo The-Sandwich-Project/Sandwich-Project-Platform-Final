@@ -18,9 +18,14 @@ export interface UserIdentity {
   smsPhone: string | null | undefined;
 }
 
-/** Last 10 digits, so "+1 (404) 555-0100" and "404-555-0100" match. */
+/**
+ * Last 10 digits, so "+1 (404) 555-0100" and "404-555-0100" match. An
+ * extension ("x123", "ext. 123") is dropped first, so its digits aren't
+ * mistaken for the end of the number.
+ */
 export function normalizePhone(phone: string | null | undefined): string | null {
-  const digits = (phone || '').replace(/\D/g, '');
+  const withoutExtension = (phone || '').replace(/\s*(?:x|ext\.?|extension)\s*\d+\s*$/i, '');
+  const digits = withoutExtension.replace(/\D/g, '');
   return digits.length >= 10 ? digits.slice(-10) : null;
 }
 
@@ -42,6 +47,43 @@ export function isReminderContact(
     return (
       (!!userEmail && userEmail === contactEmail) ||
       (!!userPhone && userPhone === contactPhone)
+    );
+  });
+}
+
+export interface SmsConsentLike {
+  status?: string;
+  enabled?: boolean;
+  phoneNumber?: string;
+  campaignType?: string;
+}
+
+export interface ReminderCandidate {
+  email: string | null | undefined;
+  isActive?: boolean | null;
+  smsConsent?: SmsConsentLike | null;
+}
+
+/**
+ * The users a location's collection reminder text goes to: active users who
+ * are one of the location's reminder contacts AND have confirmed SMS opt-in
+ * for collection reminders ('hosts' campaign, or opted in before campaign
+ * types existed). Everyone else is left out, however they opted in.
+ */
+export function selectReminderRecipients<T extends ReminderCandidate>(
+  users: T[],
+  contacts: ContactIdentity[]
+): T[] {
+  return users.filter((user) => {
+    const consent = user.smsConsent;
+    const optedIn =
+      consent?.status === 'confirmed' && !!consent.enabled && !!consent.phoneNumber;
+    const hostsCampaign = !consent?.campaignType || consent.campaignType === 'hosts';
+    return (
+      user.isActive !== false &&
+      optedIn &&
+      hostsCampaign &&
+      isReminderContact({ email: user.email, smsPhone: consent?.phoneNumber }, contacts)
     );
   });
 }

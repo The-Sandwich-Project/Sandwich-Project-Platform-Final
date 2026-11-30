@@ -7,7 +7,7 @@ import { getUserMetadata } from '../shared/types';
 import { logger } from './utils/production-safe-logger';
 import { ALERT_TYPES } from '@shared/alert-catalog';
 import { getEffectivePrefs } from './services/notifications/preferences';
-import { isReminderContact } from './utils/reminder-recipients';
+import { selectReminderRecipients } from './utils/reminder-recipients';
 
 /**
  * Resolve the SMS provider asynchronously
@@ -92,25 +92,15 @@ export async function sendSMSReminder(
     // 'hosts' campaign (collection reminders). Users without a campaignType
     // opted in before campaign types existed and are included.
     const allUsers = await storage.getAllUsers();
-    const optedInUsers = allUsers.filter((user) => {
-      const metadata = getUserMetadata(user);
-      const smsConsent = metadata.smsConsent;
-      const isConfirmedAndEnabled =
-        smsConsent?.status === 'confirmed' &&
-        smsConsent.enabled &&
-        smsConsent.phoneNumber;
-      const isHostsCampaign = !smsConsent?.campaignType || smsConsent.campaignType === 'hosts';
-
-      return (
-        user.isActive !== false &&
-        isConfirmedAndEnabled &&
-        isHostsCampaign &&
-        isReminderContact(
-          { email: user.email, smsPhone: smsConsent?.phoneNumber },
-          contacts
-        )
-      );
-    });
+    const optedInUsers = selectReminderRecipients(
+      allUsers.map((user) => ({
+        user,
+        email: user.email,
+        isActive: user.isActive,
+        smsConsent: getUserMetadata(user).smsConsent,
+      })),
+      contacts
+    ).map((candidate) => candidate.user);
 
     if (optedInUsers.length === 0) {
       logger.info(
