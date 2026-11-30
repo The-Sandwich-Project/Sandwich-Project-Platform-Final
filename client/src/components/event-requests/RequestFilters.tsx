@@ -24,6 +24,7 @@ import {
   LayoutList,
   Hourglass,
   AlertCircle,
+  AlertTriangle,
   Ban,
   RefreshCw,
   Truck,
@@ -49,6 +50,7 @@ const STATUS_TAB_TIPS: Record<string, string> = {
   standby: 'Waiting on something specific from the group (budget, date/time, volunteers, # of sandwiches…). Check back on the reminder date. Move to Scheduled or In Process once they’re ready, or Stalled/Declined if they don’t respond.',
   stalled: 'Continue periodic outreach. Move back to In Process if they respond, or Declined if they confirm they’re no longer interested.',
   all: 'All events across every status — useful for searching or auditing.',
+  needs_review: 'These events have a blank, retired or unrecognized status, so no other tab lists them. Open each one and set a current status.',
 };
 
 /**
@@ -70,6 +72,7 @@ const STATUS_TAB_COLOR: Record<string, string> = {
   non_event: '#78716C',
   standby: '#9333EA',
   stalled: '#6B7280',
+  needs_review: '#B45309',
   my_assignments: '#236383',
 };
 
@@ -105,6 +108,8 @@ interface RequestFiltersProps {
     cancelled: number;
     standby: number;
     stalled: number;
+    /** Blank/retired/unrecognized statuses: in All but in no status tab. */
+    needs_review?: number;
     my_assignments: number;
   };
   statusCountsLoading?: boolean;
@@ -121,6 +126,7 @@ interface RequestFiltersProps {
     declined: ReactNode;
     standby: ReactNode;
     stalled: ReactNode;
+    needs_review?: ReactNode;
     my_assignments: ReactNode;
     admin_overview?: ReactNode;
     sandwich_overview?: ReactNode;
@@ -263,6 +269,19 @@ export default function RequestFilters({
       count: statusCounts.non_event,
     }
   ];
+
+  // Every event in All is in exactly one tab: events whose status isn't a
+  // current one get their own tab, shown only while there are any (or while
+  // it's open), so the tab counts always add up to All.
+  if ((statusCounts.needs_review ?? 0) > 0 || activeTab === 'needs_review') {
+    tabConfig.push({
+      value: 'needs_review',
+      label: 'Needs Review',
+      shortLabel: 'Review',
+      icon: AlertTriangle,
+      count: statusCounts.needs_review ?? 0,
+    });
+  }
 
   // Get current tab info for mobile selector
   const currentTab = tabConfig.find(tab => tab.value === activeTab);
