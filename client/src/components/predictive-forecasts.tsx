@@ -37,6 +37,7 @@ import {
 import { isDateInExcludedWeek } from '@/lib/excluded-weeks';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { parseEventDate } from '@/lib/date-utils';
 
 export default function PredictiveForecasts() {
   // Week offset: 0 = current week, -1 = last week, 1 = next week, etc.
@@ -140,11 +141,11 @@ export default function PredictiveForecasts() {
 
     // Get all events this week with relevant statuses
     const allEventsThisWeek = (eventRequests || []).filter((event) => {
-      if (!event.desiredEventDate) return false;
       // Include in_process, scheduled, AND completed events for accurate weekly totals
       if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= targetWeekStart && eventDate <= targetWeekEnd;
     });
 
@@ -152,17 +153,14 @@ export default function PredictiveForecasts() {
     const todayStart = new Date(today);
     todayStart.setHours(0, 0, 0, 0);
 
-    const pastEventsThisWeek = allEventsThisWeek.filter((event) => {
-      const eventDate = new Date(event.desiredEventDate);
-      eventDate.setHours(0, 0, 0, 0);
-      return eventDate < todayStart;
-    });
+    // Events are noon on their day (parseEventDate), so today's count as upcoming.
+    const pastEventsThisWeek = allEventsThisWeek.filter(
+      (event) => parseEventDate(event.desiredEventDate)! < todayStart
+    );
 
-    const futureEventsThisWeek = allEventsThisWeek.filter((event) => {
-      const eventDate = new Date(event.desiredEventDate);
-      eventDate.setHours(0, 0, 0, 0);
-      return eventDate >= todayStart;
-    });
+    const futureEventsThisWeek = allEventsThisWeek.filter(
+      (event) => parseEventDate(event.desiredEventDate)! >= todayStart
+    );
 
     logger.log('🔍 ALL events this week:', allEventsThisWeek.map(e => ({
       org: e.organizationName,
