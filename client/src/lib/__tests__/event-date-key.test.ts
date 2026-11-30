@@ -1,19 +1,15 @@
 // jest.config.client.js runs this in America/New_York, where the bug showed.
 
 import { addDays, format } from 'date-fns';
-import {
-  calendarDayKey,
-  eventDateKey,
-  formatDateKeyHeading,
-  groupEventsByDate,
-} from '../team-availability-dates';
+import { eventDateKey, formatDateForDisplay, groupByEventDate } from '../date-utils';
 
 /**
- * Team Availability showed scheduled events one day early (Girl Scout Troop
- * 25211 on Dec 1 instead of Dec 2) because it ran the API's UTC-midnight
- * date through `new Date()`. Both views must land on the source record's day.
+ * Team Availability's list view showed scheduled events one day early (Girl
+ * Scout Troop 25211 under Dec 1 instead of Dec 2) because it ran the API's
+ * UTC-midnight date through `new Date()`. Both views must land on the source
+ * record's day.
  */
-describe('Team Availability event dates', () => {
+describe('eventDateKey / groupByEventDate (Team Availability regression)', () => {
   // As /api/availability/events serializes them (timestamp column → UTC midnight)
   const events = [
     { id: 1, organizationName: 'Girl Scout Troop 25211', scheduledEventDate: '2026-12-02T00:00:00.000Z' },
@@ -35,14 +31,15 @@ describe('Team Availability event dates', () => {
     expect(eventDateKey(null)).toBeNull();
   });
 
+  // The calendar grid was already right; this guards it now that it shares the helper.
   it('calendar view: each event appears in its own day column', () => {
-    const grouped = groupEventsByDate(events);
+    const grouped = groupByEventDate(events, (e) => e.scheduledEventDate);
     const sunday = new Date(2026, 10, 29); // week of Nov 29, 2026, local
     const columns = Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
     const byColumn = Object.fromEntries(
       columns.map((day) => [
         format(day, 'EEE MMM d'),
-        (grouped[calendarDayKey(day)] || []).map((e) => e.organizationName),
+        (grouped[format(day, 'yyyy-MM-dd')] || []).map((e) => e.organizationName),
       ])
     );
 
@@ -52,11 +49,12 @@ describe('Team Availability event dates', () => {
     expect(byColumn['Fri Dec 4']).toEqual(['Any Lab Test Now']);
   });
 
+  // The list view is where the bug was: headings came out a day early.
   it('list view: day headings match the source date', () => {
-    const grouped = groupEventsByDate(events);
+    const grouped = groupByEventDate(events, (e) => e.scheduledEventDate);
     const headings = Object.keys(grouped)
       .sort()
-      .map((key) => [formatDateKeyHeading(key), grouped[key].map((e) => e.organizationName)]);
+      .map((key) => [formatDateForDisplay(key), grouped[key].map((e) => e.organizationName)]);
 
     expect(headings).toEqual([
       ['Wednesday, December 2, 2026', ['Girl Scout Troop 25211']],

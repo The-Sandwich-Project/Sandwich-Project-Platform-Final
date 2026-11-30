@@ -90,3 +90,16 @@ jobs:
         with:
           node-version: '24'
       - run: npm run check:font-size
+
+  # Fails a PR that parses a date-only event field (scheduledEventDate,
+  # desiredEventDate, ...) with new Date() / parseISO(), which shows the day
+  # before in Eastern. Existing offenders are baselined per file in
+  # scripts/event-date-parsing-baseline.json, which only shrinks.
+  event-date-parsing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm run check:event-dates

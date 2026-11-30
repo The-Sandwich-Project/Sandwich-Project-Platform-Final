@@ -37,11 +37,7 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingState } from '@/components/ui/loading';
 import { DateTimePicker } from '@/components/ui/datetime-picker';
 import { apiRequest } from '@/lib/queryClient';
-import {
-  calendarDayKey,
-  formatDateKeyHeading,
-  groupEventsByDate,
-} from '@/lib/team-availability-dates';
+import { formatDateForDisplay, groupByEventDate } from '@/lib/date-utils';
 
 interface User {
   id: string;
@@ -216,7 +212,12 @@ export default function TeamAvailability() {
   }, [users, slots]);
 
   // Group events by date for rendering alongside availability
-  const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
+  // Keyed by eventDateKey(): scheduledEventDate arrives as UTC midnight, and
+  // new Date() on it lands on the previous day in Eastern.
+  const eventsByDate = useMemo(
+    () => groupByEventDate(events, (event) => event.scheduledEventDate),
+    [events]
+  );
 
   // Generate week days for calendar view
   const weekDays = useMemo(() => {
@@ -260,7 +261,7 @@ export default function TeamAvailability() {
   };
 
   const getEventsForDay = (day: Date) => {
-    return eventsByDate[calendarDayKey(day)] || [];
+    return eventsByDate[format(day, 'yyyy-MM-dd')] || [];
   };
 
   const getUserDisplayName = (user: User) => {
@@ -864,7 +865,7 @@ export default function TeamAvailability() {
                   <Card key={dateKey} className="p-4">
                     <div className="mb-3">
                       <h3 className="text-lg font-semibold text-gray-900">
-                        {formatDateKeyHeading(dateKey)}
+                        {formatDateForDisplay(dateKey)}
                       </h3>
                     </div>
                     <div className="space-y-3">
