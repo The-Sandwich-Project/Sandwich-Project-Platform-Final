@@ -103,3 +103,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm run check:event-dates
+      # The baseline may only shrink: compare it with the base branch's copy.
+      - name: Baseline did not grow
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          git show "FETCH_HEAD:scripts/event-date-parsing-baseline.json" > /tmp/base-event-dates.json 2>/dev/null || rm -f /tmp/base-event-dates.json
+          node scripts/check-event-date-parsing.mjs --no-growth /tmp/base-event-dates.json
