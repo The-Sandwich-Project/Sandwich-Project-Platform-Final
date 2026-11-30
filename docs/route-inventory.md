@@ -621,7 +621,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/resources/user/favorites | 3 | client/src/mobile/pages/mobile-resources.tsx<br>client/src/pages/resources.tsx |
 | /api/resources/user/recent?limit=5 | 2 | client/src/components/recently-accessed-resources.tsx<br>client/src/pages/resources.tsx |
 | /api/resources?${params} | 1 | client/src/pages/resources.tsx |
-| /api/sandwich-collections | 36 | client/src/components/bulk-data-manager.tsx<br>client/src/components/collective-learning-auto-log-card.tsx<br>client/src/components/compact-collection-form.tsx<br>client/src/components/dashboard-overview.tsx |
+| /api/sandwich-collections | 35 | client/src/components/bulk-data-manager.tsx<br>client/src/components/collective-learning-auto-log-card.tsx<br>client/src/components/compact-collection-form.tsx<br>client/src/components/dashboard-overview.tsx |
 | /api/sandwich-collections/${collectionId} | 1 | client/src/mobile/pages/mobile-collection-detail.tsx |
 | /api/sandwich-collections/${data.id} | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections/${data.id}/restore | 1 | client/src/components/sandwich-collection-log.tsx |
@@ -646,9 +646,9 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/sandwich-collections/unlinked-groups | 1 | client/src/pages/event-impact-reports.tsx |
 | /api/sandwich-collections?eventRequestId=${eventRequest?.id} | 1 | client/src/components/event-requests/EventCollectionLog.tsx |
 | /api/sandwich-collections?limit=100 | 2 | client/src/mobile/pages/mobile-collection-entry.tsx<br>client/src/mobile/pages/mobile-collections.tsx |
-| /api/sandwich-collections?limit=10000 | 1 | client/src/components/sandwich-collection-log.tsx |
-| /api/sandwich-collections?limit=5000 | 2 | client/src/components/low-volume-alert.tsx<br>client/src/components/sandwich-collection-log.tsx |
+| /api/sandwich-collections?limit=5000 | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections?page=${currentPage}&limit=${itemsPerPage}${sortParam} | 1 | client/src/components/sandwich-collection-log.tsx |
+| /api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections?page=1&limit=1000 | 1 | client/src/pages/landing.tsx |
 | /api/sandwich-collections?page=1&limit=5000 | 1 | client/src/hooks/useMonthlyAnalytics.ts |
 | /api/sandwich-distributions | 7 | client/src/components/donation-tracking.tsx<br>tests/integration/routes/auth.test.ts |

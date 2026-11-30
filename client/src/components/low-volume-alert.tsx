@@ -8,6 +8,7 @@ import type { EventRequest } from '@shared/schema';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { EVENT_REQUEST_LIST_FRESHNESS } from '@/components/event-requests/lib/eventRequestsListQuery';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface LowVolumeAlertProps {
   /** Navigate to Event Requests filtered to a pipeline week (0 = this week). */
@@ -123,16 +124,8 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
   });
 
   // Fetch historical collection data to calculate baseline and current week actuals
-  const { data: collectionsData } = useQuery<{ collections: any[] }>({
-    queryKey: ['/api/sandwich-collections', { limit: 5000 }],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000', {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  // Shared with Analytics and the dashboard (trimmed rows, every collection).
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Calculate forecasts for current week + next 3 weeks
   const { weekForecasts, historicalAverage, lowVolumeWeeks, currentWeekActual } = useMemo(() => {

@@ -1722,11 +1722,25 @@ export default function SandwichCollectionLog() {
   // Export function
   const exportToCSV = async () => {
     try {
-      // Fetch all collections data for export
-      const response = await fetch('/api/sandwich-collections?limit=10000');
-      if (!response.ok) throw new Error('Failed to fetch all collections');
-      const allCollectionsData = await response.json();
-      const allCollections = allCollectionsData.collections || [];
+      // Fetch every collection for export. This used to be one request capped
+      // at 10,000 rows, which would silently leave out the oldest ones once the
+      // log grew past that. Pages are ordered by id so none are skipped or
+      // repeated between requests, then sorted newest date first as before.
+      const pageSize = 5000;
+      const allCollections: SandwichCollection[] = [];
+      for (let page = 1; ; page++) {
+        const response = await fetch(
+          `/api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc`
+        );
+        if (!response.ok) throw new Error('Failed to fetch all collections');
+        const pageData = await response.json();
+        const rows: SandwichCollection[] = pageData.collections || [];
+        allCollections.push(...rows);
+        if (rows.length < pageSize || !pageData.pagination?.hasNext) break;
+      }
+      allCollections.sort((a, b) =>
+        a.collectionDate < b.collectionDate ? 1 : a.collectionDate > b.collectionDate ? -1 : 0
+      );
 
       if (allCollections.length === 0) {
         toast({
