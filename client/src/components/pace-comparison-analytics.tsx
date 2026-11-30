@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Card,
   CardContent,
@@ -37,6 +36,7 @@ import { downloadCsv } from '@/lib/csv-download';
 import { useReportingCompleteness } from '@/hooks/useReportingCompleteness';
 import { periodNeedsGroupCaveat } from '@/lib/reporting-completeness';
 import { ReportingCompletenessNotice } from '@/components/reporting-completeness-notice';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 
 type PresetKey = 'ytd' | 'mtd' | 'qtd' | 'last7' | 'last30' | 'last90' | 'custom';
@@ -256,14 +256,7 @@ export default function PaceComparisonAnalytics() {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
 
-  const { data, isLoading } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections', { all: true, limit: 10000 }],
-    queryFn: async () => {
-      const res = await fetch('/api/sandwich-collections?page=1&limit=10000');
-      if (!res.ok) throw new Error('Failed to load collections');
-      return res.json();
-    },
-  });
+  const { data, isLoading } = useAnalyticsCollections();
 
   const now = new Date();
   // The window the user picked

@@ -5,6 +5,7 @@ import { parseCollectionDate } from '@/lib/analytics-utils';
 import { parseEventDate } from '@/lib/date-utils';
 import { REGULAR_THURSDAY_CAPACITY, SPECIAL_PLACEMENT_HIGH_THRESHOLD } from '@/lib/sandwich-utils';
 import { getWeekStart } from '@/lib/week-planning-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface SandwichCollection {
   id: number;
@@ -65,14 +66,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
   );
 
   // Fetch collections data
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests
   const { data: eventRequests } = useQuery<EventRequest[]>({
@@ -84,7 +78,8 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
     },
   });
 
-  const collections = collectionsData?.collections || [];
+  // groupCollections is untyped JSON in the schema; this modal reads it as above.
+  const collections = (collectionsData?.collections || []) as unknown as SandwichCollection[];
 
   // Calculate week data
   const weekData = useMemo(() => {

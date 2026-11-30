@@ -37,6 +37,7 @@ import {
 import { isDateInExcludedWeek } from '@/lib/excluded-weeks';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 import { parseEventDate } from '@/lib/date-utils';
 
 export default function PredictiveForecasts() {
@@ -45,14 +46,7 @@ export default function PredictiveForecasts() {
   // Month offset: 0 = current month, -1 = last month, 1 = next month, etc.
   const [monthOffset, setMonthOffset] = useState(0);
 
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests for scheduled events forecast
   const { data: eventRequests } = useQuery<any[]>({

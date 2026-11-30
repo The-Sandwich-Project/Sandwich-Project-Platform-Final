@@ -95,6 +95,24 @@ import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getCollectionDefaults, getRoleViewDescription } from '@shared/role-view-defaults';
 
+/**
+ * Every non-deleted collection as full rows, newest collection date first,
+ * from one server query. (Paging the list endpoint could skip or repeat a row
+ * if one was deleted or restored between pages.)
+ */
+async function fetchAllCollectionRows(): Promise<SandwichCollection[]> {
+  const response = await fetch('/api/sandwich-collections/all-rows');
+  if (!response.ok) throw new Error('Failed to fetch all collections');
+  const data = await response.json();
+  return data.collections || [];
+}
+
+// Full rows backing the log's search/filters. Fetched once and reused while
+// the user changes filters; sits under ['/api/sandwich-collections'] so edits'
+// invalidations mark it stale and the next filter run refetches it.
+const ALL_COLLECTION_ROWS_KEY = ['/api/sandwich-collections', 'log-all-rows'] as const;
+
+
 interface ImportResult {
   totalRecords: number;
   successCount: number;
@@ -488,11 +506,17 @@ export default function SandwichCollectionLog() {
           'Fetching all data for filtering with filters:',
           debouncedSearchFilters
         );
-        const response = await fetch('/api/sandwich-collections?limit=5000');
-        if (!response.ok) throw new Error('Failed to fetch collections');
-        const data = await response.json();
+        // Every collection (this used to be one 5,000-row page, so searches
+        // missed anything older). Cached for a minute so changing a filter
+        // doesn't download the table again. Copied because the steps below
+        // sort in place.
+        const allRows = await queryClient.fetchQuery({
+          queryKey: ALL_COLLECTION_ROWS_KEY,
+          queryFn: fetchAllCollectionRows,
+          staleTime: 60_000,
+        });
 
-        let filteredCollections = data.collections || [];
+        let filteredCollections: SandwichCollection[] = [...allRows];
         logger.log('Initial collections count:', filteredCollections.length);
 
         // Apply filters using debounced values
@@ -1722,11 +1746,9 @@ export default function SandwichCollectionLog() {
   // Export function
   const exportToCSV = async () => {
     try {
-      // Fetch all collections data for export
-      const response = await fetch('/api/sandwich-collections?limit=10000');
-      if (!response.ok) throw new Error('Failed to fetch all collections');
-      const allCollectionsData = await response.json();
-      const allCollections = allCollectionsData.collections || [];
+      // Fetch every collection for export, fresh. This used to be one request
+      // capped at 10,000 rows, which would silently leave out the oldest ones.
+      const allCollections = await fetchAllCollectionRows();
 
       if (allCollections.length === 0) {
         toast({
