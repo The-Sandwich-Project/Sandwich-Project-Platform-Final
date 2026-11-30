@@ -235,27 +235,42 @@ function buildEventRequestDateLookup(
 }
 
 /**
- * Check if a collection date is within ±7 days of any event request date for the same org.
- * This prevents double-counting events that appear in both event_requests and sandwich_collections.
+ * Build a checker for whether a collection date is within ±7 days of any event request
+ * date for the same org. This prevents double-counting events that appear in both
+ * event_requests and sandwich_collections.
+ *
+ * The fuzzy org match is done once per distinct collection org name (memoized) rather
+ * than once per collection row, and request dates are parsed once up front; scanning
+ * every requesting org for every collection group made the catalog take seconds.
  */
-function isCollectionDuplicate(
-  canonicalOrgName: string,
-  collectionDate: string,
+function createCollectionDuplicateChecker(
   requestDateLookup: Map<string, Set<string>>,
-): boolean {
-  const collDate = new Date(collectionDate);
-  if (isNaN(collDate.getTime())) return false;
+): (canonicalOrgName: string, collectionDate: string) => boolean {
+  const requestEntries = Array.from(requestDateLookup, ([canon, dates]) => ({
+    canon,
+    times: Array.from(dates, d => new Date(d).getTime()),
+  }));
+  const matchingTimesByCanon = new Map<string, number[][]>();
 
-  for (const [requestCanon, dates] of requestDateLookup) {
-    if (!organizationNamesMatch(canonicalOrgName, requestCanon)) continue;
-    for (const dateStr of dates) {
-      const daysDiff = Math.abs(
-        (collDate.getTime() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24)
-      );
-      if (daysDiff <= 7) return true;
+  return (canonicalOrgName, collectionDate) => {
+    const collTime = new Date(collectionDate).getTime();
+    if (isNaN(collTime)) return false;
+
+    let matching = matchingTimesByCanon.get(canonicalOrgName);
+    if (!matching) {
+      matching = requestEntries
+        .filter(e => organizationNamesMatch(canonicalOrgName, e.canon))
+        .map(e => e.times);
+      matchingTimesByCanon.set(canonicalOrgName, matching);
     }
-  }
-  return false;
+
+    for (const times of matching) {
+      for (const t of times) {
+        if (Math.abs((collTime - t) / (1000 * 60 * 60 * 24)) <= 7) return true;
+      }
+    }
+    return false;
+  };
 }
 
 function buildOrganizationCategoryMap(orgs: Organization[]): Map<string, {
@@ -357,7 +372,7 @@ function createEmptyCard(overrides: Partial<CatalogCard>): CatalogCard {
  * 5. Merge collection data into matching cards, or create new historical cards
  * 6. Group cards by canonical org name for the final response
  */
-function buildCatalog(
+export function buildCatalog(
   allEventRequests: EventRequest[],
   allCollections: SandwichCollection[],
   allOrganizations: Organization[],
@@ -531,6 +546,7 @@ function buildCatalog(
 
   // Step 4: Process sandwich collections
   const requestDateLookup = buildEventRequestDateLookup(allEventRequests, nameMap);
+  const isCollectionDuplicate = createCollectionDuplicateChecker(requestDateLookup);
   const collectionData = new Map<string, CollectionOrgData>();
 
   for (const collection of allCollections) {
@@ -544,7 +560,7 @@ function buildCatalog(
       const canon = getCanonicalName(clean, nameMap);
 
       // Deduplicate: skip if this collection matches an event request within ±7 days
-      if (collectionDate && isCollectionDuplicate(canon, collectionDate, requestDateLookup)) {
+      if (collectionDate && isCollectionDuplicate(canon, collectionDate)) {
         return;
       }
 
@@ -590,7 +606,18 @@ function buildCatalog(
     }
   }
 
-  // Step 5: Merge collection data into existing cards or create historical-only cards
+  // Step 5: Merge collection data into existing cards or create historical-only cards.
+  // Cards are indexed by canonical name so the fuzzy match runs once per distinct name
+  // instead of once per card. Historical cards created below join the index, so later
+  // collection orgs can merge into them exactly as when every card was scanned.
+  const cardKeysByCanon = new Map<string, string[]>();
+  const indexCardKey = (key: string, canon: string) => {
+    const keys = cardKeysByCanon.get(canon);
+    if (!keys) cardKeysByCanon.set(canon, [key]);
+    else if (!keys.includes(key)) keys.push(key);
+  };
+  for (const [key, card] of cards) indexCardKey(key, card.canonicalName);
+
   for (const [, orgData] of collectionData) {
     const sortedPastEvents = orgData.pastEvents.sort((a, b) =>
       new Date(b.date).getTime() - new Date(a.date).getTime()
@@ -598,10 +625,13 @@ function buildCatalog(
 
     let foundExisting = false;
 
-    for (const [, card] of cards) {
-      const orgMatches = organizationNamesMatch(card.canonicalName, orgData.canonicalName);
-      if (!orgMatches) continue;
+    const matchingCards: CatalogCard[] = [];
+    for (const [canon, keys] of cardKeysByCanon) {
+      if (!organizationNamesMatch(canon, orgData.canonicalName)) continue;
+      for (const key of keys) matchingCards.push(cards.get(key)!);
+    }
 
+    for (const card of matchingCards) {
       const cardDept = (card.department || '').toLowerCase().trim();
       const collDept = (orgData.department || '').toLowerCase().trim();
       const deptMatches = !collDept || cardDept === collDept;
@@ -652,6 +682,7 @@ function buildCatalog(
         pastEvents: sortedPastEvents,
         isFromCollectionOnly: true,
       }));
+      indexCardKey(key, orgData.canonicalName);
     }
   }
 

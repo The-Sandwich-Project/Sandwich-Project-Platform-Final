@@ -285,6 +285,51 @@ export function parseEventDate(value: string | Date | null | undefined): Date | 
   return isNaN(fallback.getTime()) ? null : fallback;
 }
 
+/**
+ * The calendar day (YYYY-MM-DD) a date-only event field falls on, or null.
+ *
+ * Use this to group or match events by day (calendar cells, day headings)
+ * instead of `format(new Date(eventDate), 'yyyy-MM-dd')`, which gives the
+ * day before in Eastern. Compare against a local calendar day with
+ * `format(day, 'yyyy-MM-dd')`.
+ */
+export function eventDateKey(value: string | Date | null | undefined): string | null {
+  const date = parseEventDate(value);
+  if (!date) return null;
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Format a date-only event field for display, with any toLocaleDateString
+ * options: the drop-in replacement for
+ * `new Date(eventDate).toLocaleDateString(...)`, which shows the day before
+ * in Eastern. Returns '' when there's no usable date.
+ */
+export function formatEventDay(
+  value: string | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = {}
+): string {
+  const date = parseEventDate(value);
+  return date ? date.toLocaleDateString('en-US', options) : '';
+}
+
+/** Group items by the calendar day of a date-only event field (see `eventDateKey`). */
+export function groupByEventDate<T>(
+  items: T[],
+  getDate: (item: T) => string | Date | null | undefined
+): Record<string, T[]> {
+  const grouped: Record<string, T[]> = {};
+  for (const item of items) {
+    const key = eventDateKey(getDate(item));
+    if (!key) continue;
+    (grouped[key] ||= []).push(item);
+  }
+  return grouped;
+}
+
 export type DateLike = string | Date | null | undefined;
 
 /**

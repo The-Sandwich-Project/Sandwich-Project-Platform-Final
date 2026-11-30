@@ -1,0 +1,13 @@
+{
+  "client/src/components/action-center.tsx": 7,
+  "client/src/components/action-tracking-enhanced.tsx": 5,
+  "client/src/components/event-requests/tabs/AdminOverviewTab.tsx": 4,
+  "client/src/components/groups-insights-dashboard.tsx": 1,
+  "client/src/components/modals/missing-drivers-modal.tsx": 2,
+  "client/src/components/modals/next-month-planning-modal.tsx": 3,
+  "client/src/components/modals/week-outlook-modal.tsx": 1,
+  "client/src/components/predictive-forecasts.tsx": 3,
+  "client/src/components/ui/datetime-picker.tsx": 1,
+  "client/src/lib/week-planning-utils.ts": 1,
+  "client/src/pages/grant-metrics.tsx": 3
+}
