@@ -16,7 +16,7 @@
  * excluded-weeks) are skipped entirely: no host is expected to log then.
  */
 
-import { isExcludedCollectionWeek } from './excluded-weeks';
+import { isInExcludedWeek } from './excluded-weeks';
 
 export interface GridHostWeek {
   location: string;
@@ -89,7 +89,7 @@ export function assessReportingCompleteness(params: {
   // dated any day of the week) fall inside the period, as long as it started
   // inside the recent window. A range starting mid-week still checks that
   // week, so its missing logs are listed and it can't count as fully logged.
-  const isHolidayWeek = (w: GridWeek) => isExcludedCollectionWeek(w.startStr);
+  const isHolidayWeek = (w: GridWeek) => isInExcludedWeek(w.startStr).excluded;
   const checked = weeks
     .filter(
       (w) =>
