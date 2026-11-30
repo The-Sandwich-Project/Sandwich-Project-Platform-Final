@@ -95,6 +95,20 @@ describe('selectReminderRecipients', () => {
     expect(selectReminderRecipients(eventsOnly, [jen])).toEqual([]);
   });
 
+  it('includes a contact on both campaigns even when events is listed first', () => {
+    const both = [
+      { ...users[0], smsConsent: { ...optedIn('+14045550100', 'events'), campaignTypes: ['events', 'hosts'] } },
+    ];
+    expect(selectReminderRecipients(both, [jen]).length).toBe(1);
+  });
+
+  it('skips a contact whose campaign list leaves out collection reminders', () => {
+    const eventsList = [
+      { ...users[0], smsConsent: { ...optedIn('+14045550100'), campaignTypes: ['events'] } },
+    ];
+    expect(selectReminderRecipients(eventsList, [jen])).toEqual([]);
+  });
+
   it('skips an inactive user even when they are the contact', () => {
     expect(
       selectReminderRecipients(users, [{ email: 'gone@example.com', phone: null }])

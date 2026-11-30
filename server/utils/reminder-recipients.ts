@@ -55,7 +55,10 @@ export interface SmsConsentLike {
   status?: string;
   enabled?: boolean;
   phoneNumber?: string;
+  /** Legacy single value, kept in sync with campaignTypes[0] */
   campaignType?: string;
+  /** Every campaign the user is on ('hosts', 'events') */
+  campaignTypes?: string[];
 }
 
 export interface ReminderCandidate {
@@ -78,7 +81,11 @@ export function selectReminderRecipients<T extends ReminderCandidate>(
     const consent = user.smsConsent;
     const optedIn =
       consent?.status === 'confirmed' && !!consent.enabled && !!consent.phoneNumber;
-    const hostsCampaign = !consent?.campaignType || consent.campaignType === 'hosts';
+    // campaignTypes is the real list; a user on ['events', 'hosts'] has
+    // campaignType 'events', so the legacy field alone isn't enough.
+    const hostsCampaign = Array.isArray(consent?.campaignTypes)
+      ? consent!.campaignTypes.includes('hosts')
+      : !consent?.campaignType || consent.campaignType === 'hosts';
     return (
       user.isActive !== false &&
       optedIn &&
