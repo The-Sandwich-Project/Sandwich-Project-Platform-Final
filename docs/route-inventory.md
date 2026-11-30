@@ -608,7 +608,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/reports/group-collections | 1 | client/src/pages/group-collections-viewer.tsx |
 | /api/reports/group-collections?startDate=${startDate}&endDate=${endDate} | 1 | client/src/pages/group-collections-viewer.tsx |
 | /api/reports/weekly-collections | 1 | client/src/pages/weekly-collections-report.tsx |
-| /api/reports/weekly-collections?startDate=${startDate}&endDate=${endDate}&exactDates=${useExactDates} | 1 | client/src/pages/weekly-collections-report.tsx |
+| /api/reports/weekly-collections?${params} | 1 | client/src/pages/weekly-collections-report.tsx |
 | /api/reset-password | 1 | client/src/pages/reset-password.tsx |
 | /api/resources | 2 | client/src/components/resource-admin-modal.tsx<br>client/src/mobile/pages/mobile-resources.tsx |
 | /api/resources/${existingResource.resource.id} | 1 | client/src/components/resource-admin-modal.tsx |

@@ -124,8 +124,8 @@ export default function WeeklyCollectionsReport() {
 
   const handleGenerate = (e?: React.FormEvent) => {
     e?.preventDefault();
-    const start = startInputRef.current?.value || startDate;
-    const end = endInputRef.current?.value || endDate;
+    const start = startInputRef.current?.value ?? startDate;
+    const end = endInputRef.current?.value ?? endDate;
 
     if (!start || !end) {
       setValidationError('Enter both a start date and an end date.');
