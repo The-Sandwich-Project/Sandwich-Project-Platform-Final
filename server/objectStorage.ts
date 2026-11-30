@@ -182,6 +182,40 @@ export class ObjectStorageService {
     }
   }
 
+  /**
+   * Delete a file previously returned by uploadLocalFile, given its storage URL.
+   * Refuses (returns false) unless the URL points inside PRIVATE_OBJECT_DIR under
+   * `keyPrefix`, so a stray or external URL can never delete anything else.
+   * A file that's already gone counts as deleted.
+   */
+  async deleteUploadedFile(storageUrl: string, keyPrefix: string): Promise<boolean> {
+    // uploadLocalFile builds this URL by plain concatenation (no encoding), so
+    // parse it the same way; URL decoding would mangle names with % or spaces.
+    const host = 'https://storage.googleapis.com/';
+    if (!storageUrl.startsWith(host)) return false;
+    const rest = storageUrl.slice(host.length);
+    const slash = rest.indexOf('/');
+    if (slash <= 0) return false;
+    const bucketName = rest.slice(0, slash);
+    const objectName = rest.slice(slash + 1);
+    if (!objectName || objectName.split('/').includes('..')) return false;
+
+    const allowed = parseObjectPath(
+      `${this.getPrivateObjectDir()}/${keyPrefix.replace(/^\/+|\/+$/g, '')}/`
+    );
+    if (bucketName !== allowed.bucketName || !objectName.startsWith(allowed.objectName)) {
+      logger.warn('Refusing to delete file outside allowed prefix', { storageUrl, keyPrefix });
+      return false;
+    }
+
+    await objectStorageClient
+      .bucket(bucketName)
+      .file(objectName)
+      .delete({ ignoreNotFound: true });
+    logger.info('Deleted file from object storage', { bucketName, objectName });
+    return true;
+  }
+
   // Get a signed URL for viewing a file (for use in emails, etc.)
   async getSignedViewUrl(storageUrl: string, ttlSeconds: number = 604800): Promise<string> {
     try {
