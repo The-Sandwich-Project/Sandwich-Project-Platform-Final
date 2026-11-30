@@ -423,10 +423,10 @@ function SandwichAssemblyGuides() {
               <div className="p-4">
                 <h4 className="font-medium text-sm mb-1">{guide.title}</h4>
                 <p className="text-sm text-gray-500 mb-3">{guide.description}</p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleDownload(guide.fileUrl, guide.fileName)}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
+                    className="flex-1 min-w-[8rem] flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     Download
