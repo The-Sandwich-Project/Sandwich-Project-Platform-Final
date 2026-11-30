@@ -19,12 +19,12 @@ export function ReviewerBanner() {
           <p className="text-sm font-medium text-amber-900">
             You're viewing this app in a read-only reviewer account.
           </p>
-          <p className="text-xs text-amber-700 mt-0.5">
+          <p className="text-sm text-amber-700 mt-0.5">
             In normal use, admins can create, edit, and delete everything you see here.
             This login is locked to prevent changes to live data.
           </p>
         </div>
-        <div className="flex-shrink-0 hidden sm:flex items-center gap-1 text-xs text-amber-600 bg-amber-100 px-2 py-1 rounded">
+        <div className="flex-shrink-0 hidden sm:flex items-center gap-1 text-sm text-amber-600 bg-amber-100 px-2 py-1 rounded">
           <Info className="w-3.5 h-3.5" />
           <span>Read-Only Mode</span>
         </div>

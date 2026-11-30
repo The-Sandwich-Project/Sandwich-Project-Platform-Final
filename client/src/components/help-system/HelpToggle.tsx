@@ -26,7 +26,7 @@ export function HelpToggle({ className = '' }: HelpToggleProps) {
       ) : (
         <Eye className="w-3 h-3" />
       )}
-      <span className="text-xs sm:text-sm hidden sm:block">
+      <span className="text-sm sm:text-sm hidden sm:block">
         {isHelpEnabled ? 'Hide Help' : 'Show Help'}
       </span>
     </Button>

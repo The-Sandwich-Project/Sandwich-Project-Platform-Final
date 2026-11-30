@@ -103,7 +103,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               <span className="font-semibold text-gray-900">
                 {signup.volunteerName || 'Unknown'}
               </span>
-              <Badge className={`${getRoleColor(signup.role)} text-xs`}>
+              <Badge className={`${getRoleColor(signup.role)} text-sm`}>
                 {getRoleIcon(signup.role)}
                 <span className="ml-1">{getRoleLabel(signup.role)}</span>
               </Badge>
@@ -147,7 +147,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               </p>
             )}
 
-            <div className="text-xs text-gray-400">
+            <div className="text-sm text-gray-400">
               Signed up {format(parseISO(signup.signedUpAt), 'MMM d, yyyy h:mm a')}
               {signup.confirmedAt && (
                 <> · Confirmed {format(parseISO(signup.confirmedAt), 'MMM d, yyyy h:mm a')}</>
@@ -279,7 +279,7 @@ export default function VolunteerSignupAdmin() {
             <Clock className="w-4 h-4" />
             Pending
             {pendingSignups.length > 0 && (
-              <Badge className="bg-amber-500 text-white text-xs ml-1 px-1.5 py-0">
+              <Badge className="bg-amber-500 text-white text-sm ml-1 px-1.5 py-0">
                 {pendingSignups.length}
               </Badge>
             )}

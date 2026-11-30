@@ -173,7 +173,7 @@ export const CompletedEventSection: React.FC<CompletedEventSectionProps> = ({
                 size="sm"
                 variant={actualSandwichMode === 'total' ? 'default' : 'outline'}
                 onClick={() => setActualSandwichMode('total')}
-                className="text-xs"
+                className="text-sm"
                 data-testid="button-actual-sandwich-mode-total"
               >
                 Total Count Only
@@ -183,7 +183,7 @@ export const CompletedEventSection: React.FC<CompletedEventSectionProps> = ({
                 size="sm"
                 variant={actualSandwichMode === 'types' ? 'default' : 'outline'}
                 onClick={() => setActualSandwichMode('types')}
-                className="text-xs"
+                className="text-sm"
                 data-testid="button-actual-sandwich-mode-types"
               >
                 Specify Types

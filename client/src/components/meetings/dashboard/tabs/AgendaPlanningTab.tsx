@@ -734,7 +734,7 @@ export function AgendaPlanningTab({
                         sectionHeader = (
                           <h4
                             key="needs-discussion"
-                            className="text-xs font-semibold text-gray-500 my-4 uppercase tracking-wider"
+                            className="text-sm font-semibold text-gray-500 my-4 uppercase tracking-wider"
                           >
                             NEEDS DISCUSSION ({needsDiscussionCount})
                           </h4>
@@ -746,7 +746,7 @@ export function AgendaPlanningTab({
                       sectionHeader = (
                         <h4
                           key="in-progress"
-                          className="text-xs font-semibold text-gray-500 my-4 uppercase tracking-wider"
+                          className="text-sm font-semibold text-gray-500 my-4 uppercase tracking-wider"
                         >
                           IN PROGRESS
                         </h4>
@@ -757,7 +757,7 @@ export function AgendaPlanningTab({
                       sectionHeader = (
                         <h4
                           key="other-projects"
-                          className="text-xs font-semibold text-gray-500 my-4 uppercase tracking-wider"
+                          className="text-sm font-semibold text-gray-500 my-4 uppercase tracking-wider"
                         >
                           OTHER PROJECTS
                         </h4>
@@ -802,7 +802,7 @@ export function AgendaPlanningTab({
                                       {project.title}
                                     </h3>
                                     <Badge
-                                      className={`text-xs font-medium shadow-sm ${
+                                      className={`text-sm font-medium shadow-sm ${
                                         agendaStatus === 'agenda'
                                           ? 'bg-gradient-to-r from-[#47B3CB]/20 to-[#007E8C]/20 text-[#007E8C] border-[#007E8C]/40 shadow-[#007E8C]/10'
                                           : agendaStatus === 'tabled'
@@ -833,7 +833,7 @@ export function AgendaPlanningTab({
                                   </div>
                                   {(project.meetingDiscussionPoints ||
                                     project.meetingDecisionItems) && (
-                                    <div className="mt-2 p-2 bg-gray-50 rounded text-xs">
+                                    <div className="mt-2 p-2 bg-gray-50 rounded text-sm">
                                       {project.meetingDiscussionPoints && (
                                         <div className="mb-1">
                                           <strong className="text-gray-700">
@@ -982,7 +982,7 @@ export function AgendaPlanningTab({
                                     >
                                       <SelectTrigger
                                         data-testid={`select-priority-${project.id}`}
-                                        className="w-32 h-7 text-xs"
+                                        className="w-32 h-7 text-sm"
                                       >
                                         <SelectValue />
                                       </SelectTrigger>
@@ -1011,7 +1011,7 @@ export function AgendaPlanningTab({
                                     {formatStatusText(project.status)}
                                   </Badge>
 
-                                  <span className="text-xs text-gray-500">
+                                  <span className="text-sm text-gray-500">
                                     Last discussed: {lastDiscussed}
                                   </span>
                                 </div>
@@ -1085,7 +1085,7 @@ export function AgendaPlanningTab({
                                     <p className="text-sm font-medium text-[#007E8C]">
                                       📋 Notes from Previous Meeting
                                     </p>
-                                    <p className="text-xs text-gray-600 mt-0.5">
+                                    <p className="text-sm text-gray-600 mt-0.5">
                                       These discussion points were added from past meeting notes. You can edit them below.
                                     </p>
                                   </div>
@@ -1366,7 +1366,7 @@ export function AgendaPlanningTab({
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <span className="text-gray-700">One-off Agenda Items</span>
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="text-sm">
                 {agendaItems.length}
               </Badge>
             </CardTitle>
@@ -1392,10 +1392,10 @@ export function AgendaPlanningTab({
                       </p>
                     )}
                     <div className="flex items-center gap-2 mt-2">
-                      <Badge variant="outline" className="text-xs">
+                      <Badge variant="outline" className="text-sm">
                         {formatSectionName(item.section)}
                       </Badge>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-sm text-gray-500">
                         Added {item.submittedAt ? new Date(item.submittedAt).toLocaleDateString() : 'Unknown date'}
                       </span>
                     </div>

@@ -824,7 +824,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-red-600/90">High Priority</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-red-600/90">High Priority</p>
                   <p className="text-xl sm:text-2xl font-bold text-red-600 mt-0.5">
                     {actionItems.filter((a) => a.priority === 'high').length}
                   </p>
@@ -838,7 +838,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-brand-primary/90">Recruitment</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-brand-primary/90">Recruitment</p>
                   <p className="text-xl sm:text-2xl font-bold text-brand-primary mt-0.5">
                     {actionItems.filter((a) => a.category === 'volunteer-recruitment').length}
                   </p>
@@ -852,7 +852,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-brand-teal/90">Scheduling</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-brand-teal/90">Scheduling</p>
                   <p className="text-xl sm:text-2xl font-bold text-brand-teal mt-0.5">
                     {actionItems.filter((a) => a.category === 'scheduling').length}
                   </p>
@@ -866,7 +866,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-green-600/90">Recognition</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-green-600/90">Recognition</p>
                   <p className="text-xl sm:text-2xl font-bold text-green-600 mt-0.5">
                     {actionItems.filter((a) => a.category === 'recognition').length}
                   </p>

@@ -348,7 +348,7 @@ function RoleView({ user }: { user: any }) {
                   <MessageCircle className="w-4 h-4" />
                   <span className="font-medium">{chat.name}</span>
                   {hasPermission(user, chat.perm) && (
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge variant="secondary" className="text-sm">
                       Access
                     </Badge>
                   )}
@@ -401,7 +401,7 @@ function RoleView({ user }: { user: any }) {
                           </span>
                           <Badge
                             variant={hasAccess ? 'default' : 'secondary'}
-                            className="text-xs"
+                            className="text-sm"
                           >
                             {hasAccess ? '✓' : '✗'}
                           </Badge>

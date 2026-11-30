@@ -351,16 +351,16 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     <RefreshCw className="w-3 h-3 mr-1" />
                     Returning Org
                     {lastDateLabel && (
-                      <span className="ml-1 text-xs opacity-80">&middot; Last: {lastDateLabel}</span>
+                      <span className="ml-1 text-sm opacity-80">&middot; Last: {lastDateLabel}</span>
                     )}
                     {returningOrgData.isReturningContact
-                      ? <span className="ml-1 text-xs opacity-80">&middot; Same Contact</span>
+                      ? <span className="ml-1 text-sm opacity-80">&middot; Same Contact</span>
                       : (request.email || request.firstName || request.lastName || request.phone)
-                        ? <span className="ml-1 text-xs opacity-80">&middot; New Contact</span>
+                        ? <span className="ml-1 text-sm opacity-80">&middot; New Contact</span>
                         : null
                     }
                     {returningOrgData.pastEventCount > 0 && (
-                      <span className="ml-1 text-xs opacity-80">
+                      <span className="ml-1 text-sm opacity-80">
                         ({returningOrgData.pastEventCount} past event{returningOrgData.pastEventCount !== 1 ? 's' : ''})
                       </span>
                     )}
@@ -380,7 +380,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </p>
                     )}
                     {returningOrgData.mostRecentEvent && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Most recent: {returningOrgData.mostRecentEvent.eventDate
                           ? new Date(returningOrgData.mostRecentEvent.eventDate).toLocaleDateString()
                           : 'Date unknown'}
@@ -388,33 +388,33 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </p>
                     )}
                     {returningOrgData.pastDepartments && returningOrgData.pastDepartments.length > 0 && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Past department{returningOrgData.pastDepartments.length !== 1 ? 's' : ''}: {returningOrgData.pastDepartments.join(', ')}
                       </p>
                     )}
                     {returningOrgData.isReturningContact ? (
-                      <p className="text-xs text-purple-600 font-medium mt-2">
+                      <p className="text-sm text-purple-600 font-medium mt-2">
                         Same contact as a previous event &mdash; personalize your outreach!
                       </p>
                     ) : (request.email || request.firstName || request.lastName || request.phone) ? (
                       <div className="mt-2">
                         {returningOrgData.pastContactName && (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             Past contact: {returningOrgData.pastContactName}
                           </p>
                         )}
-                        <p className="text-xs text-amber-600 font-medium">
+                        <p className="text-sm text-amber-600 font-medium">
                           New contact for this org &mdash; treat as a first-time outreach
                         </p>
                       </div>
                     ) : (
                       <div className="mt-2">
                         {returningOrgData.pastContactName && (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             Past contact: {returningOrgData.pastContactName}
                           </p>
                         )}
-                        <p className="text-xs text-gray-500 font-medium">
+                        <p className="text-sm text-gray-500 font-medium">
                           No contact information provided for this request
                         </p>
                       </div>
@@ -441,8 +441,8 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     <User className="w-3 h-3 mr-1" />
                     Returning Contact
                     {likelySameOrg
-                      ? <span className="ml-1 text-xs opacity-80">&middot; Likely Same Org</span>
-                      : <span className="ml-1 text-xs opacity-80">&middot; Different Org</span>
+                      ? <span className="ml-1 text-sm opacity-80">&middot; Likely Same Org</span>
+                      : <span className="ml-1 text-sm opacity-80">&middot; Different Org</span>
                     }
                   </Badge>
                 </TooltipTrigger>
@@ -455,16 +455,16 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </p>
                     )}
                     {likelySameOrg ? (
-                      <p className="text-xs text-orange-600 font-medium mt-2">
+                      <p className="text-sm text-orange-600 font-medium mt-2">
                         The org name is similar to a past submission &mdash; likely the same organization with a slightly different name. Consider updating the org name on one to match.
                       </p>
                     ) : (
-                      <p className="text-xs text-purple-600 font-medium mt-2">
+                      <p className="text-sm text-purple-600 font-medium mt-2">
                         Same person, different organization &mdash; personalize your outreach!
                       </p>
                     )}
                     {returningOrgData.pastContactName && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Past name on file: {returningOrgData.pastContactName}
                       </p>
                     )}
@@ -561,7 +561,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                   {datePopulationInfo && datePopulationInfo.isOpen && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <InfoBadge tone="info" icon={CalendarCheck} className="text-xs cursor-help">
+                        <InfoBadge tone="info" icon={CalendarCheck} className="text-sm cursor-help">
                           Open date
                         </InfoBadge>
                       </TooltipTrigger>
@@ -576,7 +576,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         <InfoBadge
                           tone="attention"
                           icon={AlertTriangle}
-                          className="text-xs cursor-pointer hover:opacity-80"
+                          className="text-sm cursor-pointer hover:opacity-80"
                           onClick={(e) => { e.stopPropagation(); setViewMode('calendar'); }}
                         >
                           {datePopulationInfo.scheduledCount} scheduled
@@ -584,8 +584,8 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </TooltipTrigger>
                       <TooltipContent>
                         <p>{indicatorTooltips.scheduledConflict}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{datePopulationInfo.scheduledCount} event{datePopulationInfo.scheduledCount > 1 ? 's' : ''} on this date</p>
-                        <p className="text-xs text-blue-500 mt-1 font-medium">Click to view calendar</p>
+                        <p className="text-sm text-muted-foreground mt-1">{datePopulationInfo.scheduledCount} event{datePopulationInfo.scheduledCount > 1 ? 's' : ''} on this date</p>
+                        <p className="text-sm text-blue-500 mt-1 font-medium">Click to view calendar</p>
                       </TooltipContent>
                     </Tooltip>
                   )}
@@ -595,7 +595,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         <InfoBadge
                           tone="info"
                           icon={Calendar}
-                          className="text-xs cursor-pointer hover:opacity-80"
+                          className="text-sm cursor-pointer hover:opacity-80"
                           onClick={(e) => { e.stopPropagation(); setViewMode('calendar'); }}
                         >
                           {datePopulationInfo.inProcessCount} in process
@@ -603,8 +603,8 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </TooltipTrigger>
                       <TooltipContent>
                         <p>{indicatorTooltips.inProcessConflict}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{datePopulationInfo.inProcessCount} event{datePopulationInfo.inProcessCount > 1 ? 's' : ''} on this date</p>
-                        <p className="text-xs text-blue-500 mt-1 font-medium">Click to view calendar</p>
+                        <p className="text-sm text-muted-foreground mt-1">{datePopulationInfo.inProcessCount} event{datePopulationInfo.inProcessCount > 1 ? 's' : ''} on this date</p>
+                        <p className="text-sm text-blue-500 mt-1 font-medium">Click to view calendar</p>
                       </TooltipContent>
                     </Tooltip>
                   )}
@@ -656,7 +656,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-1 min-w-0 flex-1">
           {hasBackupContact && (
-            <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Primary Contact</div>
+            <div className="text-sm font-semibold text-gray-500 uppercase mb-1">Primary Contact</div>
           )}
           <div className="flex items-center gap-2 text-sm">
             <User className="w-4 h-4 text-gray-500 flex-shrink-0" />
@@ -770,7 +770,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
       {hasBackupContact && (
         <div className="border-t border-gray-200 pt-3">
           <div className="space-y-1">
-            <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Backup Contact</div>
+            <div className="text-sm font-semibold text-gray-500 uppercase mb-1">Backup Contact</div>
             {((request as any).backupContactFirstName || (request as any).backupContactLastName) && (
               <div className="flex items-center gap-2 text-sm">
                 <User className="w-4 h-4 text-gray-500 flex-shrink-0" />
@@ -959,7 +959,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={onEditNextAction}
-                    className="h-auto min-h-7 text-xs border-amber-400 text-amber-700 hover:bg-amber-100 whitespace-normal break-words"
+                    className="h-auto min-h-7 text-sm border-amber-400 text-amber-700 hover:bg-amber-100 whitespace-normal break-words"
                   >
                     <Edit className="w-3 h-3 mr-1" />
                     Edit
@@ -970,7 +970,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                     size="sm"
                     variant="default"
                     onClick={onCompleteNextAction}
-                    className="h-auto min-h-7 text-xs bg-green-600 hover:bg-green-700 text-white whitespace-normal break-words"
+                    className="h-auto min-h-7 text-sm bg-green-600 hover:bg-green-700 text-white whitespace-normal break-words"
                   >
                     <CheckCircle className="w-3 h-3 mr-1" />
                     Complete
@@ -986,7 +986,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={onAddNextAction}
-                className="h-7 text-xs border-amber-400 text-amber-700 hover:bg-amber-100 md:min-h-0 md:h-7"
+                className="h-7 text-sm border-amber-400 text-amber-700 hover:bg-amber-100 md:min-h-0 md:h-7"
               >
                 <AlertTriangle className="w-3 h-3 mr-1" />
                 Add Action
@@ -1050,7 +1050,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                         <span>Contact attempts: {request.contactAttempts}</span>
                       )}
                       {request.lastContactAttempt && (
-                        <span className="text-xs">
+                        <span className="text-sm">
                           (Last: {formatDistanceToNow(new Date(request.lastContactAttempt), { addSuffix: true })})
                         </span>
                       )}
@@ -1061,7 +1061,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                       variant="outline"
                       size="sm"
                       onClick={onLogContact}
-                      className="h-7 text-xs flex items-center gap-1 md:min-h-0 md:h-7"
+                      className="h-7 text-sm flex items-center gap-1 md:min-h-0 md:h-7"
                     >
                       <Phone className="w-3 h-3" />
                       Log Contact
@@ -1380,7 +1380,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
 
           if (source.kind === 'planning_sheet') {
             return (
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-500 italic">
+              <div className="mt-3 flex items-center gap-1.5 text-sm text-gray-500 italic">
                 <Calendar className="w-3 h-3 text-gray-400" aria-hidden="true" />
                 <span>Imported from planning sheet</span>
               </div>
@@ -1389,7 +1389,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
 
           if (source.kind === 'website') {
             return (
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-500 italic">
+              <div className="mt-3 flex items-center gap-1.5 text-sm text-gray-500 italic">
                 <Globe className="w-3 h-3 text-gray-400" aria-hidden="true" />
                 <span>Submitted via website</span>
               </div>
@@ -1397,7 +1397,7 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
           }
 
           return (
-            <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-500 italic">
+            <div className="mt-3 flex items-center gap-1.5 text-sm text-gray-500 italic">
               <FileText className="w-3 h-3 text-gray-400" aria-hidden="true" />
               <span>
                 {source.channelLabel

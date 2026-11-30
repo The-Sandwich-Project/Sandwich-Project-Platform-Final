@@ -109,7 +109,7 @@ export function MobileChatNew() {
               {opening === String(u.id) ? (
                 <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
               ) : (
-                <span className="text-xs text-slate-400">{isOnline ? 'Online' : 'Offline'}</span>
+                <span className="text-sm text-slate-400">{isOnline ? 'Online' : 'Offline'}</span>
               )}
             </button>
           );

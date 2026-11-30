@@ -301,7 +301,7 @@ export function SandwichDestinationOverview({ eventRequests }: SandwichDestinati
               <Button
                 variant="outline"
                 size="sm"
-                className="text-xs px-2"
+                className="text-sm px-2"
                 onClick={() => setWeekOffset(0)}
               >
                 This Week
@@ -396,7 +396,7 @@ export function SandwichDestinationOverview({ eventRequests }: SandwichDestinati
                       {event.organizationName}
                     </span>
                     {event.sandwichType && (
-                      <Badge variant="outline" className="text-xs flex-shrink-0">
+                      <Badge variant="outline" className="text-sm flex-shrink-0">
                         {event.sandwichType}
                       </Badge>
                     )}
@@ -404,7 +404,7 @@ export function SandwichDestinationOverview({ eventRequests }: SandwichDestinati
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <Badge
                       variant="outline"
-                      className={`text-xs ${
+                      className={`text-sm ${
                         isScheduledOrRescheduled(event.status)
                           ? 'border-green-300 text-green-700 bg-green-50'
                           : 'border-amber-300 text-amber-700 bg-amber-50'
@@ -462,7 +462,7 @@ export function SandwichDestinationOverview({ eventRequests }: SandwichDestinati
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <Badge
                       variant="outline"
-                      className={`text-xs ${
+                      className={`text-sm ${
                         isScheduledOrRescheduled(event.status)
                           ? 'border-green-300 text-green-700 bg-green-50'
                           : 'border-amber-300 text-amber-700 bg-amber-50'

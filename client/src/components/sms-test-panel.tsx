@@ -266,7 +266,7 @@ export function SMSTestPanel() {
               className="font-mono"
               data-testid="input-test-phone"
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               US phone numbers only. Format: +1 (XXX) XXX-XXXX
             </p>
           </div>
@@ -297,7 +297,7 @@ export function SMSTestPanel() {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-medium">Test Result</h3>
               {lastTestTime && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   Tested: {lastTestTime}
                 </span>
               )}
@@ -317,7 +317,7 @@ export function SMSTestPanel() {
                   {testResult.messageSid && (
                     <div className="space-y-1">
                       <p className="text-sm font-medium text-green-800">Message SID:</p>
-                      <code className="text-xs bg-white px-2 py-1 rounded border block overflow-x-auto">
+                      <code className="text-sm bg-white px-2 py-1 rounded border block overflow-x-auto">
                         {testResult.messageSid}
                       </code>
                     </div>

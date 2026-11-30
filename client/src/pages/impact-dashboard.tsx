@@ -406,7 +406,7 @@ export default function ImpactDashboard() {
                         <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
                         <XAxis
                           dataKey={chartView === 'weekly' ? 'week' : 'month'}
-                          tick={{ fontSize: 12 }}
+                          tick={{ fontSize: 14 }}
                           angle={-45}
                           textAnchor="end"
                           height={80}
@@ -423,7 +423,7 @@ export default function ImpactDashboard() {
                           }}
                         />
                         <YAxis
-                          tick={{ fontSize: 12 }}
+                          tick={{ fontSize: 14 }}
                           label={{ value: 'Sandwiches', angle: -90, position: 'insideLeft' }}
                         />
                         <Tooltip
@@ -647,13 +647,13 @@ export default function ImpactDashboard() {
                       <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
                       <XAxis
                         dataKey="week"
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 14 }}
                         angle={-45}
                         textAnchor="end"
                         height={80}
                       />
                       <YAxis
-                        tick={{ fontSize: 12 }}
+                        tick={{ fontSize: 14 }}
                         label={{ value: 'Sandwiches', angle: -90, position: 'insideLeft' }}
                       />
                       <Tooltip
@@ -674,7 +674,7 @@ export default function ImpactDashboard() {
                   </ResponsiveContainer>
                   <div className="mt-4 text-sm text-gray-600">
                     <p>Showing last 16 weeks of collection activity • Week starting Monday</p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-sm text-gray-500">
                       Weeks that haven&apos;t ended yet, or that still have host logs missing per the weekly monitor, are left out
                       (showing weeks through{' '}
                       {new Date(`${lastCountableDay}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}).
@@ -715,7 +715,7 @@ export default function ImpactDashboard() {
                         style={{ width: `${trendAnalysis.recentTrend.percentage}%` }}
                       ></div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-sm text-gray-500 mt-1">
                       {trendAnalysis.recentTrend.description}
                     </p>
                   </div>
@@ -731,7 +731,7 @@ export default function ImpactDashboard() {
                         style={{ width: `${trendAnalysis.seasonalContext.percentage}%` }}
                       ></div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-sm text-gray-500 mt-1">
                       {trendAnalysis.seasonalContext.description}
                     </p>
                   </div>

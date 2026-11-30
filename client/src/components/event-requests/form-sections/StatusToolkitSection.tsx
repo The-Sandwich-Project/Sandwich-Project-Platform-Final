@@ -55,7 +55,7 @@ export const StatusToolkitSection: React.FC<StatusToolkitSectionProps> = ({
           </SelectContent>
         </Select>
         {effectiveStatus && STATUS_DEFINITIONS[effectiveStatus as EventStatus] && (
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             {STATUS_DEFINITIONS[effectiveStatus as EventStatus].definition}
           </p>
         )}

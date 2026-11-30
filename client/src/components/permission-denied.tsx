@@ -128,7 +128,7 @@ export function PermissionDenied({
                   <strong>Action requested:</strong> {action || 'Access to restricted feature'}
                 </p>
                 {requiredPermission && (
-                  <p className="text-xs text-amber-600 mt-1">
+                  <p className="text-sm text-amber-600 mt-1">
                     Permission needed: {requiredPermission}
                   </p>
                 )}
@@ -187,7 +187,7 @@ export function PermissionDenied({
           <p className="text-sm text-amber-800 font-medium">Permission Required</p>
           <p className="text-sm text-amber-700 mt-1">{displayMessage}</p>
           {showRequestAccess && (
-            <p className="text-xs text-amber-600 mt-2">
+            <p className="text-sm text-amber-600 mt-2">
               If you believe you should have access to this feature, you can request it below.
             </p>
           )}

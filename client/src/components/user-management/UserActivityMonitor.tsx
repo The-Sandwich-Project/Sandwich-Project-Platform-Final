@@ -218,11 +218,11 @@ export function UserActivityMonitor() {
     const diffMinutes = Math.floor((now - lastActiveTime) / (1000 * 60));
 
     if (diffMinutes < 5) {
-      return <Badge className="bg-green-500 text-white text-xs">Online now</Badge>;
+      return <Badge className="bg-green-500 text-white text-sm">Online now</Badge>;
     } else if (diffMinutes < 15) {
-      return <Badge className="bg-yellow-500 text-white text-xs">Active {diffMinutes}m ago</Badge>;
+      return <Badge className="bg-yellow-500 text-white text-sm">Active {diffMinutes}m ago</Badge>;
     } else if (diffMinutes < 60) {
-      return <Badge variant="outline" className="text-xs">{diffMinutes}m ago</Badge>;
+      return <Badge variant="outline" className="text-sm">{diffMinutes}m ago</Badge>;
     }
     return null;
   };
@@ -370,7 +370,7 @@ export function UserActivityMonitor() {
                               </span>
                               {getOnlineStatus(user.lastActivity)}
                             </div>
-                            <div className="text-xs text-gray-500 mt-0.5">
+                            <div className="text-sm text-gray-500 mt-0.5">
                               {user.lastActivity ? (
                                 <>
                                   Last active: {formatDistanceToNow(parseISO(user.lastActivity), { addSuffix: true })}
@@ -395,7 +395,7 @@ export function UserActivityMonitor() {
                             <Badge
                               key={section.section}
                               variant="secondary"
-                              className="text-xs"
+                              className="text-sm"
                             >
                               {section.section}: {section.actions}
                               {section.timeSpent ? ` (${formatDuration(section.timeSpent)})` : ''}
@@ -464,24 +464,24 @@ export function UserActivityMonitor() {
                           <span className="font-medium text-sm text-gray-900">
                             {log.userName}
                           </span>
-                          <Badge className={`text-xs ${getActionColor(log.action)}`}>
+                          <Badge className={`text-sm ${getActionColor(log.action)}`}>
                             {log.action.replace(/_/g, ' ')}
                           </Badge>
-                          <span className="text-xs text-gray-600">
+                          <span className="text-sm text-gray-600">
                             {getActivityContextLabel(log)}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs text-gray-400">
+                          <span className="text-sm text-gray-400">
                             {log.createdAt ? formatDistanceToNow(parseISO(log.createdAt), { addSuffix: true }) : ''}
                           </span>
                           {log.duration != null && log.duration > 0 && (
-                            <span className="text-xs text-gray-400">
+                            <span className="text-sm text-gray-400">
                               • {formatDuration(log.duration)}
                             </span>
                           )}
                           {log.page && log.page !== '/' && log.page !== '/dashboard' && (
-                            <span className="text-xs text-gray-400 truncate max-w-[150px]" title={log.page}>
+                            <span className="text-sm text-gray-400 truncate max-w-[150px]" title={log.page}>
                               • {log.page}
                             </span>
                           )}
@@ -516,12 +516,12 @@ export function UserActivityMonitor() {
                   className="p-3 rounded-lg bg-gray-50 border border-gray-200"
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-medium text-gray-500">#{index + 1}</span>
+                    <span className="text-sm font-medium text-gray-500">#{index + 1}</span>
                     <span className="font-medium text-sm text-gray-900 truncate">
                       {section.section}
                     </span>
                   </div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-sm text-gray-500">
                     {section.actions.toLocaleString()} actions by {section.usage} users
                   </div>
                 </div>

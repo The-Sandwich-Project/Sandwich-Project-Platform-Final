@@ -100,7 +100,7 @@ export function KudosTeamFeed() {
                     "{k.message}"
                   </p>
                 )}
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-sm text-gray-400 mt-1">
                   {formatDistanceToNow(new Date(k.createdAt), {
                     addSuffix: true,
                   })}

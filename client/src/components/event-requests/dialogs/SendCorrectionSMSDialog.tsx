@@ -173,7 +173,7 @@ export function SendCorrectionSMSDialog({
               className="mt-1 min-h-[120px]"
               data-testid="textarea-correction-message"
             />
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               Will be sent as: "🥪 The Sandwich Project - CORRECTION\n\n[Your message]\n\nWe apologize for any confusion!"
             </p>
           </div>
@@ -275,7 +275,7 @@ export function SendCorrectionSMSDialog({
           {/* Warning */}
           <Alert className="border-orange-300 bg-orange-50">
             <AlertTriangle className="h-4 w-4 text-orange-600" />
-            <AlertDescription className="text-xs">
+            <AlertDescription className="text-sm">
               This will send a correction message acknowledging the previous error.
             </AlertDescription>
           </Alert>

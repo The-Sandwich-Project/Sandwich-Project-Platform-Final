@@ -298,7 +298,7 @@ export default function GenerateServiceHours() {
                   placeholder="Type your signature"
                   className="mt-1 font-serif italic"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   Type your name as you would sign it
                 </p>
               </div>

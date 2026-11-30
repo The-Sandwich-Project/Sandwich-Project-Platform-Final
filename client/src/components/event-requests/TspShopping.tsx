@@ -114,7 +114,7 @@ export function TspShoppingCheckbox({
           TSP is shopping for this event
         </Label>
       </div>
-      <p className="text-xs text-gray-600 ml-6">
+      <p className="text-sm text-gray-600 ml-6">
         {checked ? 'TSP is buying the food.' : 'Unchecked: the group does its own shopping.'}
       </p>
       <TspShoppingConfirmDialog
@@ -187,7 +187,7 @@ export function TspShoppingBadge({
             setOpen(true);
           }
         }}
-        className={`${canEdit ? 'cursor-pointer hover:opacity-90' : ''} transition-opacity text-xs sm:text-sm font-medium inline-flex items-center gap-1 ${
+        className={`${canEdit ? 'cursor-pointer hover:opacity-90' : ''} transition-opacity text-sm sm:text-sm font-medium inline-flex items-center gap-1 ${
           current ? 'bg-[#FBAD3F] text-[#114145] border border-[#D68319]' : 'bg-gray-50 text-gray-500 border border-gray-200'
         } ${className}`}
         data-testid="badge-tsp-shopping"

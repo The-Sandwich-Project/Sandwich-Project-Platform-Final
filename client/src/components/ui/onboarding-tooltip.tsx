@@ -190,7 +190,7 @@ export function OnboardingTooltip({
             </div>
 
             {/* Message */}
-            <p className="text-xs text-primary-foreground/90 mb-3 leading-relaxed">
+            <p className="text-sm text-primary-foreground/90 mb-3 leading-relaxed">
               {content.message}
             </p>
 
@@ -199,7 +199,7 @@ export function OnboardingTooltip({
               <Button
                 size="sm"
                 variant="secondary"
-                className="w-full h-7 text-xs font-medium"
+                className="w-full h-7 text-sm font-medium"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleDismiss();
@@ -276,7 +276,7 @@ export function BadgeHint({
       )}
       aria-label="Click to learn more"
     >
-      <span className="text-[10px] font-bold">?</span>
+      <span className="text-sm font-bold">?</span>
     </button>
   );
 }

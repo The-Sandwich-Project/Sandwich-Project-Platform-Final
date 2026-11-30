@@ -119,7 +119,7 @@ export function TextIdeaAnnouncementModal() {
               </p>
               <ol className="text-sm text-gray-700 space-y-2">
                 <li className="flex items-start gap-2">
-                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">1</span>
+                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">1</span>
                   <span>
                     {smsOn ? (
                       <><strong>Text messages are on</strong> for your account</>
@@ -129,18 +129,18 @@ export function TextIdeaAnnouncementModal() {
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">2</span>
+                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">2</span>
                   <span><strong>Save the number</strong> our texts come from to your contacts</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">3</span>
+                  <span className="bg-[#236383] text-white rounded-full w-5 h-5 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">3</span>
                   <span><strong>Text "IDEA"</strong> followed by your note</span>
                 </li>
               </ol>
             </div>
 
             <div className="bg-gray-50 p-3 rounded-lg border">
-              <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Example message:</p>
+              <p className="text-sm text-gray-500 uppercase tracking-wide mb-1">Example message:</p>
               <div className="bg-white border rounded-lg p-3 font-mono text-sm text-gray-700">
                 <MessageSquareText className="w-4 h-4 inline mr-2 text-[#007E8C]" />
                 IDEA What if we partnered with the local food bank for distribution?

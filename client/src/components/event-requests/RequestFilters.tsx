@@ -285,7 +285,7 @@ export default function RequestFilters({
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#007E8C] hover:text-[#004f57] font-semibold"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[#007E8C] hover:text-[#004f57] font-semibold"
               aria-label="Clear search"
             >
               Clear
@@ -332,7 +332,7 @@ export default function RequestFilters({
                 <>
                   <currentTab.icon className="w-3.5 h-3.5 text-[#007E8C] flex-shrink-0" />
                   <span className="truncate">{currentTab.shortLabel}</span>
-                  {currentTab.count !== undefined && <span className="text-gray-500 text-xs">({formatCount(currentTab.count)})</span>}
+                  {currentTab.count !== undefined && <span className="text-gray-500 text-sm">({formatCount(currentTab.count)})</span>}
                 </>
               )}
             </div>
@@ -353,7 +353,7 @@ export default function RequestFilters({
           </SelectContent>
         </Select>
         {STATUS_TAB_TIPS[activeTab] && (
-          <div className="flex items-start gap-2 px-3 py-2 mt-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-[13px] text-[#236383] leading-snug">
+          <div className="flex items-start gap-2 px-3 py-2 mt-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-sm text-[#236383] leading-snug">
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#007E8C]" aria-hidden="true" />
             <p>{STATUS_TAB_TIPS[activeTab]}</p>
           </div>
@@ -365,12 +365,12 @@ export default function RequestFilters({
         {/* Secondary navigation (pages/views) — visually distinct from status filters */}
         {navTabs.length > 0 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 uppercase tracking-wider font-semibold mr-1">Views:</span>
+            <span className="text-sm text-gray-400 uppercase tracking-wider font-semibold mr-1">Views:</span>
             {navTabs.map((tab) => (
               <button
                 key={tab.value}
                 onClick={() => onActiveTabChange(tab.value)}
-                className={`text-xs lg:text-sm whitespace-nowrap px-3 py-1.5 rounded-md font-medium transition-colors border ${
+                className={`text-sm lg:text-sm whitespace-nowrap px-3 py-1.5 rounded-md font-medium transition-colors border ${
                   activeTab === tab.value
                     ? 'bg-[#236383] text-white border-[#236383] shadow-sm'
                     : 'text-[#236383] border-[#236383]/20 bg-[#236383]/5 hover:bg-[#236383]/10 hover:border-[#236383]/40'
@@ -382,7 +382,7 @@ export default function RequestFilters({
                   <tab.icon className="w-3.5 h-3.5 flex-shrink-0" />
                   <span className="hidden lg:inline">{tab.label}</span>
                   <span className="lg:hidden">{tab.shortLabel}</span>
-                  {tab.count !== undefined && <span className="text-xs opacity-70">({formatCount(tab.count)})</span>}
+                  {tab.count !== undefined && <span className="text-sm opacity-70">({formatCount(tab.count)})</span>}
                 </div>
               </button>
             ))}
@@ -408,7 +408,7 @@ export default function RequestFilters({
                     key={tab.value}
                     value={tab.value}
                     data-state={isActive ? 'active' : 'inactive'}
-                    className="relative text-xs lg:text-sm whitespace-nowrap px-2 lg:px-4 border-2 transition-colors data-[state=active]:shadow-sm"
+                    className="relative text-sm lg:text-sm whitespace-nowrap px-2 lg:px-4 border-2 transition-colors data-[state=active]:shadow-sm"
                     style={
                       isActive
                         ? {
@@ -434,7 +434,7 @@ export default function RequestFilters({
                       <span className="lg:hidden">{tab.shortLabel}</span>
                       {tab.count !== undefined && (
                         <span
-                          className="text-xs"
+                          className="text-sm"
                           style={{ opacity: isActive ? 0.85 : 0.7 }}
                         >
                           ({formatCount(tab.count)})
@@ -455,7 +455,7 @@ export default function RequestFilters({
             stage. Hidden when the user is on a non-status filter (e.g.,
             navTabs like Planning) since those don't map to a workflow stage. */}
         {STATUS_TAB_TIPS[activeTab] && (
-          <div className="flex items-start gap-2 px-3 py-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-[13px] text-[#236383] leading-snug">
+          <div className="flex items-start gap-2 px-3 py-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-sm text-[#236383] leading-snug">
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#007E8C]" aria-hidden="true" />
             <p>
               <span className="font-semibold">

@@ -73,7 +73,7 @@ export function MobileHome() {
             <div className="text-sm font-medium text-blue-900 dark:text-blue-100">
               Prefer the desktop view?
             </div>
-            <div className="text-xs text-blue-700 dark:text-blue-300">
+            <div className="text-sm text-blue-700 dark:text-blue-300">
               Tap here to switch
             </div>
           </div>
@@ -150,7 +150,7 @@ export function MobileHome() {
                   <span className="font-medium text-slate-900 dark:text-slate-100">
                     {action.label}
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <span className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                     {action.description}
                   </span>
                 </button>
@@ -207,7 +207,7 @@ function StatCard({
         <Icon className="w-4 h-4 text-white" />
       </div>
       <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">{value}</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
     </div>
   );
 }
@@ -222,7 +222,7 @@ function ActivityItem({ activity }: { activity: any }) {
         <p className="text-sm text-slate-900 dark:text-slate-100 truncate">
           {activity.description || 'Activity logged'}
         </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
           {activity.timestamp || 'Just now'}
         </p>
       </div>

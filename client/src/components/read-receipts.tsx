@@ -55,7 +55,7 @@ export function ReadReceipts({
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs">
           {hasReaders ? (
-            <div className="text-xs">
+            <div className="text-sm">
               <p className="font-medium mb-1">Read by:</p>
               {readers.map((reader) => (
                 <p key={reader.id} className="text-gray-300">
@@ -64,7 +64,7 @@ export function ReadReceipts({
               ))}
             </div>
           ) : (
-            <p className="text-xs">Sent</p>
+            <p className="text-sm">Sent</p>
           )}
         </TooltipContent>
       </Tooltip>
@@ -83,12 +83,12 @@ export function ReadReceipts({
                 <TooltipTrigger asChild>
                   <Avatar className="h-4 w-4 border border-white">
                     <AvatarImage src={reader.profileImageUrl || undefined} />
-                    <AvatarFallback className="text-[8px] bg-teal-100 text-teal-700">
+                    <AvatarFallback className="text-sm bg-teal-100 text-teal-700">
                       {getReaderInitials(reader)}
                     </AvatarFallback>
                   </Avatar>
                 </TooltipTrigger>
-                <TooltipContent side="top" className="text-xs">
+                <TooltipContent side="top" className="text-sm">
                   {getReaderDisplayName(reader)} · {formatReadTime(reader.readAt)}
                 </TooltipContent>
               </Tooltip>
@@ -96,11 +96,11 @@ export function ReadReceipts({
             {remainingCount > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <div className="h-4 w-4 rounded-full bg-gray-200 text-[8px] flex items-center justify-center text-gray-600 border border-white">
+                  <div className="h-4 w-4 rounded-full bg-gray-200 text-sm flex items-center justify-center text-gray-600 border border-white">
                     +{remainingCount}
                   </div>
                 </TooltipTrigger>
-                <TooltipContent side="top" className="text-xs">
+                <TooltipContent side="top" className="text-sm">
                   {readers.slice(maxAvatars).map((r) => getReaderDisplayName(r)).join(', ')}
                 </TooltipContent>
               </Tooltip>
@@ -112,7 +112,7 @@ export function ReadReceipts({
           <TooltipTrigger asChild>
             <Check className="w-3 h-3 text-gray-400" />
           </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">
+          <TooltipContent side="top" className="text-sm">
             Sent
           </TooltipContent>
         </Tooltip>
@@ -144,7 +144,7 @@ export function InboxReadIndicator({
           )}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="top" className="text-xs">
+      <TooltipContent side="top" className="text-sm">
         {isRead ? (
           <span>
             Read{readerName ? ` by ${readerName}` : ''}{readAt ? ` · ${formatReadTime(readAt)}` : ''}

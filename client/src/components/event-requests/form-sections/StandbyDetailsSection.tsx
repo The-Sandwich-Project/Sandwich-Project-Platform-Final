@@ -194,7 +194,7 @@ export const StandbyDetailsSection: React.FC<StandbyDetailsSectionProps> = ({
             No reminder
           </label>
         </div>
-        <p className="text-xs text-[#114145]/80">
+        <p className="text-sm text-[#114145]/80">
           The TSP contact gets an email reminder on the check-back date.
         </p>
       </div>

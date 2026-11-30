@@ -134,7 +134,7 @@ export function ChatSyncPanel() {
               </>
             )}
           </Button>
-          <p className="text-xs text-muted-foreground text-center">
+          <p className="text-sm text-muted-foreground text-center">
             This will add all eligible users to their respective team channels based on their permissions.
           </p>
         </div>
@@ -145,7 +145,7 @@ export function ChatSyncPanel() {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-medium">Sync Result</h3>
               {lastSyncTime && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   Last sync: {lastSyncTime}
                 </span>
               )}

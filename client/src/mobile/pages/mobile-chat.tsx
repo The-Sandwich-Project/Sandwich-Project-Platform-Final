@@ -199,7 +199,7 @@ export function MobileChat() {
                       </span>
                     </div>
                     {unread > 0 && (
-                      <span className="min-w-[24px] h-6 flex items-center justify-center bg-brand-primary text-white text-xs font-bold rounded-full px-2">
+                      <span className="min-w-[24px] h-6 flex items-center justify-center bg-brand-primary text-white text-sm font-bold rounded-full px-2">
                         {unread > 99 ? '99+' : unread}
                       </span>
                     )}
@@ -298,7 +298,7 @@ function ConversationItem({
           )}>
             {conversation.participantName || 'Unknown'}
           </span>
-          <span className="text-xs text-slate-400 flex-shrink-0 ml-2">
+          <span className="text-sm text-slate-400 flex-shrink-0 ml-2">
             {conversation.lastMessageAt
               ? formatDistanceToNow(new Date(conversation.lastMessageAt), { addSuffix: false })
               : ''}

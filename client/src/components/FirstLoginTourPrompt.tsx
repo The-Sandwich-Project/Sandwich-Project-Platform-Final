@@ -72,7 +72,7 @@ export function FirstLoginTourPrompt() {
               live, and the help button, where step-by-step guides for each
               feature are.
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               You can open tours anytime from the blue help button in the
               bottom-right corner.
             </p>

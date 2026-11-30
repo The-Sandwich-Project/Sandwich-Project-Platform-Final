@@ -257,7 +257,7 @@ function trackedItemBadge<TTracked extends TrackedCalendarItemRow>(item: TTracke
     return (
       <Badge
         variant="outline"
-        className="text-[10px] px-1.5 py-0 bg-sky-50 text-sky-700 border-sky-200 shrink-0"
+        className="text-sm px-1.5 py-0 bg-sky-50 text-sky-700 border-sky-200 shrink-0"
       >
         {districts[0] || 'School'}
       </Badge>
@@ -267,7 +267,7 @@ function trackedItemBadge<TTracked extends TrackedCalendarItemRow>(item: TTracke
     return (
       <Badge
         variant="outline"
-        className="text-[10px] px-1.5 py-0 bg-violet-50 text-violet-700 border-violet-200 shrink-0"
+        className="text-sm px-1.5 py-0 bg-violet-50 text-violet-700 border-violet-200 shrink-0"
       >
         {style.label}
       </Badge>
@@ -276,7 +276,7 @@ function trackedItemBadge<TTracked extends TrackedCalendarItemRow>(item: TTracke
   return (
     <Badge
       variant="outline"
-      className="text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 shrink-0"
+      className="text-sm px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 shrink-0"
     >
       Holiday
     </Badge>
@@ -334,7 +334,7 @@ function TrackedItemLine<TTracked extends TrackedCalendarItemRow>({
             {item.title}
           </p>
           <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-            <span className="text-xs font-semibold text-[#236383]">
+            <span className="text-sm font-semibold text-[#236383]">
               {formatDateRange(item.startDate, item.endDate)}
             </span>
             {trackedItemBadge(item)}
@@ -356,7 +356,7 @@ function TrackedItemLine<TTracked extends TrackedCalendarItemRow>({
                   <Badge
                     key={district}
                     variant="outline"
-                    className="text-[10px] px-1.5 py-0 bg-sky-50 text-sky-700 border-sky-200"
+                    className="text-sm px-1.5 py-0 bg-sky-50 text-sky-700 border-sky-200"
                   >
                     {district}
                   </Badge>
@@ -364,7 +364,7 @@ function TrackedItemLine<TTracked extends TrackedCalendarItemRow>({
               </div>
             )}
             {item.notes && (
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-snug">
+              <p className="text-sm text-gray-600 dark:text-gray-400 leading-snug">
                 {item.notes}
               </p>
             )}
@@ -461,11 +461,11 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
           </p>
           <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
             {item.startDate && (
-              <span className="text-xs font-semibold text-[#236383]">
+              <span className="text-sm font-semibold text-[#236383]">
                 {formatDateRangeWithWeekday(item.startDate, item.endDate || item.startDate)}
               </span>
             )}
-            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 shrink-0 ${categoryClass}`}>
+            <Badge variant="outline" className={`text-sm px-1.5 py-0 shrink-0 ${categoryClass}`}>
               {categoryLabel}
             </Badge>
           </div>
@@ -474,18 +474,18 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
       {isExpanded && (
         <>
           {item.description && (
-            <p className="text-xs text-gray-600 dark:text-gray-400 mb-2 leading-snug px-1">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-2 leading-snug px-1">
               {item.description}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5 mb-2 px-1">
             <span
-              className={`text-[10px] font-medium ${priorityColors[item.priority] || priorityColors.medium}`}
+              className={`text-sm font-medium ${priorityColors[item.priority] || priorityColors.medium}`}
             >
               {item.priority} priority
             </span>
             {item.isRecurring && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+              <Badge variant="outline" className="text-sm px-1.5 py-0">
                 Recurring
               </Badge>
             )}
@@ -496,7 +496,7 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 text-sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleComplete(item);
@@ -509,7 +509,7 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 text-sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEditYearly(item);
@@ -522,7 +522,7 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs text-red-600"
+                  className="h-7 px-2 text-sm text-red-600"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDeleteYearly(item.id);
@@ -535,7 +535,7 @@ function YearlyItemLine<TYearly extends YearlyCalendarItemRow>({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 text-sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onCopyYearly(item.id);
@@ -640,10 +640,10 @@ export function MonthSectionsContent<
               ) : (
                 <ChevronRight className="h-3.5 w-3.5 text-gray-500" aria-hidden="true" />
               )}
-              <h4 className="text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-300 m-0">
+              <h4 className="text-sm font-bold uppercase tracking-wide text-gray-700 dark:text-gray-300 m-0">
                 {label}
               </h4>
-              <span className="text-[10px] font-medium text-gray-500 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded-full ml-1">
+              <span className="text-sm font-medium text-gray-500 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded-full ml-1">
                 {itemCount}
               </span>
             </button>

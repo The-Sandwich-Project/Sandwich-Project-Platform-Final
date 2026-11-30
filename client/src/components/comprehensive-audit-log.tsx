@@ -202,7 +202,7 @@ export function ComprehensiveAuditLog() {
             ))}
           </ul>
           {metadata.summary && (
-            <p className="text-xs text-gray-500 mt-2 italic">
+            <p className="text-sm text-gray-500 mt-2 italic">
               Summary: {metadata.summary}
             </p>
           )}
@@ -376,7 +376,7 @@ export function ComprehensiveAuditLog() {
                           <Separator className="mb-4" />
                           {renderChangeDetails(log)}
                           {log.ipAddress && (
-                            <div className="mt-3 text-xs text-gray-500">
+                            <div className="mt-3 text-sm text-gray-500">
                               IP: {log.ipAddress}
                             </div>
                           )}

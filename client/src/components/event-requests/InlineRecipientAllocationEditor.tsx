@@ -165,7 +165,7 @@ export function InlineRecipientAllocationEditor({
               placeholder="0"
               className="w-20 h-8 text-sm text-center"
             />
-            <span className="text-xs text-gray-500 w-16">sandwiches</span>
+            <span className="text-sm text-gray-500 w-16">sandwiches</span>
           </div>
         ))}
       </div>

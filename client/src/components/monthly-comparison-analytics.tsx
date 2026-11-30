@@ -554,7 +554,7 @@ export default function MonthlyComparisonAnalytics() {
             <p className="text-sm text-brand-primary-dark mb-2">
               <strong>Available data:</strong> We have collection data available for other months.
             </p>
-            <p className="text-xs text-brand-primary-muted">
+            <p className="text-sm text-brand-primary-muted">
               Most recent data: {new Date(parseInt(mostRecentMonth.split('-')[0]), parseInt(mostRecentMonth.split('-')[1]) - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </p>
           </div>
@@ -623,7 +623,7 @@ export default function MonthlyComparisonAnalytics() {
               <p className="text-sm font-medium text-blue-800">
                 Viewing an incomplete month — {Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of {selectedMonthName} recorded so far
               </p>
-              <p className="text-xs text-blue-600 mt-0.5">
+              <p className="text-sm text-blue-600 mt-0.5">
                 Totals shown are entered to date. Year-over-year compares the same dates last year; other comparisons use a projected full month based on current pace.
                 {(completeness?.missingLogs ?? 0) > 0 && ' Logs not entered yet (listed below) will make the month look lower than it is.'}
               </p>
@@ -646,7 +646,7 @@ export default function MonthlyComparisonAnalytics() {
         {/* Primary Impact Metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
           <div className="bg-white p-4 rounded-lg border border-green-200 border-l-4">
-            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">People Fed{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
+            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">People Fed{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
             <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
               {selectedMonthAnalysis.selectedMonthData.totalSandwiches.toLocaleString()}
             </div>
@@ -658,7 +658,7 @@ export default function MonthlyComparisonAnalytics() {
           </div>
 
           <div className="bg-white p-4 rounded-lg border border-purple-200 border-l-4">
-            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Collections{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
+            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Collections{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
             <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
               {selectedMonthAnalysis.selectedMonthData.totalCollections}
             </div>
@@ -668,7 +668,7 @@ export default function MonthlyComparisonAnalytics() {
           </div>
 
           <div className="bg-white p-4 rounded-lg border border-orange-200 border-l-4">
-            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
+            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
             <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
               {selectedMonthAnalysis.selectedMonthData.groupEventCount}
             </div>
@@ -677,7 +677,7 @@ export default function MonthlyComparisonAnalytics() {
 
           {selectedMonthAnalysis.rolling3MonthAvg && (
             <div className="bg-white p-4 rounded-lg border border-indigo-200 border-l-4">
-              <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">3-Month Rolling Avg</div>
+              <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">3-Month Rolling Avg</div>
               <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
                 {selectedMonthAnalysis.rolling3MonthAvg.toLocaleString()}
               </div>
@@ -691,7 +691,7 @@ export default function MonthlyComparisonAnalytics() {
           <div className="bg-white p-4 rounded-lg border border-[#FBAD3F]/30 border-l-4 border-l-[#FBAD3F]">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-3 h-3 bg-[#FBAD3F] rounded-full flex-shrink-0"></div>
-              <span className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Individual{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</span>
+              <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Individual{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</span>
             </div>
             <div className="text-2xl font-bold text-brand-primary">
               {selectedMonthAnalysis.individualSandwiches.toLocaleString()}
@@ -706,7 +706,7 @@ export default function MonthlyComparisonAnalytics() {
           <div className="bg-white p-4 rounded-lg border border-[#236383]/30 border-l-4 border-l-[#236383]">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-3 h-3 bg-[#236383] rounded-full flex-shrink-0"></div>
-              <span className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</span>
+              <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</span>
             </div>
             <div className="text-2xl font-bold text-brand-primary">
               {selectedMonthAnalysis.groupSandwiches.toLocaleString()}
@@ -719,7 +719,7 @@ export default function MonthlyComparisonAnalytics() {
           </div>
 
           <div className="bg-white p-4 rounded-lg border border-gray-200">
-            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events by Week</div>
+            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events by Week</div>
             <div className="space-y-1.5 text-sm text-gray-600">
               {selectedMonthAnalysis.selectedMonthData.groupEventsByWeek.map((count, i) => (
                 <div key={i} className="flex justify-between">
@@ -752,12 +752,12 @@ export default function MonthlyComparisonAnalytics() {
                 )}
               </p>
               {selectedMonthAnalysis.isCurrentMonth && selectedMonthAnalysis.comparisonType === 'year-over-year' && (
-                <p className="text-xs text-blue-600">
+                <p className="text-sm text-blue-600">
                   Same period year-over-year comparison ({Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of month)
                 </p>
               )}
               {selectedMonthAnalysis.isCurrentMonth && selectedMonthAnalysis.comparisonType === 'month-over-month' && (
-                <p className="text-xs text-blue-600">
+                <p className="text-sm text-blue-600">
                   Projected based on {Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of month complete
                 </p>
               )}
@@ -765,7 +765,7 @@ export default function MonthlyComparisonAnalytics() {
                 const holidays = getHolidaysForMonth(selectedMonth, selectedYear);
                 if (holidays.length > 0) {
                   return (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-sm text-gray-500">
                       {holidays.length} holiday factor{holidays.length > 1 ? 's' : ''} this month may affect patterns
                     </p>
                   );
@@ -871,7 +871,7 @@ export default function MonthlyComparisonAnalytics() {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-4 bg-brand-primary-lighter rounded-lg border border-brand-primary-border">
-                  <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Total Sandwiches{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
+                  <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Total Sandwiches{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
                   <div className="text-xl md:text-2xl font-bold text-brand-primary-darker leading-tight">
                     {selectedMonthAnalysis.selectedMonthData.totalSandwiches.toLocaleString()}
                   </div>
@@ -882,7 +882,7 @@ export default function MonthlyComparisonAnalytics() {
                 </div>
 
                 <div className="p-4 bg-green-50 rounded-lg border border-green-200">
-                  <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Individual Collections{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
+                  <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Individual Collections{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
                   <div className="text-xl md:text-2xl font-bold text-green-900 leading-tight">
                     {selectedMonthAnalysis.selectedMonthData.individualCount.toLocaleString()}
                   </div>
@@ -894,7 +894,7 @@ export default function MonthlyComparisonAnalytics() {
                 </div>
 
                 <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
-                  <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
+                  <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
                   <div className="text-xl md:text-2xl font-bold text-purple-900 leading-tight">
                     {selectedMonthAnalysis.selectedMonthData.groupCount.toLocaleString()}
                   </div>
@@ -931,7 +931,7 @@ export default function MonthlyComparisonAnalytics() {
                 <div>
                   <h4 className="font-semibold text-brand-primary mb-3">
                     Primary Comparison
-                    <Badge className="ml-2 text-xs">
+                    <Badge className="ml-2 text-sm">
                       {selectedMonthAnalysis.comparisonType === 'month-over-month' ? 'Month-over-Month' : 'Year-over-Year'}
                     </Badge>
                   </h4>
@@ -952,12 +952,12 @@ export default function MonthlyComparisonAnalytics() {
                       <div className="text-sm text-gray-500">
                         vs {selectedMonthAnalysis.comparisonLabel}
                         {selectedMonthAnalysis.isCurrentMonth && selectedMonthAnalysis.comparisonType === 'year-over-year' && (
-                          <div className="text-xs text-blue-600 mt-1">
+                          <div className="text-sm text-blue-600 mt-1">
                             Same period comparison ({Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of month)
                           </div>
                         )}
                         {selectedMonthAnalysis.isCurrentMonth && selectedMonthAnalysis.comparisonType === 'month-over-month' && (
-                          <div className="text-xs text-blue-600 mt-1">
+                          <div className="text-sm text-blue-600 mt-1">
                             Projected ({Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% complete)
                           </div>
                         )}
@@ -1009,11 +1009,11 @@ export default function MonthlyComparisonAnalytics() {
                       <div className="p-3 bg-brand-primary-lighter border border-brand-primary-border rounded-lg">
                         <div className="flex items-center gap-2 mb-1">
                           <Activity className="h-3 w-3 text-brand-primary-muted" />
-                          <span className="text-xs font-medium text-brand-primary-dark">
+                          <span className="text-sm font-medium text-brand-primary-dark">
                             Alternative: Year-over-Year {selectedMonthAnalysis.isCurrentMonth && '(same period)'}
                           </span>
                         </div>
-                        <p className="text-xs text-brand-primary">
+                        <p className="text-sm text-brand-primary">
                           vs {selectedMonthAnalysis.isCurrentMonth 
                             ? `${months[selectedMonth].substring(0, 3)} 1-${new Date().getDate()}, ${selectedYear - 1}` 
                             : `${months[selectedMonth]} ${selectedYear - 1}`}: {selectedMonthAnalysis.yearOverYearPercent > 0 ? '+' : ''}{selectedMonthAnalysis.yearOverYearPercent.toFixed(1)}%
@@ -1025,11 +1025,11 @@ export default function MonthlyComparisonAnalytics() {
                       <div className="p-3 bg-brand-primary-lighter border border-brand-primary-border rounded-lg">
                         <div className="flex items-center gap-2 mb-1">
                           <Activity className="h-3 w-3 text-brand-primary-muted" />
-                          <span className="text-xs font-medium text-brand-primary-dark">
+                          <span className="text-sm font-medium text-brand-primary-dark">
                             Also: Month-over-Month{selectedMonthAnalysis.isCurrentMonth ? ' (projected)' : ''}
                           </span>
                         </div>
-                        <p className="text-xs text-brand-primary">
+                        <p className="text-sm text-brand-primary">
                           vs {months[selectedMonth === 0 ? 11 : selectedMonth - 1]} {selectedMonth === 0 ? selectedYear - 1 : selectedYear}: {selectedMonthAnalysis.monthOverMonthPercent > 0 ? '+' : ''}{selectedMonthAnalysis.monthOverMonthPercent.toFixed(1)}%
                           ({Math.abs(selectedMonthAnalysis.monthOverMonthChange!).toLocaleString()} sandwiches)
                         </p>
@@ -1040,7 +1040,7 @@ export default function MonthlyComparisonAnalytics() {
                       <div className="text-lg font-bold text-brand-primary">
                         {((selectedMonthAnalysis.selectedMonthData.groupEventCount / selectedMonthAnalysis.selectedMonthData.totalCollections) * 100).toFixed(1)}%
                       </div>
-                      <p className="text-xs text-gray-600">Events w/ Groups</p>
+                      <p className="text-sm text-gray-600">Events w/ Groups</p>
                     </div>
                   </div>
                 </div>
@@ -1121,7 +1121,7 @@ export default function MonthlyComparisonAnalytics() {
                       return (
                         <>
                           <div className="text-center p-3 bg-gray-50 rounded">
-                            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Holiday Factors</div>
+                            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Holiday Factors</div>
                             <div className="text-xl md:text-2xl font-bold text-brand-primary leading-tight">
                               {highImpactCount + mediumImpactCount}
                             </div>
@@ -1130,16 +1130,16 @@ export default function MonthlyComparisonAnalytics() {
 
                           {jewishHolidayCount > 0 && (
                             <div className="text-center p-3 bg-purple-50 border border-purple-200 rounded">
-                              <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Jewish Holidays</div>
+                              <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Jewish Holidays</div>
                               <div className="text-base md:text-lg font-bold text-purple-700 leading-tight">
                                 {jewishHolidayCount}
                               </div>
-                              <p className="text-xs text-purple-600 mt-1">Significant community impact</p>
+                              <p className="text-sm text-purple-600 mt-1">Significant community impact</p>
                             </div>
                           )}
 
                           <div className="text-center p-3 bg-gray-50 rounded">
-                            <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Lowest Week</div>
+                            <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Lowest Week</div>
                             <div className="text-xl md:text-2xl font-bold text-brand-primary leading-tight">
                               {selectedMonthAnalysis.selectedMonthData.weeklyDistribution.reduce((min, current, index) =>
                                 selectedMonthAnalysis.selectedMonthData.weeklyDistribution[min] > current ? index : min, 0) + 1}
@@ -1149,7 +1149,7 @@ export default function MonthlyComparisonAnalytics() {
 
                           {highImpactCount > 0 && (
                             <div className="p-2 bg-amber-50 border border-amber-200 rounded text-center">
-                              <p className="text-xs text-amber-700">
+                              <p className="text-sm text-amber-700">
                                 ⚠️ {highImpactCount} high-impact holiday{highImpactCount > 1 ? 's' : ''} this month
                               </p>
                             </div>
@@ -1660,19 +1660,19 @@ export default function MonthlyComparisonAnalytics() {
                             <div className="grid grid-cols-3 gap-2 text-center">
                               <div>
                                 <div className="text-lg font-bold text-brand-primary">{lastYearNextMonth.totalSandwiches.toLocaleString()}</div>
-                                <div className="text-xs text-gray-600">sandwiches</div>
+                                <div className="text-sm text-gray-600">sandwiches</div>
                               </div>
                               <div>
                                 <div className="text-lg font-bold text-brand-primary">{lastYearNextMonth.totalCollections}</div>
-                                <div className="text-xs text-gray-600">collections</div>
+                                <div className="text-sm text-gray-600">collections</div>
                               </div>
                               <div>
                                 <div className="text-lg font-bold text-brand-primary">{lastYearNextMonth.groupEventCount}</div>
-                                <div className="text-xs text-gray-600">group events</div>
+                                <div className="text-sm text-gray-600">group events</div>
                               </div>
                             </div>
                             {twoYearsAgoMonth && twoYearsAgoMonth.totalSandwiches > 0 && (
-                              <p className="text-xs text-gray-500 mt-1">
+                              <p className="text-sm text-gray-500 mt-1">
                                 {nextMonthName} {nextMonthYear - 2}: {twoYearsAgoMonth.totalSandwiches.toLocaleString()} sandwiches
                                 ({lastYearTotal > twoYearsAgoMonth.totalSandwiches ? '+' : ''}{((lastYearTotal - twoYearsAgoMonth.totalSandwiches) / twoYearsAgoMonth.totalSandwiches * 100).toFixed(0)}% YoY)
                               </p>
@@ -1690,7 +1690,7 @@ export default function MonthlyComparisonAnalytics() {
                             <p className="text-sm font-medium text-green-800">
                               Suggested Target: {suggestedTarget.toLocaleString()} sandwiches
                             </p>
-                            <p className="text-xs text-green-700">
+                            <p className="text-sm text-green-700">
                               {lastYearTotal > 0
                                 ? `Based on 10% growth over ${nextMonthName} ${nextMonthYear - 1}`
                                 : 'Based on recent 6-month average'}
@@ -1702,7 +1702,7 @@ export default function MonthlyComparisonAnalytics() {
                         {currentGroupPct !== null && (
                           <div className="mb-3 p-2 bg-purple-50 border border-purple-200 rounded">
                             <p className="text-sm font-medium text-purple-800 mb-1">Group Event Strategy</p>
-                            <p className="text-xs text-purple-700">
+                            <p className="text-sm text-purple-700">
                               {lastYearGroupPct !== null
                                 ? `Last ${nextMonthName}, group events were ${lastYearGroupPct.toFixed(0)}% of volume. `
                                 : ''}
@@ -1722,7 +1722,7 @@ export default function MonthlyComparisonAnalytics() {
                           </h4>
                           <ul className="space-y-1">
                             {nextMonthHolidays.map((h, i) => (
-                              <li key={i} className="text-xs text-amber-700 flex items-start gap-1.5">
+                              <li key={i} className="text-sm text-amber-700 flex items-start gap-1.5">
                                 <span className={`inline-block w-2 h-2 rounded-full mt-1 flex-shrink-0 ${
                                   h.impact === 'high' ? 'bg-red-400' : h.impact === 'medium' ? 'bg-amber-400' : 'bg-blue-400'
                                 }`} />

@@ -115,7 +115,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
                         navigator.clipboard.writeText(phoneNumber || '');
                       }
                     }}
-                    className="ml-auto text-xs border-[#007E8C]/30 text-[#007E8C] hover:bg-[#007E8C]/5"
+                    className="ml-auto text-sm border-[#007E8C]/30 text-[#007E8C] hover:bg-[#007E8C]/5"
                   >
                     {isMobile ? 'Call' : 'Copy'}
                   </Button>

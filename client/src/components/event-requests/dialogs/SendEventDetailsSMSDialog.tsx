@@ -261,7 +261,7 @@ export function SendEventDetailsSMSDialog({
           {/* Warning about SMS charges */}
           <Alert>
             <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="text-xs">
+            <AlertDescription className="text-sm">
               Each message will include event details, Google Maps link, and contact information.
               Standard SMS rates may apply for recipients.
             </AlertDescription>

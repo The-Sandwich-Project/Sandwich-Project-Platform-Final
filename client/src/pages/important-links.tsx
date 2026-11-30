@@ -176,7 +176,7 @@ export default function ImportantLinks() {
         <h1 className="text-xl sm:text-3xl font-bold text-brand-primary mb-1 sm:mb-2">
           Toolkit & Apps
         </h1>
-        <p className="text-xs sm:text-base text-gray-600">
+        <p className="text-sm sm:text-base text-gray-600">
           Event Toolkit, calculators, donation receipts, donor management, and more.
         </p>
       </div>
@@ -184,32 +184,32 @@ export default function ImportantLinks() {
       <Tabs defaultValue="toolkit" className="flex-1 flex flex-col">
         {/* Mobile: Horizontal scrollable tabs, Desktop: Grid */}
         <TabsList className="flex overflow-x-auto sm:grid sm:grid-cols-8 w-full mb-2 sm:mb-0">
-          <TabsTrigger value="handbook" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="handbook" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <BookOpen className="h-3 w-3 sm:h-4 sm:w-4" />
             Handbook
           </TabsTrigger>
-          <TabsTrigger value="toolkit" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="toolkit" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <span className="hidden sm:inline">📦</span> Toolkit
           </TabsTrigger>
-          <TabsTrigger value="calculator" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="calculator" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <Calculator className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Inventory</span> Calc
           </TabsTrigger>
-          <TabsTrigger value="donation-receipt" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="donation-receipt" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <span className="hidden sm:inline">🧾</span> Receipt
           </TabsTrigger>
-          <TabsTrigger value="donor-management" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="donor-management" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <Heart className="h-3 w-3 sm:h-4 sm:w-4" />
             Donors
           </TabsTrigger>
-          <TabsTrigger value="internal-hub" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="internal-hub" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <LayoutDashboard className="h-3 w-3 sm:h-4 sm:w-4" />
             Internal
           </TabsTrigger>
-          <TabsTrigger value="events" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="events" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <span className="hidden sm:inline">📅</span> Events
           </TabsTrigger>
-          <TabsTrigger value="user-sheet" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap px-2 sm:px-3">
+          <TabsTrigger value="user-sheet" className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm whitespace-nowrap px-2 sm:px-3">
             <LinkIcon className="h-3 w-3 sm:h-4 sm:w-4" />
             History
           </TabsTrigger>
@@ -223,7 +223,7 @@ export default function ImportantLinks() {
                 <BookOpen className="h-5 w-5" />
                 TSP Volunteer Handbook
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 The all-encompassing handbook for every volunteer role — policies, procedures, and reference material.
               </CardDescription>
             </CardHeader>
@@ -260,10 +260,10 @@ export default function ImportantLinks() {
 
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
                   <h3 className="font-semibold text-blue-900 mb-2 text-sm sm:text-base">Shareable Link:</h3>
-                  <code className="text-xs sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-blue-200 block break-all">
+                  <code className="text-sm sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-blue-200 block break-all">
                     {volunteerHandbookUrl}
                   </code>
-                  <p className="text-xs sm:text-sm text-blue-700 mt-2">
+                  <p className="text-sm sm:text-sm text-blue-700 mt-2">
                     Share this with any volunteer — bookmark it for quick reference.
                   </p>
                 </div>
@@ -294,7 +294,7 @@ export default function ImportantLinks() {
               <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                 📦 Event Toolkit for Volunteers
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 Everything volunteers need to plan and host a sandwich-making event - share this with anyone making sandwiches
               </CardDescription>
             </CardHeader>
@@ -328,10 +328,10 @@ export default function ImportantLinks() {
 
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
                   <h3 className="font-semibold text-blue-900 mb-2 text-sm sm:text-base">Shareable Link:</h3>
-                  <code className="text-xs sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-blue-200 block break-all">
+                  <code className="text-sm sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-blue-200 block break-all">
                     {eventToolkitUrl}
                   </code>
-                  <p className="text-xs sm:text-sm text-blue-700 mt-2">
+                  <p className="text-sm sm:text-sm text-blue-700 mt-2">
                     Share this link with schools, churches, community groups, and individuals making sandwiches
                   </p>
                 </div>
@@ -373,7 +373,7 @@ export default function ImportantLinks() {
                 <Calculator className="h-4 w-4 sm:h-5 sm:w-5 text-brand-primary" />
                 Inventory Calculator
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 Interactive tool for calculating sandwich inventory and planning
                 quantities for collections
               </CardDescription>
@@ -435,7 +435,7 @@ export default function ImportantLinks() {
               <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                 🧾 Donation Receipt Generator
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 Generate donation receipts for in-kind donations to The Sandwich Project
               </CardDescription>
             </CardHeader>
@@ -469,10 +469,10 @@ export default function ImportantLinks() {
 
                 <div className="bg-green-50 border border-green-200 rounded-lg p-3 sm:p-4">
                   <h3 className="font-semibold text-green-900 mb-2 text-sm sm:text-base">Shareable Link:</h3>
-                  <code className="text-xs sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-green-200 block break-all">
+                  <code className="text-sm sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-green-200 block break-all">
                     {donationReceiptUrl}
                   </code>
-                  <p className="text-xs sm:text-sm text-green-700 mt-2">
+                  <p className="text-sm sm:text-sm text-green-700 mt-2">
                     Use this tool to generate tax-deductible donation receipts for in-kind donations
                   </p>
                 </div>
@@ -502,7 +502,7 @@ export default function ImportantLinks() {
                 <Heart className="h-4 w-4 sm:h-5 sm:w-5 text-pink-500" />
                 Donor Management Platform
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 Track and manage donor relationships, donations, and engagement for The Sandwich Project
               </CardDescription>
             </CardHeader>
@@ -536,10 +536,10 @@ export default function ImportantLinks() {
 
                 <div className="bg-pink-50 border border-pink-200 rounded-lg p-3 sm:p-4">
                   <h3 className="font-semibold text-pink-900 mb-2 text-sm sm:text-base">Platform Link:</h3>
-                  <code className="text-xs sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-pink-200 block break-all">
+                  <code className="text-sm sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-pink-200 block break-all">
                     {donorManagementUrl}
                   </code>
-                  <p className="text-xs sm:text-sm text-pink-700 mt-2">
+                  <p className="text-sm sm:text-sm text-pink-700 mt-2">
                     Manage donor information, track donations, and build lasting relationships with supporters
                   </p>
                 </div>
@@ -547,16 +547,16 @@ export default function ImportantLinks() {
                 {/* Feature highlights */}
                 <div className="grid grid-cols-3 gap-2 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-pink-50 to-purple-50 rounded-lg border">
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">👥 Profiles</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Donor info & history</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">👥 Profiles</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Donor info & history</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">💰 Tracking</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Log contributions</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">💰 Tracking</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Log contributions</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">📊 Analytics</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Trends & insights</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">📊 Analytics</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Trends & insights</p>
                   </div>
                 </div>
 
@@ -585,7 +585,7 @@ export default function ImportantLinks() {
                 <LayoutDashboard className="h-4 w-4 sm:h-5 sm:w-5 text-[#007E8C]" />
                 TSP Internal Hub
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
+              <CardDescription className="text-sm sm:text-sm">
                 Central resource portal with team tools, volunteer resources, and project tracking
               </CardDescription>
             </CardHeader>
@@ -620,16 +620,16 @@ export default function ImportantLinks() {
                 {/* Feature highlights */}
                 <div className="grid grid-cols-3 gap-2 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-teal-50 to-cyan-50 rounded-lg border">
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">🛠️ Team Tools</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Ideas, projects & committees</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">🛠️ Team Tools</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Ideas, projects & committees</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">📚 Volunteer</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Onboarding & handbooks</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">📚 Volunteer</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Onboarding & handbooks</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">🍞 Food Safety</p>
-                    <p className="text-[10px] sm:text-xs text-gray-600">Guidelines & training</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">🍞 Food Safety</p>
+                    <p className="text-sm sm:text-sm text-gray-600">Guidelines & training</p>
                   </div>
                 </div>
 
@@ -676,7 +676,7 @@ export default function ImportantLinks() {
                     size="sm"
                     onClick={handleRefreshEvents}
                     disabled={isLoading}
-                    className="flex items-center gap-1 sm:gap-2 h-9 text-xs sm:text-sm"
+                    className="flex items-center gap-1 sm:gap-2 h-9 text-sm sm:text-sm"
                   >
                     <RefreshCw
                       className={`h-3 w-3 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin' : ''}`}
@@ -687,7 +687,7 @@ export default function ImportantLinks() {
                     variant="outline"
                     size="sm"
                     onClick={() => window.open(eventsFullViewUrl, '_blank')}
-                    className="flex items-center gap-1 sm:gap-2 h-9 text-xs sm:text-sm"
+                    className="flex items-center gap-1 sm:gap-2 h-9 text-sm sm:text-sm"
                   >
                     <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
                     <span className="hidden sm:inline">Open in New Tab</span>
@@ -806,7 +806,7 @@ export default function ImportantLinks() {
                     <LinkIcon className="h-4 w-4 sm:h-5 sm:w-5 text-brand-primary" />
                     Historical Collections
                   </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm">
+                  <CardDescription className="text-sm sm:text-sm">
                     Historical collections tracking spreadsheet
                   </CardDescription>
                 </div>
@@ -816,7 +816,7 @@ export default function ImportantLinks() {
                     size="sm"
                     onClick={handleRefreshUserSheet}
                     disabled={isLoading}
-                    className="flex items-center gap-1 sm:gap-2 h-9 text-xs sm:text-sm"
+                    className="flex items-center gap-1 sm:gap-2 h-9 text-sm sm:text-sm"
                   >
                     <RefreshCw
                       className={`h-3 w-3 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin' : ''}`}
@@ -827,7 +827,7 @@ export default function ImportantLinks() {
                     variant="outline"
                     size="sm"
                     onClick={() => window.open(userSheetUrl, '_blank')}
-                    className="flex items-center gap-1 sm:gap-2 h-9 text-xs sm:text-sm"
+                    className="flex items-center gap-1 sm:gap-2 h-9 text-sm sm:text-sm"
                   >
                     <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
                     <span className="hidden sm:inline">Open in New Tab</span>
@@ -840,17 +840,17 @@ export default function ImportantLinks() {
               <div className="mb-3 sm:mb-4 p-2 sm:p-3 bg-brand-primary-lighter rounded-lg border border-brand-primary-border">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-medium text-brand-primary-darker">
+                    <p className="text-sm sm:text-sm font-medium text-brand-primary-darker">
                       Direct Link Access
                     </p>
-                    <p className="text-[10px] sm:text-xs text-brand-primary truncate">
+                    <p className="text-sm sm:text-sm text-brand-primary truncate">
                       {userSheetUrl}
                     </p>
                   </div>
                   <Button
                     size="sm"
                     onClick={() => window.open(userSheetUrl, '_blank')}
-                    className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 text-xs sm:text-sm"
+                    className="bg-brand-primary hover:bg-brand-primary-dark text-white h-9 text-sm sm:text-sm"
                   >
                     <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                     Open Link

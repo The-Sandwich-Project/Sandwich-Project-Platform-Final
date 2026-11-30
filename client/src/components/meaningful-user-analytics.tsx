@@ -158,7 +158,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
             <div className="text-2xl font-bold">
               {platformImpact?.totalCollectionLogs?.toLocaleString() ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Logs recorded in selected period
             </p>
           </CardContent>
@@ -173,7 +173,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
             <div className="text-2xl font-bold">
               {platformImpact?.totalEventsActive ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Currently new, in process, scheduled, or standby
             </p>
           </CardContent>
@@ -190,7 +190,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
             <div className="text-2xl font-bold">
               {platformImpact?.activeContributors ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Team members active in selected period
             </p>
           </CardContent>
@@ -205,7 +205,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
             <div className="text-2xl font-bold">
               {platformImpact?.totalMessages?.toLocaleString() ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Chat messages across the team in period
             </p>
           </CardContent>
@@ -250,10 +250,10 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
                     <div className="text-lg font-semibold">
                       {user.eventsAssignedActive}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Active Events
                     </div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                    <div className="text-sm text-muted-foreground mt-0.5">
                       {user.eventsAssignedCompleted} completed ·{' '}
                       {user.eventsAssigned} total
                     </div>
@@ -262,7 +262,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
                     <div className="text-lg font-semibold">
                       {user.collectionLogsRecorded}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Collection Logs
                     </div>
                   </div>
@@ -270,7 +270,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
                     <div className="text-lg font-semibold">
                       {user.messagesSent}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Messages
                     </div>
                   </div>
@@ -278,7 +278,7 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
                     <div className="text-lg font-semibold">
                       {user.resourcesAccessed}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Resources Accessed
                     </div>
                   </div>
@@ -286,13 +286,13 @@ export default function MeaningfulUserAnalytics(): React.ReactElement {
                     <div className="text-lg font-semibold">
                       {user.daysActive}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       Days Active
                     </div>
                   </div>
                 </div>
 
-                <div className="text-right text-xs text-muted-foreground sm:min-w-[140px]">
+                <div className="text-right text-sm text-muted-foreground sm:min-w-[140px]">
                   Last active{' '}
                   {user.lastActive
                     ? formatDistanceToNow(new Date(user.lastActive), {

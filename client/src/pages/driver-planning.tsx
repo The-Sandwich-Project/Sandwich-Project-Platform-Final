@@ -2720,14 +2720,14 @@ export default function DriverPlanningDashboard() {
             </div>
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-gray-900 truncate">Driver Planning</h1>
-              <p className="text-xs text-gray-600">
+              <p className="text-sm text-gray-600">
                 {unmetStaffingCount} needing drivers
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-              <SelectTrigger className="w-28 h-8 text-xs">
+              <SelectTrigger className="w-28 h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2758,7 +2758,7 @@ export default function DriverPlanningDashboard() {
               </h2>
               {/* Date range filter - moved here for visibility */}
               <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                <SelectTrigger className="w-[120px] h-7 text-xs">
+                <SelectTrigger className="w-[120px] h-7 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2770,7 +2770,7 @@ export default function DriverPlanningDashboard() {
                 </SelectContent>
               </Select>
             </div>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
@@ -2779,12 +2779,12 @@ export default function DriverPlanningDashboard() {
               />
               <span className="text-gray-600">Only show events needing drivers</span>
               {showOnlyUnmetStaffing && unmetStaffingCount > 0 && (
-                <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                <Badge variant="destructive" className="text-sm px-1.5 py-0">
                   {unmetStaffingCount}
                 </Badge>
               )}
             </label>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showPendingEvents}
@@ -2793,7 +2793,7 @@ export default function DriverPlanningDashboard() {
               />
               <span className="text-gray-600">Include pending/new requests</span>
             </label>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showVolunteersSpeakers}
@@ -2802,7 +2802,7 @@ export default function DriverPlanningDashboard() {
               />
               <span className="text-gray-600">Show volunteers on map</span>
             </label>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showTeamMembers}
@@ -2811,7 +2811,7 @@ export default function DriverPlanningDashboard() {
               />
               <span className="text-gray-600">Show team members on map</span>
               {showTeamMembers && teamMembersForMap.length > 0 && (
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-red-100 text-red-700">
+                <Badge variant="secondary" className="text-sm px-1.5 py-0 bg-red-100 text-red-700">
                   {teamMembersForMap.length}
                 </Badge>
               )}
@@ -2824,7 +2824,7 @@ export default function DriverPlanningDashboard() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShowQuickLookup(true)}
-                  className="w-full text-xs h-7 border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
+                  className="w-full text-sm h-7 border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
                 >
                   <MapPin className="w-3 h-3 mr-1" />
                   Quick Location Lookup
@@ -2833,8 +2833,8 @@ export default function DriverPlanningDashboard() {
                 <div className="bg-orange-50 border border-orange-200 rounded-md p-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-[10px] uppercase text-orange-600 font-semibold">Custom Location</div>
-                      <div className="text-xs font-medium text-gray-900 truncate" title={customLocation.address}>
+                      <div className="text-sm uppercase text-orange-600 font-semibold">Custom Location</div>
+                      <div className="text-sm font-medium text-gray-900 truncate" title={customLocation.address}>
                         {customLocation.address}
                       </div>
                     </div>
@@ -2857,7 +2857,7 @@ export default function DriverPlanningDashboard() {
                       value={quickLookupAddress}
                       onChange={(e) => setQuickLookupAddress(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleQuickLookup()}
-                      className="h-7 text-xs flex-1"
+                      className="h-7 text-sm flex-1"
                       disabled={isGeocodingQuickLookup}
                     />
                     <Button
@@ -2880,7 +2880,7 @@ export default function DriverPlanningDashboard() {
                       setShowQuickLookup(false);
                       setQuickLookupAddress('');
                     }}
-                    className="w-full h-6 text-[10px] text-gray-500 hover:text-gray-700"
+                    className="w-full h-6 text-sm text-gray-500 hover:text-gray-700"
                   >
                     Cancel
                   </Button>
@@ -2936,10 +2936,10 @@ export default function DriverPlanningDashboard() {
                           {(() => {
                             const status = (event.status || '').toLowerCase();
                             if (status === 'new') return (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
+                              <Badge variant="outline" className="text-sm px-1.5 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
                             );
                             if (status === 'in_process') return (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
+                              <Badge variant="outline" className="text-sm px-1.5 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
                             );
                             return null;
                           })()}
@@ -2948,7 +2948,7 @@ export default function DriverPlanningDashboard() {
                       </div>
 
                       {/* Date */}
-                      <div className="flex items-center gap-1.5 text-xs text-gray-700">
+                      <div className="flex items-center gap-1.5 text-sm text-gray-700">
                         <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
                         <span className="font-medium">
                           {eventDate ? format(parseLocalDate(eventDate), 'EEE, MMM d') : 'No date'}
@@ -2962,7 +2962,7 @@ export default function DriverPlanningDashboard() {
 
                       {/* Sandwich count and types - only show if > 0 */}
                       {hasSandwichEstimate(event) && (
-                        <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600">
                           <Package className="w-3.5 h-3.5 flex-shrink-0" />
                           <span className={sandwichEstimateSize(event) > 400 ? 'font-semibold' : ''} style={sandwichEstimateSize(event) > 400 ? { color: '#a31c41' } : undefined}>
                             {formatSandwichSummary(event)}
@@ -2971,7 +2971,7 @@ export default function DriverPlanningDashboard() {
                       )}
 
                       {/* Location */}
-                      <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <div className="flex items-center gap-1.5 text-sm text-gray-500">
                         <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
                         <span className="line-clamp-1">{extractCityFromAddress(event.eventAddress) || event.eventAddress}</span>
                       </div>
@@ -2979,13 +2979,13 @@ export default function DriverPlanningDashboard() {
                       {/* Driver status - only show if event has driver requirements */}
                       <div className="flex items-center gap-2">
                         {event.selfTransport ? (
-                          <Badge variant="secondary" className="text-xs">
+                          <Badge variant="secondary" className="text-sm">
                             Self-transport
                           </Badge>
                         ) : hasDriverRequirement ? (
                           <Badge
                             variant={driversFulfilled ? 'default' : 'destructive'}
-                            className="text-xs"
+                            className="text-sm"
                           >
                             <Truck className="w-3 h-3 mr-1" />
                             {event.vanDriverNeeded ? (
@@ -3015,7 +3015,7 @@ export default function DriverPlanningDashboard() {
                             )}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs text-gray-500">
+                          <Badge variant="outline" className="text-sm text-gray-500">
                             No driver requirement
                           </Badge>
                         )}
@@ -3023,7 +3023,7 @@ export default function DriverPlanningDashboard() {
                         {volunteersNeeded > 0 && (
                           <Badge
                             variant={volunteersAssigned < volunteersNeeded ? 'destructive' : 'default'}
-                            className="text-xs"
+                            className="text-sm"
                             title={getAssignedVolunteersLabel(event) ? `Volunteers: ${getAssignedVolunteersLabel(event)}` : undefined}
                           >
                             <Users className="w-3 h-3 mr-1" />
@@ -3033,7 +3033,7 @@ export default function DriverPlanningDashboard() {
                         {(!event.latitude || !event.longitude) && (
                           <Badge 
                             variant="outline" 
-                            className="text-xs cursor-pointer hover:bg-gray-100"
+                            className="text-sm cursor-pointer hover:bg-gray-100"
                             onClick={(e) => handleGeocodeEvent(e, event.id)}
                             title="Click to geocode this event's address"
                           >
@@ -3052,7 +3052,7 @@ export default function DriverPlanningDashboard() {
                     {/* Expanded details on selected card */}
                     {isSelected && (
                       <div className="pt-2 border-t border-gray-100 space-y-1">
-                        <div className="text-[11px] text-gray-700">
+                        <div className="text-sm text-gray-700">
                           <span className="font-semibold">Staffing:</span>{' '}
                           <span className="text-gray-600">
                             Drivers {totalDriversAssigned}/{driversNeeded || 0}
@@ -3062,49 +3062,49 @@ export default function DriverPlanningDashboard() {
                           </span>
                         </div>
                         {getTspContactLabel(event) && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">TSP Contact:</span>{' '}
                             <span className="text-gray-600">{getTspContactLabel(event)}</span>
                           </div>
                         )}
                         {getAssignedDriversLabel(event) && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Assigned drivers:</span>{' '}
                             <span className="text-gray-600">{getAssignedDriversLabel(event)}</span>
                           </div>
                         )}
                         {event.assignedVanDriverId && !event.isDhlVan && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Van driver:</span>{' '}
                             <span className="text-gray-600">{getAssignedDriversLabel({ ...event, assignedDriverIds: [event.assignedVanDriverId] } as any)}</span>
                           </div>
                         )}
                         {getAssignedVolunteersLabel(event) && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Volunteers:</span>{' '}
                             <span className="text-gray-600">{getAssignedVolunteersLabel(event)}</span>
                           </div>
                         )}
                         {getDesignatedRecipientLabel(event) && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Recipient:</span>{' '}
                             <span className="text-gray-600">{getDesignatedRecipientLabel(event)}</span>
                           </div>
                         )}
                         {event.eventAddress && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Address:</span>{' '}
                             <span className="text-gray-600">{event.eventAddress}</span>
                           </div>
                         )}
                         {event.pickupTime && (
-                          <div className="text-[11px] text-gray-700">
+                          <div className="text-sm text-gray-700">
                             <span className="font-semibold">Pickup:</span>{' '}
                             <span className="text-gray-600">{formatTime12Hour(event.pickupTime)}</span>
                           </div>
                         )}
                         {!getTspContactLabel(event) && !getAssignedDriversLabel(event) && !getAssignedSpeakersLabel(event) && !getAssignedVolunteersLabel(event) && !getDesignatedRecipientLabel(event) && (
-                          <div className="text-[11px] text-gray-500">
+                          <div className="text-sm text-gray-500">
                             No assignments yet.
                           </div>
                         )}
@@ -3115,7 +3115,7 @@ export default function DriverPlanningDashboard() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-auto min-h-0 text-xs text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 px-1 py-0.5"
+                                className="h-auto min-h-0 text-sm text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 px-1 py-0.5"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   e.preventDefault();
@@ -3132,7 +3132,7 @@ export default function DriverPlanningDashboard() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-auto min-h-0 text-xs text-gray-500 hover:text-[#007E8C] hover:bg-[#007E8C]/10 px-1 py-0.5"
+                                className="h-auto min-h-0 text-sm text-gray-500 hover:text-[#007E8C] hover:bg-[#007E8C]/10 px-1 py-0.5"
                                 onClick={(e) => handleGeocodeEvent(e, event.id)}
                                 disabled={geocodingEventId === event.id}
                               >
@@ -3231,12 +3231,12 @@ export default function DriverPlanningDashboard() {
                     offset={isSelected ? [26, -28] : [0, -35]}
                     className={isSelected
                       ? "!bg-white !border-[#007E8C] !text-gray-900 !text-sm !font-semibold !px-3 !py-2 !rounded-md !shadow-xl !border-2"
-                      : "!bg-white !border-gray-300 !text-gray-800 !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                      : "!bg-white !border-gray-300 !text-gray-800 !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                     }
                   >
                     {isSelected ? (
                       <span className="block max-w-[260px] leading-tight whitespace-normal">
-                        <span className="block text-[10px] uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
+                        <span className="block text-sm uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
                         <span className="block break-words">{event.organizationName || 'Event'}{formattedDate ? ` · ${formattedDate}` : ''}</span>
                       </span>
                     ) : (
@@ -3271,7 +3271,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -35]}
-                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                 >
                   <span className="truncate max-w-[120px] block">
                     {customLocation.address}
@@ -3279,9 +3279,9 @@ export default function DriverPlanningDashboard() {
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[200px]">
-                    <div className="text-[10px] uppercase text-orange-600 font-semibold">Quick Lookup Location</div>
+                    <div className="text-sm uppercase text-orange-600 font-semibold">Quick Lookup Location</div>
                     <h3 className="font-semibold">{customLocation.address}</h3>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-sm text-gray-500 mt-1">
                       Use this to view nearby hosts, recipients, and drivers
                     </p>
                   </div>
@@ -3309,15 +3309,15 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-green-50 !border-green-300 !text-green-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-green-50 !border-green-300 !text-green-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {host.contactName || host.hostLocationName}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
                     <h3 className="font-semibold text-green-700">{host.contactName}</h3>
-                    <p className="text-xs text-gray-600">{host.hostLocationName}</p>
-                    <p className="text-xs text-gray-500 mt-1">{host.distance.toFixed(1)} miles away</p>
+                    <p className="text-sm text-gray-600">{host.hostLocationName}</p>
+                    <p className="text-sm text-gray-500 mt-1">{host.distance.toFixed(1)} miles away</p>
                   </div>
                 </Popup>
               </Marker>
@@ -3343,16 +3343,16 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
+                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
                     <h3 className="font-semibold text-purple-700">{recipient.name}</h3>
                     {recipient.address && (
-                      <p className="text-xs text-gray-600">{recipient.address}</p>
+                      <p className="text-sm text-gray-600">{recipient.address}</p>
                     )}
                   </div>
                 </Popup>
@@ -3379,7 +3379,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
@@ -3387,12 +3387,12 @@ export default function DriverPlanningDashboard() {
                   <div className="p-2 min-w-[180px]">
                     <h3 className="font-semibold text-purple-700">{recipient.name}</h3>
                     {recipient.address && (
-                      <p className="text-xs text-gray-600">{recipient.address}</p>
+                      <p className="text-sm text-gray-600">{recipient.address}</p>
                     )}
                     {recipient.estimatedSandwiches && (
-                      <p className="text-xs mt-1">Needs ~{recipient.estimatedSandwiches} sandwiches</p>
+                      <p className="text-sm mt-1">Needs ~{recipient.estimatedSandwiches} sandwiches</p>
                     )}
-                    <p className="text-xs text-gray-500 mt-1">{recipient.distance.toFixed(1)} miles away</p>
+                    <p className="text-sm text-gray-500 mt-1">{recipient.distance.toFixed(1)} miles away</p>
                   </div>
                 </Popup>
               </Marker>
@@ -3409,7 +3409,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-xs !font-semibold !px-2 !py-1 !rounded !shadow-md"
+                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-sm !font-semibold !px-2 !py-1 !rounded !shadow-md"
                 >
                   {selectedDriver.name} (Selected)
                 </Tooltip>
@@ -3419,7 +3419,7 @@ export default function DriverPlanningDashboard() {
                       <Truck className="w-3 h-3" />
                       {selectedDriver.name}
                     </h3>
-                    <p className="text-xs text-green-600 mt-1">Selected for trip planning</p>
+                    <p className="text-sm text-green-600 mt-1">Selected for trip planning</p>
                   </div>
                 </Popup>
               </Marker>
@@ -3449,7 +3449,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-yellow-50 !border-yellow-300 !text-yellow-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-yellow-50 !border-yellow-300 !text-yellow-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {driver.name}
                 </Tooltip>
@@ -3459,12 +3459,12 @@ export default function DriverPlanningDashboard() {
                       <Truck className="w-3 h-3" />
                       {driver.name}
                     </h3>
-                    <p className="text-xs text-gray-600">
+                    <p className="text-sm text-gray-600">
                       {driver.hostLocation || driver.homeAddress || 'Driver location'}
                     </p>
-                    <p className="text-xs text-gray-500 mt-1">{distance.toFixed(1)} miles away</p>
+                    <p className="text-sm text-gray-500 mt-1">{distance.toFixed(1)} miles away</p>
                     {driver.vanApproved && (
-                      <p className="text-xs text-green-600 mt-1">Van Approved</p>
+                      <p className="text-sm text-green-600 mt-1">Van Approved</p>
                     )}
                   </div>
                 </Popup>
@@ -3520,7 +3520,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
@@ -3531,18 +3531,18 @@ export default function DriverPlanningDashboard() {
                       {volunteer.name}
                     </h3>
                     {volunteer.homeAddress && (
-                      <p className="text-xs text-gray-600">{volunteer.homeAddress}</p>
+                      <p className="text-sm text-gray-600">{volunteer.homeAddress}</p>
                     )}
                     {volunteer.phone && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {volunteer.phone}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-purple-200">
-                        <p className="text-xs text-purple-600 font-medium">Assigned to:</p>
-                        <ul className="text-xs text-gray-600 mt-1">
+                        <p className="text-sm text-purple-600 font-medium">Assigned to:</p>
+                        <ul className="text-sm text-gray-600 mt-1">
                           {volunteer.assignedEvents.map((evt, i) => (
                             <li key={i} className="flex items-center gap-1">
                               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#a78bfa' }} />
@@ -3568,7 +3568,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-red-50 !border-red-300 !text-red-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-red-50 !border-red-300 !text-red-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {member.name}
                 </Tooltip>
@@ -3577,13 +3577,13 @@ export default function DriverPlanningDashboard() {
                     <h3 className="font-semibold text-red-700 text-sm flex items-center gap-1">
                       <User className="w-3 h-3" />
                       {member.name}
-                      <span className="text-red-400 text-[11px]">({member.role})</span>
+                      <span className="text-red-400 text-sm">({member.role})</span>
                     </h3>
                     {member.address && (
-                      <p className="text-xs text-gray-600">{member.address}</p>
+                      <p className="text-sm text-gray-600">{member.address}</p>
                     )}
                     {member.phoneNumber && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {member.phoneNumber}
                       </p>
@@ -3645,7 +3645,7 @@ export default function DriverPlanningDashboard() {
                   {/* Selected Driver */}
                   {selectedDriver && (
                     <div className="mb-3">
-                      <div className="flex items-center gap-2 text-xs text-gray-500 mb-1.5">
+                      <div className="flex items-center gap-2 text-sm text-gray-500 mb-1.5">
                         <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[8px] border-b-yellow-400" />
                         <span className="font-medium">Driver Selected</span>
                       </div>
@@ -3654,7 +3654,7 @@ export default function DriverPlanningDashboard() {
                           <Truck className="w-4 h-4 text-amber-600" />
                           <span className="text-sm font-medium text-gray-800">{selectedDriver.name}</span>
                           {assignedDrivers.some(d => String(d.id) === String(selectedDriver.id)) && (
-                            <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                            <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                               Assigned
                             </span>
                           )}
@@ -3673,7 +3673,7 @@ export default function DriverPlanningDashboard() {
               {/* Selected Destination */}
               {selectedDestination && (
                 <div className="mb-3">
-                  <div className="flex items-center gap-2 text-xs text-gray-500 mb-1.5">
+                  <div className="flex items-center gap-2 text-sm text-gray-500 mb-1.5">
                     {selectedDestination.type === 'host' ? (
                       <div className="w-3 h-3 rounded-full bg-green-500 border border-white shadow-sm" />
                     ) : (
@@ -3686,7 +3686,7 @@ export default function DriverPlanningDashboard() {
                       <MapPin className="w-4 h-4 text-purple-600" />
                       <span className="text-sm font-medium text-gray-800">{selectedDestination.name}</span>
                       {selectedDestination.type === 'recipient' && designatedRecipients.some(r => r.id === selectedDestination.id) && (
-                        <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                        <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                           Assigned
                         </span>
                       )}
@@ -3705,11 +3705,11 @@ export default function DriverPlanningDashboard() {
               {/* Route preview info - show when previewing a potential destination */}
               {drivingRoute && focusedItem && (
                 <div className="mb-3 p-2 bg-blue-50 rounded-lg border border-blue-200">
-                  <div className="flex items-center gap-2 text-xs text-blue-700 mb-1">
+                  <div className="flex items-center gap-2 text-sm text-blue-700 mb-1">
                     <Navigation className="w-3.5 h-3.5" />
                     <span className="font-medium">Route to {focusedItem.name}</span>
                     {drivingRoute.durationInTraffic && (
-                      <span className="text-[9px] text-green-600 ml-auto">✓ Traffic</span>
+                      <span className="text-sm text-green-600 ml-auto">✓ Traffic</span>
                     )}
                   </div>
                   <div className="flex gap-2 text-sm">
@@ -3722,7 +3722,7 @@ export default function DriverPlanningDashboard() {
                           <span className="flex items-center gap-1">
                             {dur.text} min
                             {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                              <span className="text-[10px] text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
+                              <span className="text-sm text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
                             )}
                           </span>
                         ) : `~${dur.text} min`;
@@ -3744,7 +3744,7 @@ export default function DriverPlanningDashboard() {
                         setFocusedItem(null);
                       }
                     }}
-                    className="mt-2 w-full px-2 py-1.5 text-xs font-medium text-white bg-[#007E8C] hover:bg-[#006b77] rounded transition-colors flex items-center justify-center gap-1"
+                    className="mt-2 w-full px-2 py-1.5 text-sm font-medium text-white bg-[#007E8C] hover:bg-[#006b77] rounded transition-colors flex items-center justify-center gap-1"
                   >
                     <Check className="w-3 h-3" />
                     Select as Destination
@@ -3755,11 +3755,11 @@ export default function DriverPlanningDashboard() {
               {/* Driver-to-event route info - show when driver is selected but no destination yet */}
               {drivingRoute && selectedDriver && !selectedDestination && !focusedItem && (
                 <div className="mb-3 p-2 bg-amber-50 rounded-lg border border-amber-200">
-                  <div className="flex items-center gap-2 text-xs text-amber-700 mb-1">
+                  <div className="flex items-center gap-2 text-sm text-amber-700 mb-1">
                     <Navigation className="w-3.5 h-3.5" />
                     <span className="font-medium">Driver → Event</span>
                     {drivingRoute.durationInTraffic && (
-                      <span className="text-[9px] text-green-600 ml-auto">✓ Traffic</span>
+                      <span className="text-sm text-green-600 ml-auto">✓ Traffic</span>
                     )}
                   </div>
                   <div className="flex gap-2 text-sm">
@@ -3772,20 +3772,20 @@ export default function DriverPlanningDashboard() {
                           <span className="flex items-center gap-1">
                             {dur.text} min
                             {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                              <span className="text-[10px] text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
+                              <span className="text-sm text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
                             )}
                           </span>
                         ) : `~${dur.text} min`;
                       })()}
                     </span>
                   </div>
-                  <p className="text-[10px] text-gray-500 mt-1">Select a destination below to see full trip</p>
+                  <p className="text-sm text-gray-500 mt-1">Select a destination below to see full trip</p>
                 </div>
               )}
 
               {/* Prompt for missing selection */}
               <div className="border-t pt-3 mt-1">
-                <div className="flex items-center gap-2 text-xs text-gray-500">
+                <div className="flex items-center gap-2 text-sm text-gray-500">
                   <Loader2 className="w-3.5 h-3.5 text-[#007E8C]" />
                   {!selectedDriver && <span>Select a <strong>driver</strong> from the sidebar to complete the trip</span>}
                   {!selectedDestination && !drivingRoute && <span>Click a <strong>host or recipient</strong> from the sidebar to preview, then select</span>}
@@ -3858,7 +3858,7 @@ export default function DriverPlanningDashboard() {
                           {dur.text} min drive
                           {/* Coerce to boolean so React doesn't render literal `0` when trafficDelay is 0/null */}
                           {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                            <span className="text-xs text-red-500" title="Traffic delay">(+{dur.trafficDelay} traffic)</span>
+                            <span className="text-sm text-red-500" title="Traffic delay">(+{dur.trafficDelay} traffic)</span>
                           )}
                         </span>
                       ) : `${dur.text} min drive`;
@@ -3866,7 +3866,7 @@ export default function DriverPlanningDashboard() {
                   </span>
                 </div>
                 {drivingRoute.durationInTraffic && (
-                  <div className="text-xs text-green-600 text-center">✓ Includes traffic estimate</div>
+                  <div className="text-sm text-green-600 text-center">✓ Includes traffic estimate</div>
                 )}
               </div>
               {isLoadingRoute && (
@@ -3925,7 +3925,7 @@ export default function DriverPlanningDashboard() {
           >
             <button
               onClick={() => setDesktopLegendCollapsed(!desktopLegendCollapsed)}
-              className="flex items-center gap-1.5 w-full p-2 text-xs font-semibold hover:bg-gray-50 rounded-lg sticky top-0 bg-white z-10"
+              className="flex items-center gap-1.5 w-full p-2 text-sm font-semibold hover:bg-gray-50 rounded-lg sticky top-0 bg-white z-10"
             >
               <span>Legend</span>
               <svg
@@ -3937,8 +3937,8 @@ export default function DriverPlanningDashboard() {
               </svg>
             </button>
             {!desktopLegendCollapsed && (
-              <div className="text-xs px-2 pb-2">
-                <p className="text-[11px] leading-tight text-gray-500 mb-1.5">
+              <div className="text-sm px-2 pb-2">
+                <p className="text-sm leading-tight text-gray-500 mb-1.5">
                   Checked items are visible. Click a row to show or hide those pins.
                 </p>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 items-center">
@@ -4057,7 +4057,7 @@ export default function DriverPlanningDashboard() {
               {fullTripRoute && selectedDriver && selectedDestination && (
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="text-sm font-semibold text-gray-800 shrink-0">Full Trip</span>
-                  <div className="flex items-center gap-1.5 bg-amber-50 rounded-md px-2 py-1 text-xs">
+                  <div className="flex items-center gap-1.5 bg-amber-50 rounded-md px-2 py-1 text-sm">
                     <Home className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span className="font-medium text-gray-700 max-w-[140px] truncate">{selectedDriver.name}</span>
                     <span className="text-gray-400">→</span>
@@ -4072,14 +4072,14 @@ export default function DriverPlanningDashboard() {
                           <span className="inline-flex items-center gap-1">
                             {dur.text} min
                             {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                              <span className="text-[10px] text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
+                              <span className="text-sm text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
                             )}
                           </span>
                         ) : `~${dur.text} min`;
                       })()}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 bg-purple-50 rounded-md px-2 py-1 text-xs">
+                  <div className="flex items-center gap-1.5 bg-purple-50 rounded-md px-2 py-1 text-sm">
                     <MapPin className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                     <span className="text-gray-600">Event</span>
                     <span className="text-gray-400">→</span>
@@ -4094,14 +4094,14 @@ export default function DriverPlanningDashboard() {
                           <span className="inline-flex items-center gap-1">
                             {dur.text} min
                             {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                              <span className="text-[10px] text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
+                              <span className="text-sm text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
                             )}
                           </span>
                         ) : `~${dur.text} min`;
                       })()}
                     </span>
                   </div>
-                  <span className="text-xs text-gray-700 shrink-0">
+                  <span className="text-sm text-gray-700 shrink-0">
                     <span className="text-gray-500">Total </span>
                     <span className="font-semibold text-gray-800">
                       {((fullTripRoute.leg1.distance + fullTripRoute.leg2.distance) / 1609.34).toFixed(1)} mi,{' '}
@@ -4118,7 +4118,7 @@ export default function DriverPlanningDashboard() {
                     </span>
                   </span>
                   {(fullTripRoute.leg1.durationInTraffic || fullTripRoute.leg2.durationInTraffic) && (
-                    <span className="text-[10px] text-green-600 shrink-0">✓ traffic</span>
+                    <span className="text-sm text-green-600 shrink-0">✓ traffic</span>
                   )}
                   {isLoadingFullTrip && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-gray-400 shrink-0" />
@@ -4159,9 +4159,9 @@ export default function DriverPlanningDashboard() {
                       {selectedDriver && (
                         <div className="flex items-center gap-1.5 bg-amber-50 rounded-md px-2 py-1">
                           <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-b-[7px] border-b-yellow-400 shrink-0" />
-                          <span className="text-xs font-medium text-gray-800">{selectedDriver.name}</span>
+                          <span className="text-sm font-medium text-gray-800">{selectedDriver.name}</span>
                           {assignedDrivers.some(d => String(d.id) === String(selectedDriver.id)) && (
-                            <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                            <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                               Assigned
                             </span>
                           )}
@@ -4177,10 +4177,10 @@ export default function DriverPlanningDashboard() {
                       {selectedDestination && (
                         <div className="flex items-center gap-1.5 bg-purple-50 rounded-md px-2 py-1">
                           <div className="w-2.5 h-2.5 bg-purple-500 rotate-45 shrink-0" style={{ borderRadius: '1px' }} />
-                          <span className="text-xs font-medium text-gray-800">{selectedDestination.name}</span>
+                          <span className="text-sm font-medium text-gray-800">{selectedDestination.name}</span>
                           {selectedDestination.type === 'recipient' &&
                             designatedRecipients.some(r => r.id === selectedDestination.id) && (
-                              <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                              <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                                 Designated
                               </span>
                           )}
@@ -4194,7 +4194,7 @@ export default function DriverPlanningDashboard() {
                         </div>
                       )}
                       {drivingRoute && (
-                        <div className="flex items-center gap-2 bg-blue-50 rounded-md px-2 py-1 text-xs">
+                        <div className="flex items-center gap-2 bg-blue-50 rounded-md px-2 py-1 text-sm">
                           <span className="text-blue-700 font-medium">Route</span>
                           <span className="inline-flex items-center gap-1 font-medium text-gray-800">
                             <Truck className="w-3.5 h-3.5 text-blue-600" />
@@ -4208,18 +4208,18 @@ export default function DriverPlanningDashboard() {
                                 <span className="inline-flex items-center gap-1">
                                   {dur.text} min
                                   {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                                    <span className="text-[10px] text-red-500">+{dur.trafficDelay}</span>
+                                    <span className="text-sm text-red-500">+{dur.trafficDelay}</span>
                                   )}
                                 </span>
                               ) : `~${dur.text} min`;
                             })()}
                           </span>
                           {drivingRoute.durationInTraffic && (
-                            <span className="text-[10px] text-green-600">✓ traffic</span>
+                            <span className="text-sm text-green-600">✓ traffic</span>
                           )}
                         </div>
                       )}
-                      <span className="text-xs text-gray-500 shrink-0">
+                      <span className="text-sm text-gray-500 shrink-0">
                         {selectedDriver && !selectedDestination && 'Select a destination to see the full trip.'}
                         {!selectedDriver && selectedDestination && 'Select a driver to see the full trip.'}
                       </span>
@@ -4253,7 +4253,7 @@ export default function DriverPlanningDashboard() {
               {drivingRoute && !fullTripRoute && !selectedDriver && !selectedDestination && (
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="text-sm font-semibold text-gray-800 shrink-0">Route Preview</span>
-                  <div className="flex items-center gap-2 bg-blue-50 rounded-md px-2 py-1 text-xs">
+                  <div className="flex items-center gap-2 bg-blue-50 rounded-md px-2 py-1 text-sm">
                     <span className="inline-flex items-center gap-1 font-medium text-gray-800">
                       <Truck className="w-3.5 h-3.5 text-blue-600" />
                       {(drivingRoute.distance / 1609.34).toFixed(1)} mi
@@ -4266,14 +4266,14 @@ export default function DriverPlanningDashboard() {
                           <span className="inline-flex items-center gap-1">
                             {dur.text} min
                             {!!(dur.trafficDelay && dur.trafficDelay > 0) && (
-                              <span className="text-[10px] text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
+                              <span className="text-sm text-red-500" title="Traffic delay">+{dur.trafficDelay}</span>
                             )}
                           </span>
                         ) : `~${dur.text} min`;
                       })()}
                     </span>
                     {drivingRoute.durationInTraffic && (
-                      <span className="text-[10px] text-green-600">✓ traffic</span>
+                      <span className="text-sm text-green-600">✓ traffic</span>
                     )}
                   </div>
                   {isLoadingRoute && (
@@ -4301,7 +4301,7 @@ export default function DriverPlanningDashboard() {
                         setDrivingRoute(null);
                         setFocusedItem(null);
                       }}
-                      className="px-2 py-1 text-xs font-medium text-white bg-[#007E8C] hover:bg-[#006670] rounded-md transition-colors inline-flex items-center gap-1 shrink-0"
+                      className="px-2 py-1 text-sm font-medium text-white bg-[#007E8C] hover:bg-[#006670] rounded-md transition-colors inline-flex items-center gap-1 shrink-0"
                     >
                       <Check className="w-3.5 h-3.5" />
                       Select {focusedItem.type === 'driver' ? 'Driver' : 'Destination'}
@@ -4349,7 +4349,7 @@ export default function DriverPlanningDashboard() {
               )}
             </div>
             {effectiveSelectedEvent && (
-              <p className="text-xs text-gray-600 mt-1">
+              <p className="text-sm text-gray-600 mt-1">
                 For: {effectiveSelectedEvent.organizationName}
               </p>
             )}
@@ -4360,7 +4360,7 @@ export default function DriverPlanningDashboard() {
               <div className="p-6 text-center text-gray-500">
                 <Truck className="w-16 h-16 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">No event selected</p>
-                <p className="text-xs mt-1">Click an event from the list or use Quick Location Lookup to see nearby drivers and hosts</p>
+                <p className="text-sm mt-1">Click an event from the list or use Quick Location Lookup to see nearby drivers and hosts</p>
               </div>
             ) : (
               <div className="p-3 space-y-4">
@@ -4368,12 +4368,12 @@ export default function DriverPlanningDashboard() {
                 {(selectedDriver || selectedDestination) && (
                   <div className="bg-gradient-to-r from-[#007E8C]/10 to-[#007E8C]/5 rounded-lg p-3 border border-[#007E8C]/20">
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-xs font-semibold text-[#007E8C] uppercase tracking-wide flex items-center gap-1.5">
+                      <h3 className="text-sm font-semibold text-[#007E8C] uppercase tracking-wide flex items-center gap-1.5">
                         <Target className="w-3.5 h-3.5" />
                         Trip Planning
                       </h3>
                       {(selectedDriver && selectedDestination) && (
-                        <span className="text-[10px] text-[#007E8C] font-medium bg-[#007E8C]/10 px-2 py-0.5 rounded-full">
+                        <span className="text-sm text-[#007E8C] font-medium bg-[#007E8C]/10 px-2 py-0.5 rounded-full">
                           Full trip shown
                         </span>
                       )}
@@ -4387,9 +4387,9 @@ export default function DriverPlanningDashboard() {
                             <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[8px] border-b-yellow-400" />
                             <div>
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] text-gray-500 uppercase">Driver</span>
+                                <span className="text-sm text-gray-500 uppercase">Driver</span>
                                 {assignedDrivers.some(d => d.id === selectedDriver.id) && (
-                                  <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                                  <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                                     Assigned
                                   </span>
                                 )}
@@ -4408,7 +4408,7 @@ export default function DriverPlanningDashboard() {
                       ) : (
                         <div className="flex items-center gap-2 bg-white/50 rounded-md px-2.5 py-2 border border-dashed border-gray-300">
                           <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[8px] border-b-gray-300" />
-                          <span className="text-xs text-gray-400 italic">
+                          <span className="text-sm text-gray-400 italic">
                             {assignedDrivers.length > 0
                               ? `${assignedDrivers.length} driver${assignedDrivers.length > 1 ? 's' : ''} assigned - select one to preview`
                               : 'No driver selected - preview then select one'}
@@ -4427,11 +4427,11 @@ export default function DriverPlanningDashboard() {
                             )}
                             <div>
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] text-gray-500 uppercase">
+                                <span className="text-sm text-gray-500 uppercase">
                                   {selectedDestination.type === 'host' ? 'Host' : 'Recipient'}
                                 </span>
                                 {selectedDestination.type === 'recipient' && designatedRecipients.some(r => r.id === selectedDestination.id) && (
-                                  <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                                  <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                                     Assigned
                                   </span>
                                 )}
@@ -4450,7 +4450,7 @@ export default function DriverPlanningDashboard() {
                       ) : (
                         <div className="flex items-center gap-2 bg-white/50 rounded-md px-2.5 py-2 border border-dashed border-gray-300">
                           <div className="w-3 h-3 bg-gray-300 border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
-                          <span className="text-xs text-gray-400 italic">
+                          <span className="text-sm text-gray-400 italic">
                             {designatedRecipients.length > 0
                               ? `${designatedRecipients.length} recipient${designatedRecipients.length > 1 ? 's' : ''} assigned - select one to preview`
                               : 'No destination selected - preview then select one'}
@@ -4460,7 +4460,7 @@ export default function DriverPlanningDashboard() {
                     </div>
 
                     {isLoadingFullTrip && (
-                      <div className="flex items-center gap-2 mt-2 text-xs text-[#007E8C]">
+                      <div className="flex items-center gap-2 mt-2 text-sm text-[#007E8C]">
                         <Loader2 className="w-3 h-3 animate-spin" />
                         Calculating full trip route...
                       </div>
@@ -4469,7 +4469,7 @@ export default function DriverPlanningDashboard() {
                 )}
 
                 {driverSearchResults && driverSearchResults.length === 0 && (
-                  <div className="text-xs p-3 bg-gray-100 rounded text-gray-500 text-center">
+                  <div className="text-sm p-3 bg-gray-100 rounded text-gray-500 text-center">
                     No drivers match your search.
                   </div>
                 )}
@@ -4477,18 +4477,18 @@ export default function DriverPlanningDashboard() {
                 {/* Nearby Hosts - Show first and always visible */}
                 <div data-testid="driver-planning-nearby-hosts">
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
                       <Building2 className="w-4 h-4 text-green-600" />
                       Nearby Hosts
                     </h3>
-                    <span className="text-[9px] text-gray-400 italic" title="Click to preview driving route">distances are direct</span>
+                    <span className="text-sm text-gray-400 italic" title="Click to preview driving route">distances are direct</span>
                   </div>
                   {nearbyHosts.length > 0 ? (
                     <div className="space-y-2">
                       {(showAllHosts ? nearbyHosts : nearbyHosts.slice(0, 3)).map((host) => (
                         <div
                           key={host.id}
-                          className={`flex items-stretch text-xs border rounded transition-colors ${
+                          className={`flex items-stretch text-sm border rounded transition-colors ${
                             selectedDestination?.type === 'host' && selectedDestination?.id === host.id
                               ? 'bg-[#007E8C]/10 border-[#007E8C] ring-2 ring-[#007E8C]/30'
                               : focusedItem?.type === 'host' && focusedItem?.id === host.id
@@ -4517,7 +4517,7 @@ export default function DriverPlanningDashboard() {
                               </div>
                               <span className="text-green-700">{host.distance.toFixed(1)} mi</span>
                             </div>
-                            <div className="text-gray-500 pl-5 mt-0.5 text-[10px]">
+                            <div className="text-gray-500 pl-5 mt-0.5 text-sm">
                               {host.hostLocationName}
                             </div>
                           </button>
@@ -4558,14 +4558,14 @@ export default function DriverPlanningDashboard() {
                       {nearbyHosts.length > 3 && (
                         <button
                           onClick={() => setShowAllHosts(!showAllHosts)}
-                          className="w-full text-xs text-green-700 hover:text-green-900 font-medium py-1"
+                          className="w-full text-sm text-green-700 hover:text-green-900 font-medium py-1"
                         >
                           {showAllHosts ? 'Show less' : `View ${nearbyHosts.length - 3} more hosts`}
                         </button>
                       )}
                     </div>
                   ) : (
-                    <div className="text-xs p-3 bg-gray-100 rounded text-gray-500 text-center">
+                    <div className="text-sm p-3 bg-gray-100 rounded text-gray-500 text-center">
                       No hosts with map coordinates found nearby.
                       <br />
                       <span className="text-gray-400">Add coordinates in Host Management to see them here.</span>
@@ -4576,20 +4576,20 @@ export default function DriverPlanningDashboard() {
                 {/* Nearby Recipients - Delivery locations */}
                 <div data-testid="driver-planning-nearby-recipients">
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
                       <Heart className="w-4 h-4 text-purple-600" />
                       Nearby Recipients
                     </h3>
-                    <span className="text-[9px] text-gray-400 italic" title="Click to preview driving route">click for driving distance</span>
+                    <span className="text-sm text-gray-400 italic" title="Click to preview driving route">click for driving distance</span>
                   </div>
                   {designatedRecipients.length > 0 && (
                     <div className="mb-3">
-                      <div className="text-[11px] font-semibold text-gray-700 mb-1">Assigned recipient</div>
+                      <div className="text-sm font-semibold text-gray-700 mb-1">Assigned recipient</div>
                       <div className="space-y-1">
                         {designatedRecipients.map((recipient) => (
                           <div
                             key={`designated-recipient-sidebar-${recipient.id}`}
-                            className={`flex items-stretch text-xs border rounded transition-colors ${
+                            className={`flex items-stretch text-sm border rounded transition-colors ${
                               selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                                 ? 'bg-[#007E8C]/10 border-[#007E8C] ring-2 ring-[#007E8C]/30'
                                 : focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
@@ -4618,7 +4618,7 @@ export default function DriverPlanningDashboard() {
                                 <span className="text-purple-700">Assigned</span>
                               </div>
                               {recipient.address && (
-                                <div className="text-gray-500 pl-5 mt-0.5 text-[10px] line-clamp-1">
+                                <div className="text-gray-500 pl-5 mt-0.5 text-sm line-clamp-1">
                                   {recipient.address}
                                 </div>
                               )}
@@ -4665,7 +4665,7 @@ export default function DriverPlanningDashboard() {
                       {(showAllRecipients ? nonDesignatedNearbyRecipients : nonDesignatedNearbyRecipients.slice(0, 3)).map((recipient) => (
                         <div
                           key={recipient.id}
-                          className={`flex items-stretch text-xs border rounded transition-colors ${
+                          className={`flex items-stretch text-sm border rounded transition-colors ${
                             selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                               ? 'bg-[#007E8C]/10 border-[#007E8C] ring-2 ring-[#007E8C]/30'
                               : focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
@@ -4700,7 +4700,7 @@ export default function DriverPlanningDashboard() {
                               </div>
                             )}
                             {getRecipientDisplayRegion(recipient) && (
-                              <div className="mt-0.5 text-gray-500 pl-5 text-[10px]">
+                              <div className="mt-0.5 text-gray-500 pl-5 text-sm">
                                 {getRecipientDisplayRegion(recipient)}
                               </div>
                             )}
@@ -4742,20 +4742,20 @@ export default function DriverPlanningDashboard() {
                       {nonDesignatedNearbyRecipients.length > 3 && (
                         <button
                           onClick={() => setShowAllRecipients(!showAllRecipients)}
-                          className="w-full text-xs text-purple-700 hover:text-purple-900 font-medium py-1"
+                          className="w-full text-sm text-purple-700 hover:text-purple-900 font-medium py-1"
                         >
                           {showAllRecipients ? 'Show less' : `View ${nonDesignatedNearbyRecipients.length - 3} more recipients`}
                         </button>
                       )}
                     </div>
                   ) : recipientMapData.length === 0 ? (
-                    <div className="text-xs p-3 bg-gray-100 rounded text-gray-500 text-center">
+                    <div className="text-sm p-3 bg-gray-100 rounded text-gray-500 text-center">
                       No recipients with map coordinates yet.
                       <br />
                       <span className="text-gray-400">Run geocoding backfill or add addresses to recipients.</span>
                     </div>
                   ) : (
-                    <div className="text-xs p-3 bg-gray-100 rounded text-gray-500 text-center">
+                    <div className="text-sm p-3 bg-gray-100 rounded text-gray-500 text-center">
                       No recipients within 15 miles of this event.
                     </div>
                   )}
@@ -4763,19 +4763,19 @@ export default function DriverPlanningDashboard() {
 
                 {/* Driver Search */}
                 <div className="space-y-1">
-                  <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Find a driver</div>
+                  <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Find a driver</div>
                   <Input
                     value={driverSearch}
                     onChange={(e) => setDriverSearch(e.target.value)}
                     placeholder="Search drivers by name or location..."
-                    className="h-8 text-xs"
+                    className="h-8 text-sm"
                   />
                 </div>
 
                 {/* Assigned Drivers - Show first if any */}
                 {assignedDrivers.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-semibold text-green-700 uppercase tracking-wide flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-green-700 uppercase tracking-wide flex items-center gap-2">
                       <Check className="w-4 h-4" />
                       Assigned Driver{assignedDrivers.length > 1 ? 's' : ''}
                     </h3>
@@ -4810,7 +4810,7 @@ export default function DriverPlanningDashboard() {
                                 });
                               }
                             }}
-                            className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-colors ${
+                            className={`px-2 py-1 rounded text-sm font-medium flex items-center gap-1 transition-colors ${
                               selectedDriver && String(selectedDriver.id) === String(driver.id)
                                 ? 'bg-[#007E8C] text-white'
                                 : 'bg-green-600 text-white hover:bg-[#007E8C]'
@@ -4829,7 +4829,7 @@ export default function DriverPlanningDashboard() {
                               </>
                             )}
                           </button>
-                          <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                          <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                             Assigned
                           </span>
                         </div>
@@ -4850,10 +4850,10 @@ export default function DriverPlanningDashboard() {
                             <div>
                               <h4 className="font-medium text-sm">{driver.name}</h4>
                               {driver.hostLocation && (
-                                <p className="text-xs text-gray-500">{driver.hostLocation}</p>
+                                <p className="text-sm text-gray-500">{driver.hostLocation}</p>
                               )}
                               {driver.phone && (
-                                <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
+                                <p className="text-sm text-gray-400 flex items-center gap-1 mt-1">
                                   <Phone className="w-3 h-3" />
                                   {driver.phone}
                                 </p>
@@ -4869,14 +4869,14 @@ export default function DriverPlanningDashboard() {
                 {/* Suggested Drivers - Other nearby options */}
                 {((driverSearchResults && driverSearchResults.length > 0) || nearbyDrivers.length > 0) && (
                   <div className="space-y-2" data-testid="driver-planning-suggested-drivers">
-                    <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
                       {driverSearchResults
                         ? `Search results (${driverSearchResults.length})`
                         : assignedDrivers.length > 0
                           ? 'Other nearby drivers'
                           : 'Closest drivers'}
                       {selectedEvent?.vanDriverNeeded && (
-                        <span className="text-[10px] font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Van Approved Only</span>
+                        <span className="text-sm font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Van Approved Only</span>
                       )}
                     </h3>
                     {(showAllNearbyDrivers ? (driverSearchResults || nearbyDrivers) : (driverSearchResults || nearbyDrivers).slice(0, 5)).map(({ driver, distance }) => (
@@ -4913,7 +4913,7 @@ export default function DriverPlanningDashboard() {
                                 });
                               }
                             }}
-                            className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-colors ${
+                            className={`px-2 py-1 rounded text-sm font-medium flex items-center gap-1 transition-colors ${
                               selectedDriver && String(selectedDriver.id) === String(driver.id)
                                 ? 'bg-[#007E8C] text-white'
                                 : 'bg-yellow-100 text-yellow-800 hover:bg-[#007E8C] hover:text-white'
@@ -4951,24 +4951,24 @@ export default function DriverPlanningDashboard() {
                               <h4 className="font-medium text-sm flex items-center gap-1.5">
                                 {driver.name}
                                 {assignedDrivers.some(d => d.id === driver.id) && (
-                                  <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                                  <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                                     Assigned
                                   </span>
                                 )}
                               </h4>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-sm text-gray-500">
                                 {driver.hostLocation || driver.area || driver.routeDescription || extractCityFromAddress(driver.homeAddress) || 'No location'}
                               </p>
-                              <p className="text-[11px] text-gray-400 mt-1">{distance.toFixed(1)} miles away</p>
+                              <p className="text-sm text-gray-400 mt-1">{distance.toFixed(1)} miles away</p>
                             </div>
                             <Badge
                               variant={driver.source === 'driver' ? 'default' : driver.source === 'host' ? 'outline' : 'secondary'}
-                              className="text-xs"
+                              className="text-sm"
                             >
                               {driver.source === 'driver' ? 'Driver' : driver.source === 'host' ? 'Host' : 'Volunteer'}
                             </Badge>
                           </div>
-                          <div className="flex items-center gap-3 text-xs text-gray-600 mt-2">
+                          <div className="flex items-center gap-3 text-sm text-gray-600 mt-2">
                             {driver.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
@@ -4990,7 +4990,7 @@ export default function DriverPlanningDashboard() {
                             <Button
                               size="sm"
                               variant={selectedEvent.tentativeDriverIds?.includes(String(driver.id)) ? 'default' : 'outline'}
-                              className="flex-1 text-xs"
+                              className="flex-1 text-sm"
                               disabled={assigningDriverId === driver.id}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5015,7 +5015,7 @@ export default function DriverPlanningDashboard() {
                             {/* Confirmed assignment button */}
                             <Button
                               size="sm"
-                              className="flex-1 text-xs"
+                              className="flex-1 text-sm"
                               disabled={assigningDriverId === driver.id}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5044,7 +5044,7 @@ export default function DriverPlanningDashboard() {
                     {(driverSearchResults || nearbyDrivers).length > 5 && (
                       <button
                         onClick={() => setShowAllNearbyDrivers(!showAllNearbyDrivers)}
-                        className="w-full text-xs text-purple-700 hover:text-purple-900 font-medium py-1"
+                        className="w-full text-sm text-purple-700 hover:text-purple-900 font-medium py-1"
                       >
                         {showAllNearbyDrivers
                           ? 'Show top 5'
@@ -5059,17 +5059,17 @@ export default function DriverPlanningDashboard() {
                 {driversNeedingGeocoding.length > 0 && (
                   <div className="mt-4 pt-4 border-t">
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <h4 className="text-xs font-semibold text-blue-800 flex items-center gap-1">
+                      <h4 className="text-sm font-semibold text-blue-800 flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5" />
                         {driversNeedingGeocoding.length} drivers need geocoding
                       </h4>
-                      <p className="text-xs text-blue-700 mt-1">
+                      <p className="text-sm text-blue-700 mt-1">
                         These drivers have addresses but haven't been geocoded yet. Run batch geocode in Driver Management.
                       </p>
                       <Button
                         variant="link"
                         size="sm"
-                        className="text-xs p-0 h-auto mt-2 text-blue-800"
+                        className="text-sm p-0 h-auto mt-2 text-blue-800"
                         onClick={() => window.location.href = '/dashboard?section=drivers'}
                       >
                         Go to Driver Management →
@@ -5082,17 +5082,17 @@ export default function DriverPlanningDashboard() {
                 {driversWithoutLocation.length > 0 && (
                   <div className="mt-4 pt-4 border-t">
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                      <h4 className="text-xs font-semibold text-amber-800 flex items-center gap-1">
+                      <h4 className="text-sm font-semibold text-amber-800 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         {driversWithoutLocation.length} drivers need location data
                       </h4>
-                      <p className="text-xs text-amber-700 mt-1">
+                      <p className="text-sm text-amber-700 mt-1">
                         Add area/location info to these drivers to see them in suggestions.
                       </p>
                       <Button
                         variant="link"
                         size="sm"
-                        className="text-xs p-0 h-auto mt-2 text-amber-800"
+                        className="text-sm p-0 h-auto mt-2 text-amber-800"
                         onClick={() => window.location.href = '/dashboard?section=drivers'}
                       >
                         Go to Driver Management →
@@ -5117,7 +5117,7 @@ export default function DriverPlanningDashboard() {
               <Calendar className="w-4 h-4 text-[#007E8C]" />
               Events ({events.length}{showOnlyUnmetStaffing ? ` of ${upcomingEvents.length}` : ''})
             </h2>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
@@ -5161,26 +5161,26 @@ export default function DriverPlanningDashboard() {
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5">
-                        <h3 className="font-medium text-xs text-gray-900 line-clamp-1">
+                        <h3 className="font-medium text-sm text-gray-900 line-clamp-1">
                           {event.organizationName || 'Unknown'}
                         </h3>
                         {(() => {
                           const status = (event.status || '').toLowerCase();
                           if (status === 'new') return (
-                            <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
+                            <Badge variant="outline" className="text-sm px-1 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
                           );
                           if (status === 'in_process') return (
-                            <Badge variant="outline" className="text-[9px] px-1 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
+                            <Badge variant="outline" className="text-sm px-1 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
                           );
                           return null;
                         })()}
                       </div>
-                      <div className="flex items-center gap-1 text-xs text-gray-600">
+                      <div className="flex items-center gap-1 text-sm text-gray-600">
                         <Calendar className="w-3 h-3" />
                         {eventDate ? format(parseLocalDate(eventDate), 'MMM d') : 'No date'}
                       </div>
                       {hasSandwichEstimate(event) && (
-                        <div className="flex items-start gap-1 text-[11px] text-gray-600">
+                        <div className="flex items-start gap-1 text-sm text-gray-600">
                           <Package className="w-3 h-3 mt-0.5 flex-shrink-0" />
                           <span
                             className={sandwichEstimateSize(event) > 400 ? 'font-semibold' : ''}
@@ -5191,7 +5191,7 @@ export default function DriverPlanningDashboard() {
                         </div>
                       )}
                       {event.selfTransport ? (
-                        <Badge variant="secondary" className="text-[10px] px-1 py-0">
+                        <Badge variant="secondary" className="text-sm px-1 py-0">
                           Self
                         </Badge>
                       ) : hasDriverRequirement ? (
@@ -5203,7 +5203,7 @@ export default function DriverPlanningDashboard() {
                           return (
                             <Badge
                               variant={isFulfilled ? 'default' : 'destructive'}
-                              className="text-[10px] px-1 py-0"
+                              className="text-sm px-1 py-0"
                             >
                               {totalAssigned}{driversTentative > 0 && <span className="text-amber-300">+{driversTentative}?</span>}/{totalNeeded}
                               {event.vanDriverNeeded && (event.isDhlVan ? '+DHL' : (event.assignedVanDriverId ? '+Van' : '!'))}
@@ -5211,14 +5211,14 @@ export default function DriverPlanningDashboard() {
                           );
                         })()
                       ) : (
-                        <Badge variant="outline" className="text-[10px] px-1 py-0 text-gray-400">
+                        <Badge variant="outline" className="text-sm px-1 py-0 text-gray-400">
                           No req
                         </Badge>
                       )}
                       {(!event.latitude || !event.longitude) && event.eventAddress && (
                         <Badge
                           variant="outline"
-                          className="text-[10px] px-1 py-0 cursor-pointer hover:bg-gray-100 ml-1"
+                          className="text-sm px-1 py-0 cursor-pointer hover:bg-gray-100 ml-1"
                           onClick={(e) => handleGeocodeEvent(e, event.id)}
                           title="Click to geocode this event's address"
                         >
@@ -5235,31 +5235,31 @@ export default function DriverPlanningDashboard() {
                       {isSelected && (
                         <div className="pt-2 border-t border-gray-100 space-y-1">
                           {getTspContactLabel(event) && (
-                            <div className="text-[11px] text-gray-700">
+                            <div className="text-sm text-gray-700">
                               <span className="font-semibold">TSP Contact:</span>{' '}
                               <span className="text-gray-600">{getTspContactLabel(event)}</span>
                             </div>
                           )}
                           {getAssignedDriversLabel(event) && (
-                            <div className="text-[11px] text-gray-700">
+                            <div className="text-sm text-gray-700">
                               <span className="font-semibold">Assigned drivers:</span>{' '}
                               <span className="text-gray-600">{getAssignedDriversLabel(event)}</span>
                             </div>
                           )}
                           {getDesignatedRecipientLabel(event) && (
-                            <div className="text-[11px] text-gray-700">
+                            <div className="text-sm text-gray-700">
                               <span className="font-semibold">Recipient:</span>{' '}
                               <span className="text-gray-600">{getDesignatedRecipientLabel(event)}</span>
                             </div>
                           )}
                           {event.eventAddress && (
-                            <div className="text-[11px] text-gray-700">
+                            <div className="text-sm text-gray-700">
                               <span className="font-semibold">Address:</span>{' '}
                               <span className="text-gray-600">{event.eventAddress}</span>
                             </div>
                           )}
                           {event.pickupTime && (
-                            <div className="text-[11px] text-gray-700">
+                            <div className="text-sm text-gray-700">
                               <span className="font-semibold">Pickup:</span>{' '}
                               <span className="text-gray-600">{formatTime12Hour(event.pickupTime)}</span>
                             </div>
@@ -5273,7 +5273,7 @@ export default function DriverPlanningDashboard() {
               {events.length === 0 && (
                 <div className="text-center py-4 text-gray-500">
                   <Calendar className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-xs">
+                  <p className="text-sm">
                     {showOnlyUnmetStaffing && upcomingEvents.length > 0
                       ? 'All staffed!'
                       : 'No events'}
@@ -5325,12 +5325,12 @@ export default function DriverPlanningDashboard() {
                     offset={isSelected ? [26, -28] : [0, -35]}
                     className={isSelected
                       ? "!bg-white !border-[#007E8C] !text-gray-900 !text-sm !font-semibold !px-3 !py-2 !rounded-md !shadow-xl !border-2"
-                      : "!bg-white !border-gray-300 !text-gray-800 !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                      : "!bg-white !border-gray-300 !text-gray-800 !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                     }
                   >
                     {isSelected ? (
                       <span className="block max-w-[220px] leading-tight whitespace-normal">
-                        <span className="block text-[10px] uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
+                        <span className="block text-sm uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
                         <span className="block break-words">{event.organizationName || 'Event'}{formattedDate ? ` · ${formattedDate}` : ''}</span>
                       </span>
                     ) : (
@@ -5342,7 +5342,7 @@ export default function DriverPlanningDashboard() {
                   <Popup>
                     <div className="p-2 min-w-[180px]">
                       <h3 className="font-semibold text-sm">{event.organizationName}</h3>
-                      <p className="text-xs text-gray-600">{event.eventAddress}</p>
+                      <p className="text-sm text-gray-600">{event.eventAddress}</p>
                     </div>
                   </Popup>
                 </Marker>
@@ -5359,7 +5359,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -35]}
-                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                 >
                   {customLocation.address}
                 </Tooltip>
@@ -5375,14 +5375,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-green-50 !border-green-300 !text-green-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-green-50 !border-green-300 !text-green-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {host.contactName || host.hostLocationName}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
                     <h3 className="font-semibold text-green-700 text-sm">{host.contactName}</h3>
-                    <p className="text-xs text-gray-500">{host.distance.toFixed(1)} mi away</p>
+                    <p className="text-sm text-gray-500">{host.distance.toFixed(1)} mi away</p>
                   </div>
                 </Popup>
               </Marker>
@@ -5397,13 +5397,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
+                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
                     <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
                   </div>
                 </Popup>
@@ -5420,14 +5420,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
                     <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
-                    <p className="text-xs text-gray-500">{recipient.distance.toFixed(1)} mi away</p>
+                    <p className="text-sm text-gray-500">{recipient.distance.toFixed(1)} mi away</p>
                   </div>
                 </Popup>
               </Marker>
@@ -5443,7 +5443,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-xs !font-semibold !px-2 !py-1 !rounded !shadow-md"
+                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-sm !font-semibold !px-2 !py-1 !rounded !shadow-md"
                 >
                   {selectedDriver.name} (Selected)
                 </Tooltip>
@@ -5453,7 +5453,7 @@ export default function DriverPlanningDashboard() {
                       <Truck className="w-3 h-3" />
                       {selectedDriver.name}
                     </h3>
-                    <p className="text-xs text-green-600 mt-1">Selected for trip planning</p>
+                    <p className="text-sm text-green-600 mt-1">Selected for trip planning</p>
                   </div>
                 </Popup>
               </Marker>
@@ -5472,7 +5472,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-yellow-50 !border-yellow-300 !text-yellow-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-yellow-50 !border-yellow-300 !text-yellow-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {driver.name}
                 </Tooltip>
@@ -5480,19 +5480,19 @@ export default function DriverPlanningDashboard() {
                   <div className="p-2 min-w-[180px]">
                     <h3 className="font-semibold text-yellow-700 text-sm flex items-center gap-1">
                       <Truck className="w-3 h-3" />
-                      {driver.name} <span className="text-gray-400 text-[11px]">({driver.source})</span>
+                      {driver.name} <span className="text-gray-400 text-sm">({driver.source})</span>
                     </h3>
-                    <p className="text-xs text-gray-600">
+                    <p className="text-sm text-gray-600">
                       {driver.hostLocation || 'Driver location'}
                     </p>
                     {driver.phone && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {driver.phone}
                       </p>
                     )}
                     {driver.vanApproved && (
-                      <p className="text-xs text-green-600 mt-1">Van Approved</p>
+                      <p className="text-sm text-green-600 mt-1">Van Approved</p>
                     )}
                   </div>
                 </Popup>
@@ -5509,7 +5509,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
@@ -5520,18 +5520,18 @@ export default function DriverPlanningDashboard() {
                       {volunteer.name}
                     </h3>
                     {volunteer.homeAddress && (
-                      <p className="text-xs text-gray-600">{volunteer.homeAddress}</p>
+                      <p className="text-sm text-gray-600">{volunteer.homeAddress}</p>
                     )}
                     {volunteer.phone && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {volunteer.phone}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-purple-200">
-                        <p className="text-xs text-purple-600 font-medium">Assigned to:</p>
-                        <ul className="text-xs text-gray-600 mt-1">
+                        <p className="text-sm text-purple-600 font-medium">Assigned to:</p>
+                        <ul className="text-sm text-gray-600 mt-1">
                           {volunteer.assignedEvents.map((evt, i) => (
                             <li key={i} className="flex items-center gap-1">
                               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#a78bfa' }} />
@@ -5557,7 +5557,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-red-50 !border-red-300 !text-red-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-red-50 !border-red-300 !text-red-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {member.name}
                 </Tooltip>
@@ -5566,13 +5566,13 @@ export default function DriverPlanningDashboard() {
                     <h3 className="font-semibold text-red-700 text-sm flex items-center gap-1">
                       <User className="w-3 h-3" />
                       {member.name}
-                      <span className="text-red-400 text-[11px]">({member.role})</span>
+                      <span className="text-red-400 text-sm">({member.role})</span>
                     </h3>
                     {member.address && (
-                      <p className="text-xs text-gray-600">{member.address}</p>
+                      <p className="text-sm text-gray-600">{member.address}</p>
                     )}
                     {member.phoneNumber && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {member.phoneNumber}
                       </p>
@@ -5589,7 +5589,7 @@ export default function DriverPlanningDashboard() {
               <div className="p-3 border-b sticky top-0 bg-white flex items-center justify-between">
                 <div>
                   <h3 className="font-semibold text-sm">{selectedEvent.organizationName}</h3>
-                  <p className="text-xs text-gray-500">{extractCityFromAddress(selectedEvent.eventAddress)}</p>
+                  <p className="text-sm text-gray-500">{extractCityFromAddress(selectedEvent.eventAddress)}</p>
                 </div>
                 <Button
                   variant="ghost"
@@ -5603,13 +5603,13 @@ export default function DriverPlanningDashboard() {
               <div className="p-3 space-y-3">
                 {/* Nearby Hosts */}
                 <div>
-                  <h4 className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
                     <Building2 className="w-3 h-3 text-green-600" />
                     Nearby Hosts ({nearbyHosts.length})
                   </h4>
                   <div className="flex gap-2 overflow-x-auto pb-2">
                     {nearbyHosts.slice(0, 5).map((host) => (
-                      <div key={host.id} className="flex-shrink-0 text-xs p-2 bg-green-50 border border-green-200 rounded min-w-[120px]">
+                      <div key={host.id} className="flex-shrink-0 text-sm p-2 bg-green-50 border border-green-200 rounded min-w-[120px]">
                         <div className="font-medium">{host.contactName}</div>
                         <div className="text-green-700">{host.distance.toFixed(1)} mi</div>
                       </div>
@@ -5618,13 +5618,13 @@ export default function DriverPlanningDashboard() {
                 </div>
                 {/* Nearby Recipients */}
                 <div>
-                  <h4 className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
                     <Heart className="w-3 h-3 text-purple-600" />
                     Nearby Recipients ({nearbyRecipients.length}{allRecipientsWithDistance.length > nearbyRecipients.length ? ` of ${allRecipientsWithDistance.length}` : ''})
                   </h4>
                   <div className="flex gap-2 overflow-x-auto pb-2">
                     {nearbyRecipients.slice(0, 5).map((recipient) => (
-                      <div key={recipient.id} className="flex-shrink-0 text-xs p-2 bg-purple-50 border border-purple-200 rounded min-w-[120px]">
+                      <div key={recipient.id} className="flex-shrink-0 text-sm p-2 bg-purple-50 border border-purple-200 rounded min-w-[120px]">
                         <div className="font-medium">{recipient.name}</div>
                         <div className="text-purple-700">{recipient.distance.toFixed(1)} mi</div>
                       </div>
@@ -5634,13 +5634,13 @@ export default function DriverPlanningDashboard() {
                 {/* Suggested Drivers */}
                 {suggestedDrivers.length > 0 && (
                   <div>
-                    <h4 className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                    <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
                       <Truck className="w-3 h-3 text-[#007E8C]" />
                       Suggested Drivers ({suggestedDrivers.length})
                     </h4>
                     <div className="space-y-2">
                       {suggestedDrivers.slice(0, 3).map((driver) => (
-                        <div key={driver.id} className="text-xs p-2 bg-gray-50 border rounded flex items-center justify-between">
+                        <div key={driver.id} className="text-sm p-2 bg-gray-50 border rounded flex items-center justify-between">
                           <div>
                             <div className="font-medium">{driver.name}</div>
                             <div className="text-gray-500">{driver.phone}</div>
@@ -5648,7 +5648,7 @@ export default function DriverPlanningDashboard() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 text-xs"
+                            className="h-7 text-sm"
                             onClick={() => copyDriverSMS(driver)}
                           >
                             {copiedDriverId === driver.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -5719,13 +5719,13 @@ export default function DriverPlanningDashboard() {
                     direction={isSelected ? 'right' : 'top'}
                     offset={isSelected ? [24, -28] : [0, -35]}
                     className={isSelected
-                      ? "!bg-white !border-[#007E8C] !text-gray-900 !text-xs !font-semibold !px-2.5 !py-2 !rounded-md !shadow-xl !border-2"
-                      : "!bg-white !border-gray-300 !text-gray-800 !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                      ? "!bg-white !border-[#007E8C] !text-gray-900 !text-sm !font-semibold !px-2.5 !py-2 !rounded-md !shadow-xl !border-2"
+                      : "!bg-white !border-gray-300 !text-gray-800 !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                     }
                   >
                     {isSelected ? (
                       <span className="block max-w-[170px] leading-tight whitespace-normal">
-                        <span className="block text-[9px] uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
+                        <span className="block text-sm uppercase tracking-wide text-[#007E8C] font-bold">Selected Event</span>
                         <span className="block break-words">{event.organizationName || 'Event'}{formattedDate ? ` · ${formattedDate}` : ''}</span>
                       </span>
                     ) : (
@@ -5737,7 +5737,7 @@ export default function DriverPlanningDashboard() {
                   <Popup>
                     <div className="p-2">
                       <h3 className="font-semibold text-sm">{event.organizationName}</h3>
-                      <p className="text-xs text-gray-600">{event.eventAddress}</p>
+                      <p className="text-sm text-gray-600">{event.eventAddress}</p>
                     </div>
                   </Popup>
                 </Marker>
@@ -5754,7 +5754,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -35]}
-                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-[10px] !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
+                  className="!bg-orange-600/90 !border-orange-600 !text-white !text-sm !font-medium !px-1.5 !py-0.5 !rounded !shadow-sm"
                 >
                   {customLocation.address}
                 </Tooltip>
@@ -5770,14 +5770,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-green-50 !border-green-300 !text-green-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-green-50 !border-green-300 !text-green-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {host.contactName || host.hostLocationName}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
                     <h3 className="font-semibold text-green-700 text-sm">{host.contactName}</h3>
-                    <p className="text-xs">{host.distance.toFixed(1)} mi</p>
+                    <p className="text-sm">{host.distance.toFixed(1)} mi</p>
                   </div>
                 </Popup>
               </Marker>
@@ -5792,13 +5792,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
+                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
                     <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
                   </div>
                 </Popup>
@@ -5815,14 +5815,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
                     <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
-                    <p className="text-xs">{recipient.distance.toFixed(1)} mi</p>
+                    <p className="text-sm">{recipient.distance.toFixed(1)} mi</p>
                   </div>
                 </Popup>
               </Marker>
@@ -5839,7 +5839,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-xs !font-semibold !px-2 !py-1 !rounded !shadow-md"
+                  className="!bg-yellow-100 !border-yellow-400 !text-yellow-900 !text-sm !font-semibold !px-2 !py-1 !rounded !shadow-md"
                 >
                   {selectedDriver.name} (Selected)
                 </Tooltip>
@@ -5857,7 +5857,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
@@ -5868,7 +5868,7 @@ export default function DriverPlanningDashboard() {
                       {volunteer.name}
                     </h3>
                     {volunteer.assignedEvents.length > 0 && (
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-sm text-gray-500 mt-1">
                         {volunteer.assignedEvents.map(e => e.eventName).join(', ')}
                       </p>
                     )}
@@ -5888,7 +5888,7 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-red-50 !border-red-300 !text-red-800 !text-xs !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-red-50 !border-red-300 !text-red-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {member.name}
                 </Tooltip>
@@ -5897,13 +5897,13 @@ export default function DriverPlanningDashboard() {
                     <h3 className="font-semibold text-red-700 text-sm flex items-center gap-1">
                       <User className="w-3 h-3" />
                       {member.name}
-                      <span className="text-red-400 text-[11px]">({member.role})</span>
+                      <span className="text-red-400 text-sm">({member.role})</span>
                     </h3>
                     {member.address && (
-                      <p className="text-xs text-gray-600">{member.address}</p>
+                      <p className="text-sm text-gray-600">{member.address}</p>
                     )}
                     {member.phoneNumber && (
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {member.phoneNumber}
                       </p>
@@ -5957,7 +5957,7 @@ export default function DriverPlanningDashboard() {
           <div className="absolute top-3 left-3 bg-white rounded-lg shadow-lg z-[1000]">
             <button
               onClick={() => setMobileLegendCollapsed(!mobileLegendCollapsed)}
-              className="flex items-center gap-1 w-full p-2 text-[10px] font-semibold hover:bg-gray-50 rounded-lg"
+              className="flex items-center gap-1 w-full p-2 text-sm font-semibold hover:bg-gray-50 rounded-lg"
             >
               <span>Legend</span>
               <svg
@@ -5969,7 +5969,7 @@ export default function DriverPlanningDashboard() {
               </svg>
             </button>
             {!mobileLegendCollapsed && (
-              <div className="space-y-1 text-[10px] px-2 pb-2">
+              <div className="space-y-1 text-sm px-2 pb-2">
                 <p className="max-w-[160px] leading-tight text-gray-500">
                   Checked pins are visible. Tap a row to show or hide.
                 </p>
@@ -6067,7 +6067,7 @@ export default function DriverPlanningDashboard() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-sm truncate">{selectedEvent.organizationName}</h4>
-                  <div className="flex items-center gap-2 text-xs text-gray-600 mt-1">
+                  <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
                     <Calendar className="w-3 h-3 flex-shrink-0" />
                     <span>
                       {getEffectiveEventDate(selectedEvent)
@@ -6081,13 +6081,13 @@ export default function DriverPlanningDashboard() {
                       const tentative = selectedEvent.tentativeDriverIds?.length || 0;
 
                       if (selectedEvent.selfTransport) {
-                        return <Badge variant="secondary" className="text-[10px] px-1.5">Self</Badge>;
+                        return <Badge variant="secondary" className="text-sm px-1.5">Self</Badge>;
                       }
                       if (needed > 0) {
                         return (
                           <Badge
                             variant={fulfilled ? 'default' : 'destructive'}
-                            className="text-[10px] px-1.5"
+                            className="text-sm px-1.5"
                           >
                             {totalDrivers}{tentative > 0 && <span className="text-amber-300">+{tentative}?</span>}/{needed}
                             {selectedEvent.isDhlVan
@@ -6098,7 +6098,7 @@ export default function DriverPlanningDashboard() {
                           </Badge>
                         );
                       }
-                      return <Badge variant="outline" className="text-[10px] px-1.5 text-gray-400">No req</Badge>;
+                      return <Badge variant="outline" className="text-sm px-1.5 text-gray-400">No req</Badge>;
                     })()}
                   </div>
                 </div>
@@ -6151,7 +6151,7 @@ export default function DriverPlanningDashboard() {
               <div className="flex items-center gap-2 flex-shrink-0">
                 {!mobileEventsCollapsed && !effectiveSelectedEvent && (
                   <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                    <SelectTrigger className="w-28 h-7 text-xs" onClick={(e) => e.stopPropagation()}>
+                    <SelectTrigger className="w-28 h-7 text-sm" onClick={(e) => e.stopPropagation()}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -6174,7 +6174,7 @@ export default function DriverPlanningDashboard() {
             {/* Filter Toggles - Only show when viewing events list (not event details) */}
             {!mobileEventsCollapsed && !effectiveSelectedEvent && (
               <div className="px-3 py-2 border-b bg-gray-50 space-y-2">
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showOnlyUnmetStaffing}
@@ -6183,7 +6183,7 @@ export default function DriverPlanningDashboard() {
                   />
                   <span className="text-gray-600">Only show events needing drivers</span>
                 </label>
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showPendingEvents}
@@ -6261,7 +6261,7 @@ export default function DriverPlanningDashboard() {
                               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedEvent.eventAddress)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="block text-[#007E8C] text-xs mt-1 underline"
+                              className="block text-[#007E8C] text-sm mt-1 underline"
                             >
                               Open in Google Maps
                             </a>
@@ -6283,7 +6283,7 @@ export default function DriverPlanningDashboard() {
                     {selectedEvent && (
                     <div className="bg-white rounded-lg border p-3 space-y-2">
                       <div className="text-sm font-semibold text-gray-700">Assignments</div>
-                      <div className="text-xs text-gray-600">
+                      <div className="text-sm text-gray-600">
                         <span className="font-medium">Staffing:</span>{' '}
                         Drivers {getTotalDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
                         {(selectedEvent.volunteersNeeded || 0) > 0 && ` • Volunteers ${getVolunteerCount(selectedEvent)}/${selectedEvent.volunteersNeeded || 0}`}
@@ -6366,7 +6366,7 @@ export default function DriverPlanningDashboard() {
                                 <span className="font-medium break-words">{host.contactName}</span>
                                 <span className="text-green-700 flex-shrink-0 ml-2">{host.distance.toFixed(1)} mi</span>
                               </div>
-                              <div className="text-xs text-gray-500 mt-1 break-words">{host.hostLocationName}</div>
+                              <div className="text-sm text-gray-500 mt-1 break-words">{host.hostLocationName}</div>
                             </button>
                           ))}
                           {nearbyHosts.length > 3 && (
@@ -6416,7 +6416,7 @@ export default function DriverPlanningDashboard() {
                                 <span className="text-purple-700 flex-shrink-0 ml-2">{recipient.distance.toFixed(1)} mi</span>
                               </div>
                               {recipient.estimatedSandwiches && (
-                                <div className="text-xs text-gray-600 mt-1">
+                                <div className="text-sm text-gray-600 mt-1">
                                   Needs ~{recipient.estimatedSandwiches} sandwiches
                                 </div>
                               )}
@@ -6464,7 +6464,7 @@ export default function DriverPlanningDashboard() {
                                 <Button
                                   size="sm"
                                   variant={selectedEvent.tentativeDriverIds?.includes(String(driver.id)) ? 'default' : 'outline'}
-                                  className="h-8 text-xs"
+                                  className="h-8 text-sm"
                                   onClick={() => {
                                     assignDriverMutation.mutate({
                                       eventId: selectedEvent.id,
@@ -6480,7 +6480,7 @@ export default function DriverPlanningDashboard() {
                                 <Button
                                   size="sm"
                                   variant={hasDriver(selectedEvent, String(driver.id)) ? 'default' : 'outline'}
-                                  className="h-8 text-xs"
+                                  className="h-8 text-sm"
                                   onClick={() => {
                                     assignDriverMutation.mutate({
                                       eventId: selectedEvent.id,
@@ -6538,17 +6538,17 @@ export default function DriverPlanningDashboard() {
                                 {(() => {
                                   const status = (event.status || '').toLowerCase();
                                   if (status === 'new') return (
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
+                                    <Badge variant="outline" className="text-sm px-1.5 py-0 border-amber-400 text-amber-700 bg-amber-50 flex-shrink-0">New</Badge>
                                   );
                                   if (status === 'in_process') return (
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
+                                    <Badge variant="outline" className="text-sm px-1.5 py-0 border-blue-400 text-blue-700 bg-blue-50 flex-shrink-0">In Process</Badge>
                                   );
                                   return null;
                                 })()}
                               </div>
                               <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                             </div>
-                            <div className="flex items-center gap-2 text-xs text-gray-700">
+                            <div className="flex items-center gap-2 text-sm text-gray-700">
                               <Calendar className="w-4 h-4 flex-shrink-0" />
                               <span className="font-medium">
                                 {eventDate ? format(parseLocalDate(eventDate), 'EEE, MMM d') : 'No date'}
@@ -6559,13 +6559,13 @@ export default function DriverPlanningDashboard() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <div className="flex items-center gap-2 text-sm text-gray-500">
                               <MapPin className="w-4 h-4 flex-shrink-0" />
                               <span className="line-clamp-1">{extractCityFromAddress(event.eventAddress) || event.eventAddress}</span>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
                               {event.selfTransport ? (
-                                <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                                <Badge variant="secondary" className="text-sm px-2 py-0.5">
                                   Self-transport
                                 </Badge>
                               ) : hasDriverRequirement ? (
@@ -6579,7 +6579,7 @@ export default function DriverPlanningDashboard() {
                                   return (
                                     <Badge
                                       variant={isFulfilled ? 'default' : 'destructive'}
-                                      className="text-xs px-2 py-0.5"
+                                      className="text-sm px-2 py-0.5"
                                     >
                                       <Truck className="w-3.5 h-3.5 mr-1" />
                                       {totalAssigned}/{totalNeeded} {event.vanDriverNeeded ? (driversNeeded > 0 ? 'drivers+van' : 'Van') : 'drivers'}
@@ -6589,7 +6589,7 @@ export default function DriverPlanningDashboard() {
                                   );
                                 })()
                               ) : (
-                                <Badge variant="outline" className="text-xs px-2 py-0.5 text-gray-400">
+                                <Badge variant="outline" className="text-sm px-2 py-0.5 text-gray-400">
                                   No driver requirement
                                 </Badge>
                               )}
@@ -6597,7 +6597,7 @@ export default function DriverPlanningDashboard() {
                               {volunteersNeeded > 0 && (
                                 <Badge
                                   variant={volunteersAssigned < volunteersNeeded ? 'destructive' : 'default'}
-                                  className="text-xs px-2 py-0.5"
+                                  className="text-sm px-2 py-0.5"
                                   title={getAssignedVolunteersLabel(event) ? `Volunteers: ${getAssignedVolunteersLabel(event)}` : undefined}
                                 >
                                   <Users className="w-3.5 h-3.5 mr-1" />
@@ -6607,7 +6607,7 @@ export default function DriverPlanningDashboard() {
                               {(!event.latitude || !event.longitude) && event.eventAddress && (
                                 <Badge
                                   variant="outline"
-                                  className="text-xs px-2 py-0.5 cursor-pointer hover:bg-gray-100"
+                                  className="text-sm px-2 py-0.5 cursor-pointer hover:bg-gray-100"
                                   onClick={(e) => handleGeocodeEvent(e, event.id)}
                                   title="Click to geocode this event's address"
                                 >
@@ -6622,7 +6622,7 @@ export default function DriverPlanningDashboard() {
                                 </Badge>
                               )}
                               {hasSandwichEstimate(event) && (
-                                <span className={`text-xs ${sandwichEstimateSize(event) > 400 ? 'font-semibold' : 'text-gray-500'}`} style={sandwichEstimateSize(event) > 400 ? { color: '#a31c41' } : undefined}>
+                                <span className={`text-sm ${sandwichEstimateSize(event) > 400 ? 'font-semibold' : 'text-gray-500'}`} style={sandwichEstimateSize(event) > 400 ? { color: '#a31c41' } : undefined}>
                                   {formatSandwichSummary(event)}
                                 </span>
                               )}
@@ -6716,7 +6716,7 @@ export default function DriverPlanningDashboard() {
                 {/* Assignments */}
                 <div className="bg-white rounded-lg border p-3 space-y-2">
                   <div className="text-sm font-semibold text-gray-700">Assignments</div>
-                  <div className="text-xs text-gray-600">
+                  <div className="text-sm text-gray-600">
                     <span className="font-medium">Staffing:</span>{' '}
                     Drivers {getTotalDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
                     {(selectedEvent.volunteersNeeded || 0) > 0 && ` • Volunteers ${getVolunteerCount(selectedEvent)}/${selectedEvent.volunteersNeeded || 0}`}
@@ -6797,7 +6797,7 @@ export default function DriverPlanningDashboard() {
                             <span className="font-medium">{host.contactName}</span>
                             <span className="text-green-700">{host.distance.toFixed(1)} mi</span>
                           </div>
-                          <div className="text-xs text-gray-500 mt-1">{host.hostLocationName}</div>
+                          <div className="text-sm text-gray-500 mt-1">{host.hostLocationName}</div>
                         </button>
                       ))}
                       {nearbyHosts.length > 3 && (
@@ -6846,7 +6846,7 @@ export default function DriverPlanningDashboard() {
                             <span className="text-purple-700">{recipient.distance.toFixed(1)} mi</span>
                           </div>
                           {recipient.estimatedSandwiches && (
-                            <div className="text-xs text-gray-600 mt-1">
+                            <div className="text-sm text-gray-600 mt-1">
                               Needs ~{recipient.estimatedSandwiches} sandwiches
                             </div>
                           )}
@@ -6897,17 +6897,17 @@ export default function DriverPlanningDashboard() {
                                 <div className="flex-1 min-w-0">
                                   <h4 className="font-medium text-sm truncate flex items-center gap-2">
                                     {driver.name}
-                                    <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
+                                    <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
                                       Assigned
                                     </span>
                                   </h4>
-                                  <p className="text-xs text-gray-500 truncate">
+                                  <p className="text-sm text-gray-500 truncate">
                                     {driver.hostLocation || 'No location'}
                                   </p>
                                 </div>
                               </div>
                               {driver.phone && (
-                                <div className="flex items-center gap-1 text-xs text-gray-600">
+                                <div className="flex items-center gap-1 text-sm text-gray-600">
                                   <Phone className="w-3 h-3" />
                                   {driver.phone}
                                 </div>
@@ -6922,12 +6922,12 @@ export default function DriverPlanningDashboard() {
 
                 {/* Driver Search */}
                 <div className="mb-3 space-y-1">
-                  <div className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide">Find a driver</div>
+                  <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Find a driver</div>
                   <Input
                     value={driverSearch}
                     onChange={(e) => setDriverSearch(e.target.value)}
                     placeholder="Search drivers by name or location..."
-                    className="h-8 text-xs"
+                    className="h-8 text-sm"
                   />
                 </div>
 
@@ -6941,7 +6941,7 @@ export default function DriverPlanningDashboard() {
                         ? `Other Nearby Drivers (${nearbyDrivers.length})`
                         : `Closest Drivers (${nearbyDrivers.length})`}
                     {selectedEvent?.vanDriverNeeded && (
-                      <span className="text-[10px] font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Van Approved Only</span>
+                      <span className="text-sm font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Van Approved Only</span>
                     )}
                   </h3>
                   {(driverSearchResults && driverSearchResults.length > 0) || nearbyDrivers.length > 0 ? (
@@ -6972,21 +6972,21 @@ export default function DriverPlanningDashboard() {
                               <div className="flex items-start justify-between">
                                 <div className="flex-1 min-w-0">
                                   <h4 className="font-medium text-sm truncate">{driver.name}</h4>
-                                  <p className="text-xs text-gray-500 truncate">
+                                  <p className="text-sm text-gray-500 truncate">
                                     {driver.hostLocation || driver.area || driver.routeDescription || extractCityFromAddress(driver.homeAddress) || 'No location'}
                                   </p>
-                                  <p className="text-[11px] text-[#007E8C] font-medium mt-1">
+                                  <p className="text-sm text-[#007E8C] font-medium mt-1">
                                     {distance.toFixed(1)} miles away
                                   </p>
                                 </div>
                                 <Badge
                                   variant={driver.source === 'driver' ? 'default' : driver.source === 'host' ? 'outline' : 'secondary'}
-                                  className="text-xs flex-shrink-0"
+                                  className="text-sm flex-shrink-0"
                                 >
                                   {driver.source === 'driver' ? 'Driver' : driver.source === 'host' ? 'Host' : 'Volunteer'}
                                 </Badge>
                               </div>
-                              <div className="flex items-center gap-3 text-xs text-gray-600 flex-wrap">
+                              <div className="flex items-center gap-3 text-sm text-gray-600 flex-wrap">
                                 {driver.phone && (
                                   <span className="flex items-center gap-1">
                                     <Phone className="w-3 h-3" />
@@ -7007,7 +7007,7 @@ export default function DriverPlanningDashboard() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-xs h-8"
+                              className="text-sm h-8"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 copyDriverSMS(driver);
@@ -7029,7 +7029,7 @@ export default function DriverPlanningDashboard() {
                             <Button
                               size="sm"
                               variant={selectedEvent?.tentativeDriverIds?.includes(String(driver.id)) ? 'default' : 'outline'}
-                              className="text-xs h-8"
+                              className="text-sm h-8"
                               disabled={assigningDriverId === driver.id}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -7054,7 +7054,7 @@ export default function DriverPlanningDashboard() {
                             {/* Confirmed assignment button */}
                             <Button
                               size="sm"
-                              className="text-xs h-8"
+                              className="text-sm h-8"
                               disabled={assigningDriverId === driver.id}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -7094,7 +7094,7 @@ export default function DriverPlanningDashboard() {
                     <div className="text-center py-4 text-gray-500 bg-gray-100 rounded-lg">
                       <AlertCircle className="w-6 h-6 mx-auto mb-2 opacity-40" />
                       <p className="text-sm">No drivers with location data found</p>
-                      <p className="text-xs mt-1 text-gray-400">Add area/location to drivers to see suggestions</p>
+                      <p className="text-sm mt-1 text-gray-400">Add area/location to drivers to see suggestions</p>
                     </div>
                   )}
                 </div>
@@ -7108,11 +7108,11 @@ export default function DriverPlanningDashboard() {
                 {/* Drivers needing geocoding */}
                 {driversNeedingGeocoding.length > 0 && (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-2">
-                    <h4 className="text-xs font-semibold text-blue-800 flex items-center gap-1">
+                    <h4 className="text-sm font-semibold text-blue-800 flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5" />
                       {driversNeedingGeocoding.length} drivers need geocoding
                     </h4>
-                    <p className="text-xs text-blue-700 mt-1">
+                    <p className="text-sm text-blue-700 mt-1">
                       Run batch geocode in Driver Management.
                     </p>
                   </div>
@@ -7121,11 +7121,11 @@ export default function DriverPlanningDashboard() {
                 {/* Drivers needing location */}
                 {driversWithoutLocation.length > 0 && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <h4 className="text-xs font-semibold text-amber-800 flex items-center gap-1">
+                    <h4 className="text-sm font-semibold text-amber-800 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       {driversWithoutLocation.length} drivers need location data
                     </h4>
-                    <p className="text-xs text-amber-700 mt-1">
+                    <p className="text-sm text-amber-700 mt-1">
                       Add area/location info to see more driver suggestions.
                     </p>
                   </div>

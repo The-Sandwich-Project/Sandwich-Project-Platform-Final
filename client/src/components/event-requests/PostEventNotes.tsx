@@ -110,7 +110,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
         <ClipboardList className="w-4 h-4 text-[#236383]" />
         <h3 className="text-sm font-semibold text-gray-800">Post-event Notes</h3>
         {notes.length > 0 && (
-          <span className="text-xs text-gray-500">({notes.length})</span>
+          <span className="text-sm text-gray-500">({notes.length})</span>
         )}
       </div>
 
@@ -144,7 +144,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
 
       {/* Existing notes */}
       {isLoading ? (
-        <p className="text-xs text-gray-500 mt-4">Loading notes...</p>
+        <p className="text-sm text-gray-500 mt-4">Loading notes...</p>
       ) : notes.length > 0 ? (
         <ul className="mt-4 pt-3 border-t space-y-3" data-testid="list-post-event-notes">
           {notes.map((note) => {
@@ -155,7 +155,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
             return (
               <li key={note.id} className="text-sm" data-testid={`post-event-note-${note.id}`}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <div className="text-xs text-gray-500">
+                  <div className="text-sm text-gray-500">
                     <span className="font-medium text-gray-700">{note.userName}</span>
                     <span className="mx-1.5">·</span>
                     <span>{format(created, 'MMM d, yyyy')} at {format(created, 'h:mm a').toLowerCase()}</span>
@@ -167,7 +167,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
                         size="sm"
                         variant="ghost"
                         onClick={() => startEditing(note)}
-                        className="h-6 px-2 text-xs text-gray-500 hover:text-gray-800"
+                        className="h-6 px-2 text-sm text-gray-500 hover:text-gray-800"
                         data-testid={`button-edit-note-${note.id}`}
                       >
                         <Edit2 className="w-3 h-3 mr-1" />
@@ -178,7 +178,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
                         variant="ghost"
                         onClick={() => handleDelete(note.id)}
                         disabled={deleteMutation.isPending}
-                        className="h-6 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                        className="h-6 px-2 text-sm text-rose-500 hover:text-rose-700 hover:bg-rose-50"
                         data-testid={`button-delete-note-${note.id}`}
                       >
                         <Trash2 className="w-3 h-3 mr-1" />
@@ -203,7 +203,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
                         size="sm"
                         variant="ghost"
                         onClick={() => { setEditingId(null); setEditDraft(''); }}
-                        className="text-xs h-7"
+                        className="text-sm h-7"
                       >
                         <X className="w-3 h-3 mr-1" />
                         Cancel
@@ -212,7 +212,7 @@ export function PostEventNotes({ eventId }: PostEventNotesProps) {
                         size="sm"
                         onClick={() => handleEditSave(note.id)}
                         disabled={!editDraft.trim() || editMutation.isPending}
-                        className="text-xs h-7 bg-[#236383] hover:bg-[#1d5470]"
+                        className="text-sm h-7 bg-[#236383] hover:bg-[#1d5470]"
                       >
                         {editMutation.isPending ? (
                           <Loader2 className="w-3 h-3 mr-1 animate-spin" />

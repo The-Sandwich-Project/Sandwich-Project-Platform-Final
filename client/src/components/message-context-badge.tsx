@@ -108,7 +108,7 @@ export function MessageContextBadge({
     <div className={`flex items-center gap-2 ${className}`}>
       <div className="flex items-center gap-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-md border border-blue-200 dark:border-blue-800">
         {showIcon && getIcon()}
-        <Badge variant="outline" className="text-xs">
+        <Badge variant="outline" className="text-sm">
           {getLabel()}
         </Badge>
         {linkPath ? (

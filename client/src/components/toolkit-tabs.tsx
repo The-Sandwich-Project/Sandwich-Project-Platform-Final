@@ -208,7 +208,7 @@ function DocumentCard({
             </CardTitle>
             <Badge
               variant="secondary"
-              className={`text-xs ${getCategoryColor(doc.category)}`}
+              className={`text-sm ${getCategoryColor(doc.category)}`}
             >
               {doc.category}
             </Badge>
@@ -229,7 +229,7 @@ function DocumentCard({
               variant="default"
               size="sm"
               onClick={() => window.open(doc.path, '_blank')}
-              className="w-full text-xs h-8 bg-brand-primary hover:bg-brand-primary-dark text-white"
+              className="w-full text-sm h-8 bg-brand-primary hover:bg-brand-primary-dark text-white"
             >
               <Calculator className="h-3 w-3 mr-1" />
               Open Tool
@@ -240,7 +240,7 @@ function DocumentCard({
                 variant="outline"
                 size="sm"
                 onClick={() => onPreview(doc)}
-                className="flex-1 text-xs h-8 px-2"
+                className="flex-1 text-sm h-8 px-2"
               >
                 <Eye className="h-3 w-3 mr-1" />
                 Preview
@@ -249,7 +249,7 @@ function DocumentCard({
                 variant="outline"
                 size="sm"
                 onClick={() => handleDownload(doc.path, doc.name)}
-                className="flex-1 text-xs h-8 px-2"
+                className="flex-1 text-sm h-8 px-2"
               >
                 <Download className="h-3 w-3 mr-1" />
                 Download
@@ -278,7 +278,7 @@ export function ToolkitTabs() {
               </h2>
               <Badge
                 variant="secondary"
-                className={`mt-1 sm:mt-2 text-xs ${getCategoryColor(
+                className={`mt-1 sm:mt-2 text-sm ${getCategoryColor(
                   previewDocument.category
                 )}`}
               >
@@ -299,7 +299,7 @@ export function ToolkitTabs() {
                 link.click();
                 document.body.removeChild(link);
               }}
-              className="text-xs sm:text-sm h-8 sm:h-9"
+              className="text-sm sm:text-sm h-8 sm:h-9"
             >
               <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span className="hidden sm:inline">Download</span>
@@ -308,7 +308,7 @@ export function ToolkitTabs() {
             <Button
               variant="outline"
               onClick={() => setPreviewDocument(null)}
-              className="text-xs sm:text-sm h-8 sm:h-9"
+              className="text-sm sm:text-sm h-8 sm:h-9"
             >
               <span className="hidden sm:inline">Back to Toolkit</span>
               <span className="sm:hidden">Back</span>
@@ -335,7 +335,7 @@ export function ToolkitTabs() {
           <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold text-gray-900 font-roboto leading-tight">
             Toolkit & Resources
           </h1>
-          <p className="text-xs sm:text-sm md:text-base text-gray-600 leading-tight mt-0.5 sm:mt-1">
+          <p className="text-sm sm:text-sm md:text-base text-gray-600 leading-tight mt-0.5 sm:mt-1">
             Essential documents, guidelines, and resources for volunteers and
             hosts
           </p>
@@ -346,7 +346,7 @@ export function ToolkitTabs() {
         <TabsList className="grid w-full grid-cols-3 h-auto p-1">
           <TabsTrigger
             value="safety"
-            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-xs sm:text-sm font-medium"
+            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-sm sm:text-sm font-medium"
           >
             <Shield className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
             <span className="hidden xs:inline sm:hidden">Safe</span>
@@ -354,14 +354,14 @@ export function ToolkitTabs() {
           </TabsTrigger>
           <TabsTrigger
             value="labels"
-            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-xs sm:text-sm font-medium"
+            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-sm sm:text-sm font-medium"
           >
             <Tag className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
             <span>Labels</span>
           </TabsTrigger>
           <TabsTrigger
             value="sandwich-making"
-            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-xs sm:text-sm font-medium"
+            className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-2 md:px-4 text-sm sm:text-sm font-medium"
           >
             <Sandwich className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
             <span className="hidden xs:inline sm:hidden">Making</span>

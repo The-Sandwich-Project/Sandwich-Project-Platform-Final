@@ -127,7 +127,7 @@ export const EditProjectDialog: React.FC = () => {
             <div className="p-3 bg-brand-primary-lighter rounded-lg">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-roboto">📊 Meeting Project</span>
-                <span className="text-xs text-gray-500">
+                <span className="text-sm text-gray-500">
                   (Synced with Google Sheets - Row #{editingProject.googleSheetRowId})
                 </span>
               </div>

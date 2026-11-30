@@ -211,7 +211,7 @@ function UrgentGapBadge({ gap }: { gap: string }) {
       : 'border-[#A31C41] text-white bg-[#A31C41]';
 
   return (
-    <Badge className={`text-[10px] font-semibold border-0 shadow-sm ${className}`}>
+    <Badge className={`text-sm font-semibold border-0 shadow-sm ${className}`}>
       <Icon className="w-3 h-3 mr-1" />
       {gap}
     </Badge>
@@ -253,13 +253,13 @@ function AssignmentEventRow({
     >
       <div className="flex items-start gap-3">
         <div className="shrink-0 w-[4.5rem] text-center rounded-lg bg-gradient-to-b from-[#007E8C] to-[#236383] border border-[#005f6b] px-2 py-2 shadow-sm">
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#FBAD3F]">
+          <div className="text-sm font-bold uppercase tracking-wide text-[#FBAD3F]">
             {dateParts.month}
           </div>
           <div className="text-2xl font-bold leading-none text-white mt-0.5">
             {dateParts.day}
           </div>
-          <div className="text-[10px] font-semibold text-[#47B3CB] mt-0.5">
+          <div className="text-sm font-semibold text-[#47B3CB] mt-0.5">
             {dateParts.weekday}
           </div>
         </div>
@@ -269,7 +269,7 @@ function AssignmentEventRow({
             <div className="min-w-0">
               {showStatus && (
                 <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border mb-1 shadow-sm ${statusBadgeStyle[event.status || ''] || 'bg-gray-600 text-white border-gray-600'}`}
+                  className={`inline-flex items-center px-2 py-0.5 rounded text-sm font-bold border mb-1 shadow-sm ${statusBadgeStyle[event.status || ''] || 'bg-gray-600 text-white border-gray-600'}`}
                 >
                   {statusLabel[event.status || ''] || event.status}
                 </span>
@@ -280,7 +280,7 @@ function AssignmentEventRow({
               {(emphasizeSubmittedAge || event.status === 'new') && submittedLabel && (
                 <div className="mt-1">
                   <Badge
-                    className={`text-[10px] font-bold border-0 shadow-sm ${
+                    className={`text-sm font-bold border-0 shadow-sm ${
                       (event.daysSinceSubmitted ?? 0) >= 3
                         ? 'bg-[#A31C41] text-white'
                         : 'bg-[#FBAD3F] text-[#3d2800]'
@@ -313,26 +313,26 @@ function AssignmentEventRow({
               <UrgentGapBadge key={gap} gap={gap} />
             ))}
             {event.needsFollowUp && (
-              <Badge className="text-[10px] font-semibold border-0 bg-amber-500 text-white shadow-sm">
+              <Badge className="text-sm font-semibold border-0 bg-amber-500 text-white shadow-sm">
                 <AlertTriangle className="w-3 h-3 mr-1" />
                 No contact in 7+ days
               </Badge>
             )}
             {event.vanNeeded && (
-              <Badge className="text-[10px] font-semibold border-0 bg-orange-600 text-white shadow-sm">
+              <Badge className="text-sm font-semibold border-0 bg-orange-600 text-white shadow-sm">
                 <Truck className="w-3 h-3 mr-1" />
                 {event.vanDriverNeeded ? 'Van needed' : 'Van likely needed'}
               </Badge>
             )}
             {event.isLargeEvent && (
-              <Badge className="text-[10px] font-semibold border-0 bg-purple-600 text-white shadow-sm">
+              <Badge className="text-sm font-semibold border-0 bg-purple-600 text-white shadow-sm">
                 Large event (500+)
               </Badge>
             )}
           </div>
 
           {event.lastContactAttempt != null && (
-            <div className="text-xs font-medium text-[#236383]/80 mt-2">
+            <div className="text-sm font-medium text-[#236383]/80 mt-2">
               Last contact {formatLastContact(event.lastContactAttempt)}
             </div>
           )}
@@ -451,7 +451,7 @@ function AssignmentActionBar({
 
   return (
     <div className="mb-6 rounded-xl border-2 border-[#A31C41]/40 bg-[#A31C41]/5 p-3 shadow-sm">
-      <p className="text-xs font-bold uppercase tracking-wide text-[#A31C41] mb-2">
+      <p className="text-sm font-bold uppercase tracking-wide text-[#A31C41] mb-2">
         Your next steps
       </p>
       <div className="flex flex-col gap-2">
@@ -654,7 +654,7 @@ function MyAssignmentsView({
                 <Sparkles className="w-4 h-4 text-[#3d2800]" />
               </span>
               {newRequestsToShow.length === 1 ? 'New request' : `${newRequestsToShow.length} new requests`} assigned to you
-              <span className="text-xs font-semibold text-[#A31C41]">
+              <span className="text-sm font-semibold text-[#A31C41]">
                 — make first contact
               </span>
             </h4>
@@ -671,7 +671,7 @@ function MyAssignmentsView({
                 <button
                   type="button"
                   onClick={() => openMyAssignments(['new'])}
-                  className="text-xs font-semibold text-[#3d2800] pl-3 hover:underline"
+                  className="text-sm font-semibold text-[#3d2800] pl-3 hover:underline"
                 >
                   + {newRequestsToShow.length - 5} more →
                 </button>
@@ -695,7 +695,7 @@ function MyAssignmentsView({
               {inProcessStaleToShow.length === 1
                 ? 'In-process event needs follow-up'
                 : `${inProcessStaleToShow.length} in-process events need follow-up`}
-              <span className="text-xs font-semibold text-amber-900">
+              <span className="text-sm font-semibold text-amber-900">
                 — no contact in 7+ days
               </span>
             </h4>
@@ -707,7 +707,7 @@ function MyAssignmentsView({
                 <button
                   type="button"
                   onClick={() => openMyAssignments(['in_process'])}
-                  className="text-xs font-semibold text-amber-950 pl-3 hover:underline"
+                  className="text-sm font-semibold text-amber-950 pl-3 hover:underline"
                 >
                   + {inProcessStaleToShow.length - 5} more →
                 </button>
@@ -732,7 +732,7 @@ function MyAssignmentsView({
               {urgentDetailsToShow.length === 1
                 ? 'Event needs details before it happens'
                 : `${urgentDetailsToShow.length} events need details before they happen`}
-              <span className="text-xs font-semibold text-red-900">
+              <span className="text-sm font-semibold text-red-900">
                 — within 7 days, missing time, location, or sandwich info
               </span>
             </h4>
@@ -744,7 +744,7 @@ function MyAssignmentsView({
                 <button
                   type="button"
                   onClick={() => openMyAssignments()}
-                  className="text-xs font-semibold text-red-950 pl-3 hover:underline"
+                  className="text-sm font-semibold text-red-950 pl-3 hover:underline"
                 >
                   + {urgentDetailsToShow.length - 5} more →
                 </button>
@@ -759,7 +759,7 @@ function MyAssignmentsView({
             <Calendar className="w-4 h-4 text-[#007E8C]" />
             Your assignments by status
           </h4>
-          <p className="text-xs font-medium text-[#007E8C] mb-3">
+          <p className="text-sm font-medium text-[#007E8C] mb-3">
             Click a status to expand details. Click an event to open it in Event Requests.
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -780,7 +780,7 @@ function MyAssignmentsView({
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-3xl font-black leading-none">{count}</div>
-                      <div className="text-xs font-bold mt-1 uppercase tracking-wide">{statusLabel[key]}</div>
+                      <div className="text-sm font-bold mt-1 uppercase tracking-wide">{statusLabel[key]}</div>
                     </div>
                     {isExpanded ? (
                       <ChevronUp className="w-4 h-4 shrink-0 opacity-90" />
@@ -802,7 +802,7 @@ function MyAssignmentsView({
                 <button
                   type="button"
                   onClick={() => drillToStatusTab(expandedStatus)}
-                  className="text-xs font-bold text-[#007E8C] hover:text-[#236383] hover:underline shrink-0"
+                  className="text-sm font-bold text-[#007E8C] hover:text-[#236383] hover:underline shrink-0"
                 >
                   Open in Event Requests →
                 </button>
@@ -1030,7 +1030,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
               <span className="text-sm font-medium text-gray-600">This Week</span>
             </div>
             <div className="text-2xl font-bold text-brand-primary">{stats.thisWeekEventsCount}</div>
-            <div className="text-xs text-gray-500">events scheduled</div>
+            <div className="text-sm text-gray-500">events scheduled</div>
           </div>
 
           {/* Events Needing Drivers */}
@@ -1049,7 +1049,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
             <div className={`text-2xl font-bold ${stats.eventsNeedingDrivers > 0 ? 'text-red-600' : 'text-brand-orange'}`}>
               {stats.eventsNeedingDrivers}
             </div>
-            <div className="text-xs text-gray-500">events</div>
+            <div className="text-sm text-gray-500">events</div>
           </div>
 
           {/* Completion Rate */}
@@ -1061,7 +1061,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
             <div className="text-2xl font-bold text-green-600">
               {stats.lastWeekCompletionRate !== null ? `${stats.lastWeekCompletionRate}%` : 'N/A'}
             </div>
-            <div className="text-xs text-gray-500">
+            <div className="text-sm text-gray-500">
               {stats.lastWeekTotal > 0
                 ? `${stats.lastWeekCompleted}/${stats.lastWeekTotal} completed`
                 : 'no events'
@@ -1126,13 +1126,13 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pl-8 sm:pl-0">
                     {deadline.needsDriver && (
-                      <Badge variant="outline" className="border-red-300 text-red-700 bg-red-50 text-xs">
+                      <Badge variant="outline" className="border-red-300 text-red-700 bg-red-50 text-sm">
                         <Car className="w-3 h-3 mr-1" />
                         Driver
                       </Badge>
                     )}
                     {deadline.needsVolunteer && (
-                      <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50 text-xs">
+                      <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50 text-sm">
                         <Users className="w-3 h-3 mr-1" />
                         Volunteer
                       </Badge>

@@ -138,7 +138,7 @@ export const VanDetailsPanel: React.FC<VanDetailsPanelProps> = ({ formData, setF
         <Clock className="w-4 h-4" aria-hidden="true" />
         Van time: <strong>{time.value || 'add event times to work it out'}</strong>
         {time.value && (
-          <span className="text-xs text-gray-500">{time.fromSheet ? '(set on the planning sheet)' : '(from the event times)'}</span>
+          <span className="text-sm text-gray-500">{time.fromSheet ? '(set on the planning sheet)' : '(from the event times)'}</span>
         )}
       </p>
 
@@ -155,7 +155,7 @@ export const VanDetailsPanel: React.FC<VanDetailsPanelProps> = ({ formData, setF
             aria-invalid={showReasonError && !String(formData.vanReason ?? '').trim()}
             data-testid="input-van-reason"
           />
-          <p className={`text-xs ${showReasonError && !String(formData.vanReason ?? '').trim() ? 'text-red-700' : 'text-gray-600'}`}>
+          <p className={`text-sm ${showReasonError && !String(formData.vanReason ?? '').trim() ? 'text-red-700' : 'text-gray-600'}`}>
             The van is for events of {VAN_REASON_THRESHOLD} sandwiches or more, so a smaller (or unknown) estimate needs a reason.
           </p>
         </div>
@@ -181,7 +181,7 @@ export const VanDetailsPanel: React.FC<VanDetailsPanelProps> = ({ formData, setF
             Events team OK'd sharing the van
           </label>
           {vanIsPending(formData, data?.otherEvents) && (
-            <p className="text-xs text-[#114145]/80 ml-6">Until this is ticked, the card shows "Van pending – discuss with team".</p>
+            <p className="text-sm text-[#114145]/80 ml-6">Until this is ticked, the card shows "Van pending – discuss with team".</p>
           )}
         </div>
       )}

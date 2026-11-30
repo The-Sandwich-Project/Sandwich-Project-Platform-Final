@@ -186,7 +186,7 @@ export default function LogosPage() {
 
               <div className="space-y-2">
                 <p className="text-sm text-[#646464]">{logo.description}</p>
-                <p className="text-xs text-[#646464] font-medium">
+                <p className="text-sm text-[#646464] font-medium">
                   Best for: {logo.usage}
                 </p>
               </div>

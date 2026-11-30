@@ -632,14 +632,14 @@ export function EventRequestAuditLog({
                       </div>
                       <div className="space-y-1">
                         {!isCreate && (
-                          <div className="flex items-center text-xs text-gray-600">
+                          <div className="flex items-center text-sm text-gray-600">
                             <span className="font-medium mr-2">Previous:</span>
                             <span className="px-2 py-1 bg-red-50 text-red-700 rounded border border-red-200 line-through">
                               {oldValueFormatted}
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center text-xs">
+                        <div className="flex items-center text-sm">
                           <span className="font-medium mr-2 text-gray-600">
                             {isCreate ? 'Set to:' : 'Updated to:'}
                           </span>
@@ -688,7 +688,7 @@ export function EventRequestAuditLog({
                 {log.details.updatedFields.map((fieldName: string, index: number) => (
                   <span 
                     key={index}
-                    className="inline-flex items-center px-2 py-1 text-xs bg-brand-primary-light text-brand-primary rounded border border-brand-primary-border font-medium"
+                    className="inline-flex items-center px-2 py-1 text-sm bg-brand-primary-light text-brand-primary rounded border border-brand-primary-border font-medium"
                   >
                     {getHumanReadableFieldName(fieldName)}
                   </span>
@@ -935,7 +935,7 @@ export function EventRequestAuditLog({
                       {/* Action Badge - More Compact */}
                       <div className={`inline-flex items-center px-2 py-1 rounded-md border ${getActionStyle(log.action)} flex-shrink-0 max-w-[150px]`}>
                         {getActionIcon(log.action)}
-                        <span className="ml-1 font-medium text-[11px] truncate">
+                        <span className="ml-1 font-medium text-sm truncate">
                           {getHumanReadableActionName(log.action)}
                         </span>
                       </div>
@@ -950,11 +950,11 @@ export function EventRequestAuditLog({
                             </h3>
                             {log.eventId && (
                               <div className="flex items-center gap-2 mt-1">
-                                <Badge variant="outline" className="text-xs text-teal-700 border-teal-300 bg-teal-50">
+                                <Badge variant="outline" className="text-sm text-teal-700 border-teal-300 bg-teal-50">
                                   Event #{log.eventId}
                                 </Badge>
                                 {log.statusChange && (
-                                  <Badge variant="outline" className="text-xs text-purple-700 border-purple-300 bg-purple-50">
+                                  <Badge variant="outline" className="text-sm text-purple-700 border-purple-300 bg-purple-50">
                                     {log.statusChange}
                                   </Badge>
                                 )}

@@ -125,7 +125,7 @@ export function ChatDock() {
           <MessageCircle className="h-4 w-4" />
           Chats
           {dmsUnread > 0 && (
-            <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
+            <span className="rounded-full bg-red-500 px-1.5 text-sm font-semibold text-white">
               {dmsUnread > 99 ? '99+' : dmsUnread}
             </span>
           )}
@@ -166,7 +166,7 @@ export function ChatDock() {
                       {name}
                     </button>
                     {unread > 0 && (
-                      <span className="rounded-full bg-red-500 px-1.5 text-[11px] text-white">{unread}</span>
+                      <span className="rounded-full bg-red-500 px-1.5 text-sm text-white">{unread}</span>
                     )}
                     <button
                       type="button"
@@ -203,7 +203,7 @@ export function ChatDock() {
       <button
         type="button"
         onClick={() => dock.setLauncherOpen(true)}
-        className="flex flex-shrink-0 items-center justify-center gap-1.5 border-l border-gray-200 text-xs text-gray-600 hover:bg-gray-50"
+        className="flex flex-shrink-0 items-center justify-center gap-1.5 border-l border-gray-200 text-sm text-gray-600 hover:bg-gray-50"
         style={{ width: ONLINE_WIDTH }}
         title="See who's online"
       >
@@ -352,7 +352,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
       </div>
 
       {event && (
-        <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-[#7A4500]">
+        <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-[#7A4500]">
           <span className="min-w-0 flex-1 truncate">
             <span className="font-semibold">About: </span>
             {eventLabel}
@@ -392,7 +392,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
               </div>
             )}
             {recent?.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">No conversations yet. Search above to start one.</div>
+              <div className="px-3 py-2 text-sm text-gray-500">No conversations yet. Search above to start one.</div>
             )}
             {recent?.map((ch) => {
               if (!me) return null;
@@ -422,15 +422,15 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
                         {other?.name || 'Chat'}
                       </span>
                       {last?.created_at && (
-                        <span className="ml-auto flex-shrink-0 text-[11px] text-gray-400">
+                        <span className="ml-auto flex-shrink-0 text-sm text-gray-400">
                           {formatDistanceToNowStrict(new Date(last.created_at))}
                         </span>
                       )}
                     </div>
-                    <div className={cn('truncate text-xs', unread > 0 ? 'text-gray-900' : 'text-gray-500')}>{preview}</div>
+                    <div className={cn('truncate text-sm', unread > 0 ? 'text-gray-900' : 'text-gray-500')}>{preview}</div>
                   </div>
                   {unread > 0 && (
-                    <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">{unread}</span>
+                    <span className="rounded-full bg-red-500 px-1.5 text-sm font-semibold text-white">{unread}</span>
                   )}
                 </button>
               );
@@ -440,7 +440,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
               <Users className="mr-1 inline h-3 w-3" /> Online now
             </SectionLabel>
             {reachableOnline.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">Nobody else is online.</div>
+              <div className="px-3 py-2 text-sm text-gray-500">Nobody else is online.</div>
             )}
             {reachableOnline.map((u) => (
               <PersonRow key={u.id} name={userName(u)} online busy={opening === String(u.id)} onClick={() => openUser(String(u.id))} />
@@ -451,7 +451,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
         {!showRecent && (
           <>
             <SectionLabel>{query ? 'People' : 'Everyone'}</SectionLabel>
-            {people.length === 0 && <div className="px-3 py-2 text-xs text-gray-500">No one matches “{search}”.</div>}
+            {people.length === 0 && <div className="px-3 py-2 text-sm text-gray-500">No one matches “{search}”.</div>}
             {people.map((u) => (
               <PersonRow
                 key={u.id}
@@ -471,7 +471,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
           close();
           navigate('/dashboard?section=chat');
         }}
-        className="border-t border-gray-200 px-3 py-2 text-left text-xs font-medium text-[#236383] hover:bg-gray-50"
+        className="border-t border-gray-200 px-3 py-2 text-left text-sm font-medium text-[#236383] hover:bg-gray-50"
       >
         Open Team Chat (rooms, groups & full history) →
       </button>
@@ -481,7 +481,7 @@ function ChatLauncherPanel({ onlineUsers }: { onlineUsers: BasicUser[] }) {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-gray-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">{children}</div>
+    <div className="bg-gray-50 px-3 py-1 text-sm font-semibold uppercase tracking-wide text-gray-500">{children}</div>
   );
 }
 
@@ -517,7 +517,7 @@ function PersonRow({
       {busy ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
       ) : (
-        <span className="text-[11px] text-gray-400">{online ? 'Online' : 'Offline'}</span>
+        <span className="text-sm text-gray-400">{online ? 'Online' : 'Offline'}</span>
       )}
     </button>
   );

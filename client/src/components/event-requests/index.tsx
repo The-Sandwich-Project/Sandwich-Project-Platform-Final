@@ -714,7 +714,7 @@ const EventRequestsManagementContent: React.FC = () => {
               control reads as decoration and users miss the calendar/map
               options entirely. */}
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#236383] hidden sm:inline">
+            <span className="text-sm font-semibold uppercase tracking-wide text-[#236383] hidden sm:inline">
               View as:
             </span>
           <div className="flex items-center gap-1 bg-[#007E8C]/10 border border-[#007E8C]/20 rounded-lg p-0.5">
@@ -732,7 +732,7 @@ const EventRequestsManagementContent: React.FC = () => {
                   localStorage.setItem('scheduledTabViewMode', 'card');
                 }
               }}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && (activeTab !== 'scheduled' || scheduledViewMode === 'card') ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && (activeTab !== 'scheduled' || scheduledViewMode === 'card') ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <LayoutGrid className="w-4 h-4" />
               Cards
@@ -740,7 +740,7 @@ const EventRequestsManagementContent: React.FC = () => {
             {!isMobile && activeTab === 'scheduled' ? (
               <button
                 onClick={() => { setViewMode('list'); setScheduledViewMode('spreadsheet'); localStorage.setItem('scheduledTabViewMode', 'spreadsheet'); }}
-                className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && scheduledViewMode === 'spreadsheet' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+                className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && scheduledViewMode === 'spreadsheet' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
               >
                 <Table2 className="w-4 h-4" />
                 Spreadsheet
@@ -752,7 +752,7 @@ const EventRequestsManagementContent: React.FC = () => {
                     <button
                       disabled
                       aria-disabled="true"
-                      className="min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 text-gray-400 opacity-60 cursor-not-allowed"
+                      className="min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 text-gray-400 opacity-60 cursor-not-allowed"
                     >
                       <Table2 className="w-4 h-4" />
                       {isMobile ? 'Sheet' : 'Spreadsheet'}
@@ -767,14 +767,14 @@ const EventRequestsManagementContent: React.FC = () => {
             <button
               data-tour="calendar-tab"
               onClick={() => setViewMode('calendar')}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <Calendar className="w-4 h-4" />
               {isMobile ? 'Cal' : 'Calendar'}
             </button>
             <button
               onClick={() => setViewMode('map')}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'map' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'map' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <MapPin className="w-4 h-4" />
               Map

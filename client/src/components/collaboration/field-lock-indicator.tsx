@@ -64,7 +64,7 @@ export function FieldLockIndicator({
       </span>
       {showTimer && timeRemaining && (
         <span 
-          className="inline-flex items-center gap-1 text-xs text-yellow-700 dark:text-yellow-400 ml-1"
+          className="inline-flex items-center gap-1 text-sm text-yellow-700 dark:text-yellow-400 ml-1"
           data-testid="lock-timer"
         >
           <Clock className="h-3 w-3" />

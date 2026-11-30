@@ -241,7 +241,7 @@ export default function OrganizationsMerge() {
                       {Array.isArray(item.alternateNames) ? item.alternateNames.join(', ') : 'None'}
                     </div>
                     {item.createdAt && (
-                      <div className="text-xs text-muted-foreground mt-1">
+                      <div className="text-sm text-muted-foreground mt-1">
                         Created: {new Date(item.createdAt).toLocaleDateString()}
                       </div>
                     )}
@@ -318,7 +318,7 @@ export default function OrganizationsMerge() {
               Apply
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground mt-2">
+          <p className="text-sm text-muted-foreground mt-2">
             Higher threshold = more strict matching (fewer but more confident duplicates)
           </p>
         </CardContent>
@@ -380,7 +380,7 @@ export default function OrganizationsMerge() {
                           <div className="space-y-1">
                             <div className="font-semibold text-green-700 flex items-center gap-2">
                               {primaryOrg.name}
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 Keep
                               </Badge>
                             </div>
@@ -394,7 +394,7 @@ export default function OrganizationsMerge() {
                           <div className="space-y-1">
                             <div className="font-semibold text-orange-700 flex items-center gap-2">
                               {secondaryOrg.name}
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 Merge
                               </Badge>
                             </div>
@@ -405,7 +405,7 @@ export default function OrganizationsMerge() {
                           </div>
                         </div>
 
-                        <div className="text-xs text-muted-foreground mt-2">
+                        <div className="text-sm text-muted-foreground mt-2">
                           Canonical: {pair.canonicalName}
                         </div>
                       </div>

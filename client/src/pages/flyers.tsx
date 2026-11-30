@@ -62,7 +62,7 @@ export default function Flyers() {
         <h1 className="text-xl sm:text-3xl font-bold text-brand-primary mb-1 sm:mb-2">
           📄 Flyers & Promotional Materials
         </h1>
-        <p className="text-xs sm:text-base text-gray-600">
+        <p className="text-sm sm:text-base text-gray-600">
           Download and share flyers to promote The Sandwich Project
         </p>
       </div>
@@ -72,7 +72,7 @@ export default function Flyers() {
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
             📄 Flyers & Promotional Materials
           </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
+          <CardDescription className="text-sm sm:text-sm">
             {selectedFlyer.description}
           </CardDescription>
         </CardHeader>
@@ -81,7 +81,7 @@ export default function Flyers() {
             {/* Flyer Selector - Only show if multiple flyers available */}
             {flyers.length > 1 && (
               <div className="bg-gradient-to-r from-[#236383]/10 to-[#47B3CB]/10 border border-[#47B3CB]/30 rounded-lg p-3 sm:p-4">
-                <label className="block text-xs sm:text-sm font-semibold text-[#236383] mb-2">
+                <label className="block text-sm sm:text-sm font-semibold text-[#236383] mb-2">
                   Select Flyer:
                 </label>
                 <select
@@ -126,10 +126,10 @@ export default function Flyers() {
 
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 sm:p-4">
               <h3 className="font-semibold text-yellow-900 mb-2 text-sm sm:text-base">Shareable Link:</h3>
-              <code className="text-xs sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-yellow-200 block break-all">
+              <code className="text-sm sm:text-sm bg-white px-2 sm:px-3 py-2 rounded border border-yellow-200 block break-all">
                 {selectedFlyer.url}
               </code>
-              <p className="text-xs sm:text-sm text-yellow-700 mt-2">
+              <p className="text-sm sm:text-sm text-yellow-700 mt-2">
                 Share this flyer to promote The Sandwich Project
               </p>
             </div>
@@ -139,20 +139,20 @@ export default function Flyers() {
             {selectedFlyer.id === 'digital' && (
               <div className="grid grid-cols-2 gap-2 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-blue-50 to-yellow-50 rounded-lg border">
                 <div className="text-center">
-                  <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">✅ Social Media QR</p>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Facebook, Instagram, LinkedIn</p>
+                  <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">✅ Social Media QR</p>
+                  <p className="text-sm sm:text-sm text-gray-600">Facebook, Instagram, LinkedIn</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">📧 Newsletter</p>
-                  <p className="text-[10px] sm:text-xs text-gray-600">QR code for newsletter</p>
+                  <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">📧 Newsletter</p>
+                  <p className="text-sm sm:text-sm text-gray-600">QR code for newsletter</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">🎁 Amazon Wishlist</p>
-                  <p className="text-[10px] sm:text-xs text-gray-600">QR code for donations</p>
+                  <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">🎁 Amazon Wishlist</p>
+                  <p className="text-sm sm:text-sm text-gray-600">QR code for donations</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-1">🌐 Website</p>
-                  <p className="text-[10px] sm:text-xs text-gray-600">thesandwichproject.org</p>
+                  <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">🌐 Website</p>
+                  <p className="text-sm sm:text-sm text-gray-600">thesandwichproject.org</p>
                 </div>
               </div>
             )}

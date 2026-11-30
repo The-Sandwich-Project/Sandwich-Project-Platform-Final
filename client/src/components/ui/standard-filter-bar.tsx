@@ -168,7 +168,7 @@ export function StandardFilterBar({
                   <span className="flex items-center justify-between w-full">
                     <span>{option.label}</span>
                     {option.count !== undefined && (
-                      <Badge variant="secondary" className="ml-2 text-xs">
+                      <Badge variant="secondary" className="ml-2 text-sm">
                         {option.count}
                       </Badge>
                     )}
@@ -220,7 +220,7 @@ export function StandardFilterBar({
                     />
                     <span className="flex-1 text-sm">{option.label}</span>
                     {option.count !== undefined && (
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="text-sm">
                         {option.count}
                       </Badge>
                     )}
@@ -242,7 +242,7 @@ export function StandardFilterBar({
                   key={option.value}
                   variant={isSelected ? "default" : "outline"}
                   size="sm"
-                  className={cn("h-7 text-xs", compact && "h-6")}
+                  className={cn("h-7 text-sm", compact && "h-6")}
                   onClick={() => {
                     const newTags = isSelected
                       ? selectedTags.filter(t => t !== option.value)
@@ -252,7 +252,7 @@ export function StandardFilterBar({
                 >
                   {option.label}
                   {option.count !== undefined && (
-                    <Badge variant={isSelected ? "secondary" : "outline"} className="ml-1 text-xs">
+                    <Badge variant={isSelected ? "secondary" : "outline"} className="ml-1 text-sm">
                       {option.count}
                     </Badge>
                   )}
@@ -440,7 +440,7 @@ export function StandardFilterBar({
         <div className="space-y-2">
           {filters.filter(f => f.type === 'tags').map(filter => (
             <div key={filter.id} className="space-y-1">
-              <label className="text-xs font-medium text-gray-600 uppercase tracking-wide">
+              <label className="text-sm font-medium text-gray-600 uppercase tracking-wide">
                 {filter.label}
               </label>
               {renderFilter(filter)}
@@ -452,14 +452,14 @@ export function StandardFilterBar({
       {/* Active Filters Display */}
       {showActiveFilters && activeFilterLabels.length > 0 && (
         <div className="flex flex-wrap gap-2 items-center pt-1">
-          <span className="text-xs font-medium text-gray-500">Active filters:</span>
+          <span className="text-sm font-medium text-gray-500">Active filters:</span>
           {activeFilterLabels.map((filter, index) => (
             <Badge
               key={`${filter.id}-${index}`}
               variant="secondary"
               className="gap-1 pr-1"
             >
-              <span className="text-xs">
+              <span className="text-sm">
                 <span className="font-medium">{filter.label}:</span> {filter.value}
               </span>
               <button

@@ -493,7 +493,7 @@ export default function WorkLogPage() {
                 rows={2}
                 className="resize-none"
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-sm text-gray-500">
                 Saved with the entry when you stop the timer.
               </p>
             </div>
@@ -612,7 +612,7 @@ export default function WorkLogPage() {
               }
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="text-sm"
             >
               Refresh
             </Button>
@@ -682,7 +682,7 @@ export default function WorkLogPage() {
                                   {workLogDate(log.workDate || log.createdAt)}
                                 </span>
                                 {log?.userId !== (user as any)?.id && (
-                                  <span className="text-brand-primary text-xs px-2 py-1 bg-brand-primary-lighter rounded-full">
+                                  <span className="text-brand-primary text-sm px-2 py-1 bg-brand-primary-lighter rounded-full">
                                     Other user
                                   </span>
                                 )}
@@ -698,7 +698,7 @@ export default function WorkLogPage() {
                                     size="sm"
                                     onClick={() => openEditDialog(log)}
                                     disabled={updateLog.isPending}
-                                    className="text-gray-500 hover:text-brand-primary hover:bg-brand-primary-lighter text-xs px-2 py-1"
+                                    className="text-gray-500 hover:text-brand-primary hover:bg-brand-primary-lighter text-sm px-2 py-1"
                                   >
                                     Edit
                                   </Button>
@@ -712,7 +712,7 @@ export default function WorkLogPage() {
                                     size="sm"
                                     onClick={() => deleteLog.mutate(log?.id)}
                                     disabled={deleteLog.isPending}
-                                    className="text-gray-400 hover:text-red-600 hover:bg-red-50 text-xs px-2 py-1"
+                                    className="text-gray-400 hover:text-red-600 hover:bg-red-50 text-sm px-2 py-1"
                                   >
                                     Remove
                                   </Button>

@@ -95,7 +95,7 @@ const severityConfig: Record<
 
 const sizeConfig = {
   sm: {
-    text: 'text-xs',
+    text: 'text-sm',
     icon: 'w-3 h-3',
     padding: 'px-2 py-1',
     gap: 'gap-1',

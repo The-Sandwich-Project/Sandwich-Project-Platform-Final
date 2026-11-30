@@ -291,7 +291,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   <div className="text-2xl font-bold text-blue-900">
                     {monthPattern.averageTotal.toLocaleString()}
                   </div>
-                  <div className="text-xs text-blue-700 mt-1">
+                  <div className="text-sm text-blue-700 mt-1">
                     sandwiches in {nextMonthName}
                   </div>
                 </div>
@@ -301,7 +301,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   <div className="text-2xl font-bold text-green-900">
                     {monthPattern.averageWeekly.toLocaleString()}
                   </div>
-                  <div className="text-xs text-green-700 mt-1">
+                  <div className="text-sm text-green-700 mt-1">
                     sandwiches per week
                   </div>
                 </div>
@@ -311,7 +311,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   <div className="text-2xl font-bold text-purple-900">
                     {scheduledNextMonth.length}
                   </div>
-                  <div className="text-xs text-purple-700 mt-1">
+                  <div className="text-sm text-purple-700 mt-1">
                     events ({scheduledTotal.toLocaleString()} sandwiches)
                   </div>
                 </div>
@@ -340,7 +340,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                     ) : null}
                     {monthPattern.trendPercent > 0 ? '+' : ''}{monthPattern.trendPercent}%
                   </div>
-                  <div className={`text-xs mt-1 ${
+                  <div className={`text-sm mt-1 ${
                     monthPattern.trend === 'up' ? 'text-green-700' :
                     monthPattern.trend === 'down' ? 'text-red-700' : 'text-gray-700'
                   }`}>
@@ -364,7 +364,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                       style={{ width: `${Math.min(100, (scheduledTotal / monthPattern.averageTotal) * 100)}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
+                  <div className="flex justify-between text-sm text-gray-500 mt-1">
                     <span>{scheduledTotal.toLocaleString()} scheduled</span>
                     <span>Target: {monthPattern.averageTotal.toLocaleString()}</span>
                   </div>
@@ -395,17 +395,17 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                               minWidth: '60px',
                             }}
                           >
-                            <span className="text-xs font-medium text-white">
+                            <span className="text-sm font-medium text-white">
                               {data.total.toLocaleString()}
                             </span>
                           </div>
                         </div>
                       </div>
                       {data.total === monthPattern.peakTotal && (
-                        <span className="text-xs font-medium text-green-600">Peak</span>
+                        <span className="text-sm font-medium text-green-600">Peak</span>
                       )}
                       {data.total === monthPattern.lowTotal && monthPattern.historicalData.length > 1 && (
-                        <span className="text-xs font-medium text-amber-600">Low</span>
+                        <span className="text-sm font-medium text-amber-600">Low</span>
                       )}
                     </div>
                   ))}

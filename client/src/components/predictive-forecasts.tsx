@@ -519,19 +519,19 @@ export default function PredictiveForecasts() {
               <CardTitle className="text-2xl flex items-center gap-2">
                 Weekly Forecast
                 {forecasts.weekly.isExcludedWeek ? (
-                  <Badge className="bg-blue-100 text-blue-800 text-xs">
+                  <Badge className="bg-blue-100 text-blue-800 text-sm">
                     {forecasts.weekly.excludedWeekReason}
                   </Badge>
                 ) : forecasts.weekly.isComplete ? (
-                  <Badge className="bg-gray-100 text-gray-800 text-xs">
+                  <Badge className="bg-gray-100 text-gray-800 text-sm">
                     Complete
                   </Badge>
                 ) : forecasts.weekly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-xs">
+                  <Badge className="bg-purple-100 text-purple-800 text-sm">
                     Future Week
                   </Badge>
                 ) : (
-                  <Badge className="bg-yellow-100 text-yellow-800 text-xs">
+                  <Badge className="bg-yellow-100 text-yellow-800 text-sm">
                     Week in Progress
                   </Badge>
                 )}
@@ -561,7 +561,7 @@ export default function PredictiveForecasts() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 text-xs ml-2"
+                    className="h-6 text-sm ml-2"
                     onClick={() => setWeekOffset(0)}
                   >
                     Today
@@ -585,7 +585,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-brand-primary">
                 {forecasts.weekly.current.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">From collection log</p>
+              <p className="text-sm text-gray-500 mt-1 italic">From collection log</p>
             </div>
             <div className={`text-center p-4 rounded-lg border-2 ${
               forecasts.weekly.vsAvg >= 10
@@ -605,7 +605,7 @@ export default function PredictiveForecasts() {
               }`}>
                 {forecasts.weekly.projected.toLocaleString()}
               </p>
-              <div className="text-xs text-gray-700 mt-2 space-y-0.5">
+              <div className="text-sm text-gray-700 mt-2 space-y-0.5">
                 <div>{forecasts.weekly.completed.toLocaleString()} completed collections (past)</div>
                 {forecasts.weekly.pastEventCount > 0 && (
                   <div>+ {forecasts.weekly.pastEventCount} past {forecasts.weekly.pastEventCount === 1 ? 'event' : 'events'} ({forecasts.weekly.pastEvents.toLocaleString()})</div>
@@ -620,7 +620,7 @@ export default function PredictiveForecasts() {
                   <div>+ {forecasts.weekly.expectedIndividual.toLocaleString()} expected individual</div>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mt-2 italic">Collections log + events + historical avg</p>
+              <p className="text-sm text-gray-500 mt-2 italic">Collections log + events + historical avg</p>
 
               {/* Clear status indicator */}
               <div className={`mt-3 px-3 py-2 rounded-md font-semibold text-sm ${
@@ -660,7 +660,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-gray-700">
                 {forecasts.weekly.average.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">Historical avg (all weeks)</p>
+              <p className="text-sm text-gray-500 mt-1 italic">Historical avg (all weeks)</p>
             </div>
           </div>
 
@@ -674,7 +674,7 @@ export default function PredictiveForecasts() {
                   This is a scheduled off-week with expected reduced or zero collections.
                   This week is excluded from performance averages and targets.
                 </p>
-                <p className="text-xs text-gray-500 mt-2 italic">
+                <p className="text-sm text-gray-500 mt-2 italic">
                   Enjoy the break! Regular collections resume next week.
                 </p>
               </div>
@@ -774,7 +774,7 @@ export default function PredictiveForecasts() {
                   Only {forecasts.weekly.coreHostsReported} of {forecasts.weekly.totalCoreHosts} core hosts ({Math.round(forecasts.weekly.reportingPercentage)}%) have reported this week.
                   Low count may be due to missing data rather than actual performance issues.
                 </p>
-                <p className="text-xs text-gray-600 mt-2 italic">
+                <p className="text-sm text-gray-600 mt-2 italic">
                   Check the Weekly Monitoring dashboard to see which hosts haven't reported yet.
                 </p>
               </div>
@@ -791,15 +791,15 @@ export default function PredictiveForecasts() {
               <CardTitle className="text-2xl flex items-center gap-2">
                 Monthly Forecast
                 {forecasts.monthly.isComplete ? (
-                  <Badge className="bg-gray-100 text-gray-800 text-xs">
+                  <Badge className="bg-gray-100 text-gray-800 text-sm">
                     Complete
                   </Badge>
                 ) : forecasts.monthly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-xs">
+                  <Badge className="bg-purple-100 text-purple-800 text-sm">
                     Future Month
                   </Badge>
                 ) : (
-                  <Badge className="bg-yellow-100 text-yellow-800 text-xs">
+                  <Badge className="bg-yellow-100 text-yellow-800 text-sm">
                     Month in Progress
                   </Badge>
                 )}
@@ -831,7 +831,7 @@ export default function PredictiveForecasts() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 text-xs ml-2"
+                    className="h-6 text-sm ml-2"
                     onClick={() => setMonthOffset(0)}
                   >
                     This Month
@@ -865,7 +865,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-brand-primary">
                 {forecasts.monthly.current.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">From collection log</p>
+              <p className="text-sm text-gray-500 mt-1 italic">From collection log</p>
             </div>
             <div className={`text-center p-4 rounded-lg border-2 ${
               forecasts.monthly.vsAvg >= 10
@@ -885,7 +885,7 @@ export default function PredictiveForecasts() {
               }`}>
                 {forecasts.monthly.projected.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-2 italic">Recorded + scheduled events + ~5k per remaining Wed</p>
+              <p className="text-sm text-gray-500 mt-2 italic">Recorded + scheduled events + ~5k per remaining Wed</p>
 
               {/* Clear status indicator */}
               <div className={`mt-3 px-3 py-2 rounded-md font-semibold text-sm ${
@@ -925,7 +925,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-gray-700">
                 {forecasts.monthly.average.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">Historical avg (all months)</p>
+              <p className="text-sm text-gray-500 mt-1 italic">Historical avg (all months)</p>
             </div>
           </div>
 

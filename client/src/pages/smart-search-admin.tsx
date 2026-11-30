@@ -532,7 +532,7 @@ export default function SmartSearchAdmin() {
                         <strong>Estimated cost:</strong> $
                         {costEstimate.estimatedCost.toFixed(4)} USD
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Model: {costEstimate.model}
                       </p>
                     </div>
@@ -565,7 +565,7 @@ export default function SmartSearchAdmin() {
                     value={(progressData.completed / progressData.total) * 100}
                     className="h-2"
                   />
-                  <div className="flex justify-between text-xs text-gray-600">
+                  <div className="flex justify-between text-sm text-gray-600">
                     <span>{progressData.currentFeature}</span>
                     {progressData.estimatedTimeRemaining && (
                       <span>
@@ -578,7 +578,7 @@ export default function SmartSearchAdmin() {
                     )}
                   </div>
                   {progressData.failed > 0 && (
-                    <p className="text-xs text-red-600">
+                    <p className="text-sm text-red-600">
                       {progressData.failed} failed
                     </p>
                   )}
@@ -593,12 +593,12 @@ export default function SmartSearchAdmin() {
                   <AlertDescription>
                     <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
                       {progressData.errors.slice(0, 5).map((error, i) => (
-                        <div key={i} className="text-xs">
+                        <div key={i} className="text-sm">
                           <strong>{error.featureTitle}:</strong> {error.error}
                         </div>
                       ))}
                       {progressData.errors.length > 5 && (
-                        <p className="text-xs italic">
+                        <p className="text-sm italic">
                           And {progressData.errors.length - 5} more...
                         </p>
                       )}
@@ -1013,7 +1013,7 @@ export default function SmartSearchAdmin() {
                               <Badge
                                 key={ki}
                                 variant="secondary"
-                                className="text-xs"
+                                className="text-sm"
                               >
                                 {kw}
                               </Badge>
@@ -1175,7 +1175,7 @@ function AddFeatureForm({
           }
           placeholder="e.g., user, manage, admin, people"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Enter keywords separated by commas
         </p>
       </div>

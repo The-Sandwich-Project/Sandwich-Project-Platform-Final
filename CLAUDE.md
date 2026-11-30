@@ -155,6 +155,9 @@ Every email goes through `server/services/email` (`sendEmail` / `sendEmailWithRe
 - Twilio runs Liquid templating over subject/html/text and **rejects the email (HTTP 400) if it contains `{{ variable }}` with no default**. The helper escapes every `{{` / `{%` so they send as literal text; don't try to use Liquid through it
 - `npm run email:test -- you@example.com` sends one real test email
 
+### Minimum text size: 14px
+Nothing on screen is smaller than 14px. Use `text-sm` as the smallest size; never `text-xs`, `text-[10px]`-style sizes, or CSS/inline font sizes under 14px. `text-xs` is pinned to 14px in `tailwind.config.ts` as a backstop, and `npm run check:font-size` (CI) fails on any new use. PDF exports (print point sizes) are exempt.
+
 ### Onboarding System
 `client/src/hooks/useOnboarding.ts` — localStorage-based step tracking. Add new steps to the `OnboardingStep` type and `onboardingContent` map. Wrap UI elements with `<OnboardingTooltip>` from `client/src/components/ui/onboarding-tooltip.tsx`.
 

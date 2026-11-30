@@ -484,7 +484,7 @@ const ActionTracking = () => {
           {activeTab === 'projects' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <Label htmlFor="project-priority" className="text-xs text-gray-600 mb-1">Priority</Label>
+                <Label htmlFor="project-priority" className="text-sm text-gray-600 mb-1">Priority</Label>
                 <Select value={projectPriority} onValueChange={setProjectPriority}>
                   <SelectTrigger id="project-priority" data-testid="select-project-priority">
                     <SelectValue placeholder="All Priorities" />
@@ -499,7 +499,7 @@ const ActionTracking = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="project-status" className="text-xs text-gray-600 mb-1">Status</Label>
+                <Label htmlFor="project-status" className="text-sm text-gray-600 mb-1">Status</Label>
                 <Select value={projectStatus} onValueChange={setProjectStatus}>
                   <SelectTrigger id="project-status" data-testid="select-project-status">
                     <SelectValue placeholder="All Statuses" />
@@ -515,7 +515,7 @@ const ActionTracking = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="project-category" className="text-xs text-gray-600 mb-1">Category</Label>
+                <Label htmlFor="project-category" className="text-sm text-gray-600 mb-1">Category</Label>
                 <Select value={projectCategory} onValueChange={setProjectCategory}>
                   <SelectTrigger id="project-category" data-testid="select-project-category">
                     <SelectValue placeholder="All Categories" />
@@ -537,7 +537,7 @@ const ActionTracking = () => {
           {activeTab === 'tasks' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="task-priority" className="text-xs text-gray-600 mb-1">Priority</Label>
+                <Label htmlFor="task-priority" className="text-sm text-gray-600 mb-1">Priority</Label>
                 <Select value={taskPriority} onValueChange={setTaskPriority}>
                   <SelectTrigger id="task-priority" data-testid="select-task-priority">
                     <SelectValue placeholder="All Priorities" />
@@ -552,7 +552,7 @@ const ActionTracking = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="task-status" className="text-xs text-gray-600 mb-1">Status</Label>
+                <Label htmlFor="task-status" className="text-sm text-gray-600 mb-1">Status</Label>
                 <Select value={taskStatus} onValueChange={setTaskStatus}>
                   <SelectTrigger id="task-status" data-testid="select-task-status">
                     <SelectValue placeholder="All Statuses" />
@@ -574,7 +574,7 @@ const ActionTracking = () => {
           {activeTab === 'events' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <Label htmlFor="event-assignment" className="text-xs text-gray-600 mb-1">Assignment Type</Label>
+                <Label htmlFor="event-assignment" className="text-sm text-gray-600 mb-1">Assignment Type</Label>
                 <Select value={eventAssignmentType} onValueChange={setEventAssignmentType}>
                   <SelectTrigger id="event-assignment" data-testid="select-event-assignment">
                     <SelectValue placeholder="All Types" />
@@ -589,7 +589,7 @@ const ActionTracking = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="event-status" className="text-xs text-gray-600 mb-1">Status</Label>
+                <Label htmlFor="event-status" className="text-sm text-gray-600 mb-1">Status</Label>
                 <Select value={eventStatus} onValueChange={setEventStatus}>
                   <SelectTrigger id="event-status" data-testid="select-event-status">
                     <SelectValue placeholder="All Statuses" />
@@ -624,7 +624,7 @@ const ActionTracking = () => {
           {activeTab === 'completed-events' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="completed-assignment" className="text-xs text-gray-600 mb-1">Assignment Type</Label>
+                <Label htmlFor="completed-assignment" className="text-sm text-gray-600 mb-1">Assignment Type</Label>
                 <Select value={completedEventAssignmentType} onValueChange={setCompletedEventAssignmentType}>
                   <SelectTrigger id="completed-assignment" data-testid="select-completed-assignment">
                     <SelectValue placeholder="All Types" />
@@ -639,7 +639,7 @@ const ActionTracking = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="completed-date-range" className="text-xs text-gray-600 mb-1">Date Range</Label>
+                <Label htmlFor="completed-date-range" className="text-sm text-gray-600 mb-1">Date Range</Label>
                 <Select value={completedEventDateRange} onValueChange={setCompletedEventDateRange}>
                   <SelectTrigger id="completed-date-range" data-testid="select-completed-date-range">
                     <SelectValue placeholder="All Time" />
@@ -658,17 +658,17 @@ const ActionTracking = () => {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
-          <TabsTrigger value="projects" className="flex items-center gap-1 text-xs sm:text-sm">
+          <TabsTrigger value="projects" className="flex items-center gap-1 text-sm sm:text-sm">
             <FileText className="w-4 h-4 shrink-0" />
             <span className="truncate">Projects ({filteredProjects.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="tasks" className="flex items-center gap-1 text-xs sm:text-sm">
+          <TabsTrigger value="tasks" className="flex items-center gap-1 text-sm sm:text-sm">
             <CheckCircle className="w-4 h-4 shrink-0" />
             <span className="truncate">Tasks ({filteredTasks.length})</span>
           </TabsTrigger>
           <TabsTrigger
             value="events"
-            className="flex items-center gap-1 text-xs sm:text-sm relative"
+            className="flex items-center gap-1 text-sm sm:text-sm relative"
           >
             <Calendar className="w-4 h-4 shrink-0" />
             <span className="truncate">Active Events ({sortedActiveEvents.length})</span>
@@ -678,7 +678,7 @@ const ActionTracking = () => {
           </TabsTrigger>
           <TabsTrigger
             value="completed-events"
-            className="flex items-center gap-1 text-xs sm:text-sm"
+            className="flex items-center gap-1 text-sm sm:text-sm"
           >
             <CheckCircle className="w-4 h-4 shrink-0" />
             <span className="truncate">Completed Events ({sortedCompletedEvents.length})</span>
@@ -797,7 +797,7 @@ const ActionTracking = () => {
                             </p>
                           )}
                           {task.project && (
-                            <p className="text-xs text-teal-600 mt-2 font-medium">
+                            <p className="text-sm text-teal-600 mt-2 font-medium">
                               Project: {task.project.title}
                             </p>
                           )}
@@ -884,7 +884,7 @@ const ActionTracking = () => {
                                   <Badge
                                     key={index}
                                     variant="outline"
-                                    className="text-xs bg-teal-50 text-teal-700 border-teal-200"
+                                    className="text-sm bg-teal-50 text-teal-700 border-teal-200"
                                   >
                                     {type === 'TSP Contact' && (
                                       <UserCheck className="w-3 h-3 mr-1" />
@@ -1028,7 +1028,7 @@ const ActionTracking = () => {
                                   <Badge
                                     key={index}
                                     variant="outline"
-                                    className="text-xs bg-gray-50 text-gray-600 border-gray-200"
+                                    className="text-sm bg-gray-50 text-gray-600 border-gray-200"
                                   >
                                     {type === 'TSP Contact' && (
                                       <UserCheck className="w-3 h-3 mr-1" />

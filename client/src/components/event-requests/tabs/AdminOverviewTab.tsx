@@ -186,17 +186,17 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
           <div className="premium-card-flat p-4">
             <div className="text-sm text-slate-600">New</div>
             <div className="text-2xl font-bold text-blue-600">{newCount}</div>
-            <div className="text-xs text-slate-500 mt-1">New requests</div>
+            <div className="text-sm text-slate-500 mt-1">New requests</div>
           </div>
           <div className="premium-card-flat p-4">
             <div className="text-sm text-slate-600">In Process</div>
             <div className="text-2xl font-bold text-yellow-600">{inProcessCount}</div>
-            <div className="text-xs text-slate-500 mt-1">Being worked on</div>
+            <div className="text-sm text-slate-500 mt-1">Being worked on</div>
           </div>
           <div className="premium-card-flat p-4">
             <div className="text-sm text-slate-600">Scheduled</div>
             <div className="text-2xl font-bold text-green-600">{scheduledCount}</div>
-            <div className="text-xs text-slate-500 mt-1">Ready to go</div>
+            <div className="text-sm text-slate-500 mt-1">Ready to go</div>
           </div>
         </div>
         
@@ -336,27 +336,27 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                     {/* Status Breakdown */}
                     <div className="flex flex-wrap gap-2 ml-13">
                       {stat.byStatus.new > 0 && (
-                        <Badge variant="outline" className="text-xs border-[#47B3CB] bg-[#47B3CB]/10" style={{ color: '#236383' }}>
+                        <Badge variant="outline" className="text-sm border-[#47B3CB] bg-[#47B3CB]/10" style={{ color: '#236383' }}>
                           New: {stat.byStatus.new}
                         </Badge>
                       )}
                       {stat.byStatus.in_process > 0 && (
-                        <Badge variant="outline" className="text-xs border-[#FBAD3F] bg-[#FBAD3F]/10" style={{ color: '#236383' }}>
+                        <Badge variant="outline" className="text-sm border-[#FBAD3F] bg-[#FBAD3F]/10" style={{ color: '#236383' }}>
                           In Process: {stat.byStatus.in_process}
                         </Badge>
                       )}
                       {stat.byStatus.scheduled > 0 && (
-                        <Badge variant="outline" className="text-xs border-[#007E8C] bg-[#007E8C]/10" style={{ color: '#236383' }}>
+                        <Badge variant="outline" className="text-sm border-[#007E8C] bg-[#007E8C]/10" style={{ color: '#236383' }}>
                           Scheduled: {stat.byStatus.scheduled}
                         </Badge>
                       )}
                       {stat.byStatus.completed > 0 && (
-                        <Badge variant="outline" className="text-xs border-[#007E8C] bg-[#007E8C]/20" style={{ color: '#236383' }}>
+                        <Badge variant="outline" className="text-sm border-[#007E8C] bg-[#007E8C]/20" style={{ color: '#236383' }}>
                           Completed: {stat.byStatus.completed}
                         </Badge>
                       )}
                       {stat.byStatus.declined > 0 && (
-                        <Badge variant="outline" className="text-xs border-[#A31C41] bg-[#A31C41]/10" style={{ color: '#A31C41' }}>
+                        <Badge variant="outline" className="text-sm border-[#A31C41] bg-[#A31C41]/10" style={{ color: '#A31C41' }}>
                           Declined: {stat.byStatus.declined}
                         </Badge>
                       )}
@@ -374,7 +374,7 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                             variant={eventSortBy === 'status' ? 'default' : 'outline'}
                             size="sm"
                             onClick={() => setEventSortBy('status')}
-                            className="text-xs h-7"
+                            className="text-sm h-7"
                           >
                             Status
                           </Button>
@@ -391,7 +391,7 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                                 setEventSortDirection('asc');
                               }
                             }}
-                            className="text-xs h-7 flex items-center gap-1"
+                            className="text-sm h-7 flex items-center gap-1"
                           >
                             Date
                             {eventSortBy === 'date' && (
@@ -406,7 +406,7 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                             variant={eventSortBy === 'organization' ? 'default' : 'outline'}
                             size="sm"
                             onClick={() => setEventSortBy('organization')}
-                            className="text-xs h-7"
+                            className="text-sm h-7"
                           >
                             Org
                           </Button>

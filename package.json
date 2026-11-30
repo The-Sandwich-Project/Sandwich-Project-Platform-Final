@@ -13,6 +13,7 @@
     "check:routes": "node scripts/check-legacy-routes.js",
     "audit:people": "tsx scripts/audit-people-data.ts",
     "check:schema": "tsx scripts/check-schema-integrity.ts",
+    "check:font-size": "node scripts/check-min-font-size.mjs",
     "regions:seed": "tsx scripts/seed-regions.ts",
     "people:backfill": "tsx scripts/backfill-people.ts",
     "people:repair-flags": "tsx scripts/repair-people-flags.ts",

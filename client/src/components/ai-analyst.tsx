@@ -77,16 +77,16 @@ function renderChart(chart: AiAnalystChart) {
         {chart.type === 'bar' ? (
           <BarChart data={chart.data}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis dataKey="name" tick={{ fontSize: 14 }} />
+            <YAxis tick={{ fontSize: 14 }} />
             <Tooltip />
             <Bar dataKey="value" fill="#236383" radius={[3, 3, 0, 0]} />
           </BarChart>
         ) : chart.type === 'line' ? (
           <LineChart data={chart.data}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis dataKey="name" tick={{ fontSize: 14 }} />
+            <YAxis tick={{ fontSize: 14 }} />
             <Tooltip />
             <Line
               type="monotone"
@@ -118,7 +118,7 @@ function renderChart(chart: AiAnalystChart) {
         )}
       </ResponsiveContainer>
       {chart.description && (
-        <p className="text-xs text-muted-foreground">{chart.description}</p>
+        <p className="text-sm text-muted-foreground">{chart.description}</p>
       )}
     </div>
   );
@@ -223,7 +223,7 @@ export default function AiAnalyst() {
             <Sparkles className="h-5 w-5 text-brand-primary" />
             AI Analyst
           </CardTitle>
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-2 py-1 text-xs font-medium text-brand-primary">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-2 py-1 text-sm font-medium text-brand-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
             Read-only approved data
           </span>
@@ -276,7 +276,7 @@ export default function AiAnalyst() {
                     {message.table && renderTable(message.table)}
                     {message.chart && renderChart(message.chart)}
                     {message.datasets && message.datasets.length > 0 && (
-                      <p className="mt-3 text-xs text-muted-foreground">
+                      <p className="mt-3 text-sm text-muted-foreground">
                         Sources used:{' '}
                         {message.datasets
                           .map(
@@ -288,14 +288,14 @@ export default function AiAnalyst() {
                     )}
                     {message.unavailableDatasets &&
                       message.unavailableDatasets.length > 0 && (
-                        <p className="mt-3 text-xs text-amber-700">
+                        <p className="mt-3 text-sm text-amber-700">
                           Not included because you do not have access:{' '}
                           {message.unavailableDatasets.join(', ')}.
                         </p>
                       )}
                     {message.dataQualityNotes &&
                       message.dataQualityNotes.length > 0 && (
-                        <details className="mt-3 text-xs text-muted-foreground">
+                        <details className="mt-3 text-sm text-muted-foreground">
                           <summary className="cursor-pointer font-medium">
                             Data notes
                           </summary>
@@ -347,7 +347,7 @@ export default function AiAnalyst() {
             Analyze
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Press Cmd/Ctrl+Enter to analyze. Collection counts are actual logged
           totals; event sandwich counts are planning estimates. Headline metrics
           use all authorized eligible records. The Analyst also has recent daily

@@ -99,7 +99,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
             onClick={() => setMultiViewEnabled(!isMultiViewEnabled)}
           >
             <LayoutGrid className="h-4 w-4" />
-            <span className="hidden sm:inline text-xs">
+            <span className="hidden sm:inline text-sm">
               {isMultiViewEnabled ? 'Multi-View On' : 'Multi-View'}
             </span>
           </Button>
@@ -123,7 +123,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
                 disabled={!canAddPanel}
               >
                 <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline text-xs">Add Panel</span>
+                <span className="hidden sm:inline text-sm">Add Panel</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56 p-0">
@@ -137,7 +137,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
                 <div className="p-1">
                   {Object.entries(groupedItems).map(([group, items]) => (
                     <React.Fragment key={group}>
-                      <DropdownMenuLabel className="text-xs text-slate-500">
+                      <DropdownMenuLabel className="text-sm text-slate-500">
                         {NAV_GROUP_LABELS[group] || group}
                       </DropdownMenuLabel>
                       {items.map(item => {
@@ -195,7 +195,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
           </div>
 
           {/* Panel Count Indicator */}
-          <span className="text-xs text-slate-500 hidden sm:inline">
+          <span className="text-sm text-slate-500 hidden sm:inline">
             {panels.length} of 4 panels
           </span>
         </>
@@ -218,7 +218,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
             }}
           >
             <ExternalLink className="h-4 w-4" />
-            <span className="hidden sm:inline text-xs">Pop Out</span>
+            <span className="hidden sm:inline text-sm">Pop Out</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent>Open current view in a floating window</TooltipContent>
@@ -226,7 +226,7 @@ export function MultiViewToolbar({ currentSection, className }: MultiViewToolbar
 
       {/* Floating Windows Indicator */}
       {views.length > 0 && (
-        <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
+        <span className="text-sm text-slate-500 bg-slate-100 px-2 py-1 rounded">
           {views.length} floating {views.length === 1 ? 'window' : 'windows'}
         </span>
       )}

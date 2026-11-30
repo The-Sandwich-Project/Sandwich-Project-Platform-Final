@@ -75,14 +75,14 @@ export function PresenceAvatars({
                   data-testid={`presence-avatar-${user.userId}`}
                 >
                   <AvatarImage src={undefined} alt={user.userName} />
-                  <AvatarFallback className="text-white text-xs font-medium">
+                  <AvatarFallback className="text-white text-sm font-medium">
                     {getInitials(user.userName)}
                   </AvatarFallback>
                 </Avatar>
               </TooltipTrigger>
               <TooltipContent>
                 <p className="text-sm font-medium">{user.userName}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Viewing this event
                 </p>
               </TooltipContent>
@@ -98,7 +98,7 @@ export function PresenceAvatars({
                   className="h-8 w-8 border-2 border-background bg-muted cursor-pointer transition-transform hover:scale-110 hover:z-10"
                   data-testid="presence-avatar-overflow"
                 >
-                  <AvatarFallback className="text-muted-foreground text-xs font-medium">
+                  <AvatarFallback className="text-muted-foreground text-sm font-medium">
                     +{remainingCount}
                   </AvatarFallback>
                 </Avatar>
@@ -109,7 +109,7 @@ export function PresenceAvatars({
                 </p>
                 <ul className="mt-1 space-y-0.5">
                   {otherUsers.slice(maxAvatars).map(user => (
-                    <li key={user.userId} className="text-xs text-muted-foreground">
+                    <li key={user.userId} className="text-sm text-muted-foreground">
                       {user.userName}
                     </li>
                   ))}
@@ -122,7 +122,7 @@ export function PresenceAvatars({
 
       <Badge 
         variant="secondary" 
-        className="text-xs font-medium"
+        className="text-sm font-medium"
         data-testid="presence-count-badge"
       >
         <Users className="h-3 w-3 mr-1" />

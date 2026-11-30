@@ -286,7 +286,7 @@ export default function LogContactAttemptDialog({
               </div>
             </div>
             {eventRequest.lastContactAttempt && (
-              <p className="text-xs text-gray-600 mt-2">
+              <p className="text-sm text-gray-600 mt-2">
                 Last attempt: {new Date(eventRequest.lastContactAttempt).toLocaleString('en-US', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
@@ -308,7 +308,7 @@ export default function LogContactAttemptDialog({
               className="w-full"
               data-testid="input-contact-datetime"
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Defaults to current date/time. You can change this to log a contact from earlier.
             </p>
           </div>
@@ -337,7 +337,7 @@ export default function LogContactAttemptDialog({
                         <User className="w-4 h-4" />
                         <span>{displayName}</span>
                         {member.email && member.email !== displayName && (
-                          <span className="text-xs text-gray-500">({member.email})</span>
+                          <span className="text-sm text-gray-500">({member.email})</span>
                         )}
                       </div>
                     </SelectItem>
@@ -345,7 +345,7 @@ export default function LogContactAttemptDialog({
                 })}
               </SelectContent>
             </Select>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Select the team member who actually made this contact attempt. Defaults to you.
             </p>
           </div>
@@ -400,7 +400,7 @@ export default function LogContactAttemptDialog({
               {contactOutcome === 'other' ? (
                 <>
                   Notes <span className="text-red-600">*</span>{' '}
-                  <span className="text-xs font-normal text-red-600">
+                  <span className="text-sm font-normal text-red-600">
                     (required — please describe what "Other" means)
                   </span>
                 </>
@@ -424,7 +424,7 @@ export default function LogContactAttemptDialog({
                   : ''
               }`}
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               This will be saved with a timestamp and attempt number in the event record.
             </p>
           </div>

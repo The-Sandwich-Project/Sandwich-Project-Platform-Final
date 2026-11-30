@@ -235,7 +235,7 @@ export default function AlertPreferences() {
       {/* SMS setup lives in its own tab now so users don't have to scroll
           past the entire alert list to find it. Show a one-line pointer here
           for anyone who lands on the Alerts tab looking for the SMS flow. */}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Need to {hasSmsOptIn ? 'update or unsubscribe from' : 'set up'} text alerts?{' '}
         <a
           href="?tab=sms"
@@ -288,21 +288,21 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-slate-900">{alert.name}</span>
             {!alert.implemented && (
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-sm">
                 Coming soon
               </Badge>
             )}
             {isLocked && (
               <Badge
                 variant="outline"
-                className="text-xs text-brand-primary border-brand-primary/40"
+                className="text-sm text-brand-primary border-brand-primary/40"
               >
                 <ShieldCheck className="h-3 w-3 mr-1" />
                 Always on
               </Badge>
             )}
             {!isLocked && alert.implemented && alert.hasSavedPreference && isOn && (
-              <Badge variant="outline" className="text-xs text-green-700 border-green-300">
+              <Badge variant="outline" className="text-sm text-green-700 border-green-300">
                 <CheckCircle className="h-3 w-3 mr-1" />
                 On
               </Badge>
@@ -310,7 +310,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
           </div>
           <p className="text-sm text-slate-600 mt-1">{alert.description}</p>
           {isLocked && (
-            <p className="text-xs text-slate-500 italic mt-1">{lockedOnReason}</p>
+            <p className="text-sm text-slate-500 italic mt-1">{lockedOnReason}</p>
           )}
         </div>
         <Switch
@@ -346,7 +346,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
               <Smartphone className="h-4 w-4 text-slate-500" />
               SMS
               {!hasSmsOptIn && (
-                <span className="text-xs text-slate-500">(not set up)</span>
+                <span className="text-sm text-slate-500">(not set up)</span>
               )}
             </label>
           )}
@@ -354,7 +354,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
       )}
 
       {!alert.implemented && (
-        <p className="text-xs text-slate-500 italic flex items-center gap-1">
+        <p className="text-sm text-slate-500 italic flex items-center gap-1">
           <Clock className="h-3 w-3" />
           This alert isn't wired up yet — we'll turn it on in a future release.
         </p>

@@ -125,7 +125,7 @@ export function InProcessFilterBar({ filters, onChange, resultCount }: InProcess
           size="sm"
           variant={filters.needsNewDate ? 'default' : 'outline'}
           aria-pressed={filters.needsNewDate}
-          className="h-8 text-xs"
+          className="h-8 text-sm"
           onClick={() => set({ needsNewDate: !filters.needsNewDate })}
           data-testid="filter-needs-new-date"
         >
@@ -135,7 +135,7 @@ export function InProcessFilterBar({ filters, onChange, resultCount }: InProcess
       </div>
 
       {(active || usingOwn) && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
           <span>
             {active && `${resultCount} matching event${resultCount === 1 ? '' : 's'}`}
             {active && usingOwn && ' · '}
@@ -145,7 +145,7 @@ export function InProcessFilterBar({ filters, onChange, resultCount }: InProcess
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-7 px-2 text-sm"
               onClick={() => onChange(EMPTY_IN_PROCESS_FILTERS)}
               data-testid="button-clear-in-process-filters"
             >

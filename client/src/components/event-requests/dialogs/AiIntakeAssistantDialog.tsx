@@ -282,7 +282,7 @@ export function AiIntakeAssistantDialog({
     };
 
     return (
-      <Badge className={`${styles[severity]} text-xs`}>
+      <Badge className={`${styles[severity]} text-sm`}>
         {labels[severity]}
       </Badge>
     );
@@ -433,7 +433,7 @@ export function AiIntakeAssistantDialog({
         <div className="bg-gray-50 dark:bg-gray-900/50 rounded-md p-3 border border-gray-200 dark:border-gray-700">
           <div className="flex items-center justify-between">
             <div>
-              <Label className="text-xs text-gray-600 dark:text-gray-400">{config.label}</Label>
+              <Label className="text-sm text-gray-600 dark:text-gray-400">{config.label}</Label>
               <p className="text-sm font-medium mt-1">
                 {formatDisplayValue(currentValue, config.type)}
               </p>
@@ -454,7 +454,7 @@ export function AiIntakeAssistantDialog({
 
     return (
       <div className="bg-blue-50 dark:bg-blue-950/50 rounded-md p-3 border-2 border-blue-300 dark:border-blue-700">
-        <Label className="text-xs font-medium mb-2 block">{config.label}</Label>
+        <Label className="text-sm font-medium mb-2 block">{config.label}</Label>
         {config.type === 'select' && config.options ? (
           <Select value={String(editValue)} onValueChange={(val) => setEditValue(val === 'true')}>
             <SelectTrigger className="h-9">
@@ -569,7 +569,7 @@ export function AiIntakeAssistantDialog({
                 <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-md p-2.5 mt-2.5">
                   <div className="flex items-start gap-2">
                     <Lightbulb className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
-                    <p className="text-xs text-blue-900 dark:text-blue-100 leading-relaxed">
+                    <p className="text-sm text-blue-900 dark:text-blue-100 leading-relaxed">
                       {issue.suggestion}
                     </p>
                   </div>
@@ -577,7 +577,7 @@ export function AiIntakeAssistantDialog({
               )}
               {issue.action && (
                 <div className="mt-2">
-                  <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     <span className="text-[#236383]">→</span> {issue.action}
                   </p>
                 </div>
@@ -603,7 +603,7 @@ export function AiIntakeAssistantDialog({
                     size="sm"
                     variant={btn.variant}
                     onClick={btn.action}
-                    className="text-xs h-8"
+                    className="text-sm h-8"
                   >
                     <BtnIcon className="h-3.5 w-3.5 mr-1.5" />
                     {btn.label}
@@ -636,7 +636,7 @@ export function AiIntakeAssistantDialog({
         <div className="space-y-4 sm:space-y-6 mt-4">
           {/* Event Info */}
           <div className="bg-gray-50 dark:bg-gray-900 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-800">
-            <h3 className="font-semibold text-xs sm:text-sm mb-2 text-gray-700 dark:text-gray-300">
+            <h3 className="font-semibold text-sm sm:text-sm mb-2 text-gray-700 dark:text-gray-300">
               Event Request
             </h3>
             <p className="text-sm sm:text-base">
@@ -646,14 +646,14 @@ export function AiIntakeAssistantDialog({
               {eventRequest.estimatedSandwichCount !== null &&
                 eventRequest.estimatedSandwichCount !== undefined &&
                 eventRequest.estimatedSandwichCount > 0 && (
-                  <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm">
+                  <span className="text-gray-600 dark:text-gray-400 text-sm sm:text-sm">
                     {' '}
                     • ~{eventRequest.estimatedSandwichCount.toLocaleString()}{' '}
                     sandwiches
                   </span>
                 )}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+            <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
               Status:{' '}
               <span className="capitalize">
                 {eventRequest.status?.replace('_', ' ')}
@@ -688,7 +688,7 @@ export function AiIntakeAssistantDialog({
                 <p className="text-gray-600 dark:text-gray-400 font-medium text-sm sm:text-base">
                   Analyzing event request...
                 </p>
-                <p className="text-gray-500 dark:text-gray-500 text-xs sm:text-sm mt-2">
+                <p className="text-gray-500 dark:text-gray-500 text-sm sm:text-sm mt-2">
                   Checking for missing information and scheduling conflicts
                 </p>
               </div>
@@ -709,7 +709,7 @@ export function AiIntakeAssistantDialog({
                       <p className="text-3xl sm:text-4xl font-bold text-[#236383] mb-1">
                         {analysis.completionPercentage}%
                       </p>
-                      <p className="text-xs text-gray-500">Complete</p>
+                      <p className="text-sm text-gray-500">Complete</p>
                     </div>
                   </div>
                   <Progress
@@ -718,7 +718,7 @@ export function AiIntakeAssistantDialog({
                   />
 
                   {/* Summary Stats */}
-                  <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center text-xs sm:text-sm">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center text-sm sm:text-sm">
                     <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-2 sm:p-3">
                       <p className="text-2xl font-bold text-red-600 dark:text-red-400">
                         {analysis.criticalIssues.length}
@@ -863,7 +863,7 @@ export function AiIntakeAssistantDialog({
                                         size="sm"
                                         variant={btn.variant}
                                         onClick={btn.action}
-                                        className="text-xs h-8"
+                                        className="text-sm h-8"
                                       >
                                         <BtnIcon className="h-3.5 w-3.5 mr-1.5" />
                                         {btn.label}
@@ -922,7 +922,7 @@ export function AiIntakeAssistantDialog({
                                       size="sm"
                                       variant={btn.variant}
                                       onClick={btn.action}
-                                      className="text-xs h-8"
+                                      className="text-sm h-8"
                                     >
                                       <BtnIcon className="h-3.5 w-3.5 mr-1.5" />
                                       {btn.label}
@@ -947,7 +947,7 @@ export function AiIntakeAssistantDialog({
                     <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100">
                       Critical Issues
                     </h3>
-                    <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 text-xs">
+                    <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 text-sm">
                       {analysis.criticalIssues.length}
                     </Badge>
                   </div>
@@ -967,7 +967,7 @@ export function AiIntakeAssistantDialog({
                     <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100">
                       Warnings
                     </h3>
-                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-xs">
+                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-sm">
                       {analysis.warnings.length}
                     </Badge>
                   </div>
@@ -987,7 +987,7 @@ export function AiIntakeAssistantDialog({
                     <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100">
                       Suggestions
                     </h3>
-                    <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 text-xs">
+                    <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 text-sm">
                       {analysis.suggestions.length}
                     </Badge>
                   </div>

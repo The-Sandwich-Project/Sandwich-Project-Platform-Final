@@ -263,7 +263,7 @@ export function ProjectAssigneeSelector({
                 >
                   <span>{user.name}</span>
                   {user.isSystemUser && (
-                    <span className="text-xs opacity-75">(User)</span>
+                    <span className="text-sm opacity-75">(User)</span>
                   )}
                   <Button
                     type="button"

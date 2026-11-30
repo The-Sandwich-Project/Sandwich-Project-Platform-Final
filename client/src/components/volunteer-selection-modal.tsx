@@ -278,7 +278,7 @@ export function VolunteerSelectionModal({
                                   <div className="font-medium flex items-center gap-2">
                                     {driver.name}
                                     {driver.temporarilyUnavailable && (
-                                      <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                                      <Badge variant="outline" className="text-sm bg-amber-50 text-amber-700 border-amber-200">
                                         Volunteer only
                                       </Badge>
                                     )}

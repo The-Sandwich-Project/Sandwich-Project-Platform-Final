@@ -99,7 +99,7 @@ export function RefrigerationWarningBadge({
         <TooltipContent className="max-w-sm">
           <p className="font-medium">{message.message}</p>
           {hasCriticalIssue && (
-            <p className="text-xs mt-1 opacity-90">
+            <p className="text-sm mt-1 opacity-90">
               Perishable sandwiches (turkey/ham/deli) require refrigeration for food safety.
             </p>
           )}
@@ -147,7 +147,7 @@ export function RefrigerationWarningAlert({
       <div className={`text-sm ${textColor}`}>
         <p className="font-medium">{message.message}</p>
         {message.type === 'error' && (
-          <p className="text-xs mt-1 opacity-90">
+          <p className="text-sm mt-1 opacity-90">
             ⚠️ This is a food safety concern. Please either confirm refrigeration is available or switch to PB&J sandwiches.
           </p>
         )}

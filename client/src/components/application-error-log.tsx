@@ -214,17 +214,17 @@ export function ApplicationErrorLog() {
                               </span>
                               <Badge
                                 variant="outline"
-                                className={`text-[10px] ${severityColor(error.severity)}`}
+                                className={`text-sm ${severityColor(error.severity)}`}
                               >
                                 {error.severity}
                               </Badge>
-                              <Badge variant="outline" className="text-[10px]">
+                              <Badge variant="outline" className="text-sm">
                                 {SOURCE_LABELS[error.source] || error.source}
                               </Badge>
                               {error.emailSent ? (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-green-300 text-green-700"
+                                  className="text-sm border-green-300 text-green-700"
                                 >
                                   <MailCheck className="w-3 h-3 mr-1" />
                                   Emailed
@@ -232,14 +232,14 @@ export function ApplicationErrorLog() {
                               ) : error.severity === 'error' || error.severity === 'critical' ? (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-gray-300 text-gray-500"
+                                  className="text-sm border-gray-300 text-gray-500"
                                 >
                                   <MailX className="w-3 h-3 mr-1" />
                                   Not emailed
                                 </Badge>
                               ) : null}
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-600">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm text-gray-600">
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
                                 {formatDistanceToNow(createdDate, { addSuffix: true })}
@@ -259,7 +259,7 @@ export function ApplicationErrorLog() {
                       </CollapsibleTrigger>
 
                       <CollapsibleContent>
-                        <div className="px-3 pb-4 pt-2 border-t border-gray-100 bg-gray-50 space-y-3 text-xs">
+                        <div className="px-3 pb-4 pt-2 border-t border-gray-100 bg-gray-50 space-y-3 text-sm">
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <div className="font-semibold text-gray-700 mb-1">Timestamp</div>

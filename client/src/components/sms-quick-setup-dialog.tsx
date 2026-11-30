@@ -241,7 +241,7 @@ export function SmsQuickSetupDialog({
                 onChange={(e) => setPhone(formatPhone(e.target.value))}
                 className="mt-1 text-lg"
               />
-              <p className="text-xs text-gray-500 mt-1">US numbers only.</p>
+              <p className="text-sm text-gray-500 mt-1">US numbers only.</p>
             </div>
             <label className="flex items-start gap-3 cursor-pointer">
               <Checkbox
@@ -278,7 +278,7 @@ export function SmsQuickSetupDialog({
 
 function StepLabel({ current }: { current: 1 | 2 }) {
   return (
-    <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+    <p className="text-sm font-medium uppercase tracking-wide text-gray-500">
       Step {current} of 2 · {current === 1 ? 'Your number' : 'Confirm it'}
     </p>
   );

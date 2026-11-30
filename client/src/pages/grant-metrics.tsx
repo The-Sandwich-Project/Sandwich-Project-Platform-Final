@@ -1063,7 +1063,7 @@ export default function GrantMetrics() {
               <div className="text-sm md:text-base text-white/90 mt-1">Active recipient partner organizations</div>
             </div>
           </div>
-          <div className="text-xs text-white/60 text-center -mt-4 mb-6 italic">
+          <div className="text-sm text-white/60 text-center -mt-4 mb-6 italic">
             *Community network size reflects our private group membership, tracked outside this database. It is a separately maintained audience figure — not a count of measured annual volunteers, and not the same as the estimated volunteer engagements below.
           </div>
 
@@ -1262,7 +1262,7 @@ export default function GrantMetrics() {
                       </Badge>
                     )}
                     {index === 0 && (
-                      <div className="text-xs text-gray-500 mt-1">Baseline</div>
+                      <div className="text-sm text-gray-500 mt-1">Baseline</div>
                     )}
                   </div>
                 ))}
@@ -1275,7 +1275,7 @@ export default function GrantMetrics() {
                 <div className="text-2xl font-black text-[#236383]">
                   {metrics.peakMonth.total.toLocaleString()}
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm text-gray-500">
                   {metrics.peakMonth.month || 'No monthly data yet'}
                 </p>
               </div>
@@ -1284,7 +1284,7 @@ export default function GrantMetrics() {
                 <div className="text-2xl font-black text-[#007E8C]">
                   {latestGrowthPoint ? `${latestGrowthPoint.growth > 0 ? '+' : ''}${latestGrowthPoint.growth}%` : '—'}
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm text-gray-500">
                   {latestGrowthPoint
                     ? `${Number(latestGrowthPoint.year) - 1} to ${latestGrowthPoint.year}`
                     : 'Needs at least two complete years'}
@@ -1293,7 +1293,7 @@ export default function GrantMetrics() {
               <div className="p-4 rounded-lg border border-[#A31C41]/20 bg-white">
                 <div className="text-sm font-semibold text-gray-600">Crisis Response</div>
                 <div className="text-2xl font-black text-[#A31C41]">14,023</div>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm text-gray-500">
                   Hurricane Helene surge, October 2024
                 </p>
               </div>
@@ -1310,7 +1310,7 @@ export default function GrantMetrics() {
                       Current year: <strong>{(metrics.yearTotals[currentYear] || 0).toLocaleString()} sandwiches</strong> so far
                       {completeYears.length > 0 && ` (on pace for ${Math.round((metrics.yearTotals[currentYear] || 0) / ((currentMonth + 1) / 12)).toLocaleString()})`}
                     </p>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-sm text-gray-500 mt-1">
                       * Excluded from chart above to show only complete years for fair comparison
                     </p>
                   </div>
@@ -1343,7 +1343,7 @@ export default function GrantMetrics() {
                 <div className="text-3xl font-black text-[#236383]">
                   {liveFirstWeekTotal > 0 ? liveFirstWeekTotal.toLocaleString() : '—'}
                 </div>
-                <div className="text-xs text-gray-500">sandwiches</div>
+                <div className="text-sm text-gray-500">sandwiches</div>
               </div>
 
               <div className="bg-white p-4 rounded-lg border border-[#A31C41]/20">
@@ -1353,7 +1353,7 @@ export default function GrantMetrics() {
                 <div className="text-3xl font-black text-[#A31C41]">
                   {livePeakWeekTotal > 0 ? livePeakWeekTotal.toLocaleString() : '—'}
                 </div>
-                <div className="text-xs text-gray-500">sandwiches</div>
+                <div className="text-sm text-gray-500">sandwiches</div>
               </div>
 
               <div className="bg-white p-4 rounded-lg border border-[#007E8C]/20">
@@ -1361,7 +1361,7 @@ export default function GrantMetrics() {
                 <div className="text-3xl font-black text-[#007E8C]">
                   {metrics.weeklyAverage > 0 ? metrics.weeklyAverage.toLocaleString() : '—'}
                 </div>
-                <div className="text-xs text-gray-500">sandwiches/week (last 4 non-holiday weeks)</div>
+                <div className="text-sm text-gray-500">sandwiches/week (last 4 non-holiday weeks)</div>
               </div>
 
               <div className="bg-white p-4 rounded-lg border border-[#FBAD3F]/20">
@@ -1369,7 +1369,7 @@ export default function GrantMetrics() {
                 <div className="text-3xl font-black text-[#FBAD3F]">
                   {metrics.overallGrowthMultiplier > 0 ? `${metrics.overallGrowthMultiplier}x` : '—'}
                 </div>
-                <div className="text-xs text-gray-500">earliest vs. latest year on record</div>
+                <div className="text-sm text-gray-500">earliest vs. latest year on record</div>
               </div>
             </div>
           </CardContent>
@@ -1397,7 +1397,7 @@ export default function GrantMetrics() {
                     <div className="text-sm text-white/80">
                       food price inflation<br />since 2022
                     </div>
-                    <div className="text-[10px] text-white/60 mt-1">
+                    <div className="text-sm text-white/60 mt-1">
                       {FOOD_CPI_AS_OF_LABEL}
                     </div>
                   </div>
@@ -1500,7 +1500,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Estimated volunteer engagements
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Range {filteredVolunteerMetrics.lowEngagements.toLocaleString()}–{filteredVolunteerMetrics.highEngagements.toLocaleString()} · not unique people
                 </p>
               </div>
@@ -1513,7 +1513,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Est. volunteer hours
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Active sandwich-making time only
                 </p>
               </div>
@@ -1530,7 +1530,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Economic value (IRS rate)
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   @${IRS_VOLUNTEER_RATE_USD_PER_HOUR.toFixed(2)}/hour ({IRS_VOLUNTEER_RATE_YEAR})
                 </p>
               </div>
@@ -1543,7 +1543,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Avg active hours per engagement
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Sandwich-making time per participation
                 </p>
               </div>
@@ -1575,7 +1575,7 @@ export default function GrantMetrics() {
                     <span>÷ {GROUP_SANDWICHES_PER_ENGAGEMENT_LOW_BOUND} to ÷ {GROUP_SANDWICHES_PER_ENGAGEMENT_HIGH_BOUND} = {filteredVolunteerMetrics.groupEngagementsLow.toLocaleString()}–{filteredVolunteerMetrics.groupEngagementsHigh.toLocaleString()} engagements</span>
                   </div>
                 </div>
-                <p className="text-xs text-[#236383] font-medium mt-3">
+                <p className="text-sm text-[#236383] font-medium mt-3">
                   Historical group-event data supports {GROUP_SANDWICHES_PER_ENGAGEMENT_HIGH_BOUND}–{GROUP_SANDWICHES_PER_ENGAGEMENT_LOW_BOUND} sandwiches per adult participant; adult/deli groups center around 20–{GROUP_SANDWICHES_PER_ENGAGEMENT_CENTRAL}.
                 </p>
               </div>
@@ -1605,7 +1605,7 @@ export default function GrantMetrics() {
                     <span>÷ {INDIVIDUAL_SANDWICHES_PER_ENGAGEMENT_LOW_BOUND} to ÷ {INDIVIDUAL_SANDWICHES_PER_ENGAGEMENT_HIGH_BOUND} = {filteredVolunteerMetrics.individualEngagementsLow.toLocaleString()}–{filteredVolunteerMetrics.individualEngagementsHigh.toLocaleString()} engagements</span>
                   </div>
                 </div>
-                <p className="text-xs text-[#FBAD3F] font-medium mt-3">
+                <p className="text-sm text-[#FBAD3F] font-medium mt-3">
                   No household-size multiplier is applied. Collection records store an area or host&apos;s aggregate individual total, not per-household drop-offs.
                 </p>
               </div>
@@ -1630,12 +1630,12 @@ export default function GrantMetrics() {
                   <span>× ${IRS_VOLUNTEER_RATE_USD_PER_HOUR.toFixed(2)}/hr (Independent Sector, {IRS_VOLUNTEER_RATE_YEAR}) = ${filteredVolunteerMetrics.economicValue.toLocaleString()}</span>
                 </div>
               </div>
-              <p className="text-xs text-[#007E8C] font-medium mt-3">
+              <p className="text-sm text-[#007E8C] font-medium mt-3">
                 {VOLUNTEER_HOURS_METHODOLOGY_NOTE}
               </p>
             </div>
 
-            <p className="text-xs text-gray-600 italic px-1">
+            <p className="text-sm text-gray-600 italic px-1">
               * {VOLUNTEER_ENGAGEMENT_METHODOLOGY_NOTE}
             </p>
           </CardContent>
@@ -1661,7 +1661,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Cost per sandwich
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Ingredients only
                 </p>
               </div>
@@ -1673,7 +1673,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Cost per meal
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Ingredients only (2 sandwiches = 1 meal)
                 </p>
               </div>
@@ -1687,7 +1687,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Total food value delivered
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Selected period
                 </p>
               </div>
@@ -1701,7 +1701,7 @@ export default function GrantMetrics() {
                 <p className="text-sm text-gray-700 font-medium">
                   Total community value
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Food + volunteer hours
                 </p>
               </div>
@@ -1825,7 +1825,7 @@ export default function GrantMetrics() {
                       {quarter.sandwiches.toLocaleString()}
                     </div>
                     <p className="text-sm text-gray-600 mb-1">sandwiches distributed</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
                       <Building2 className="w-3 h-3" />
                       {quarter.events} collection events
                     </div>
@@ -1935,7 +1935,7 @@ export default function GrantMetrics() {
                       <span>Recovery programs</span>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-600 mt-4 italic">
+                  <p className="text-sm text-gray-600 mt-4 italic">
                     Distribution partners serve their communities directly, ensuring cultural competence and dignity
                   </p>
                 </div>
@@ -2048,7 +2048,7 @@ export default function GrantMetrics() {
                   <p className="text-sm text-gray-600 mt-1">
                     Baseline weekly amount we try to meet for core recipient partners in the app.
                   </p>
-                  <p className="text-xs text-gray-500 mt-2 max-w-3xl">
+                  <p className="text-sm text-gray-500 mt-2 max-w-3xl">
                     This is likely an undercount of true community need. Many recipient partners can take extra sandwiches, which is why TSP can place all sandwiches even during 10,000+ sandwich weeks. This number is best understood as the bare-minimum weekly baseline, not the ceiling of demand.
                   </p>
                 </div>
@@ -2080,7 +2080,7 @@ export default function GrantMetrics() {
                   <p className="text-sm text-gray-700 font-medium">
                     Completed group events
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 mt-1">
                     Tracked in database
                   </p>
                 </div>
@@ -2093,7 +2093,7 @@ export default function GrantMetrics() {
                   <p className="text-sm text-gray-700 font-medium">
                     Unique organizations
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 mt-1">
                     Hosted events
                   </p>
                 </div>
@@ -2113,7 +2113,7 @@ export default function GrantMetrics() {
                       <p className="text-sm text-gray-600 mt-1">
                         Sandwiches made at group events
                       </p>
-                      <p className="text-xs text-gray-500 mt-2">
+                      <p className="text-sm text-gray-500 mt-2">
                         From completed event requests plus historical group collections
                       </p>
                     </div>
@@ -2136,7 +2136,7 @@ export default function GrantMetrics() {
                       <p className="text-sm text-gray-600 mt-1">
                         sandwiches per completed group event
                       </p>
-                      <p className="text-xs text-gray-500 mt-2">
+                      <p className="text-sm text-gray-500 mt-2">
                         Based on sandwich counts we actually track, not attendance or social-media reporting.
                       </p>
                     </div>

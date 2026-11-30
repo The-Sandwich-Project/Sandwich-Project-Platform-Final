@@ -135,7 +135,7 @@ export function RecentlyAccessedResources() {
           <Clock className="w-5 h-5 text-[#47B3CB]" />
           <h2 className="font-semibold text-gray-900">Recently Visited Items</h2>
           {!loading && itemCount > 0 && (
-            <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+            <span className="text-sm font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
               {itemCount}
             </span>
           )}
@@ -187,11 +187,11 @@ export function RecentlyAccessedResources() {
                             {resource.resource.title}
                           </p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <p className="text-xs text-gray-500">
+                            <p className="text-sm text-gray-500">
                               {new Date(resource.lastAccessed).toLocaleDateString()}
                             </p>
-                            <span className="text-xs text-gray-400">•</span>
-                            <p className="text-xs text-gray-500">
+                            <span className="text-sm text-gray-400">•</span>
+                            <p className="text-sm text-gray-500">
                               {resource.resource.accessCount} views
                             </p>
                           </div>

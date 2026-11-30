@@ -566,7 +566,7 @@ export function AIInsightsChat({ dateRange }: AIInsightsChatProps) {
                       <Button
                         key={index}
                         variant="outline"
-                        className="text-left justify-start items-start h-auto py-3 px-4 text-xs hover:bg-[#47B3CB]/10 hover:border-[#47B3CB] transition-colors min-h-[60px]"
+                        className="text-left justify-start items-start h-auto py-3 px-4 text-sm hover:bg-[#47B3CB]/10 hover:border-[#47B3CB] transition-colors min-h-[60px]"
                         onClick={() => handleSuggestionClick(question)}
                         disabled={chatMutation.isPending}
                       >
@@ -638,7 +638,7 @@ export function AIInsightsChat({ dateRange }: AIInsightsChatProps) {
                 )}
               </Button>
             </div>
-            <p className="text-xs text-gray-400 mt-2 text-center">
+            <p className="text-sm text-gray-400 mt-2 text-center">
               Analyzing data from {dateRange.start.toLocaleDateString()} to {dateRange.end.toLocaleDateString()}
             </p>
           </div>
@@ -657,30 +657,30 @@ export function AIInsightsChat({ dateRange }: AIInsightsChatProps) {
           <CardContent className="space-y-4 text-sm text-gray-600">
             <div>
               <h4 className="font-medium text-gray-700 mb-1">Ask for comparisons</h4>
-              <p className="text-xs">"Compare school events vs corporate events"</p>
+              <p className="text-sm">"Compare school events vs corporate events"</p>
             </div>
             <div>
               <h4 className="font-medium text-gray-700 mb-1">Request specific charts</h4>
-              <p className="text-xs">"Show me a pie chart of events by category"</p>
+              <p className="text-sm">"Show me a pie chart of events by category"</p>
             </div>
             <div>
               <h4 className="font-medium text-gray-700 mb-1">Look for trends</h4>
-              <p className="text-xs">"What's the monthly growth trend for sandwiches?"</p>
+              <p className="text-sm">"What's the monthly growth trend for sandwiches?"</p>
             </div>
             <div>
               <h4 className="font-medium text-gray-700 mb-1">Get rankings</h4>
-              <p className="text-xs">"Top 5 organizations by sandwich count"</p>
+              <p className="text-sm">"Top 5 organizations by sandwich count"</p>
             </div>
             <div>
               <h4 className="font-medium text-gray-700 mb-1">Explore patterns</h4>
-              <p className="text-xs">"Which months have the most events?"</p>
+              <p className="text-sm">"Which months have the most events?"</p>
             </div>
             <div className="pt-3 border-t">
               <h4 className="font-medium text-gray-700 mb-2 flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-[#47B3CB]" />
                 Export Options
               </h4>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Every chart can be exported as CSV, PNG, or copied to clipboard for use in presentations or spreadsheets.
               </p>
             </div>

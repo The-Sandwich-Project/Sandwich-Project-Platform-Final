@@ -297,7 +297,7 @@ export default function GoogleDriveLinks() {
                       </label>
                       <p className="pl-1">or drag and drop</p>
                     </div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-sm text-gray-500">
                       Any file type up to 10MB
                     </p>
                   </div>
@@ -313,7 +313,7 @@ export default function GoogleDriveLinks() {
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t" />
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
+                <div className="relative flex justify-center text-sm uppercase">
                   <span className="bg-white px-2 text-gray-500">
                     Or add link
                   </span>

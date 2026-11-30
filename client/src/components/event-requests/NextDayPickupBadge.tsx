@@ -10,7 +10,7 @@ export function NextDayPickupBadge({ event, className = '' }: { event: any; clas
   const planned = value === 'planned';
   return (
     <Badge
-      className={`text-xs sm:text-sm font-medium inline-flex items-center gap-1 ${
+      className={`text-sm sm:text-sm font-medium inline-flex items-center gap-1 ${
         planned ? 'bg-[#236383] text-white border border-[#114145]' : 'bg-[#E9EFF3] text-[#114145] border border-[#47B3CB]'
       } ${className}`}
       title={planned ? 'The group holds the sandwiches overnight; pickup is the next day' : 'The group can hold the sandwiches overnight if needed'}

@@ -441,7 +441,7 @@ export function GuidedTour({ onClose }: GuidedTourProps) {
                     variant={selectedCategory === null ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setSelectedCategory(null)}
-                    className="text-xs"
+                    className="text-sm"
                   >
                     All Tours
                   </Button>
@@ -457,7 +457,7 @@ export function GuidedTour({ onClose }: GuidedTourProps) {
                         variant={selectedCategory === key ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => setSelectedCategory(key as TourCategory)}
-                        className="text-xs"
+                        className="text-sm"
                       >
                         {IconComponent && <IconComponent className="w-3 h-3 mr-1" />}
                         {category.label}
@@ -476,7 +476,7 @@ export function GuidedTour({ onClose }: GuidedTourProps) {
                       <p className="text-sm text-muted-foreground">
                         No guided tours are currently available for your account.
                       </p>
-                      <p className="text-xs text-muted-foreground mt-2">
+                      <p className="text-sm text-muted-foreground mt-2">
                         Tours are based on the features you have access to.
                       </p>
                     </div>
@@ -509,18 +509,18 @@ export function GuidedTour({ onClose }: GuidedTourProps) {
                                   <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
                                 )}
                               </div>
-                              <p className="text-xs text-muted-foreground line-clamp-2">
+                              <p className="text-sm text-muted-foreground line-clamp-2">
                                 {tour.description}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
                                 <Badge
                                   variant="secondary"
-                                  className="text-xs bg-[#007e8c]/10 text-[#007e8c] hover:bg-[#007e8c]/20"
+                                  className="text-sm bg-[#007e8c]/10 text-[#007e8c] hover:bg-[#007e8c]/20"
                                 >
                                   {TOUR_CATEGORIES[tour.category].label}
                                 </Badge>
                                 {tour.estimatedTime && (
-                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <span className="text-sm text-muted-foreground flex items-center gap-1">
                                     <Clock className="w-3 h-3" />
                                     {tour.estimatedTime}
                                   </span>
@@ -680,8 +680,8 @@ export function GuidedTour({ onClose }: GuidedTourProps) {
 
                 {/* Keyboard Hints */}
                 <div className="mt-4 pt-4 border-t border-gray-200">
-                  <p className="text-xs text-muted-foreground text-center">
-                    Use <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs">←</kbd> <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs">→</kbd> to navigate, <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs">ESC</kbd> to close
+                  <p className="text-sm text-muted-foreground text-center">
+                    Use <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-sm">←</kbd> <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-sm">→</kbd> to navigate, <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-sm">ESC</kbd> to close
                   </p>
                 </div>
               </CardContent>

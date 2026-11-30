@@ -155,7 +155,7 @@ export function MobileNotifications() {
               </div>
               <button
                 onClick={() => markAllRead.mutate()}
-                className="text-xs text-brand-primary font-medium"
+                className="text-sm text-brand-primary font-medium"
                 disabled={markAllRead.isPending}
               >
                 Mark all read
@@ -229,11 +229,11 @@ export function MobileNotifications() {
                           )}
                         </div>
                         {notification.message && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                             {notification.message}
                           </p>
                         )}
-                        <div className="flex items-center gap-1 mt-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-1 mt-2 text-sm text-slate-400">
                           <Clock className="w-3 h-3" />
                           <span>
                             {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}

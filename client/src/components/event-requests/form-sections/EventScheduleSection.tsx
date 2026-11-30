@@ -111,7 +111,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
                     backupDates: [...prev.backupDates, '']
                   }));
                 }}
-                className="h-7 text-xs"
+                className="h-7 text-sm"
               >
                 + Add Backup Date
               </Button>
@@ -150,7 +150,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
               </div>
             )}
             {(!formData.backupDates || formData.backupDates.length === 0) && (
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Add alternate dates if the primary event date is not available
               </p>
             )}
@@ -219,7 +219,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
            formData.eventEndTime &&
            formData.pickupTimeSeparate &&
            formData.pickupTimeSeparate < formData.eventEndTime && (
-            <p className="text-xs text-amber-600 mt-1">
+            <p className="text-sm text-amber-600 mt-1">
               Note: Pickup time is before event ends ({formData.eventEndTime})
             </p>
           )}

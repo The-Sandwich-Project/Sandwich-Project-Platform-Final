@@ -266,7 +266,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
               </div>
               <button
                 onClick={goToToday}
-                className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
               >
                 Go to current week
               </button>
@@ -291,7 +291,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
               <div className="text-2xl font-bold text-blue-900">
                 {weekTotal.toLocaleString()}
               </div>
-              <div className="text-xs text-blue-700 mt-1">
+              <div className="text-sm text-blue-700 mt-1">
                 sandwiches from group events
               </div>
             </div>
@@ -301,7 +301,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
               <div className="text-2xl font-bold text-green-900">
                 {regularDistributionTotal.toLocaleString()}
               </div>
-              <div className="text-xs text-green-700 mt-1">
+              <div className="text-sm text-green-700 mt-1">
                 Wednesday events → Thursday distribution
               </div>
             </div>
@@ -311,7 +311,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
               <div className="text-2xl font-bold text-amber-900">
                 {specialPlacementTotal.toLocaleString()}
               </div>
-              <div className="text-xs text-amber-700 mt-1">
+              <div className="text-sm text-amber-700 mt-1">
                 Other days - need recipient coordination
               </div>
             </div>
@@ -370,7 +370,7 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
                 {status.message}
               </div>
               {weeklyAverage > 0 && (
-                <div className="text-xs mt-2 text-gray-600">
+                <div className="text-sm mt-2 text-gray-600">
                   Weekly average: {weeklyAverage.toLocaleString()} sandwiches
                   {weekTotal > 0 && ` (${Math.round((weekTotal / weeklyAverage) * 100)}% from group events)`}
                 </div>
@@ -402,12 +402,12 @@ export default function WeekOutlookModal({ isOpen, onClose, initialWeekStart }: 
                         {formatDate(day.date)}
                       </div>
                       {day.isRegularDistribution && day.totalSandwiches > 0 && (
-                        <span className="text-xs font-medium bg-green-200 text-green-800 px-2 py-1 rounded">
+                        <span className="text-sm font-medium bg-green-200 text-green-800 px-2 py-1 rounded">
                           Regular Distribution
                         </span>
                       )}
                       {!day.isRegularDistribution && day.totalSandwiches > 0 && (
-                        <span className="text-xs font-medium bg-amber-200 text-amber-800 px-2 py-1 rounded">
+                        <span className="text-sm font-medium bg-amber-200 text-amber-800 px-2 py-1 rounded">
                           Special Placement Needed
                         </span>
                       )}

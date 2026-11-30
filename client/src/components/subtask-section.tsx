@@ -207,7 +207,7 @@ export function SubtaskSection({ parentTaskId, projectId, canEdit = true }: Subt
           <ListTodo className="h-4 w-4" />
           <span>Subtasks</span>
           {totalCount > 0 && (
-            <Badge variant="secondary" className="ml-1 text-xs">
+            <Badge variant="secondary" className="ml-1 text-sm">
               {completedCount}/{totalCount}
             </Badge>
           )}
@@ -266,17 +266,17 @@ export function SubtaskSection({ parentTaskId, projectId, canEdit = true }: Subt
                     >
                       {subtask.title}
                     </span>
-                    <Badge className={cn('text-xs', getPriorityColor(subtask.priority))}>
+                    <Badge className={cn('text-sm', getPriorityColor(subtask.priority))}>
                       {subtask.priority}
                     </Badge>
                     {subtask.promotedToTodo && (
-                      <Badge className="text-xs bg-teal-100 text-teal-800 border-teal-200">
+                      <Badge className="text-sm bg-teal-100 text-teal-800 border-teal-200">
                         On To-Do
                       </Badge>
                     )}
                   </div>
                   {subtask.description && (
-                    <p className="text-xs text-gray-500 truncate">{subtask.description}</p>
+                    <p className="text-sm text-gray-500 truncate">{subtask.description}</p>
                   )}
                 </div>
 
