@@ -26,12 +26,7 @@ export interface UseCollectionsDataResult {
   hosts: Host[];
   stats: CollectionsStats | null;
   hybridStats: HybridStats | null;
-  /**
-   * Total non-deleted collections in the database. `collections` is a single
-   * page sorted newest-first, so when this exceeds `collections.length` the
-   * array is missing the OLDEST records — any per-year or all-time aggregate
-   * built from it will be wrong for earlier years.
-   */
+  /** Total non-deleted collections; `collections` now always holds all of them. */
   totalAvailable: number;
 
   // Loading states
@@ -51,6 +46,38 @@ export interface UseCollectionsDataResult {
   refetchAll: () => void;
 }
 
+export interface AnalyticsCollectionsResponse {
+  collections: SandwichCollection[];
+  pagination: { total: number };
+}
+
+/**
+ * Every non-deleted collection, trimmed to the fields analytics read (date,
+ * host, individual counts and types, group entries). Rows are typed as
+ * SandwichCollection but leave out who entered them, timestamps and the event
+ * link. Sorted newest collection date first.
+ *
+ * All Analytics components share this one query, so switching tabs doesn't
+ * download the table again. The key sits under ['/api/sandwich-collections']
+ * so the invalidations collection edits already do refresh it.
+ */
+export const ANALYTICS_COLLECTIONS_QUERY_KEY = ['/api/sandwich-collections', 'analytics-rows'] as const;
+
+export function useAnalyticsCollections() {
+  return useQuery<AnalyticsCollectionsResponse>({
+    queryKey: ANALYTICS_COLLECTIONS_QUERY_KEY,
+    queryFn: async () => {
+      const response = await fetch('/api/sandwich-collections/analytics-rows', {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to fetch collections');
+      return response.json();
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+  });
+}
+
 export function useCollectionsData(): UseCollectionsDataResult {
   // Fetch sandwich collections data
   const {
@@ -58,19 +85,7 @@ export function useCollectionsData(): UseCollectionsDataResult {
     isLoading: isCollectionsLoading,
     error: collectionsError,
     refetch: refetchCollections,
-  } = useQuery({
-    queryKey: ['/api/sandwich-collections'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?page=1&limit=5000', {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-    staleTime: 2 * 60 * 1000, // 2 minutes
-    refetchOnMount: true,
-    refetchInterval: 5 * 60 * 1000, // Auto-refresh every 5 minutes
-  });
+  } = useAnalyticsCollections();
 
   // HYBRID STATS DISABLED - using collection log as sole source of truth
   // To reactivate, uncomment this block and re-enable hybridStats references below

@@ -45,6 +45,7 @@ import MissingDriversModal from '@/components/modals/missing-drivers-modal';
 import WeekOutlookModal from '@/components/modals/week-outlook-modal';
 import NextMonthPlanningModal from '@/components/modals/next-month-planning-modal';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface ActionItem {
   id: string;
@@ -85,14 +86,7 @@ export default function ActionCenter() {
   const [isNextMonthPlanningModalOpen, setIsNextMonthPlanningModalOpen] = useState(false);
 
   // Fetch collections data
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests for forward-looking insights
   const { data: eventRequests } = useQuery<any[]>({

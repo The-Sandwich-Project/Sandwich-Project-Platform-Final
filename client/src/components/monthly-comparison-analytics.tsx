@@ -51,6 +51,7 @@ import {
   calculateTotalSandwiches,
   parseCollectionDate,
 } from '@/lib/analytics-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface MonthlyStats {
   month: string;
@@ -80,16 +81,7 @@ export default function MonthlyComparisonAnalytics() {
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
 
   // Fetch all collections data
-  const { data: collectionsData, isLoading } = useQuery<{
-    collections: SandwichCollection[];
-  }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?page=1&limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData, isLoading } = useAnalyticsCollections();
 
   const { data: hostsData } = useQuery({
     queryKey: ['/api/hosts'],

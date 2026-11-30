@@ -3,6 +3,7 @@ import { X, TrendingUp, TrendingDown, Calendar, AlertCircle, CheckCircle, Target
 import { useQuery } from '@tanstack/react-query';
 import { parseCollectionDate, calculateTotalSandwiches } from '@/lib/analytics-utils';
 import type { SandwichCollection, EventRequest } from '@shared/schema';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface NextMonthPlanningModalProps {
   isOpen: boolean;
@@ -46,14 +47,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
   const nextMonthYear = nextMonth.getFullYear();
 
   // Fetch collections data
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests
   const { data: eventRequests } = useQuery<EventRequest[]>({

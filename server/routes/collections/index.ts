@@ -15,6 +15,7 @@ import { logger } from '../../utils/production-safe-logger';
 import { onboardingService } from '../../services/onboarding-service';
 import { getSocketInstance } from '../../socket-chat';
 import { AuditLogger, type AuditContext } from '../../audit-logger';
+import { toAnalyticsRow } from '../../services/collections/analytics-rows';
 
 // Who made a change, for the audit log (same fields hosts.ts records).
 function auditContext(req: any): AuditContext {
@@ -27,6 +28,19 @@ function auditContext(req: any): AuditContext {
 }
 
 const collectionsRouter = Router();
+
+// Any successful write through this router clears the cached collection reads
+// (/stats, /analytics-rows). Several bulk routes (batch edit, bulk and batch
+// delete, duplicate cleanup) never cleared them, so analytics could show rows
+// that were already gone.
+collectionsRouter.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.on('finish', () => {
+      if (res.statusCode < 400) QueryOptimizer.invalidateCache('sandwich-collections');
+    });
+  }
+  next();
+});
 
 // Mount historical import routes
 collectionsRouter.use('/historical-import', historicalImportRouter);
@@ -213,6 +227,25 @@ collectionsRouter.get('/stats', async (req, res) => {
     res
       .status(500)
       .json({ message: 'Failed to fetch sandwich collection stats' });
+  }
+});
+
+// Every collection, trimmed to the fields the Analytics tabs read. All the
+// analytics components share this one cached download instead of each pulling
+// full rows from GET / (which also capped them at the newest 5,000).
+// Some write paths (SMS, imports, the auto-log job) don't clear the cache, so
+// it expires after a minute, like /stats.
+collectionsRouter.get('/analytics-rows', async (req, res) => {
+  try {
+    const collections = await QueryOptimizer.getCachedQuery(
+      'sandwich-collections-analytics-rows',
+      async () => (await storage.getAllSandwichCollections()).map(toAnalyticsRow),
+      60000
+    );
+    res.json({ collections, pagination: { total: collections.length } });
+  } catch (error) {
+    logger.error('[Collections API] Error fetching analytics rows:', error);
+    res.status(500).json({ message: 'Failed to fetch collections for analytics' });
   }
 });
 
