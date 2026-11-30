@@ -28,7 +28,15 @@ import {
 } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
-import { parseDateOnly, getTodayString, toDateOnlyString } from '@shared/date-utils';
+import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture } from '@shared/date-utils';
+
+/** Today through `days` days from now, as YYYY-MM-DD strings in Eastern time. */
+function upcomingDayRange(days: number): { start: string; end: string } {
+  const start = getTodayString();
+  const endDate = parseDateOnly(start)!;
+  endDate.setDate(endDate.getDate() + days);
+  return { start, end: toDateOnlyString(endDate) };
+}
 import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
@@ -1522,20 +1530,10 @@ router.get(
       if (daysParam) {
         const days = parseInt(daysParam, 10);
         if (!isNaN(days) && days > 0) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const futureDate = new Date(today);
-          futureDate.setDate(futureDate.getDate() + days);
-
+          const { start, end } = upcomingDayRange(days);
           eventRequests = eventRequests.filter(event => {
-            // Check both scheduledEventDate and desiredEventDate
-            const eventDate = getEffectiveEventDate(event);
-            if (!eventDate) return false;
-
-            const eventDateObj = new Date(eventDate);
-            eventDateObj.setHours(0, 0, 0, 0);
-
-            return eventDateObj >= today && eventDateObj <= futureDate;
+            const day = toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+            return !!day && day >= start && day <= end;
           });
         }
       }
@@ -1661,17 +1659,10 @@ router.get(
       if (daysParam) {
         const days = parseInt(daysParam, 10);
         if (!isNaN(days) && days > 0) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const futureDate = new Date(today);
-          futureDate.setDate(futureDate.getDate() + days);
-
+          const { start, end } = upcomingDayRange(days);
           eventRequests = eventRequests.filter(event => {
-            const eventDate = getEffectiveEventDate(event);
-            if (!eventDate) return false;
-            const eventDateObj = new Date(eventDate);
-            eventDateObj.setHours(0, 0, 0, 0);
-            return eventDateObj >= today && eventDateObj <= futureDate;
+            const day = toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+            return !!day && day >= start && day <= end;
           });
         }
       }
@@ -3576,12 +3567,10 @@ router.put(
           eventDate = new Date(originalEvent.desiredEventDate);
         }
 
+        // Day-string comparison against today in Eastern time (and no
+        // setHours, which used to mutate the date about to be saved).
         if (eventDate) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          eventDate.setHours(0, 0, 0, 0);
-
-          if (eventDate <= today) {
+          if (!isDateInFuture(eventDate)) {
             return res.status(400).json({
               message:
                 'Cannot set in_process status for events with past or current dates',

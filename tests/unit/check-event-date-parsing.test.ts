@@ -45,6 +45,27 @@ describe('findEventDateParsing', () => {
     expect(hits).toEqual([{ line: 2, text: 'new Date( event.scheduledEventDate' }]);
   });
 
+  it('flags a variable holding an event date when it is parsed or has a time glued on', () => {
+    const hits = find(
+      [
+        'const displayDate = getEffectiveEventDate(request);',
+        "const a = new Date(displayDate + 'T00:00:00');",
+        'const b = parseDateOnly(displayDate);',
+        'const when = event.scheduledEventDate;',
+        'const c = new Date(when).getTime();',
+        'const ok = parseEventDate(displayDate);',
+      ].join('\n')
+    );
+    expect(hits.map((h) => h.line)).toEqual([2, 3, 5]);
+  });
+
+  it('flags parseDateOnly on the client except for today', () => {
+    const hits = find(
+      ['const today = parseDateOnly(getTodayString());', 'const d = parseDateOnly(dateString);'].join('\n')
+    );
+    expect(hits.map((h) => h.line)).toEqual([2]);
+  });
+
   it('ignores comment lines and safe helpers', () => {
     const hits = find(
       [

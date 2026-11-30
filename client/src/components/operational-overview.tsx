@@ -23,7 +23,6 @@ import {
   MapPin,
 } from 'lucide-react';
 import { format, isValid, formatDistanceToNowStrict } from 'date-fns';
-import { parseDateOnly } from '@shared/date-utils';
 import { parseEventDate } from '@/lib/date-utils';
 import { formatSandwichTypesDisplay, formatEventEstimate } from '@/lib/sandwich-utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -161,7 +160,7 @@ function formatEventDateParts(dateString: string | null) {
     return { day: '—', month: 'TBD', weekday: 'Date TBD', full: 'Date TBD' };
   }
   try {
-    const date = parseDateOnly(dateString);
+    const date = parseEventDate(dateString);
     if (!date || !isValid(date)) {
       return { day: '—', month: 'TBD', weekday: 'Date TBD', full: 'Date TBD' };
     }

@@ -37,6 +37,7 @@ import {
 } from 'recharts';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime } from '@/lib/date-utils';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -490,7 +491,7 @@ export function FloatingAIChat({
             if (!aDate && !bDate) return 0;
             if (!aDate) return 1;
             if (!bDate) return -1;
-            return new Date(aDate).getTime() - new Date(bDate).getTime();
+            return eventDateTime(aDate) - eventDateTime(bDate);
           });
 
           limitedContext = {

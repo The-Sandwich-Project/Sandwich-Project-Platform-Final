@@ -28,6 +28,7 @@ import { getDriverCount, getVolunteerCount } from '@/lib/assignment-utils';
 import { exportStaffingPlanning } from '@/lib/planning-pdf-export';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDayStart, eventDateTime } from '@/lib/date-utils';
 
 // Day names for display
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -147,7 +148,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
       if (!needsStaffing) return false;
 
       try {
-        const eventDate = new Date(dateToUse);
+        const eventDate = eventDayStart(dateToUse);
         if (isNaN(eventDate.getTime())) return false;
 
         // Include events from 1 week ago to 8 weeks forward
@@ -165,7 +166,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
     relevantEvents.forEach((request) => {
       try {
         const dateToUse = getEffectiveEventDate(request);
-        const eventDate = new Date(dateToUse!);
+        const eventDate = eventDayStart(dateToUse);
         const weekStart = getWeekStart(eventDate);
         const weekEnd = getWeekEnd(weekStart);
         const weekKey = weekStart.toISOString().split('T')[0];
@@ -613,7 +614,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                       if (!dateA && !dateB) return 0;
                       if (!dateA) return 1;
                       if (!dateB) return -1;
-                      return new Date(dateA).getTime() - new Date(dateB).getTime();
+                      return eventDateTime(dateA) - eventDateTime(dateB);
                     })
                     .map((event) => {
                       const driversNeeded = Math.max(0, (event.driversNeeded || 0) - getAssignmentCount(event.assignedDriverIds));

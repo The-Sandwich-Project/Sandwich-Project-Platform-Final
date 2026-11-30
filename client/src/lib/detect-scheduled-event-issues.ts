@@ -1,5 +1,6 @@
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { eventDayStart } from './date-utils';
 
 /**
  * Detects critical issues for scheduled events approaching their date
@@ -13,10 +14,11 @@ export function detectScheduledEventIssues(event: EventRequest, daysUntilEvent?:
     const eventDate = getEffectiveEventDate(event);
     if (!eventDate) return issues;
     
-    const now = new Date();
-    const eventDateObj = new Date(eventDate);
-    const diffTime = eventDateObj.getTime() - now.getTime();
-    daysUntilEvent = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    // Whole calendar days from today (0 = today), not hours-from-now rounded up.
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diffTime = eventDayStart(eventDate).getTime() - today.getTime();
+    daysUntilEvent = Math.round(diffTime / (1000 * 60 * 60 * 24));
   }
   
   // Only check for issues if event is within 14 days

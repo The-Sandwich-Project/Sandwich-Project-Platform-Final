@@ -118,6 +118,7 @@ import { TspShoppingBadge } from '../TspShopping';
 import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { eventDayStart } from '@/lib/date-utils';
 
 interface ScheduledCardEnhancedProps {
   request: EventRequest;
@@ -453,10 +454,9 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
     if (!displayDate || !isScheduledOrRescheduled(request.status)) return null;
     
     try {
-      const eventDate = new Date(displayDate);
+      const eventDate = eventDayStart(displayDate);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      eventDate.setHours(0, 0, 0, 0);
       
       const daysUntilEvent = Math.round((eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       

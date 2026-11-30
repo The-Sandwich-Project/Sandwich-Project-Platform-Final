@@ -35,6 +35,7 @@ import { useEventDialogState } from '../context/EventDialogContext';
 import type { AvailabilitySlot } from '@shared/schema';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { eventDateKey } from '@/lib/date-utils';
 
 interface ComprehensivePersonSelectorProps {
   selectedPeople: string[];
@@ -537,8 +538,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
     if (!dateToUse) return null;
 
     // Format as YYYY-MM-DD for the API
-    const date = new Date(dateToUse);
-    return date.toISOString().split('T')[0];
+    return eventDateKey(dateToUse);
   }, [currentEvent]);
 
   // Fetch availability data for the event date

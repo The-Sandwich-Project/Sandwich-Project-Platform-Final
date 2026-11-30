@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatEventDay } from '@/lib/date-utils';
+import { formatEventDay, eventDayStart } from '@/lib/date-utils';
 import { Link } from 'wouter';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -1750,7 +1750,7 @@ const EventRequestsManagementContent: React.FC = () => {
               const thisWeekEvents = eventRequests.filter(e => {
                 const eventDate = getEffectiveEventDate(e);
                 if (!eventDate) return false;
-                const date = new Date(eventDate);
+                const date = eventDayStart(eventDate);
                 return date >= monday && date <= sunday && ['scheduled', 'in_process'].includes(e.status);
               });
 

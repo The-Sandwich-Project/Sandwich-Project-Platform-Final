@@ -46,7 +46,7 @@ import WeekOutlookModal from '@/components/modals/week-outlook-modal';
 import NextMonthPlanningModal from '@/components/modals/next-month-planning-modal';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
-import { parseEventDate } from '@/lib/date-utils';
+import { parseEventDate, eventDayStart } from '@/lib/date-utils';
 
 interface ActionItem {
   id: string;
@@ -534,8 +534,7 @@ export default function ActionCenter() {
     const futureEventsThisMonth = (eventRequests || []).filter((e: any) => {
       const eventDate = getEffectiveEventDate(e);
       if (!eventDate || !['new', 'in_process', 'scheduled', 'completed'].includes(e.status)) return false;
-      const d = new Date(eventDate);
-      d.setHours(0, 0, 0, 0);
+      const d = eventDayStart(eventDate);
       return d >= todayStart && d >= monthStart && d <= monthEnd;
     });
     const scheduledMonthTotal = futureEventsThisMonth.reduce(

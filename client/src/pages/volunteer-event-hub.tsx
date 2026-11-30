@@ -28,7 +28,7 @@ import {
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { formatTimeForDisplay, parseEventDate } from '@/lib/date-utils';
+import { formatTimeForDisplay, parseEventDate, eventDateTime } from '@/lib/date-utils';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
 
@@ -2067,7 +2067,7 @@ export default function VolunteerEventHub({
 
         const dateA = getEffectiveEventDate(a);
         const dateB = getEffectiveEventDate(b);
-        if (dateA && dateB) return new Date(dateA).getTime() - new Date(dateB).getTime();
+        if (dateA && dateB) return eventDateTime(dateA) - eventDateTime(dateB);
         if (dateA) return -1;
         if (dateB) return 1;
         return a.organizationName.localeCompare(b.organizationName);
