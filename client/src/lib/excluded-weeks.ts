@@ -134,16 +134,35 @@ export function getExcludedWeeksForYear(year: number): Array<{ wednesday: string
 }
 
 /**
+ * Excluded weeks whose Wednesday falls in `year`.
+ *
+ * getExcludedWeeksForYear(year) files each week under its holiday's year, but
+ * New Year's week can start the December before (Jan 1, 2027 is in the week
+ * of Wed Dec 30, 2026). So a year's weeks come from its own list plus the
+ * next year's, filtered by where the Wednesday actually falls.
+ */
+export function getExcludedWeeksStartingInYear(year: number): Array<{ wednesday: string; reason: string }> {
+  const prefix = `${year}-`;
+  const seen = new Set<string>();
+  return [...getExcludedWeeksForYear(year), ...getExcludedWeeksForYear(year + 1)].filter((w) => {
+    if (!w.wednesday.startsWith(prefix) || seen.has(w.wednesday)) return false;
+    seen.add(w.wednesday);
+    return true;
+  });
+}
+
+/**
  * Check if a specific date falls within an excluded collection week.
  * The date can be any day - we'll find which collection week it belongs to.
  */
 export function isInExcludedWeek(dateStr: string): { excluded: boolean; reason?: string } {
   const date = parseDate(dateStr);
-  const year = date.getFullYear();
   const wednesday = getWednesdayOfWeek(date);
   const wednesdayStr = formatDate(wednesday);
 
-  const excludedWeeks = getExcludedWeeksForYear(year);
+  // Look up by the week's Wednesday, not the date: the date may be in January
+  // while the week (and its holiday) started in December.
+  const excludedWeeks = getExcludedWeeksStartingInYear(wednesday.getFullYear());
   const match = excludedWeeks.find((w) => w.wednesday === wednesdayStr);
 
   if (match) {
@@ -151,21 +170,6 @@ export function isInExcludedWeek(dateStr: string): { excluded: boolean; reason?:
   }
 
   return { excluded: false };
-}
-
-/**
- * Whether the Wednesday–Tuesday collection week starting on `wednesdayStr`
- * is an excluded week, including across a year boundary.
- *
- * isInExcludedWeek() only looks up holidays in the date's own year, so the
- * week of Wed Dec 30, 2026 (which holds Jan 1, 2027) reads as not excluded.
- * Checking the week's Tuesday as well catches it.
- */
-export function isExcludedCollectionWeek(wednesdayStr: string): boolean {
-  if (isInExcludedWeek(wednesdayStr).excluded) return true;
-  const tuesday = parseDate(wednesdayStr);
-  tuesday.setDate(tuesday.getDate() + 6);
-  return isInExcludedWeek(formatDate(tuesday)).excluded;
 }
 
 /**
@@ -188,7 +192,7 @@ export function getExcludedWeeksInRange(startDate: string, endDate: string): str
   const allExcludedWeeks: string[] = [];
 
   for (let year = startYear; year <= endYear; year++) {
-    const yearExclusions = getExcludedWeeksForYear(year);
+    const yearExclusions = getExcludedWeeksStartingInYear(year);
     for (const exclusion of yearExclusions) {
       const wednesdayDate = parseDate(exclusion.wednesday);
       if (wednesdayDate >= start && wednesdayDate <= end) {
@@ -220,7 +224,7 @@ export function filterExcludedWeeks<T>(
  * Useful for calculating adjusted monthly averages.
  */
 export function getExcludedWeeksInMonth(year: number, month: number): Array<{ wednesday: string; reason: string }> {
-  const excludedWeeks = getExcludedWeeksForYear(year);
+  const excludedWeeks = getExcludedWeeksStartingInYear(year);
 
   return excludedWeeks.filter(week => {
     const wednesday = parseDate(week.wednesday);
