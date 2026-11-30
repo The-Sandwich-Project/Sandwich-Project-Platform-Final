@@ -97,7 +97,9 @@ export function buildSmsDigestEmail(rows: SmsDigestRow[]): SmsDigestEmail {
   const from = new Date(Math.min(...times));
   const to = new Date(Math.max(...times));
 
-  const countLabel = `${total} ${total === 1 ? 'text' : 'texts'}`;
+  const sentCount = total - failed;
+  // "sent" counts only texts that went out; failures are counted separately.
+  const countLabel = `${sentCount} ${sentCount === 1 ? 'text' : 'texts'}`;
   const subject = `[TSP App] Daily SMS digest — ${countLabel} sent${failed ? `, ${failed} failed` : ''}`;
   const windowLabel = `${fmtEastern(from)} – ${fmtEastern(to)} (Eastern)`;
 
@@ -113,7 +115,7 @@ export function buildSmsDigestEmail(rows: SmsDigestRow[]): SmsDigestEmail {
   });
 
   const text = [
-    `${countLabel} sent by the app${failed ? ` (${failed} failed)` : ''}.`,
+    `${countLabel} sent by the app${failed ? `, ${failed} failed` : ''}.`,
     `Covers ${windowLabel}.`,
     '',
     ...textBlocks.flatMap((b) => [b, '']),

@@ -93,11 +93,17 @@ describe('daily SMS digest email', () => {
     expect(groups[0].recipients).toEqual(['***1111', '***3333 (failed)', '***2222']);
   });
 
-  it('counts sent and failed in the subject', () => {
+  it('counts only successful texts as sent', () => {
     const email = buildSmsDigestEmail([row({}), row({ success: false, error: 'x' })]);
-    expect(email.subject).toBe('[TSP App] Daily SMS digest — 2 texts sent, 1 failed');
+    expect(email.subject).toBe('[TSP App] Daily SMS digest — 1 text sent, 1 failed');
+    expect(email.text).toContain('1 text sent by the app, 1 failed.');
     expect(email.total).toBe(2);
     expect(email.failed).toBe(1);
+  });
+
+  it('says 0 sent when every text failed', () => {
+    const email = buildSmsDigestEmail([row({ success: false }), row({ success: false, recipientLast4: '9999' })]);
+    expect(email.subject).toBe('[TSP App] Daily SMS digest — 0 texts sent, 2 failed');
   });
 
   it('escapes message text in the HTML', () => {

@@ -5886,6 +5886,9 @@ export const smsSendLog = pgTable(
     error: text('error'),
     // When it went out in a daily digest; null = not sent yet
     digestSentAt: timestamp('digest_sent_at'),
+    // Set while a digest run is sending it; a claim older than an hour is
+    // from an interrupted run and is taken again by the next one.
+    digestClaimedAt: timestamp('digest_claimed_at'),
   },
   (table) => ({
     providerCheck: check(

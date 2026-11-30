@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS sms_send_log (
   provider_message_ref TEXT,
   error TEXT,
   -- Set when the row went out in a daily digest; NULL = not sent yet
-  digest_sent_at TIMESTAMP
+  digest_sent_at TIMESTAMP,
+  -- Set while a digest run is sending this row. A claim older than an hour
+  -- is from a run that never finished (e.g. the server restarted mid-send),
+  -- so the next run takes the row again instead of losing it.
+  digest_claimed_at TIMESTAMP
 );
 
 DO $$
