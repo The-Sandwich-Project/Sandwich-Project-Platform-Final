@@ -797,7 +797,7 @@ function pickDunwoodyContacts(
  * Who a location's weekly collection reminder goes to. Email and text
  * reminders both use this, so pressing a location's reminder button only
  * reaches that location's contact(s):
- *   - Dunwoody/PTC: its submitters (Lisa Hiles, Stephanie, Marcy)
+ *   - Dunwoody/PTC: Lisa Hiles and Marcy
  *   - a location in LOCATION_CONTACT_EMAILS: that address (e.g. Sandy
  *     Springs → Jen Cohen), with name/phone from the matching host contact
  *   - otherwise: the host's primary contact, or its first contact with an email
@@ -856,7 +856,7 @@ async function getDefaultReminderContacts(
       .where(eq(hostContacts.hostId, hostRecord[0].id));
     const picked = pickDunwoodyContacts(
       allContacts,
-      ['lisa', 'stephanie', 'marcy'],
+      ['lisa', 'marcy'],
       (c) => !!(c.email || c.phone)
     );
     return picked.length
@@ -941,11 +941,11 @@ export async function sendEmailReminder(
           };
         }
         // Otherwise remind Dunwoody's submitters: the contacts an admin
-        // picked, or by default Lisa Hiles, Stephanie and Marcy.
+        // picked, or by default Lisa Hiles and Marcy.
         const resolvedDunwoody = await getReminderContacts(location);
         if (resolvedDunwoody.source === 'default') {
           return await sendDunwoodyTargetedEmail(
-            ['lisa', 'stephanie', 'marcy'],
+            ['lisa', 'marcy'],
             appUrl
           );
         }

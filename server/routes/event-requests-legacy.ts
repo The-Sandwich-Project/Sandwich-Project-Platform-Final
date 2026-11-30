@@ -88,6 +88,7 @@ import { geocodeEventInBackground } from '../utils/geocode-event';
 import { rateLimiter } from '../utils/rate-limiter';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
+import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
   normalizeGroupName,
@@ -1497,7 +1498,11 @@ router.get(
 
       // Use database-level filtering when status is specified (much faster than loading all rows)
       let eventRequests: Awaited<ReturnType<typeof storage.getAllEventRequests>>;
-      if (statusParam && statusParam !== 'all') {
+      if (statusParam === NEEDS_REVIEW_TAB) {
+        // "Needs review" tab: rows whose status is blank, removed or
+        // unrecognized (the needs_review number in /status-counts).
+        eventRequests = (await storage.getAllEventRequests()).filter(event => needsStatusReview(event.status));
+      } else if (statusParam && statusParam !== 'all') {
         const statuses = statusParam.split(',').map(s => s.trim()).filter(Boolean);
         if (statuses.length > 0) {
           eventRequests = await storage.getEventRequestsByStatuses(statuses);
@@ -1632,7 +1637,11 @@ router.get(
 
       // Use database-level filtering when status is specified (much faster than loading all rows)
       let eventRequests: Awaited<ReturnType<typeof storage.getAllEventRequests>>;
-      if (statusParam && statusParam !== 'all') {
+      if (statusParam === NEEDS_REVIEW_TAB) {
+        // "Needs review" tab: rows whose status is blank, removed or
+        // unrecognized (the needs_review number in /status-counts).
+        eventRequests = (await storage.getAllEventRequests()).filter(event => needsStatusReview(event.status));
+      } else if (statusParam && statusParam !== 'all') {
         const statuses = statusParam.split(',').map(s => s.trim()).filter(Boolean);
         if (statuses.length > 0) {
           eventRequests = await storage.getEventRequestsByStatuses(statuses);
@@ -1746,18 +1755,11 @@ router.get(
       const userVolunteers = userId ? await storage.getEventVolunteersByUserId(userId) : [];
       const userVolunteerEventIds = new Set<number>(userVolunteers.map(v => v.eventRequestId));
 
+      // One set (getAllEventRequests: not soft-deleted) for All and every tab.
+      // Rows with a blank/removed/unrecognized status go in needs_review, so
+      // all === sum of status tabs + needs_review.
       const counts: Record<string, number> = {
-        all: eventRequests.length,
-        new: 0,
-        in_process: 0,
-        scheduled: 0,
-        rescheduled: 0,
-        completed: 0,
-        declined: 0,
-        cancelled: 0,
-        non_event: 0,
-        standby: 0,
-        stalled: 0,
+        ...computeEventStatusCounts(eventRequests),
         my_assignments: 0,
       };
 
@@ -1820,11 +1822,6 @@ router.get(
       };
 
       for (const event of eventRequests) {
-        const status = event.status as keyof typeof counts;
-        if (status && status in counts && status !== 'all' && status !== 'my_assignments') {
-          counts[status]++;
-        }
-
         // Count my_assignments for non-terminal events.
         // Keep behavior aligned with the previous frontend implementation:
         // include everything except completed/declined/cancelled/non_event.
@@ -2260,7 +2257,11 @@ router.patch(
         sql`contacted_at = ${new Date()}`,
         sql`completed_by_user_id = ${req.user?.id}`,
         sql`communication_method = ${validatedData.communicationMethod}`,
-        sql`status = 'contact_completed'`,
+        // A completed first contact moves a New request to In Process (see
+        // STATUS_DEFINITIONS). This used to write 'contact_completed', which is
+        // not a status: those rows were in "All" but in no tab.
+        sql`status = CASE WHEN er.status = 'new' THEN 'in_process' ELSE er.status END`,
+        sql`status_changed_at = CASE WHEN er.status = 'new' THEN NOW() ELSE er.status_changed_at END`,
         sql`last_contact_attempt = ${new Date()}`,
         sql`updated_at = NOW()`,
       ];

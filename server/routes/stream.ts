@@ -592,6 +592,7 @@ streamRoutes.post('/webhook', async (req, res) => {
                 await smsProvider.sendSMS({
                   to: smsConsent.phoneNumber,
                   body: smsMessage,
+                  purpose: `Chat message - ${channelName}`,
                 });
                 logger.log(`✅ SMS notification sent to ${recipientUser.email} for new message`);
               }
