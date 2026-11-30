@@ -384,7 +384,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/feature-flags/check/${flagName} | 1 | client/src/hooks/useFeatureFlag.ts |
 | /api/files/${fileName} | 1 | client/src/components/DocumentViewer.tsx |
 | /api/forgot-password | 2 | client/src/pages/forgot-password.tsx<br>tests/integration/routes/auth.test.ts |
-| /api/generate-service-hours-pdf | 1 | client/src/pages/generate-service-hours.tsx |
+| /api/generate-service-hours-pdf | 2 | client/src/pages/__tests__/generate-service-hours.test.tsx<br>client/src/pages/generate-service-hours.tsx |
 | /api/google-calendar/events | 2 | client/src/pages/google-calendar-availability.tsx<br>tests/integration/routes/auth.test.ts |
 | /api/google-sheets | 1 | tests/integration/routes/auth.test.ts |
 | /api/google-sheets/projects/sync/from-sheets | 2 | client/src/components/meetings/dashboard/hooks/useProjects.ts<br>client/src/components/meetings/dashboard/tabs/AgendaPlanningTab.tsx |
