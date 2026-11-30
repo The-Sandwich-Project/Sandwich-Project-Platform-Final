@@ -3175,22 +3175,12 @@ export default function SandwichCollectionLog() {
             const totalSandwiches = calculateTotal(collection);
             const isSelected = selectedCollections.has(collection.id);
 
-            // Check if the host is inactive
-            const hostData = hostsList.find(
-              (h) => h.name === collection.hostName
-            );
-            const isInactiveHost = hostData?.status === 'inactive';
-
             return (
               <div
                 key={collection.id}
                 // py-4 → py-3 trims 8px per card; gap reduced inside.
                 className={`border-b py-3 px-3 hover:bg-slate-50 transition-colors ${
-                  isSelected
-                    ? 'bg-brand-primary-lighter'
-                    : isInactiveHost
-                      ? 'bg-gray-50 opacity-70'
-                      : ''
+                  isSelected ? 'bg-brand-primary-lighter' : ''
                 }`}
               >
                 {/* Responsive layout: vertical stack for all rows.
@@ -3231,11 +3221,6 @@ export default function SandwichCollectionLog() {
                         {collection.hostName === 'OG Sandwich Project' && (
                           <span className="text-xs bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 px-2 py-1 rounded-full font-medium border border-amber-300 shrink-0">
                             👑
-                          </span>
-                        )}
-                        {isInactiveHost && (
-                          <span className="text-xs bg-gray-300 text-gray-800 px-2 py-1 rounded-full font-medium shrink-0">
-                            INACTIVE
                           </span>
                         )}
                       </div>
