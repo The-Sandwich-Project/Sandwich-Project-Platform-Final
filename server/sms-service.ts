@@ -7,6 +7,7 @@ import { getUserMetadata } from '../shared/types';
 import { logger } from './utils/production-safe-logger';
 import { ALERT_TYPES } from '@shared/alert-catalog';
 import { getEffectivePrefs } from './services/notifications/preferences';
+import { isReminderContact } from './utils/reminder-recipients';
 
 /**
  * Resolve the SMS provider asynchronously
@@ -72,34 +73,51 @@ export async function sendSMSReminder(
     // Import storage to get users who have opted in to SMS
     const { storage } = await import('./storage');
 
-    // Get all users who have confirmed SMS opt-in for the 'hosts' campaign (collection reminders)
-    // Users are manually marked/approved for host reminders when they opt in for 'hosts' campaign
+    // Only this location's reminder contacts get its reminder — the same
+    // person (or people) the email reminder goes to, e.g. Sandy Springs → Jen
+    // Cohen. Previously every opted-in user got every location's reminder.
+    const { getReminderContacts } = await import('./weekly-monitoring');
+    const { contacts, error: contactError } = await getReminderContacts(hostLocation);
+    if (contacts.length === 0) {
+      return {
+        success: false,
+        message: contactError || `No reminder contact set up for ${hostLocation}`,
+      };
+    }
+    const contactLabel = contacts
+      .map((c) => [c.name, c.email || c.phone].filter(Boolean).join(' '))
+      .join(', ');
+
+    // Of those contacts, only users who have confirmed SMS opt-in for the
+    // 'hosts' campaign (collection reminders). Users without a campaignType
+    // opted in before campaign types existed and are included.
     const allUsers = await storage.getAllUsers();
     const optedInUsers = allUsers.filter((user) => {
       const metadata = getUserMetadata(user);
       const smsConsent = metadata.smsConsent;
-      // Only include users with confirmed status, enabled flag, and 'hosts' campaign type
-      // Users without a campaignType are included for backwards compatibility (they opted in before campaign types were added)
-      const isConfirmedAndEnabled = 
+      const isConfirmedAndEnabled =
         smsConsent?.status === 'confirmed' &&
         smsConsent.enabled &&
         smsConsent.phoneNumber;
-      
-      // Only send collection reminders to users who opted in for 'hosts' campaign
-      // or users who opted in before campaign types existed (no campaignType field)
-      // Users are manually approved when they opt in for the 'hosts' campaign
       const isHostsCampaign = !smsConsent?.campaignType || smsConsent.campaignType === 'hosts';
-      
-      return isConfirmedAndEnabled && isHostsCampaign;
+
+      return (
+        isConfirmedAndEnabled &&
+        isHostsCampaign &&
+        isReminderContact(
+          { email: user.email, smsPhone: smsConsent?.phoneNumber },
+          contacts
+        )
+      );
     });
 
     if (optedInUsers.length === 0) {
-      // No users opted in for collection reminders - this is a normal condition, not an error
-      // Return success to prevent unnecessary monitoring alerts when all opt-ins are for 'events' only
-      logger.info(`ℹ️ No users opted in to SMS collection reminders (hosts campaign) for ${hostLocation} - skipping`);
+      logger.info(
+        `ℹ️ No SMS-opted-in user matches the ${hostLocation} reminder contact (${contactLabel}) - no text sent`
+      );
       return {
-        success: true,
-        message: `No users have opted in to SMS collection reminders (hosts campaign) - no reminders sent`,
+        success: false,
+        message: `No text sent: ${contactLabel} hasn't opted in to SMS collection reminders in the app (matched by email or phone)`,
       };
     }
 
