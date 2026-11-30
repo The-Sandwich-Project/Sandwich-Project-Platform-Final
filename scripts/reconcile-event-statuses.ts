@@ -56,6 +56,7 @@ import {
   statusNeedsMapping,
 } from '../server/utils/legacy-status-mapping';
 import { statusTransitionEffects } from '../server/utils/status-transition-effects';
+import { normalizeSheetStatus } from '../server/utils/sheet-status';
 
 interface ReviewEntry {
   id: number;
@@ -222,10 +223,19 @@ async function apply(client: pg.Client, mappingPath: string, reviewedBy: string,
     for (const e of approved) {
       const cur = (
         await client.query(
-          `SELECT id, status, deleted_at FROM event_requests WHERE id = $1 FOR UPDATE`,
+          `SELECT id, status, deleted_at, scheduled_event_date, desired_event_date
+             FROM event_requests WHERE id = $1 FOR UPDATE`,
           [e.id],
         )
-      ).rows[0] as { id: number; status: string | null; deleted_at: Date | null } | undefined;
+      ).rows[0] as
+        | {
+            id: number;
+            status: string | null;
+            deleted_at: Date | null;
+            scheduled_event_date: Date | null;
+            desired_event_date: Date | null;
+          }
+        | undefined;
       if (!cur) {
         skipped.push(`#${e.id}: no longer exists`);
         continue;
@@ -238,8 +248,25 @@ async function apply(client: pg.Client, mappingPath: string, reviewedBy: string,
         skipped.push(`#${e.id}: status is now ${JSON.stringify(cur.status)}, not ${JSON.stringify(e.fromStatus)} as reviewed`);
         continue;
       }
+      // Proposals can depend on the dates (rescheduled with/without a date,
+      // "date has passed" notes), so a reviewed entry is stale if they moved.
+      if (
+        iso(cur.scheduled_event_date) !== e.scheduledEventDate ||
+        iso(cur.desired_event_date) !== e.desiredEventDate
+      ) {
+        skipped.push(`#${e.id}: its event date changed since the report`);
+        continue;
+      }
 
-      const effects = statusTransitionEffects({ fromStatus: cur.status, toStatus: e.toStatus!, updates: {}, now });
+      // Side effects are keyed on the canonical status ("Rescheduled " counts as
+      // rescheduled, so it still gets "Needs new date"); the raw value is kept
+      // for the comparison above and the audit history below.
+      const effects = statusTransitionEffects({
+        fromStatus: normalizeSheetStatus(cur.status) ?? cur.status,
+        toStatus: e.toStatus!,
+        updates: {},
+        now,
+      });
       const sets = ['status = $2', 'status_changed_at = $3', 'updated_at = $3'];
       const params: unknown[] = [e.id, e.toStatus, now];
       for (const [field, value] of Object.entries(effects)) {

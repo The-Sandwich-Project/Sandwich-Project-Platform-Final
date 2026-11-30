@@ -90,3 +90,24 @@ describe('status tabs cover every status exactly once', () => {
     expect(buildEventRequestsListFilterParams('needs_review', null)).toEqual({ status: 'needs_review' });
   });
 });
+
+describe('events in Needs Review can be corrected', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { isValidTransition, allowedNextStatuses, RETIRED_STATUSES } = require('../../shared/event-status-workflow');
+
+  it.each([['contact_completed'], [''], ['postponed'], ['Scheduled '], ['constructor']])(
+    'allows a move from %p to any current status, never a retired one',
+    (from) => {
+      for (const to of EVENT_STATUSES) {
+        expect([to, isValidTransition(from, to)]).toEqual([to, !RETIRED_STATUSES.includes(to)]);
+      }
+      expect(allowedNextStatuses(from)).not.toContain('rescheduled');
+    },
+  );
+
+  it('keeps the normal rules for current statuses', () => {
+    expect(isValidTransition('new', 'in_process')).toBe(true);
+    expect(isValidTransition('scheduled', 'rescheduled')).toBe(false);
+    expect(allowedNextStatuses('new')).not.toContain('new');
+  });
+});

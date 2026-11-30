@@ -165,8 +165,20 @@ export const VALID_STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> =
  */
 export function isValidTransition(from: EventStatus, to: EventStatus): boolean {
   if (from === to) return true; // No change is always valid
-  const allowed = VALID_STATUS_TRANSITIONS[from];
-  return allowed ? allowed.includes(to) : false;
+  return allowedNextStatuses(from).includes(to);
+}
+
+/**
+ * Statuses an event can move to from `from`. An old record whose stored status
+ * is blank, removed or unrecognized (listed in the "Needs Review" tab) can move
+ * to any current status, so staff can correct it; retired statuses are never
+ * a target. Reason and date requirements still apply separately.
+ */
+export function allowedNextStatuses(from: string | null | undefined): EventStatus[] {
+  if (typeof from === 'string' && Object.prototype.hasOwnProperty.call(VALID_STATUS_TRANSITIONS, from)) {
+    return VALID_STATUS_TRANSITIONS[from as EventStatus];
+  }
+  return EVENT_STATUSES.filter((to) => !RETIRED_STATUSES.includes(to));
 }
 
 /**
