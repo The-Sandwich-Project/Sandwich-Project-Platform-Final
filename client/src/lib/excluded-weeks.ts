@@ -154,6 +154,21 @@ export function isInExcludedWeek(dateStr: string): { excluded: boolean; reason?:
 }
 
 /**
+ * Whether the Wednesday–Tuesday collection week starting on `wednesdayStr`
+ * is an excluded week, including across a year boundary.
+ *
+ * isInExcludedWeek() only looks up holidays in the date's own year, so the
+ * week of Wed Dec 30, 2026 (which holds Jan 1, 2027) reads as not excluded.
+ * Checking the week's Tuesday as well catches it.
+ */
+export function isExcludedCollectionWeek(wednesdayStr: string): boolean {
+  if (isInExcludedWeek(wednesdayStr).excluded) return true;
+  const tuesday = parseDate(wednesdayStr);
+  tuesday.setDate(tuesday.getDate() + 6);
+  return isInExcludedWeek(formatDate(tuesday)).excluded;
+}
+
+/**
  * Check if a Date object falls within an excluded collection week.
  */
 export function isDateInExcludedWeek(date: Date): { excluded: boolean; reason?: string } {

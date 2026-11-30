@@ -52,4 +52,17 @@ describe('compareRecentWeeks', () => {
     expect(r.recentAvg).toBe(Math.round((2000 + 1000 * 3) / 4));
     expect(r.priorAvg).toBe(1000);
   });
+
+  it('skips New Year\'s week when it starts in December', () => {
+    // Jan 1, 2027 is in the collection week of Wed Dec 30, 2026, whose
+    // Fri-Thu bucket is Dec 25-31
+    const ny = [
+      '2026-11-04', '2026-11-11', '2026-11-18', '2026-12-02',
+      '2026-12-09', '2026-12-16', '2026-12-30', '2027-01-06', '2027-01-13',
+    ].map((d) => col(d, d === '2026-12-30' ? 50 : 1000));
+    const r = compareRecentWeeks(ny, '2027-01-14', 4)!;
+    // Recent side = Jan 13, Jan 6, Dec 16, Dec 9 (Dec 30 skipped)
+    expect(r.recentAvg).toBe(1000);
+    expect(r.priorAvg).toBe(1000);
+  });
 });
