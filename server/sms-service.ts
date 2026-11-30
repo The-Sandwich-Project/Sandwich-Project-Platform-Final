@@ -88,7 +88,7 @@ export async function sendSMSReminder(
       .map((c) => [c.name, c.email || c.phone].filter(Boolean).join(' '))
       .join(', ');
 
-    // Of those contacts, only users who have confirmed SMS opt-in for the
+    // Of those contacts, only active users who have confirmed SMS opt-in for the
     // 'hosts' campaign (collection reminders). Users without a campaignType
     // opted in before campaign types existed and are included.
     const allUsers = await storage.getAllUsers();
@@ -102,6 +102,7 @@ export async function sendSMSReminder(
       const isHostsCampaign = !smsConsent?.campaignType || smsConsent.campaignType === 'hosts';
 
       return (
+        user.isActive !== false &&
         isConfirmedAndEnabled &&
         isHostsCampaign &&
         isReminderContact(
