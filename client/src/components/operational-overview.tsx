@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { format, isValid, formatDistanceToNowStrict } from 'date-fns';
 import { parseDateOnly } from '@shared/date-utils';
+import { parseEventDate } from '@/lib/date-utils';
 import { formatSandwichTypesDisplay, formatEventEstimate } from '@/lib/sandwich-utils';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
@@ -911,7 +912,9 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
 
   const formatDate = (dateString: string) => {
     try {
-      const date = parseDateOnly(dateString);
+      // parseEventDate, not parseDateOnly: a UTC-midnight timestamp would
+      // otherwise show as the day before in Eastern.
+      const date = parseEventDate(dateString);
       return date && isValid(date) ? format(date, 'EEE, MMM d') : '';
     } catch {
       return '';

@@ -5169,8 +5169,6 @@ router.get(
       const today = parseDateOnly(todayString)!;
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      const dayAfterTomorrow = new Date(today);
-      dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
 
       // Calculate start of this week (Monday)
       const startOfWeek = new Date(today);
@@ -5190,12 +5188,19 @@ router.get(
       endOfLastWeek.setMilliseconds(-1);
 
       // This week's events (active events happening this week)
+      // Compare calendar days as YYYY-MM-DD strings. Event dates are stored as
+      // UTC midnight, so comparing them to the noon-based Date bounds above
+      // dropped events on the first day of each range (and pulled in one extra
+      // day at the end).
+      const tomorrowString = toDateOnlyString(tomorrow);
+      const startOfWeekString = toDateOnlyString(startOfWeek);
+      const endOfWeekString = toDateOnlyString(endOfWeek);
+      const eventDayKey = (event: Parameters<typeof getEffectiveEventDate>[0]) =>
+        toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+
       const thisWeekEvents = activeEvents.filter(event => {
-        const eventDate = getEffectiveEventDate(event);
-        if (!eventDate) return false;
-        const date = parseDateOnly(eventDate);
-        if (!date) return false;
-        return date >= startOfWeek && date <= endOfWeek;
+        const day = eventDayKey(event);
+        return !!day && day >= startOfWeekString && day <= endOfWeekString;
       });
 
       // Helper to get array length safely
@@ -5206,11 +5211,8 @@ router.get(
 
       // Events happening today or tomorrow (upcoming deadlines)
       const upcomingDeadlines = activeEvents.filter(event => {
-        const eventDate = getEffectiveEventDate(event);
-        if (!eventDate) return false;
-        const date = parseDateOnly(eventDate);
-        if (!date) return false;
-        return date >= today && date < dayAfterTomorrow;
+        const day = eventDayKey(event);
+        return day === todayString || day === tomorrowString;
       }).map(event => {
         const driversNeeded = event.driversNeeded || 0;
         const assignedDrivers = getAssignedCount(event.assignedDriverIds);
@@ -5220,12 +5222,14 @@ router.get(
         return {
           id: event.id,
           organizationName: event.organizationName,
-          eventDate: getEffectiveEventDate(event),
+          // YYYY-MM-DD, not the raw UTC-midnight timestamp, so the client shows
+          // the right day instead of the evening before in Eastern.
+          eventDate: eventDayKey(event),
           status: event.status,
           needsDriver: (driversNeeded - assignedDrivers) > 0 && !event.selfTransport,
           needsSpeaker: false, // Speaker role retired — never a speaker need.
           needsVolunteer: (volunteersNeeded - assignedVolunteers) > 0,
-          isToday: toDateOnlyString(getEffectiveEventDate(event)) === todayString,
+          isToday: eventDayKey(event) === todayString,
         };
       }).sort((a, b) => {
         const dateA = parseDateOnly(a.eventDate)?.getTime() || 0;
