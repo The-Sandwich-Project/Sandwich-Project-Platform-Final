@@ -12,6 +12,7 @@
  *   - eventDateKey(value)          → 'YYYY-MM-DD' for grouping / matching
  *   - formatDateForDisplay(value)  → "Wednesday, December 2, 2026"
  *   - formatDateShort(value)       → "Wed, Dec 2"
+ *   - formatEventDay(value, opts)  → drop-in for new Date(value).toLocaleDateString(opts)
  *
  * Flags, in client/src (tests and date-utils.ts skipped, comment lines ignored):
  *   new Date(<anything>EventDate ...)   parseISO(<anything>EventDate ...)

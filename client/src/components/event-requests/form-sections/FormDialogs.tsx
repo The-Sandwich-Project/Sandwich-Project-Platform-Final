@@ -4,6 +4,7 @@
  * All confirmation/warning dialogs used by EventSchedulingForm,
  * extracted to reduce the main component's size.
  */
+import { formatEventDay } from '@/lib/date-utils';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,7 +63,7 @@ export const DeleteConfirmDialog: React.FC<{
           Are you sure you want to delete this event request for{' '}
           <span className="font-semibold">{eventRequest?.organizationName}</span>?
           {eventRequest?.scheduledEventDate && (
-            <> This event is scheduled for {new Date(eventRequest.scheduledEventDate).toLocaleDateString()}.</>
+            <> This event is scheduled for {formatEventDay(eventRequest.scheduledEventDate)}.</>
           )}
           <br /><br />
           <span className="text-red-600 font-medium">This action cannot be undone.</span>

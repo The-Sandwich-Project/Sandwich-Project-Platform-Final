@@ -302,6 +302,20 @@ export function eventDateKey(value: string | Date | null | undefined): string | 
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Format a date-only event field for display, with any toLocaleDateString
+ * options: the drop-in replacement for
+ * `new Date(eventDate).toLocaleDateString(...)`, which shows the day before
+ * in Eastern. Returns '' when there's no usable date.
+ */
+export function formatEventDay(
+  value: string | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = {}
+): string {
+  const date = parseEventDate(value);
+  return date ? date.toLocaleDateString('en-US', options) : '';
+}
+
 /** Group items by the calendar day of a date-only event field (see `eventDateKey`). */
 export function groupByEventDate<T>(
   items: T[],

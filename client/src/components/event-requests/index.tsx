@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { Link } from 'wouter';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -1768,7 +1769,7 @@ const EventRequestsManagementContent: React.FC = () => {
                 thisWeekSandwichTotal: thisWeekSandwiches,
                 thisWeekEventsList: thisWeekEvents.map(e => ({
                   name: e.organizationName,
-                  date: new Date(getEffectiveEventDate(e)!).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+                  date: formatEventDay(getEffectiveEventDate(e), { weekday: 'short', month: 'short', day: 'numeric' }),
                   sandwiches: e.estimatedSandwichCount || e.actualSandwichCount || 0,
                   status: e.status,
                 })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),

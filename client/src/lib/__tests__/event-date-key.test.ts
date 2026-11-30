@@ -1,7 +1,7 @@
 // jest.config.client.js runs this in America/New_York, where the bug showed.
 
 import { addDays, format } from 'date-fns';
-import { eventDateKey, formatDateForDisplay, groupByEventDate } from '../date-utils';
+import { eventDateKey, formatDateForDisplay, formatEventDay, groupByEventDate } from '../date-utils';
 
 /**
  * Team Availability's list view showed scheduled events one day early (Girl
@@ -61,5 +61,37 @@ describe('eventDateKey / groupByEventDate (Team Availability regression)', () =>
       ['Thursday, December 3, 2026', ['Olin']],
       ['Friday, December 4, 2026', ['Any Lab Test Now']],
     ]);
+  });
+});
+
+/**
+ * The same shift in dialogs and previews: the SMS preview, reschedule and
+ * delete dialogs, and the contact-organizer email all built their date text
+ * with new Date(eventDate).toLocaleDateString().
+ */
+describe('formatEventDay', () => {
+  const utcMidnight = '2026-12-02T00:00:00.000Z';
+
+  it('the old pattern shows the day before in Eastern', () => {
+    expect(new Date(utcMidnight).toLocaleDateString('en-US')).toBe('12/1/2026');
+  });
+
+  it('shows the stored day with default and custom options', () => {
+    expect(formatEventDay(utcMidnight)).toBe('12/2/2026');
+    expect(formatEventDay(utcMidnight, { month: 'long', day: 'numeric', year: 'numeric' })).toBe(
+      'December 2, 2026'
+    );
+    expect(
+      formatEventDay(utcMidnight, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+    ).toBe('Wednesday, December 2, 2026');
+    expect(formatEventDay('2026-12-02', { weekday: 'short', month: 'short', day: 'numeric' })).toBe(
+      'Wed, Dec 2'
+    );
+  });
+
+  it('returns an empty string when there is no date', () => {
+    expect(formatEventDay(null)).toBe('');
+    expect(formatEventDay('')).toBe('');
+    expect(formatEventDay('not a date')).toBe('');
   });
 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -74,7 +75,7 @@ export default function ContactOrganizerDialog({
     const body = encodeURIComponent(
       `Hello ${eventRequest.firstName},\n\nThank you for your interest in organizing a sandwich event with The Sandwich Project!\n\nI wanted to follow up regarding your event request for ${eventRequest.organizationName}${
         eventRequest.desiredEventDate 
-          ? ` scheduled for ${new Date(eventRequest.desiredEventDate).toLocaleDateString()}`
+          ? ` scheduled for ${formatEventDay(eventRequest.desiredEventDate)}`
           : ''
       }.\n\nPlease let me know if you have any questions or if there's anything else I can help you with.\n\nBest regards,\nThe Sandwich Project Team`
     );
@@ -104,7 +105,7 @@ export default function ContactOrganizerDialog({
       eventRequest.email ? `Email: ${eventRequest.email}` : null,
       eventRequest.phone ? `Phone: ${eventRequest.phone}` : null,
       eventRequest.desiredEventDate 
-        ? `Event Date: ${new Date(eventRequest.desiredEventDate).toLocaleDateString()}` 
+        ? `Event Date: ${formatEventDay(eventRequest.desiredEventDate)}` 
         : null,
     ].filter(Boolean).join('\n');
 
@@ -192,7 +193,7 @@ export default function ContactOrganizerDialog({
                   </div>
                   <div>
                     <p className="font-medium text-[#1A2332]">
-                      {new Date(eventRequest.desiredEventDate).toLocaleDateString('en-US', {
+                      {formatEventDay(eventRequest.desiredEventDate, {
                         weekday: 'long',
                         year: 'numeric',
                         month: 'long',
