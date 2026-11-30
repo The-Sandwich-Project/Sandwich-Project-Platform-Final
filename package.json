@@ -23,6 +23,7 @@
     "statuses:retire-rescheduled": "tsx scripts/retire-rescheduled-status.ts",
     "statuses:reconcile": "tsx scripts/reconcile-event-statuses.ts",
     "tsp-shopping:not-null": "tsx scripts/tsp-shopped-not-null.ts",
+    "storage:cleanup-graphics": "tsx scripts/cleanup-orphaned-graphic-files.ts",
     "email:test": "tsx scripts/send-test-email.ts",
     "email:import-sendgrid-suppressions": "tsx scripts/import-sendgrid-suppressions.ts",
     "db:compare": "tsx scripts/compare-db-schemas.ts",

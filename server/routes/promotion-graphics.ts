@@ -49,6 +49,48 @@ export const promotionGraphicsRouter = Router();
 // Initialize object storage service for file uploads
 const objectStorageService = new ObjectStorageService();
 
+/**
+ * Remove a graphic's old file from storage once nothing points at it any more.
+ * Call AFTER the database change has succeeded. Never throws: a failed cleanup
+ * only leaves an orphaned file, it must not fail the user's request.
+ */
+async function deleteFileIfUnused(fileUrl: string | null | undefined, graphicId: number) {
+  if (!fileUrl) return;
+  // Dev and production share ONE storage bucket (.replit [objectStorage]) but not
+  // a database, and dev started as a copy of production's data. A dev row can
+  // point at a file production still shows, so only production deletes files.
+  // Dev leftovers are cleared by `npm run storage:cleanup-graphics`.
+  if (process.env.NODE_ENV !== 'production') {
+    logger.info('Not deleting old graphic file outside production (shared bucket)', {
+      graphicId,
+      fileUrl,
+    });
+    return;
+  }
+  try {
+    // The create endpoint accepts any imageUrl, so another card could share it.
+    const [stillUsed] = await db
+      .select({ id: promotionGraphics.id })
+      .from(promotionGraphics)
+      .where(eq(promotionGraphics.imageUrl, fileUrl))
+      .limit(1);
+    if (stillUsed) {
+      logger.info('Keeping old graphic file: another graphic still uses it', {
+        graphicId,
+        otherGraphicId: stillUsed.id,
+      });
+      return;
+    }
+    await objectStorageService.deleteUploadedFile(fileUrl, 'promotion-graphics');
+  } catch (error) {
+    logger.error('Failed to delete old promotion graphic file (left in storage)', {
+      graphicId,
+      fileUrl,
+      error,
+    });
+  }
+}
+
 // GET /api/promotion-graphics - Get all promotion graphics
 promotionGraphicsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -391,6 +433,104 @@ promotionGraphicsRouter.put(
   }
 );
 
+// PUT /api/promotion-graphics/:id/file - Replace the file attached to a graphic
+// (image or PDF). Keeps the graphic's id, details, view count and history.
+promotionGraphicsRouter.put(
+  '/:id/file',
+  requirePermission(PERMISSIONS.ADMIN_ACCESS),
+  promotionGraphicsUpload.single('file'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    let newFileUrl: string | null = null;
+    let saved = false;
+    try {
+      if (!req.user?.id) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const graphicId = parseInt(req.params.id, 10);
+      if (isNaN(graphicId)) {
+        return res.status(400).json({ error: 'Invalid graphic ID' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const [existingGraphic] = await db
+        .select()
+        .from(promotionGraphics)
+        .where(eq(promotionGraphics.id, graphicId));
+
+      if (!existingGraphic) {
+        return res.status(404).json({ error: 'Promotion graphic not found' });
+      }
+
+      logger.info('Replacing promotion graphic file', {
+        graphicId,
+        userId: req.user.id,
+        oldFileName: existingGraphic.fileName,
+        newFileName: req.file.originalname,
+        fileSize: req.file.size,
+        fileType: req.file.mimetype,
+      });
+
+      const fileUrl = await objectStorageService.uploadLocalFile(
+        req.file.path,
+        `promotion-graphics/${Date.now()}-${req.file.originalname}`
+      );
+      newFileUrl = fileUrl;
+
+      const [updatedGraphic] = await db
+        .update(promotionGraphics)
+        .set({
+          imageUrl: fileUrl,
+          fileName: req.file.originalname,
+          fileSize: req.file.size,
+          fileType: req.file.mimetype,
+          updatedAt: new Date(),
+        })
+        .where(eq(promotionGraphics.id, graphicId))
+        .returning();
+      saved = true;
+
+      logger.info('Successfully replaced promotion graphic file', {
+        graphicId,
+        userId: req.user.id,
+      });
+
+      res.json(updatedGraphic);
+
+      if (existingGraphic.imageUrl !== fileUrl) {
+        void deleteFileIfUnused(existingGraphic.imageUrl, graphicId);
+      }
+    } catch (error) {
+      logger.error('Failed to replace promotion graphic file', error);
+      // The new file reached storage but the row wasn't updated: don't orphan it.
+      if (newFileUrl && !saved) {
+        objectStorageService
+          .deleteUploadedFile(newFileUrl, 'promotion-graphics')
+          .catch((cleanupError) =>
+            logger.error('Failed to clean up unused new graphic file', cleanupError)
+          );
+      }
+      res.status(500).json({
+        error: 'Failed to replace file',
+        message: 'An error occurred while replacing the graphic file',
+      });
+    } finally {
+      // Remove multer's temp copy either way; the file now lives in object storage.
+      if (req.file?.path) {
+        try {
+          const fs = await import('fs/promises');
+          await fs.unlink(req.file.path);
+        } catch {
+          // already gone
+        }
+      }
+    }
+  }
+);
+
 // DELETE /api/promotion-graphics/:id - Delete a promotion graphic
 // Require ADMIN_ACCESS permission to delete graphics
 promotionGraphicsRouter.delete(
@@ -430,6 +570,8 @@ promotionGraphicsRouter.delete(
       });
 
       res.json({ message: 'Promotion graphic deleted successfully' });
+
+      void deleteFileIfUnused(existingGraphic.imageUrl, graphicId);
     } catch (error) {
       logger.error('Failed to delete promotion graphic', error);
       res.status(500).json({
