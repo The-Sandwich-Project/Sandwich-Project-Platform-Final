@@ -13,12 +13,13 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, FileDown, Loader2 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
-
-interface ServiceEntry {
-  date: string;
-  hours: string;
-  description: string;
-}
+import {
+  type ServiceEntry,
+  isCompleteEntry,
+  isIncompleteEntry,
+  missingFields,
+  totalHours as sumHours,
+} from '@/lib/service-hours';
 
 export default function GenerateServiceHours() {
   const { toast } = useToast();
@@ -48,17 +49,14 @@ export default function GenerateServiceHours() {
     field: keyof ServiceEntry,
     value: string
   ) => {
-    const updated = [...serviceEntries];
-    updated[index][field] = value;
-    setServiceEntries(updated);
+    setServiceEntries((prev) =>
+      prev.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry))
+    );
   };
 
-  const calculateTotalHours = (entries: ServiceEntry[] = serviceEntries) => {
-    return entries.reduce((total, entry) => {
-      const hours = parseFloat(entry.hours) || 0;
-      return total + hours;
-    }, 0);
-  };
+  const incompleteRows = serviceEntries
+    .map((entry, i) => (isIncompleteEntry(entry) ? i + 1 : null))
+    .filter((n): n is number => n !== null);
 
   const generatePdfMutation = useMutation({
     mutationFn: async (data: {
@@ -116,11 +114,22 @@ export default function GenerateServiceHours() {
       return;
     }
 
-    const hasValidEntry = serviceEntries.some(
-      (entry) => entry.date && entry.hours && entry.description
-    );
+    if (incompleteRows.length > 0) {
+      toast({
+        title: 'Unfinished entries',
+        description: `Entry ${incompleteRows.join(', ')} ${
+          incompleteRows.length === 1 ? 'is' : 'are'
+        } missing a date, hours, or description. Finish or remove ${
+          incompleteRows.length === 1 ? 'it' : 'them'
+        } so no hours are left off the form.`,
+        variant: 'destructive',
+      });
+      return;
+    }
 
-    if (!hasValidEntry) {
+    const validEntries = serviceEntries.filter(isCompleteEntry);
+
+    if (validEntries.length === 0) {
       toast({
         title: 'Missing Information',
         description: 'Please add at least one complete service entry.',
@@ -129,12 +138,7 @@ export default function GenerateServiceHours() {
       return;
     }
 
-    // Filter out empty entries
-    const validEntries = serviceEntries.filter(
-      (entry) => entry.date && entry.hours && entry.description
-    );
-
-    const totalHours = calculateTotalHours(validEntries);
+    const totalHours = sumHours(validEntries);
 
     generatePdfMutation.mutate({
       volunteerName,
@@ -254,6 +258,11 @@ export default function GenerateServiceHours() {
                       </Button>
                     </div>
                   </div>
+                  {isIncompleteEntry(entry) && (
+                    <p className="text-sm text-destructive mt-2">
+                      Missing: {missingFields(entry).join(', ')}
+                    </p>
+                  )}
                 </Card>
               ))}
             </div>
@@ -262,13 +271,15 @@ export default function GenerateServiceHours() {
               <div className="flex justify-between items-center">
                 <span className="font-semibold">Total Hours:</span>
                 <span className="text-2xl font-bold text-primary">
-                  {calculateTotalHours(
-                    serviceEntries.filter(
-                      (entry) => entry.date && entry.hours && entry.description
-                    )
-                  ).toFixed(1)}
+                  {sumHours(serviceEntries).toFixed(1)}
                 </span>
               </div>
+              {incompleteRows.length > 0 && (
+                <p className="text-sm text-muted-foreground mt-2">
+                  Includes unfinished {incompleteRows.length === 1 ? 'entry' : 'entries'}{' '}
+                  {incompleteRows.join(', ')}. Complete them before generating.
+                </p>
+              )}
             </div>
           </div>
 
