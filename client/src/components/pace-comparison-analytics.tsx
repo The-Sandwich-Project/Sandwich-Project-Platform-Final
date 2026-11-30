@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TrendingUp, TrendingDown, Target, Calendar, Pencil, Check, X, Minus, ArrowRight, Download } from 'lucide-react';
+import { TrendingUp, TrendingDown, Target, Calendar, Pencil, Check, X, ArrowRight, Download } from 'lucide-react';
 import { useAnnualSandwichGoal, useUpdateAppSetting } from '@/hooks/useAppSettings';
 import { useAuth } from '@/hooks/useAuth';
 import { ANNUAL_SANDWICH_GOAL_KEY } from '@shared/schema';
@@ -1022,13 +1022,19 @@ function TrendPill({ pct, diff }: { pct: number | null; diff: number }) {
       <div className="mt-0.5 flex items-center gap-1.5">
         {tone === 'up' && <TrendingUp className="h-5 w-5 shrink-0" />}
         {tone === 'down' && <TrendingDown className="h-5 w-5 shrink-0" />}
-        {tone === 'flat' && <Minus className="h-5 w-5 shrink-0" />}
+        {/* No icon for a flat trend: a dash next to "+1.8%" reads as a minus sign */}
         <span className="text-xl font-bold">{pct === null ? '—' : fmtPct(pct)}</span>
       </div>
-      {pct !== null && diff !== 0 && (
+      {pct !== null && (diff !== 0 || tone === 'flat') && (
         <p className="mt-1 text-xs opacity-90">
-          {diff > 0 ? '+' : '−'}
-          {fmtNum(Math.abs(diff))} sandwiches
+          {tone === 'flat' && 'About the same'}
+          {tone === 'flat' && diff !== 0 && ' · '}
+          {diff !== 0 && (
+            <>
+              {diff > 0 ? '+' : '−'}
+              {fmtNum(Math.abs(diff))} sandwiches
+            </>
+          )}
         </p>
       )}
     </div>
