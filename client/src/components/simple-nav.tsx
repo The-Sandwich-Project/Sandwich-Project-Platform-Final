@@ -223,7 +223,7 @@ export default function SimpleNav({
               <span className="flex-1 text-left font-bold leading-snug">{item.label}</span>
               {liveSheet && (
                 <span
-                  className={`ml-1 shrink-0 rounded px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  className={`ml-1 shrink-0 rounded px-1 py-0.5 text-sm font-semibold uppercase tracking-wide ${
                     active ? 'bg-white/20 text-white' : 'bg-amber-200/80 text-amber-950'
                   }`}
                 >
@@ -244,7 +244,7 @@ export default function SimpleNav({
                   delay={2000}
                   completeOnChildClick={true}
                 >
-                  <span className="ml-1 inline-flex items-center justify-center w-4 h-4 rounded-full bg-brand-light-blue text-white text-[9px] font-bold animate-bounce">
+                  <span className="ml-1 inline-flex items-center justify-center w-4 h-4 rounded-full bg-brand-light-blue text-white text-sm font-bold animate-bounce">
                     !
                   </span>
                 </OnboardingTooltip>
@@ -259,7 +259,7 @@ export default function SimpleNav({
                       delay={1500}
                       onComplete={() => setHasShownFirstBadge(true)}
                     >
-                      <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-xs animate-pulse">
+                      <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-sm animate-pulse">
                         {badgeCount > 99 ? '99+' : badgeCount}
                       </Badge>
                     </OnboardingTooltip>
@@ -274,7 +274,7 @@ export default function SimpleNav({
                       if (showFeatureTooltip && featureStep) {
                         return (
                           <OnboardingTooltip step={featureStep} position="right" showWhen={true} delay={2000}>
-                            <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-xs animate-pulse">
+                            <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-sm animate-pulse">
                               {badgeCount > 99 ? '99+' : badgeCount}
                             </Badge>
                           </OnboardingTooltip>
@@ -282,7 +282,7 @@ export default function SimpleNav({
                       }
 
                       return (
-                        <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-xs">
+                        <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] text-sm">
                           {badgeCount > 99 ? '99+' : badgeCount}
                         </Badge>
                       );
@@ -336,7 +336,7 @@ export default function SimpleNav({
       <nav className="flex flex-col gap-2 p-3" data-tour="navigation" aria-label="Primary">
         {navViewMode?.isUserViewActive && !isCollapsed && (
           <div
-            className="mx-1 mb-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900"
+            className="mx-1 mb-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-sm text-amber-900"
             data-testid="nav-user-view-banner"
           >
             <span className="font-semibold">User View preview</span>
@@ -350,7 +350,7 @@ export default function SimpleNav({
           <button
             type="button"
             onClick={allSectionsCollapsed ? expandAllNav : collapseAllNav}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white/90 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white/90 px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
             data-testid="nav-collapse-all"
           >
             {allSectionsCollapsed ? (

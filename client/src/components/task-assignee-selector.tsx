@@ -287,7 +287,7 @@ export function TaskAssigneeSelector({
           variant={inputMode === 'user' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setInputMode('user')}
-          className="text-xs"
+          className="text-sm"
         >
           {multiple ? 'Select Users' : 'Select User'}
         </Button>
@@ -296,7 +296,7 @@ export function TaskAssigneeSelector({
           variant={inputMode === 'text' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setInputMode('text')}
-          className="text-xs"
+          className="text-sm"
         >
           Free Text
         </Button>
@@ -306,7 +306,7 @@ export function TaskAssigneeSelector({
             variant="outline"
             size="sm"
             onClick={handleClear}
-            className="text-xs text-red-600 hover:text-red-700"
+            className="text-sm text-red-600 hover:text-red-700"
           >
             Clear All
           </Button>

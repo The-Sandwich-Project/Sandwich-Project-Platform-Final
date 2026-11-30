@@ -150,7 +150,7 @@ export function OnlineUsers() {
           {count > 0 && (
             <Badge
               variant="secondary"
-              className="h-5 min-w-[20px] text-xs bg-green-400 text-white border-green-500"
+              className="h-5 min-w-[20px] text-sm bg-green-400 text-white border-green-500"
             >
               {count}
             </Badge>
@@ -164,7 +164,7 @@ export function OnlineUsers() {
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
               Online Now
             </h4>
-            <p className="text-xs text-teal-600 mt-0.5">
+            <p className="text-sm text-teal-600 mt-0.5">
               {count} team member{count !== 1 ? 's' : ''} active
             </p>
           </div>
@@ -199,7 +199,7 @@ export function OnlineUsers() {
                     <div className="relative">
                       <Avatar className="h-8 w-8">
                         <AvatarImage src={user.profileImageUrl || undefined} />
-                        <AvatarFallback className={`${getAvatarColor(user.id)} text-white text-xs`}>
+                        <AvatarFallback className={`${getAvatarColor(user.id)} text-white text-sm`}>
                           {getInitials(user)}
                         </AvatarFallback>
                       </Avatar>
@@ -212,7 +212,7 @@ export function OnlineUsers() {
                         </p>
                         <DeviceIcons devices={user.devices} />
                       </div>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="text-sm text-slate-500 truncate">
                         {getTimeAgo(user.lastActiveAt)}
                       </p>
                     </div>

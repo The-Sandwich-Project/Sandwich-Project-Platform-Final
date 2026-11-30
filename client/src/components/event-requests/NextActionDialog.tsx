@@ -171,7 +171,7 @@ const NextActionDialog: React.FC<NextActionDialogProps> = ({
                   className="min-h-[120px]"
                   autoFocus
                 />
-                <p className="text-xs text-gray-500">
+                <p className="text-sm text-gray-500">
                   This will be saved to the event's planning notes and the next action will be cleared.
                 </p>
               </div>
@@ -189,7 +189,7 @@ const NextActionDialog: React.FC<NextActionDialogProps> = ({
                 className="min-h-[100px]"
                 autoFocus
               />
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 This will be displayed prominently on the event card to track intake progress.
               </p>
             </div>

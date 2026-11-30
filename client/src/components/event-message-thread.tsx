@@ -294,7 +294,7 @@ export const EventMessageThread: React.FC<EventMessageThreadProps> = ({
           <FileText className="h-4 w-4 text-slate-400" />
           <span>No communication or notes yet</span>
         </div>
-        <span className="text-xs text-slate-400">
+        <span className="text-sm text-slate-400">
           Log your first contact attempt or note to see updates here.
         </span>
       </div>
@@ -309,12 +309,12 @@ export const EventMessageThread: React.FC<EventMessageThreadProps> = ({
             <h3 className="text-sm font-semibold flex items-center gap-2">
               <FileText className="h-4 w-4" />
               Comments & Messages
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="text-sm">
                 {totalCount}
               </Badge>
             </h3>
             {eventTitle && (
-              <p className="text-xs text-gray-500 mt-1">{eventTitle}</p>
+              <p className="text-sm text-gray-500 mt-1">{eventTitle}</p>
             )}
           </div>
         </div>
@@ -353,7 +353,7 @@ export const EventMessageThread: React.FC<EventMessageThreadProps> = ({
                   {/* Badges next to content */}
                   <div className="flex flex-wrap gap-2 mt-2">
                     {item.date && (
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="text-sm">
                         {formatDistanceToNow(item.date, { addSuffix: true })}
                         {' • '}
                         {format(item.date, 'MMM d, yyyy h:mm a')}
@@ -361,7 +361,7 @@ export const EventMessageThread: React.FC<EventMessageThreadProps> = ({
                     )}
                     {/* Only show badge here if it's not a contact attempt (contact attempts show badge in header) */}
                     {item.badge && item.type !== 'contact' && (
-                      <Badge variant="outline" className="text-xs">
+                      <Badge variant="outline" className="text-sm">
                         {item.badge}
                       </Badge>
                     )}

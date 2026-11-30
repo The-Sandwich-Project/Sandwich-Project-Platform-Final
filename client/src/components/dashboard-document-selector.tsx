@@ -242,7 +242,7 @@ export function DashboardDocumentSelector({ adminDocuments }: Props) {
                       </Badge>
                       <div className="flex-1">
                         <p className="font-medium text-sm">{adminDoc.name}</p>
-                        <p className="text-xs text-muted-foreground">{adminDoc.category}</p>
+                        <p className="text-sm text-muted-foreground">{adminDoc.category}</p>
                       </div>
                       <Button
                         variant="outline"
@@ -291,18 +291,18 @@ export function DashboardDocumentSelector({ adminDocuments }: Props) {
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-sm">{doc.name}</p>
                         {doc.importance === 'critical' && (
-                          <Badge variant="destructive" className="text-xs">
+                          <Badge variant="destructive" className="text-sm">
                             Critical
                           </Badge>
                         )}
                         {doc.importance === 'high' && (
-                          <Badge variant="default" className="text-xs">
+                          <Badge variant="default" className="text-sm">
                             High
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">{doc.description}</p>
-                      <p className="text-xs text-muted-foreground">Category: {doc.category}</p>
+                      <p className="text-sm text-muted-foreground">{doc.description}</p>
+                      <p className="text-sm text-muted-foreground">Category: {doc.category}</p>
                     </label>
                   </div>
                 );

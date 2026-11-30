@@ -137,12 +137,12 @@ export function KudosLoginNotifier() {
             </p>
           )}
           <p className="text-sm">{kudos.message}</p>
-          <p className="text-xs text-gray-500">{timeAgo}</p>
+          <p className="text-sm text-gray-500">{timeAgo}</p>
           <div className="flex gap-2 mt-3">
             <button
               data-testid={`kudos-toast-view-inbox-${kudos.id}`}
               onClick={() => handleViewInInbox()}
-              className="flex items-center gap-1 px-3 py-1 text-xs bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1 text-sm bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
             >
               <Eye className="w-3 h-3" />
               View in Inbox
@@ -150,7 +150,7 @@ export function KudosLoginNotifier() {
             <button
               data-testid={`kudos-toast-dismiss-${kudos.id}`}
               onClick={() => handleDismissToast(kudos.id)}
-              className="flex items-center gap-1 px-3 py-1 text-xs bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
             >
               <X className="w-3 h-3" />
               Dismiss
@@ -176,12 +176,12 @@ export function KudosLoginNotifier() {
             You have <strong>{remainingCount}</strong> more kudos waiting for
             you!
           </p>
-          <p className="text-xs text-gray-500">Total: {totalCount} new kudos</p>
+          <p className="text-sm text-gray-500">Total: {totalCount} new kudos</p>
           <div className="flex gap-2 mt-3">
             <button
               data-testid="kudos-toast-summary-view-inbox"
               onClick={() => handleViewInInbox()}
-              className="flex items-center gap-1 px-3 py-1 text-xs bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1 text-sm bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
             >
               <Eye className="w-3 h-3" />
               View All in Inbox
@@ -189,7 +189,7 @@ export function KudosLoginNotifier() {
             <button
               data-testid="kudos-toast-summary-dismiss"
               onClick={() => handleDismissSummary()}
-              className="flex items-center gap-1 px-3 py-1 text-xs bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
             >
               <X className="w-3 h-3" />
               Dismiss

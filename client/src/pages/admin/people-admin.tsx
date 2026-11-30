@@ -323,7 +323,7 @@ export default function PeopleAdmin() {
           ) : (
             <div className="max-h-[70vh] overflow-auto rounded-md border">
               <table className="w-full min-w-[960px] text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase text-slate-500 shadow-[0_1px_0_0_rgb(226,232,240)]">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-sm uppercase text-slate-500 shadow-[0_1px_0_0_rgb(226,232,240)]">
                   <tr>
                     <th className="p-2">Name</th>
                     <th className="p-2">Contact</th>
@@ -848,7 +848,7 @@ function VolunteerSection({ profile }: { profile: VolunteerProfile }) {
         <dt className="text-slate-500">On the sheet</dt>
         <dd>{profile.onSheet ? 'Yes' : 'No longer'}</dd>
       </dl>
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-500">
         These come from the volunteer sheet. To change them, edit the sheet; the app picks it up on the next sync.
       </p>
     </section>

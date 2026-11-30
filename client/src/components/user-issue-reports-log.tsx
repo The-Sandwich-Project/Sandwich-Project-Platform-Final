@@ -117,12 +117,12 @@ export function UserIssueReportsLog() {
                               <span className="font-medium text-sm truncate">
                                 {report.pageLabel || report.pagePath}
                               </span>
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 #{report.id}
                               </Badge>
                             </div>
                             <p className="text-sm text-gray-600 line-clamp-2">{report.whatDoing}</p>
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                               <span className="flex items-center gap-1">
                                 <User className="h-3 w-3" />
                                 {report.userName || report.userEmail || report.userId}
@@ -195,10 +195,10 @@ function DetailBlock({
 }) {
   return (
     <div>
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+      <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-1">
         {label}
       </p>
-      <p className={`text-gray-800 whitespace-pre-wrap ${mono ? 'font-mono text-xs break-all' : ''}`}>
+      <p className={`text-gray-800 whitespace-pre-wrap ${mono ? 'font-mono text-sm break-all' : ''}`}>
         {value}
       </p>
     </div>

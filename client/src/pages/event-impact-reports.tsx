@@ -1540,7 +1540,7 @@ export default function EventImpactReports() {
                       <SelectItem value="in_process">In Process</SelectItem>
                       <SelectItem value="new">New</SelectItem>
                       <SelectItem value="rescheduled">Rescheduled</SelectItem>
-                      <SelectItem disabled value="_separator" className="text-xs text-gray-400 font-medium">
+                      <SelectItem disabled value="_separator" className="text-sm text-gray-400 font-medium">
                         --- Excluded from stats ---
                       </SelectItem>
                       <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -1719,7 +1719,7 @@ export default function EventImpactReports() {
                 </Button>
               </div>
 
-              <p className="mt-3 text-xs text-gray-500">
+              <p className="mt-3 text-sm text-gray-500">
                 <AlertCircle className="w-3 h-3 inline mr-1" />
                 This uses pattern matching first, then AI for remaining items. Results are saved automatically.
               </p>
@@ -1806,36 +1806,36 @@ export default function EventImpactReports() {
         {/* Tabs for different views */}
         <Tabs defaultValue="events" className="space-y-6">
           <TabsList className="print:hidden grid grid-cols-4 lg:grid-cols-7 h-auto gap-1">
-            <TabsTrigger value="events" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="events" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <ListFilter className="w-4 h-4" />
               <span className="hidden sm:inline">Event List</span>
               <span className="sm:hidden">Events</span>
             </TabsTrigger>
-            <TabsTrigger value="sandwiches" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="sandwiches" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <Sandwich className="w-4 h-4" />
               <span className="hidden sm:inline">Sandwich Analysis</span>
               <span className="sm:hidden">Sandwiches</span>
             </TabsTrigger>
-            <TabsTrigger value="categories" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="categories" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <BarChart3 className="w-4 h-4" />
               <span className="hidden sm:inline">By Category</span>
               <span className="sm:hidden">Categories</span>
             </TabsTrigger>
-            <TabsTrigger value="geographic" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="geographic" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <MapPin className="w-4 h-4" />
               <span className="hidden sm:inline">Geographic</span>
               <span className="sm:hidden">Regions</span>
             </TabsTrigger>
-            <TabsTrigger value="organizations" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="organizations" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <Building className="w-4 h-4" />
               <span className="hidden sm:inline">Organizations</span>
               <span className="sm:hidden">Orgs</span>
             </TabsTrigger>
-            <TabsTrigger value="trends" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="trends" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <TrendingUp className="w-4 h-4" />
               Trends
             </TabsTrigger>
-            <TabsTrigger value="ai-insights" className="flex items-center gap-1 text-xs sm:text-sm py-2 bg-gradient-to-r from-[#47B3CB]/10 to-[#236383]/10 data-[state=active]:from-[#47B3CB] data-[state=active]:to-[#236383] data-[state=active]:text-white">
+            <TabsTrigger value="ai-insights" className="flex items-center gap-1 text-sm sm:text-sm py-2 bg-gradient-to-r from-[#47B3CB]/10 to-[#236383]/10 data-[state=active]:from-[#47B3CB] data-[state=active]:to-[#236383] data-[state=active]:text-white">
               <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">AI Insights</span>
               <span className="sm:hidden">AI</span>
@@ -1930,7 +1930,7 @@ export default function EventImpactReports() {
                                 )}
                               </TableCell>
                               <TableCell>
-                                <Badge variant="outline" className="text-xs">
+                                <Badge variant="outline" className="text-sm">
                                   {getCategoryLabel(event.organizationCategory)}
                                 </Badge>
                               </TableCell>
@@ -2394,7 +2394,7 @@ export default function EventImpactReports() {
                                       </Button>
                                     </div>
                                   </div>
-                                  <p className="text-xs text-gray-500 mb-2">{suggestion.reasoning}</p>
+                                  <p className="text-sm text-gray-500 mb-2">{suggestion.reasoning}</p>
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                                     <div className="flex items-center gap-1">
                                       <label className="text-gray-600 whitespace-nowrap">Deli:</label>
@@ -2470,7 +2470,7 @@ export default function EventImpactReports() {
                                     </div>
                                   </div>
                                   {suggestion.edited && (
-                                    <p className="text-xs text-blue-600 mt-1">Manually edited</p>
+                                    <p className="text-sm text-blue-600 mt-1">Manually edited</p>
                                   )}
                                 </div>
                               ))}
@@ -3108,7 +3108,7 @@ export default function EventImpactReports() {
                           }}
                         />
                         <Legend />
-                        <Bar yAxisId="left" dataKey="events" fill="#236383" name="Events" label={{ position: 'top', fontSize: 10 }} />
+                        <Bar yAxisId="left" dataKey="events" fill="#236383" name="Events" label={{ position: 'top', fontSize: 14 }} />
                         <Bar yAxisId="right" dataKey="sandwiches" fill="#FBAD3F" name="Sandwiches" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -3266,7 +3266,7 @@ export default function EventImpactReports() {
                             <TableRow key={org.name}>
                               <TableCell className="font-medium">{org.name}</TableCell>
                               <TableCell>
-                                <Badge variant="outline" className="text-xs">
+                                <Badge variant="outline" className="text-sm">
                                   {org.categoryLabel}
                                 </Badge>
                               </TableCell>
@@ -3330,13 +3330,13 @@ export default function EventImpactReports() {
                                 <TableCell>
                                   <div className="font-medium">{org.name}</div>
                                   {isInactive && (
-                                    <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 mt-1">
+                                    <Badge variant="outline" className="text-sm text-amber-600 border-amber-300 mt-1">
                                       Re-engage?
                                     </Badge>
                                   )}
                                 </TableCell>
                                 <TableCell>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     {getCategoryLabel(org.category)}
                                   </Badge>
                                 </TableCell>
@@ -3549,7 +3549,7 @@ export default function EventImpactReports() {
                     <strong>AI Confidence: {importAnalysis.confidence}</strong>
                     {importAnalysis.notes && ` - ${importAnalysis.notes}`}
                   </p>
-                  <p className="text-xs text-blue-600 mt-1">
+                  <p className="text-sm text-blue-600 mt-1">
                     Found {importAnalysis.totalRows} rows to process
                   </p>
                 </div>
@@ -3664,7 +3664,7 @@ export default function EventImpactReports() {
                       <TableHeader>
                         <TableRow>
                           {importAnalysis.headers.map((h) => (
-                            <TableHead key={h} className="text-xs">{h}</TableHead>
+                            <TableHead key={h} className="text-sm">{h}</TableHead>
                           ))}
                         </TableRow>
                       </TableHeader>
@@ -3672,7 +3672,7 @@ export default function EventImpactReports() {
                         {importAnalysis.sampleRows.slice(0, 3).map((row, i) => (
                           <TableRow key={i}>
                             {importAnalysis.headers.map((h) => (
-                              <TableCell key={h} className="text-xs">{row[h]}</TableCell>
+                              <TableCell key={h} className="text-sm">{row[h]}</TableCell>
                             ))}
                           </TableRow>
                         ))}
@@ -3717,19 +3717,19 @@ export default function EventImpactReports() {
                 <div className="grid grid-cols-4 gap-4">
                   <div className="p-3 bg-gray-50 rounded-lg text-center">
                     <p className="text-2xl font-bold">{importResults.processed}</p>
-                    <p className="text-xs text-gray-600">Processed</p>
+                    <p className="text-sm text-gray-600">Processed</p>
                   </div>
                   <div className="p-3 bg-green-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-green-600">{importResults.updated}</p>
-                    <p className="text-xs text-green-700">Updated</p>
+                    <p className="text-sm text-green-700">Updated</p>
                   </div>
                   <div className="p-3 bg-amber-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-amber-600">{importResults.notFound}</p>
-                    <p className="text-xs text-amber-700">Not Found</p>
+                    <p className="text-sm text-amber-700">Not Found</p>
                   </div>
                   <div className="p-3 bg-red-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-red-600">{importResults.errors}</p>
-                    <p className="text-xs text-red-700">Errors</p>
+                    <p className="text-sm text-red-700">Errors</p>
                   </div>
                 </div>
 
@@ -3746,16 +3746,16 @@ export default function EventImpactReports() {
                       <TableBody>
                         {importResults.details.map((d, i) => (
                           <TableRow key={i}>
-                            <TableCell className="text-xs">{d.row}</TableCell>
+                            <TableCell className="text-sm">{d.row}</TableCell>
                             <TableCell>
                               <Badge
                                 variant={d.status === 'updated' ? 'default' : d.status === 'not_found' ? 'secondary' : 'destructive'}
-                                className="text-xs"
+                                className="text-sm"
                               >
                                 {d.status}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-xs">{d.message}</TableCell>
+                            <TableCell className="text-sm">{d.message}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>

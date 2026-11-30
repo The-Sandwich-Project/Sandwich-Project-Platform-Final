@@ -81,7 +81,7 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 mt-1">
                 Optional — you can save with just an org name or event date and fill contact details later.
               </p>
             </div>

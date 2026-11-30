@@ -296,7 +296,7 @@ export function MentionInput({
       </div>
 
       {/* Help text */}
-      <div className="text-xs text-gray-500 mt-1">
+      <div className="text-sm text-gray-500 mt-1">
         Type @ to mention users • Press Tab or Enter to select • Press Esc to
         cancel
       </div>
@@ -568,7 +568,7 @@ export function MentionTextarea({
 
       {/* Help text */}
       {showSuggestions && (
-        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+        <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Type @ to mention • Tab or Enter to select • Esc to cancel
         </div>
       )}

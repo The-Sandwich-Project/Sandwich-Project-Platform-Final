@@ -98,7 +98,7 @@ export default function ChatMessageComponent({
           <span className="font-semibold text-sm text-gray-900">
             {message.userName}
           </span>
-          <span className="text-xs text-gray-500">
+          <span className="text-sm text-gray-500">
             {formatDistanceToNow(message.timestamp, { addSuffix: true })}
             {message.edited && (
               <span className="ml-1 text-gray-400">(edited)</span>

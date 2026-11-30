@@ -153,7 +153,7 @@
   .status-badge {
     padding: 4px 8px;
     border-radius: 4px;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 500;
     border: 1px solid;
   }
@@ -249,21 +249,21 @@
 
   /* Badge styles */
   .badge-available {
-    @apply px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full;
+    @apply px-2 py-1 text-sm font-medium bg-green-100 text-green-800 rounded-full;
   }
 
   .badge-in-progress {
-    @apply px-2 py-1 text-xs font-medium bg-amber-100 text-amber-800 rounded-full;
+    @apply px-2 py-1 text-sm font-medium bg-amber-100 text-amber-800 rounded-full;
   }
 
   .badge-planning {
-    @apply px-2 py-1 text-xs font-medium rounded-full;
+    @apply px-2 py-1 text-sm font-medium rounded-full;
     background-color: var(--color-brand-teal-light);
     color: var(--color-brand-teal);
   }
 
   .badge-completed {
-    @apply px-2 py-1 text-xs font-medium rounded-full;
+    @apply px-2 py-1 text-sm font-medium rounded-full;
     background-color: var(--color-brand-secondary);
     color: #8B4513;
   }
@@ -315,7 +315,7 @@
 
     th, td {
       padding: 8px 6px;
-      font-size: 13px;
+      font-size: 14px;
     }
 
     /* Reduce excessive spacing on mobile */
@@ -360,7 +360,7 @@
     /* Badge and status indicator sizing */
     .badge,
     [data-slot="badge"] {
-      font-size: 12px;
+      font-size: 14px;
       padding: 4px 8px;
     }
 
@@ -422,7 +422,7 @@
     }
 
     .project-card .badge {
-      font-size: 11px;
+      font-size: 14px;
       padding: 4px 8px;
       min-height: 24px;
       white-space: nowrap;
@@ -478,7 +478,7 @@
     }
 
     .project-detail-cards .card-title {
-      font-size: 0.75rem;
+      font-size: 0.875rem;
     }
 
     .project-detail-cards .card-content {

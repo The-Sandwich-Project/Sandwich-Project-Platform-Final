@@ -189,7 +189,7 @@ export default function VolunteerDirectory() {
           ) : (
             <div className="max-h-[70vh] overflow-auto rounded-md border">
               <table className="w-full min-w-[900px] text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase text-slate-500 shadow-[0_1px_0_0_rgb(226,232,240)]">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-sm uppercase text-slate-500 shadow-[0_1px_0_0_rgb(226,232,240)]">
                   <tr>
                     <th className="p-2">Name</th>
                     <th className="p-2">Contact</th>
@@ -224,7 +224,7 @@ export default function VolunteerDirectory() {
                           <div>{formatPhone(v.phone) || '—'}</div>
                         </td>
                         <td className="p-2">
-                          <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[s]}`}>
+                          <span className={`rounded px-2 py-0.5 text-sm font-medium ${STATUS_STYLES[s]}`}>
                             {STATUS_LABELS[s]}
                           </span>
                         </td>

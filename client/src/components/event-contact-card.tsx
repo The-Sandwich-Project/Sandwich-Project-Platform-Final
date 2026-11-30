@@ -44,7 +44,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
                 <Badge
                   key={role}
                   variant="outline"
-                  className={`text-xs capitalize ${roleColors[role] || ''}`}
+                  className={`text-sm capitalize ${roleColors[role] || ''}`}
                 >
                   {role === 'tsp' ? 'TSP Coordinator' : role}
                 </Badge>
@@ -100,7 +100,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
 
           {/* Status indicator */}
           {contact.hasOnlyIncompleteEvents && (
-            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
+            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-sm">
               In Progress
             </Badge>
           )}
@@ -108,7 +108,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
 
         {/* Last event date */}
         {contact.lastEventDate && (
-          <div className="text-xs text-slate-400">
+          <div className="text-sm text-slate-400">
             Last event: {formatDate(contact.lastEventDate)}
           </div>
         )}

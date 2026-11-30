@@ -100,7 +100,7 @@ export const ScheduleCallDialog: React.FC<ScheduleCallDialogProps> = ({
                         navigator.clipboard.writeText(phoneNumber || '');
                       }
                     }}
-                    className="ml-auto text-xs"
+                    className="ml-auto text-sm"
                   >
                     {isMobile ? 'Call' : 'Copy'}
                   </Button>
@@ -123,7 +123,7 @@ export const ScheduleCallDialog: React.FC<ScheduleCallDialogProps> = ({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="schedule-call-time">Call Time <span className="text-gray-400 text-xs font-normal">(optional)</span></Label>
+              <Label htmlFor="schedule-call-time">Call Time <span className="text-gray-400 text-sm font-normal">(optional)</span></Label>
               <Input
                 id="schedule-call-time"
                 type="time"

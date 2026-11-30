@@ -92,7 +92,7 @@ export function LoginMessageNotifier() {
                     onClick={() => {
                       window.location.href = '/dashboard?section=chat';
                     }}
-                    className="flex items-center gap-1 px-3 py-1.5 text-xs bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
+                    className="flex items-center gap-1 px-3 py-1.5 text-sm bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
                   >
                     <Hash className="w-3 h-3" />
                     Open Chat

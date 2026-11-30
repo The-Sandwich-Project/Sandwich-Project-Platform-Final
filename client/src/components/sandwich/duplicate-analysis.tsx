@@ -225,7 +225,7 @@ export function DuplicateAnalysisDialog({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {/* Entry 1 */}
                       <div className="p-3 bg-white rounded border">
-                        <div className="text-xs text-gray-500 mb-1">Entry 1 (ID: {nearDup.entry1.id})</div>
+                        <div className="text-sm text-gray-500 mb-1">Entry 1 (ID: {nearDup.entry1.id})</div>
                         <div className="text-sm font-medium">
                           {nearDup.entry1.collectionDate} - {nearDup.entry1.hostName}
                         </div>
@@ -238,14 +238,14 @@ export function DuplicateAnalysisDialog({
                         <div className="text-sm font-bold mt-1">
                           Total: {nearDup.total1}
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-sm text-gray-500 mt-1">
                           Submitted: {new Date(nearDup.entry1.submittedAt).toLocaleString()}
                         </div>
                       </div>
 
                       {/* Entry 2 */}
                       <div className="p-3 bg-white rounded border">
-                        <div className="text-xs text-gray-500 mb-1">Entry 2 (ID: {nearDup.entry2.id})</div>
+                        <div className="text-sm text-gray-500 mb-1">Entry 2 (ID: {nearDup.entry2.id})</div>
                         <div className="text-sm font-medium">
                           {nearDup.entry2.collectionDate} - {nearDup.entry2.hostName}
                         </div>
@@ -258,14 +258,14 @@ export function DuplicateAnalysisDialog({
                         <div className="text-sm font-bold mt-1">
                           Total: {nearDup.total2}
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-sm text-gray-500 mt-1">
                           Submitted: {new Date(nearDup.entry2.submittedAt).toLocaleString()}
                         </div>
                       </div>
                     </div>
 
                     {nearDup.difference > 0 && (
-                      <div className="mt-2 text-xs text-gray-600 text-center">
+                      <div className="mt-2 text-sm text-gray-600 text-center">
                         Difference: {nearDup.difference} sandwiches ({nearDup.percentDifference}%)
                       </div>
                     )}

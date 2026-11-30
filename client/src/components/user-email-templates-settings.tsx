@@ -244,13 +244,13 @@ export default function UserEmailTemplatesSettings() {
 
           {/* Merge Variable Helper Bar */}
           <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Insert merge variable:</Label>
+            <Label className="text-sm text-muted-foreground mb-1 block">Insert merge variable:</Label>
             <div className="flex flex-wrap gap-1.5">
               {MERGE_VARIABLES.map((v) => (
                 <Badge
                   key={v.key}
                   variant="outline"
-                  className="cursor-pointer hover:bg-primary/10 transition-colors text-xs"
+                  className="cursor-pointer hover:bg-primary/10 transition-colors text-sm"
                   title={v.description}
                   onClick={() => insertVariable(v.key)}
                 >
@@ -334,7 +334,7 @@ export default function UserEmailTemplatesSettings() {
           </div>
 
           {templates?.updatedAt && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Last saved: {new Date(templates.updatedAt).toLocaleString()}
             </p>
           )}
@@ -350,16 +350,16 @@ export default function UserEmailTemplatesSettings() {
           {previewData && (
             <div className="space-y-4">
               <div>
-                <Label className="text-xs text-muted-foreground">Subject</Label>
+                <Label className="text-sm text-muted-foreground">Subject</Label>
                 <p className="font-medium">{previewData.subject || '(no subject)'}</p>
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Body</Label>
+                <Label className="text-sm text-muted-foreground">Body</Label>
                 <div className="mt-1 p-3 bg-muted rounded-md whitespace-pre-wrap text-sm">
                   {previewData.body || '(no body)'}
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground italic">
+              <p className="text-sm text-muted-foreground italic">
                 This preview uses sample data. Actual values will vary per event.
               </p>
             </div>

@@ -950,7 +950,7 @@ export default function GmailStyleInbox() {
                   <Badge
                     variant="secondary"
                     className={`
-                      h-5 px-2 text-xs
+                      h-5 px-2 text-sm
                       ${
                         activeFolder === folder.id
                           ? 'bg-white/20 text-white'
@@ -978,7 +978,7 @@ export default function GmailStyleInbox() {
               the #1 source of confusion for new users. Pinning a one-line
               clarifier above the toolbar so it's visible on every folder
               eliminates that confusion before it starts. */}
-          <div className="border-b bg-blue-50/60 px-4 py-2 text-xs sm:text-sm text-slate-700 flex items-start gap-2">
+          <div className="border-b bg-blue-50/60 px-4 py-2 text-sm sm:text-sm text-slate-700 flex items-start gap-2">
             <InboxIcon className="w-4 h-4 mt-0.5 text-blue-700 flex-shrink-0" aria-hidden="true" />
             <span>
               <span className="font-semibold text-blue-900">
@@ -1051,7 +1051,7 @@ export default function GmailStyleInbox() {
                   variant="ghost"
                   size="sm"
                   onClick={handleSelectAll}
-                  className="text-xs lg:text-sm px-2 lg:px-3"
+                  className="text-sm lg:text-sm px-2 lg:px-3"
                 >
                   {selectedMessages.size === messages.length
                     ? 'Deselect'
@@ -1065,7 +1065,7 @@ export default function GmailStyleInbox() {
                       'Mark Read not implemented for conversation messages'
                     )
                   }
-                  className="text-xs lg:text-sm px-2 lg:px-3"
+                  className="text-sm lg:text-sm px-2 lg:px-3"
                 >
                   Mark Read
                 </Button>
@@ -1080,7 +1080,7 @@ export default function GmailStyleInbox() {
                   disabled={
                     selectedMessages.size === 0 || archiveMutation.isPending
                   }
-                  className="text-xs lg:text-sm px-2 lg:px-3"
+                  className="text-sm lg:text-sm px-2 lg:px-3"
                 >
                   Archive
                 </Button>
@@ -1095,7 +1095,7 @@ export default function GmailStyleInbox() {
                   disabled={
                     selectedMessages.size === 0 || trashMutation.isPending
                   }
-                  className="text-xs lg:text-sm px-2 lg:px-3"
+                  className="text-sm lg:text-sm px-2 lg:px-3"
                 >
                   Trash
                 </Button>
@@ -1194,7 +1194,7 @@ export default function GmailStyleInbox() {
                         <Avatar className={`h-7 w-7 lg:h-8 lg:w-8 flex-shrink-0 ${
                           isKudos ? 'ring-2 ring-yellow-200' : ''
                         }`}>
-                          <AvatarFallback className={`text-xs ${
+                          <AvatarFallback className={`text-sm ${
                             isKudos ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-200 text-gray-800'
                           }`}>
                             {activeFolder === 'sent'
@@ -1228,7 +1228,7 @@ export default function GmailStyleInbox() {
                                   : message.senderName || 'Unknown'}
                               </p>
                               {isKudos && (
-                                <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 text-xs px-2 py-0.5 ml-2">
+                                <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 text-sm px-2 py-0.5 ml-2">
                                   Kudos
                                 </Badge>
                               )}
@@ -1242,7 +1242,7 @@ export default function GmailStyleInbox() {
                                   readerName={message.recipientName}
                                 />
                               )}
-                              <span className={`text-xs whitespace-nowrap ${
+                              <span className={`text-sm whitespace-nowrap ${
                                 isKudos ? 'text-yellow-600 font-medium' : 'text-gray-500'
                               }`}>
                                 {(() => {
@@ -1295,7 +1295,7 @@ export default function GmailStyleInbox() {
                           {message.attachments && message.attachments.length > 0 && (
                             <div className="flex items-center gap-1 mt-1">
                               <Paperclip className="h-3 w-3 text-gray-400" />
-                              <span className="text-xs text-gray-500">
+                              <span className="text-sm text-gray-500">
                                 {message.attachments.length} attachment{message.attachments.length > 1 ? 's' : ''}
                               </span>
                             </div>
@@ -1304,7 +1304,7 @@ export default function GmailStyleInbox() {
                           {/* Show context for kudos */}
                           {isKudos && message.entityName && (
                             <div className="mt-2">
-                              <Badge variant="outline" className="text-xs text-yellow-600 border-yellow-300">
+                              <Badge variant="outline" className="text-sm text-yellow-600 border-yellow-300">
                                 {message.contextType === 'task' ? '📋 Task' : '📁 Project'}: {message.entityName}
                               </Badge>
                             </div>
@@ -1321,12 +1321,12 @@ export default function GmailStyleInbox() {
                       ? 'No messages found matching your search'
                       : `No ${activeFolder} messages`}
                     {activeFolder === 'inbox' && messages.length > 0 && (
-                      <p className="text-xs text-gray-400 mt-2">
+                      <p className="text-sm text-gray-400 mt-2">
                         (Note: Inbox shows messages sent TO you, not messages you sent)
                       </p>
                     )}
                     {activeFolder === 'inbox' && messages.length === 0 && (
-                      <p className="text-xs text-gray-400 mt-2">
+                      <p className="text-sm text-gray-400 mt-2">
                         Your inbox is empty. Messages sent to you will appear here.
                       </p>
                     )}
@@ -1555,7 +1555,7 @@ export default function GmailStyleInbox() {
                                   <div className="flex items-start justify-between mb-2">
                                     <div className="flex items-center gap-2">
                                       <Avatar className="h-7 w-7">
-                                        <AvatarFallback className={`text-xs ${isCurrentMessage ? 'bg-amber-200 text-amber-800' : 'bg-gray-200 text-gray-600'}`}>
+                                        <AvatarFallback className={`text-sm ${isCurrentMessage ? 'bg-amber-200 text-amber-800' : 'bg-gray-200 text-gray-600'}`}>
                                           {threadMsg.senderName
                                             ?.split(' ')
                                             .map((n: string) => n[0])
@@ -1568,18 +1568,18 @@ export default function GmailStyleInbox() {
                                           {threadMsg.senderName}
                                         </span>
                                         {isCurrentMessage && (
-                                          <Badge className="ml-2 text-xs bg-amber-100 text-amber-700 border-amber-300">
+                                          <Badge className="ml-2 text-sm bg-amber-100 text-amber-700 border-amber-300">
                                             Current
                                           </Badge>
                                         )}
                                         {index === 0 && (
-                                          <Badge variant="outline" className="ml-2 text-xs text-gray-500">
+                                          <Badge variant="outline" className="ml-2 text-sm text-gray-500">
                                             Original
                                           </Badge>
                                         )}
                                       </div>
                                     </div>
-                                    <span className="text-xs text-gray-500">
+                                    <span className="text-sm text-gray-500">
                                       {(() => {
                                         try {
                                           return threadMsg.createdAt
@@ -1597,7 +1597,7 @@ export default function GmailStyleInbox() {
 
                                   {/* Show attachments for each message */}
                                   {threadMsg.attachments && threadMsg.attachments.length > 0 && (
-                                    <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+                                    <div className="mt-3 flex items-center gap-2 text-sm text-gray-500">
                                       <Paperclip className="h-3 w-3" />
                                       <span>{threadMsg.attachments.length} attachment{threadMsg.attachments.length > 1 ? 's' : ''}</span>
                                     </div>
@@ -1605,7 +1605,7 @@ export default function GmailStyleInbox() {
 
                                   {/* Show read status */}
                                   {(threadMsg as any).isRead && (threadMsg as any).readAt && (
-                                    <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                                    <div className="mt-2 flex items-center gap-1 text-sm text-green-600">
                                       <Eye className="h-3 w-3" />
                                       <span>
                                         Read {(() => {
@@ -1652,9 +1652,9 @@ export default function GmailStyleInbox() {
                                     <FileIcon className="h-5 w-5 text-gray-500 flex-shrink-0" />
                                     <div className="flex-1 min-w-0">
                                       <p className="text-sm font-medium text-gray-800 truncate">{attachment.name}</p>
-                                      <p className="text-xs text-gray-500">{formatFileSize(attachment.size)}</p>
+                                      <p className="text-sm text-gray-500">{formatFileSize(attachment.size)}</p>
                                     </div>
-                                    <span className="text-xs text-amber-600 font-medium">Download</span>
+                                    <span className="text-sm text-amber-600 font-medium">Download</span>
                                   </a>
                                 );
                               })}
@@ -1707,7 +1707,7 @@ export default function GmailStyleInbox() {
                       }}
                     />
                     <div className="flex justify-between items-center">
-                      <div className="text-xs text-gray-500">
+                      <div className="text-sm text-gray-500">
                         Press Ctrl+Enter to send quickly
                       </div>
                       <div className="flex gap-2">
@@ -1864,7 +1864,7 @@ export default function GmailStyleInbox() {
                           <span style={{ color: '#1f2937', fontWeight: '600' }}>
                             {teamUser.firstName} {teamUser.lastName}
                           </span>
-                          <span style={{ color: '#6b7280', fontSize: '12px' }}>
+                          <span style={{ color: '#6b7280', fontSize: '14px' }}>
                             ({teamUser.email})
                           </span>
                         </div>
@@ -1891,7 +1891,7 @@ export default function GmailStyleInbox() {
                 className="rounded-lg border border-gray-300 bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-200 h-11 font-['Roboto'] placeholder:text-gray-500 transition-colors text-gray-900"
                 style={{ color: '#1f2937' }}
               />
-              <p className="text-xs text-gray-500 font-['Roboto'] italic">
+              <p className="text-sm text-gray-500 font-['Roboto'] italic">
                 Leave blank for general conversation
               </p>
             </div>
@@ -1920,7 +1920,7 @@ export default function GmailStyleInbox() {
                 <Label className="text-sm font-semibold text-gray-700 font-['Roboto'] flex items-center gap-2">
                   <Paperclip className="h-4 w-4 text-gray-500" />
                   Attachments
-                  <Badge variant="outline" className="text-xs ml-1">
+                  <Badge variant="outline" className="text-sm ml-1">
                     {attachments.length}/5
                   </Badge>
                 </Label>
@@ -1969,7 +1969,7 @@ export default function GmailStyleInbox() {
                         <FileIcon className="h-4 w-4 text-gray-500 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-800 truncate">{attachment.name}</p>
-                          <p className="text-xs text-gray-500">{formatFileSize(attachment.size)}</p>
+                          <p className="text-sm text-gray-500">{formatFileSize(attachment.size)}</p>
                         </div>
                         <Button
                           type="button"
@@ -1986,7 +1986,7 @@ export default function GmailStyleInbox() {
                 </div>
               )}
 
-              <p className="text-xs text-gray-500 font-['Roboto']">
+              <p className="text-sm text-gray-500 font-['Roboto']">
                 Max 100MB per file. Images, videos, PDFs, and documents allowed.
               </p>
             </div>

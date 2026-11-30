@@ -160,7 +160,7 @@ export function SystemHealthPanel() {
                   <div className="font-medium text-sm">{integration.name}</div>
                   <div className="text-sm text-gray-600 mt-0.5">{integration.message}</div>
                   {integration.latencyMs != null && (
-                    <div className="text-xs text-gray-400 mt-1">
+                    <div className="text-sm text-gray-400 mt-1">
                       Response time: {integration.latencyMs}ms
                     </div>
                   )}
@@ -169,7 +169,7 @@ export function SystemHealthPanel() {
                   {!integration.configured && (
                     <Badge
                       variant="outline"
-                      className={`text-[10px] ${
+                      className={`text-sm ${
                         integration.optional ? 'text-gray-500' : 'text-red-600'
                       }`}
                     >
@@ -177,17 +177,17 @@ export function SystemHealthPanel() {
                     </Badge>
                   )}
                   {integration.healthy === true && (
-                    <Badge variant="outline" className="text-[10px] text-green-700">
+                    <Badge variant="outline" className="text-sm text-green-700">
                       Healthy
                     </Badge>
                   )}
                   {integration.healthy === false && (
-                    <Badge variant="outline" className="text-[10px] text-red-700">
+                    <Badge variant="outline" className="text-sm text-red-700">
                       Failed
                     </Badge>
                   )}
                   {integration.healthy === null && integration.configured && (
-                    <Badge variant="outline" className="text-[10px] text-amber-700">
+                    <Badge variant="outline" className="text-sm text-amber-700">
                       Not tested
                     </Badge>
                   )}

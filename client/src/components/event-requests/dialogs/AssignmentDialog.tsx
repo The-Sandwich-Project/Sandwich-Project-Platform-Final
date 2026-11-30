@@ -366,7 +366,7 @@ function ComprehensivePersonSelector({
                   className={isCustom ? "bg-[#FBAD3F]/10 text-[#FBAD3F] border border-[#FBAD3F]/30 font-medium" : "bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 font-medium"}
                 >
                   {getPersonDisplayName(personId)}
-                  {isCustom && <span className="ml-1 text-xs">(custom)</span>}
+                  {isCustom && <span className="ml-1 text-sm">(custom)</span>}
                   <button
                     onClick={() => removeSelectedPerson(personId)}
                     className="ml-2 hover:bg-[#007E8C]/20 rounded-full w-4 h-4 flex items-center justify-center"
@@ -419,19 +419,19 @@ function ComprehensivePersonSelector({
                                 {!isLoadingAvailability && person.type === 'user' && (
                                   <>
                                     {availabilityStatus === 'available' && (
-                                      <Badge variant="outline" className="bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 text-sm font-medium">
                                         <CheckCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Available
                                       </Badge>
                                     )}
                                     {availabilityStatus === 'unavailable' && (
-                                      <Badge variant="outline" className="bg-[#A31C41]/10 text-[#A31C41] border border-[#A31C41]/30 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-[#A31C41]/10 text-[#A31C41] border border-[#A31C41]/30 text-sm font-medium">
                                         <XCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Unavailable
                                       </Badge>
                                     )}
                                     {availabilityStatus === 'not_set' && (
-                                      <Badge variant="outline" className="bg-gray-50 text-gray-600 border border-gray-300 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-gray-50 text-gray-600 border border-gray-300 text-sm font-medium">
                                         <HelpCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Not Set
                                       </Badge>
@@ -631,7 +631,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             >
               <CircleHelp className="w-4 h-4 text-amber-500" aria-hidden="true" />
               Mark as tentative
-              <span className="text-xs text-gray-500">(shown with ? badge)</span>
+              <span className="text-sm text-gray-500">(shown with ? badge)</span>
             </Label>
           </div>
 

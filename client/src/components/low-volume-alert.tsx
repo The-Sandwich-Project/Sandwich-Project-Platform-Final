@@ -399,7 +399,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                     <CheckCircle2 className="w-4 h-4 text-green-600" />
                   )}
                 </div>
-                <div className="text-xs text-gray-500 mb-1">
+                <div className="text-sm text-gray-500 mb-1">
                   {formatWeekRange(week.weekStart, week.weekEnd)}
                 </div>
 
@@ -416,7 +416,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                       value={currentWeekProgress}
                       className="h-2.5 mt-1.5 bg-blue-100 dark:bg-blue-950/40"
                     />
-                    <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">
+                    <div className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
                       {currentWeekProgress === 0
                         ? 'Collecting toward this week’s goal'
                         : `${currentWeekProgress}% collected`}
@@ -427,7 +427,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                     <div className={`text-lg font-bold ${isLow ? 'text-amber-700 dark:text-amber-300' : ''}`}>
                       {week.totalSandwiches.toLocaleString()}
                     </div>
-                    <div className="text-xs text-gray-500 flex items-center gap-1">
+                    <div className="text-sm text-gray-500 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
                       {week.eventCount} event{week.eventCount !== 1 ? 's' : ''}
                       {isClickable && (
@@ -442,7 +442,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
         </div>
 
         {/* Context: Historical average */}
-        <div className="text-xs text-gray-500 text-center">
+        <div className="text-sm text-gray-500 text-center">
           Weekly average from group events: <span className="font-medium">{historicalAverage.toLocaleString()}</span> sandwiches
         </div>
 
@@ -486,7 +486,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
 
         {/* Hint — cards drill into Event Requests for that week. */}
         {onNavigateToWeek && (
-          <p className="text-xs text-gray-500 text-center">
+          <p className="text-sm text-gray-500 text-center">
             Click a week to view its events in Event Requests
           </p>
         )}

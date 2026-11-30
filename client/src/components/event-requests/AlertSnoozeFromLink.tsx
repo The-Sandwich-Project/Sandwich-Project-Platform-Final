@@ -144,7 +144,7 @@ export function AlertSnoozeFromLink() {
           </div>
         ))}
         {state.kind === 'ready' && !tooClose && maxDays !== null && (
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             Up to {maxDays} day{maxDays === 1 ? '' : 's'}, so it can't hide the last alert before the event.
           </p>
         )}

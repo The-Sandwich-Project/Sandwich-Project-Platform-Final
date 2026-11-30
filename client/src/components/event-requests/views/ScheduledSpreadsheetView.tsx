@@ -117,7 +117,7 @@ const StaffNeedBadge: React.FC<StaffNeedBadgeProps> = ({ field, needed, unfilled
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm font-medium transition-colors ${
             isFilled
               ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
               : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
@@ -131,7 +131,7 @@ const StaffNeedBadge: React.FC<StaffNeedBadgeProps> = ({ field, needed, unfilled
       </PopoverTrigger>
       <PopoverContent className="w-40 p-2" align="start">
         <div className="space-y-2">
-          <div className="text-xs font-medium text-gray-600">{label} Needed</div>
+          <div className="text-sm font-medium text-gray-600">{label} Needed</div>
           <div className="flex items-center justify-center gap-2">
             <button
               onClick={() => onUpdate(field, -1)}
@@ -148,7 +148,7 @@ const StaffNeedBadge: React.FC<StaffNeedBadgeProps> = ({ field, needed, unfilled
               +
             </button>
           </div>
-          <div className="text-xs text-gray-500 text-center">
+          <div className="text-sm text-gray-500 text-center">
             {unfilled > 0 ? `${unfilled} still needed` : 'All filled ✓'}
           </div>
         </div>
@@ -189,7 +189,7 @@ const AddStaffNeedDropdown: React.FC<AddStaffNeedDropdownProps> = ({
           </button>
         ) : (
           <button
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm font-medium bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
             title="Add staff need"
           >
             <Plus className="h-3 w-3" />
@@ -199,7 +199,7 @@ const AddStaffNeedDropdown: React.FC<AddStaffNeedDropdownProps> = ({
       </PopoverTrigger>
       <PopoverContent className="w-44 p-2" align="start">
         <div className="space-y-1">
-          <div className="text-xs font-medium text-gray-600 mb-2">Add Staff Need</div>
+          <div className="text-sm font-medium text-gray-600 mb-2">Add Staff Need</div>
           {showDriver && (
             <button
               onClick={() => onUpdate('driversNeeded', 1)}
@@ -219,7 +219,7 @@ const AddStaffNeedDropdown: React.FC<AddStaffNeedDropdownProps> = ({
             </button>
           )}
           {!hasAnyOptions && (
-            <div className="text-xs text-gray-400 text-center py-1">All roles added</div>
+            <div className="text-sm text-gray-400 text-center py-1">All roles added</div>
           )}
         </div>
       </PopoverContent>
@@ -2335,7 +2335,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         e.stopPropagation();
                         openAssignmentDialog?.(event.id, 'driver');
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm font-medium transition-colors ${
                         driversNeeded === 0
                           ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           : driversAssigned >= driversNeeded
@@ -2350,7 +2350,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                   </PopoverTrigger>
                   <PopoverContent className="w-48 p-2" align="start" onClick={(e) => e.stopPropagation()}>
                     <div className="space-y-2">
-                      <div className="text-xs font-medium text-gray-600">Drivers Needed</div>
+                      <div className="text-sm font-medium text-gray-600">Drivers Needed</div>
                       <div className="flex items-center justify-center gap-2">
                         <button
                           onClick={() => updateStaffCount('driversNeeded', -1)}
@@ -2367,12 +2367,12 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                           +
                         </button>
                       </div>
-                      <div className="text-xs text-gray-500 text-center">
+                      <div className="text-sm text-gray-500 text-center">
                         {driversUnfilled > 0 ? `${driversUnfilled} still needed` : 'All filled ✓'}
                       </div>
                       <button
                         onClick={() => openAssignmentDialog?.(event.id, 'driver')}
-                        className="w-full mt-2 px-3 py-1.5 text-xs bg-[#007E8C] text-white rounded hover:bg-[#236383] transition-colors"
+                        className="w-full mt-2 px-3 py-1.5 text-sm bg-[#007E8C] text-white rounded hover:bg-[#236383] transition-colors"
                       >
                         Manage Assignments
                       </button>
@@ -2390,7 +2390,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         e.stopPropagation();
                         openAssignmentDialog?.(event.id, 'volunteer');
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm font-medium transition-colors ${
                         volunteersNeeded === 0
                           ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           : volunteersAssigned >= volunteersNeeded
@@ -2405,7 +2405,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                   </PopoverTrigger>
                   <PopoverContent className="w-48 p-2" align="start" onClick={(e) => e.stopPropagation()}>
                     <div className="space-y-2">
-                      <div className="text-xs font-medium text-gray-600">Volunteers Needed</div>
+                      <div className="text-sm font-medium text-gray-600">Volunteers Needed</div>
                       <div className="flex items-center justify-center gap-2">
                         <button
                           onClick={() => updateStaffCount('volunteersNeeded', -1)}
@@ -2422,12 +2422,12 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                           +
                         </button>
                       </div>
-                      <div className="text-xs text-gray-500 text-center">
+                      <div className="text-sm text-gray-500 text-center">
                         {volunteersUnfilled > 0 ? `${volunteersUnfilled} still needed` : 'All filled ✓'}
                       </div>
                       <button
                         onClick={() => openAssignmentDialog?.(event.id, 'volunteer')}
-                        className="w-full mt-2 px-3 py-1.5 text-xs bg-[#007E8C] text-white rounded hover:bg-[#236383] transition-colors"
+                        className="w-full mt-2 px-3 py-1.5 text-sm bg-[#007E8C] text-white rounded hover:bg-[#236383] transition-colors"
                       >
                         Manage Assignments
                       </button>
@@ -2457,7 +2457,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         e.stopPropagation();
                         openAssignmentDialog?.(event.id, 'driver');
                       }}
-                      className="flex items-center gap-1 text-xs text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
+                      className="flex items-center gap-1 text-sm text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
                     >
                       <span>🚐</span>
                       <span className="truncate">{resolveUserName(event.assignedVanDriverId)}</span>
@@ -2477,7 +2477,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         e.stopPropagation();
                         openAssignmentDialog?.(event.id, 'driver');
                       }}
-                      className="flex items-center gap-1 text-xs text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
+                      className="flex items-center gap-1 text-sm text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
                     >
                       <span>🚗</span>
                       <span className="truncate">
@@ -2502,7 +2502,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         e.stopPropagation();
                         openAssignmentDialog?.(event.id, 'volunteer');
                       }}
-                      className="flex items-center gap-1 text-xs text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
+                      className="flex items-center gap-1 text-sm text-[#236383]/80 hover:text-[#236383] hover:bg-[#47B3CB]/10 rounded px-1 py-0.5 transition-colors w-full text-left"
                     >
                       <span>👥</span>
                       <span className="truncate">
@@ -2722,7 +2722,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         <span className="text-sm font-bold text-[#236383]">
                           {formatDate(getEffectiveEventDate(event))}
                         </span>
-                        <span className="text-xs text-[#007E8C] font-medium">
+                        <span className="text-sm text-[#007E8C] font-medium">
                           {formatDayOfWeek(getEffectiveEventDate(event))?.slice(0, 3)}
                         </span>
                       </div>
@@ -2730,14 +2730,14 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         {event.organizationName || `${event.firstName} ${event.lastName}`.trim() || 'N/A'}
                       </h3>
                       {event.department && (
-                        <p className="text-xs text-[#236383]/70 truncate">{event.department}</p>
+                        <p className="text-sm text-[#236383]/70 truncate">{event.department}</p>
                       )}
                     </div>
                     <div className="flex-shrink-0 text-right">
                       <div className="text-lg font-bold text-[#007E8C]">
                         {event.estimatedSandwichCount || '-'}
                       </div>
-                      <div className="text-xs text-[#236383]/60">sandwiches</div>
+                      <div className="text-sm text-[#236383]/60">sandwiches</div>
                     </div>
                   </div>
                   
@@ -2774,7 +2774,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                         return (
                           <Badge
                             variant="outline"
-                            className={`text-xs ${
+                            className={`text-sm ${
                               totalDriversAssigned >= event.driversNeeded
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                                 : 'bg-amber-50 text-amber-700 border-amber-300'
@@ -2788,7 +2788,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                       {event.volunteersNeeded > 0 && (
                         <Badge
                           variant="outline"
-                          className={`text-xs ${
+                          className={`text-sm ${
                             getVolunteerCount(event) >= event.volunteersNeeded
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                               : 'bg-amber-50 text-amber-700 border-amber-300'
@@ -2843,7 +2843,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                       onDragOver={(e) => handleDragOver(e, colIndex)}
                       onDrop={(e) => handleDrop(e, colIndex)}
                       onDragEnd={handleDragEnd}
-                      className={`px-1.5 py-2 ${column.center ? 'text-center' : 'text-left'} text-xs font-semibold text-white border-r border-[#007E8C]/50 select-none group relative ${
+                      className={`px-1.5 py-2 ${column.center ? 'text-center' : 'text-left'} text-sm font-semibold text-white border-r border-[#007E8C]/50 select-none group relative ${
                         column.frozen ? 'sticky z-40 bg-[#236383]' : 'cursor-move'
                       } ${draggedColumnIndex === colIndex ? 'opacity-50' : 'hover:bg-[#007E8C]'} ${
                         isLastFrozen ? 'shadow-[2px_0_5px_-2px_rgba(0,0,0,0.2)] border-r-2 border-r-[#47B3CB]/30' : ''
@@ -2958,7 +2958,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
       </div>
 
           {/* Instructions */}
-          <div className="mt-4 text-xs text-[#236383]/70 flex flex-col gap-1">
+          <div className="mt-4 text-sm text-[#236383]/70 flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
               <span>Double-click any editable cell to edit. Press Enter to save, Escape to cancel.</span>

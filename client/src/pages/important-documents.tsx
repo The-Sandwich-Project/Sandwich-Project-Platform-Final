@@ -776,14 +776,14 @@ export default function ImportantDocuments() {
         return (
           <Badge
             variant="secondary"
-            className="text-xs bg-brand-primary-light text-brand-primary-dark"
+            className="text-sm bg-brand-primary-light text-brand-primary-dark"
           >
             Important
           </Badge>
         );
       case 'high':
         return (
-          <Badge variant="outline" className="text-xs">
+          <Badge variant="outline" className="text-sm">
             Reference
           </Badge>
         );
@@ -810,7 +810,7 @@ export default function ImportantDocuments() {
                   Project
                 </p>
                 <div className="mt-3 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2 inline-block">
-                  <div className="text-xs text-teal-700 font-medium uppercase tracking-wide">
+                  <div className="text-sm text-teal-700 font-medium uppercase tracking-wide">
                     Organization EIN
                   </div>
                   <div className="text-lg font-bold text-teal-900 font-mono">
@@ -933,18 +933,18 @@ export default function ImportantDocuments() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <Badge className="text-xs font-semibold px-3 py-1 bg-gradient-to-r from-purple-100 to-purple-50 text-purple-800 rounded-full shadow-sm">
+                      <Badge className="text-sm font-semibold px-3 py-1 bg-gradient-to-r from-purple-100 to-purple-50 text-purple-800 rounded-full shadow-sm">
                         {doc.category}
                       </Badge>
                       <Badge
                         variant="outline"
-                        className="text-xs font-semibold px-3 py-1 border border-brand-primary text-brand-primary rounded-full bg-white shadow-sm"
+                        className="text-sm font-semibold px-3 py-1 border border-brand-primary text-brand-primary rounded-full bg-white shadow-sm"
                       >
                         {doc.type.toUpperCase()}
                       </Badge>
                       {getImportanceBadge(doc.importance)}
                       {doc.dbDocumentId && (
-                        <Badge variant="outline" className="text-xs px-2 py-0.5 border-teal-300 text-teal-600 bg-teal-50 rounded-full">
+                        <Badge variant="outline" className="text-sm px-2 py-0.5 border-teal-300 text-teal-600 bg-teal-50 rounded-full">
                           Uploaded
                         </Badge>
                       )}
@@ -1262,7 +1262,7 @@ export default function ImportantDocuments() {
                     className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-brand-primary/10 file:text-brand-primary hover:file:bg-brand-primary/20 cursor-pointer"
                   />
                   {uploadFile && (
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-sm text-gray-500">
                       {uploadFile.name} ({formatFileSize(uploadFile.size)})
                     </p>
                   )}

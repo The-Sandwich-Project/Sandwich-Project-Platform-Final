@@ -577,7 +577,7 @@ function EventCard({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[#A31C41]">Marked not available</p>
                   {existingUnavailable.notes && (
-                    <p className="mt-1 text-xs text-gray-600 whitespace-pre-line">{existingUnavailable.notes}</p>
+                    <p className="mt-1 text-sm text-gray-600 whitespace-pre-line">{existingUnavailable.notes}</p>
                   )}
                 </div>
               </div>
@@ -667,7 +667,7 @@ function EventCard({
                   );
                 })()
               ) : (
-                <div className="rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-600 text-center">
+                <div className="rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-sm text-gray-600 text-center">
                   Ask a coordinator to sign you up.
                 </div>
               )}
@@ -873,7 +873,7 @@ function SignupDialog({
               </div>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Tip: you can choose more than one role.
                 </p>
                 {availableRoles.map((role) => {
@@ -906,7 +906,7 @@ function SignupDialog({
                       <div className="flex-1 min-w-0">
                         <span className="text-sm text-gray-700">{role.label}</span>
                         {role.instructions && role.instructions.trim() && (
-                          <p className="mt-1 text-xs text-gray-600 whitespace-pre-line">
+                          <p className="mt-1 text-sm text-gray-600 whitespace-pre-line">
                             <span className="font-medium text-gray-700">What to expect:</span>{' '}
                             {role.instructions}
                           </p>
@@ -1094,7 +1094,7 @@ function SignupSuccessDialog({
           {/* Add to calendar */}
           {times && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
+              <p className="text-sm font-medium text-muted-foreground">
                 Add it to your calendar so you don't forget:
               </p>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -1119,7 +1119,7 @@ function SignupSuccessDialog({
           )}
 
           {/* What happens next */}
-          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+          <div className="flex items-start gap-2 text-sm text-muted-foreground">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#007e8c] mt-0.5" />
             <span>
               A coordinator will confirm your spot, and we've emailed you the details. See you on{' '}
@@ -1354,7 +1354,7 @@ function AssignOthersDialog({
                       >
                         <div className="font-medium truncate">{label}</div>
                         {u.email && (
-                          <div className={cn('text-xs truncate', isSelected ? 'text-white/80' : 'text-muted-foreground')}>
+                          <div className={cn('text-sm truncate', isSelected ? 'text-white/80' : 'text-muted-foreground')}>
                             {u.email}
                           </div>
                         )}
@@ -1527,7 +1527,7 @@ function ManageSignupDialog({
                 </SelectContent>
               </Select>
               {vanNeeded && signup.role !== 'driver' && (
-                <p className="text-xs text-[#A31C41]">
+                <p className="text-sm text-[#A31C41]">
                   Driver role is hidden because this event needs a van driver. Use the van driver flow instead.
                 </p>
               )}
@@ -2572,7 +2572,7 @@ export default function VolunteerEventHub({
               <UserCheck className="w-4 h-4" />
               My Signups
               {mySignups.length > 0 && (
-                <span className={`ml-1 text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center ${
+                <span className={`ml-1 text-sm font-bold rounded-full w-5 h-5 flex items-center justify-center ${
                   view === 'my_signups' ? 'bg-white text-[#007e8c]' : 'bg-[#007e8c] text-white'
                 }`}>
                   {mySignups.length}
@@ -2590,7 +2590,7 @@ export default function VolunteerEventHub({
                   <Clock className="w-4 h-4" />
                   Pending
                   {pendingSignups.length > 0 && (
-                    <span className={`ml-1 text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center ${
+                    <span className={`ml-1 text-sm font-bold rounded-full w-5 h-5 flex items-center justify-center ${
                       view === 'pending_approvals' ? 'bg-white text-[#007e8c]' : 'bg-amber-500 text-white'
                     }`}>
                       {pendingSignups.length}
@@ -2610,7 +2610,7 @@ export default function VolunteerEventHub({
             )}
           </div>
           {view === 'calendar' && (
-            <p className="text-xs text-[#236383]/75 leading-snug px-1 text-center sm:text-right max-w-md">
+            <p className="text-sm text-[#236383]/75 leading-snug px-1 text-center sm:text-right max-w-md">
               Calendar shows all upcoming events. Open spots are highlighted first.
             </p>
           )}
@@ -2678,15 +2678,15 @@ export default function VolunteerEventHub({
                 <div className="grid grid-cols-3 gap-2 mt-4">
                   <div className="rounded-lg bg-white border border-[#007E8C]/15 p-3">
                     <div className="text-2xl font-bold text-[#236383]">{monthCalendarSummary.events}</div>
-                    <div className="text-xs font-medium text-gray-600">events shown</div>
+                    <div className="text-sm font-medium text-gray-600">events shown</div>
                   </div>
                   <div className="rounded-lg bg-white border border-[#007E8C]/15 p-3">
                     <div className="text-2xl font-bold text-[#007E8C]">{monthCalendarSummary.days}</div>
-                    <div className="text-xs font-medium text-gray-600">days with events</div>
+                    <div className="text-sm font-medium text-gray-600">days with events</div>
                   </div>
                   <div className="rounded-lg bg-white border border-[#FBAD3F]/30 p-3">
                     <div className="text-2xl font-bold text-[#B45309]">{monthCalendarSummary.openings}</div>
-                    <div className="text-xs font-medium text-gray-600">spots open</div>
+                    <div className="text-sm font-medium text-gray-600">spots open</div>
                   </div>
                 </div>
               </div>
@@ -2700,10 +2700,10 @@ export default function VolunteerEventHub({
                         actionable. The legend names each visual state up
                         front so there's nothing to decode. */}
                     <div className="rounded-lg border border-[#007E8C]/15 bg-white px-3 py-3 space-y-2">
-                      <p className="text-xs sm:text-sm text-gray-700 leading-snug">
+                      <p className="text-sm sm:text-sm text-gray-700 leading-snug">
                         This calendar shows both completed and upcoming events so you can see the full month at a glance. Teal-tinted days have open volunteer spots.
                       </p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] sm:text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm sm:text-sm">
                         {/* Cell-tint key. Each swatch is a tiny stand-in
                             for the calendar cell so the legend visually
                             mirrors the grid. The event-count badge was
@@ -2734,7 +2734,7 @@ export default function VolunteerEventHub({
 
                     <div className="grid grid-cols-7 gap-1 sm:gap-2">
                       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                        <div key={day} className="text-center text-[11px] md:text-xs lg:text-sm font-bold text-[#236383] py-2">
+                        <div key={day} className="text-center text-sm md:text-sm lg:text-sm font-bold text-[#236383] py-2">
                           {day}
                         </div>
                       ))}
@@ -2844,14 +2844,14 @@ export default function VolunteerEventHub({
                               <div className="mt-2 space-y-1">
                                 <div
                                   className={cn(
-                                    'text-[11px] sm:text-sm font-bold leading-tight',
+                                    'text-sm sm:text-sm font-bold leading-tight',
                                     isPastWithEvents ? 'text-gray-500' : 'text-[#236383]',
                                   )}
                                 >
                                   {dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}
                                 </div>
                                 {isPastWithEvents ? (
-                                  <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs text-gray-500">
+                                  <div className="inline-flex items-center gap-1 text-sm sm:text-sm text-gray-500">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                                     Completed
                                   </div>
@@ -2860,12 +2860,12 @@ export default function VolunteerEventHub({
                                   // roles are unfilled, the row reads as a
                                   // call to action with a warning icon and
                                   // amber tint — not a passive count.
-                                  <div className="inline-flex items-center gap-1 rounded-full bg-[#FBAD3F]/15 px-2 py-0.5 text-[10px] sm:text-xs font-bold text-[#92400E]">
+                                  <div className="inline-flex items-center gap-1 rounded-full bg-[#FBAD3F]/15 px-2 py-0.5 text-sm sm:text-sm font-bold text-[#92400E]">
                                     <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                                     {roleOpenings} {roleOpenings === 1 ? 'role' : 'roles'} open
                                   </div>
                                 ) : (
-                                  <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs text-green-700 font-semibold">
+                                  <div className="inline-flex items-center gap-1 text-sm sm:text-sm text-green-700 font-semibold">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                                     Fully staffed
                                   </div>
@@ -2875,7 +2875,7 @@ export default function VolunteerEventHub({
                                     {topRoles.map((role, roleIdx) => (
                                       <span
                                         key={`${role.singular}-${roleIdx}`}
-                                        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold"
+                                        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-sm font-bold"
                                         style={{ backgroundColor: role.bg, color: role.color }}
                                         title={formatNeededRole(role)}
                                       >
@@ -2887,7 +2887,7 @@ export default function VolunteerEventHub({
                                 )}
                               </div>
                             ) : (
-                              <div className="mt-2 text-[10px] sm:text-xs text-gray-400">No events</div>
+                              <div className="mt-2 text-sm sm:text-sm text-gray-400">No events</div>
                             )}
                           </button>
                         );
@@ -2954,12 +2954,12 @@ export default function VolunteerEventHub({
                                 { n: 4, title: 'Submit your signup', body: 'Confirm and you\'re done. We\'ll send a reminder before the event.' },
                               ].map((step) => (
                                 <li key={step.n} className="flex items-start gap-3">
-                                  <span className="flex-shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#007E8C] text-white text-xs font-bold">
+                                  <span className="flex-shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#007E8C] text-white text-sm font-bold">
                                     {step.n}
                                   </span>
                                   <div className="min-w-0">
                                     <p className="text-sm font-semibold text-[#236383] leading-tight">{step.title}</p>
-                                    <p className="text-xs text-gray-600 mt-0.5 leading-snug">{step.body}</p>
+                                    <p className="text-sm text-gray-600 mt-0.5 leading-snug">{step.body}</p>
                                   </div>
                                 </li>
                               ))}
@@ -2971,7 +2971,7 @@ export default function VolunteerEventHub({
                               <HelpCircle className="w-5 h-5 text-[#B45309] mt-0.5 flex-shrink-0" aria-hidden="true" />
                               <div className="min-w-0">
                                 <p className="font-semibold text-sm text-[#236383]">Need help?</p>
-                                <p className="text-xs text-gray-700 mt-0.5 leading-snug">
+                                <p className="text-sm text-gray-700 mt-0.5 leading-snug">
                                   Reach out to the volunteer coordinator and we'll point you in the right direction.
                                 </p>
                               </div>
@@ -3019,7 +3019,7 @@ export default function VolunteerEventHub({
 
                                 {isSelectedPast ? (
                                   <div className="flex flex-wrap gap-2">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 text-gray-600 px-3 py-1.5 text-xs font-bold">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 text-gray-600 px-3 py-1.5 text-sm font-bold">
                                       <CheckCircle2 className="w-3.5 h-3.5" />
                                       Completed
                                     </span>
@@ -3029,14 +3029,14 @@ export default function VolunteerEventHub({
                                     {roles.length > 0 ? roles.map((role) => (
                                       <span
                                         key={role.singular}
-                                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+                                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold"
                                         style={{ backgroundColor: role.bg, color: role.color }}
                                       >
                                         <role.Icon className="w-3.5 h-3.5" />
                                         {formatNeededRole(role)}
                                       </span>
                                     )) : (
-                                      <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 text-green-700 px-3 py-1.5 text-xs font-bold">
+                                      <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 text-green-700 px-3 py-1.5 text-sm font-bold">
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                         Extra help welcome
                                       </span>
@@ -3047,7 +3047,7 @@ export default function VolunteerEventHub({
                                 {isSelectedPast ? (
                                   <div className="rounded-lg bg-gray-50 border border-gray-200 px-3 py-3 text-sm text-gray-700">
                                     <p className="font-semibold text-gray-800">Event completed</p>
-                                    <p className="text-xs text-gray-600 mt-0.5">
+                                    <p className="text-sm text-gray-600 mt-0.5">
                                       This event has already taken place.
                                     </p>
                                   </div>
@@ -3066,7 +3066,7 @@ export default function VolunteerEventHub({
                                       <div className="min-w-0">
                                         <p className="font-semibold">You marked this event not available</p>
                                         {existingUnavailable.notes && (
-                                          <p className="mt-1 text-xs text-gray-600 whitespace-pre-line">{existingUnavailable.notes}</p>
+                                          <p className="mt-1 text-sm text-gray-600 whitespace-pre-line">{existingUnavailable.notes}</p>
                                         )}
                                       </div>
                                     </div>
@@ -3108,7 +3108,7 @@ export default function VolunteerEventHub({
                                         Sign Up
                                       </Button>
                                     ) : (
-                                      <div className="rounded-md bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-600 text-center">
+                                      <div className="rounded-md bg-gray-50 border border-gray-200 px-3 py-2 text-sm text-gray-600 text-center">
                                         Ask a coordinator to sign you up.
                                       </div>
                                     )}
@@ -3182,7 +3182,7 @@ export default function VolunteerEventHub({
                         variant="outline"
                         onClick={handleUseBrowserLocation}
                         disabled={browserLocationLoading}
-                        className="shrink-0 gap-1.5 border-[#007e8c]/30 text-xs text-[#236383] hover:bg-[#007e8c]/10"
+                        className="shrink-0 gap-1.5 border-[#007e8c]/30 text-sm text-[#236383] hover:bg-[#007e8c]/10"
                       >
                         {browserLocationLoading ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3196,18 +3196,18 @@ export default function VolunteerEventHub({
                           size="sm"
                           variant="outline"
                           onClick={() => { setUserLocation(null); setUserAddress(''); }}
-                          className="shrink-0 text-xs"
+                          className="shrink-0 text-sm"
                         >
                           Clear
                         </Button>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground sm:ml-6">
+                  <p className="text-sm text-muted-foreground sm:ml-6">
                     Your browser will ask for permission before sharing your location.
                   </p>
                   {userLocation && (
-                    <p className="text-xs text-green-600 sm:ml-6">
+                    <p className="text-sm text-green-600 sm:ml-6">
                       <Check className="w-3 h-3 inline mr-1" />
                       Location set — distances shown in event popups
                     </p>
@@ -3237,7 +3237,7 @@ export default function VolunteerEventHub({
                       >
                         <Popup>
                           <div className="text-sm font-medium">Your Location</div>
-                          <div className="text-xs text-muted-foreground">{userAddress}</div>
+                          <div className="text-sm text-muted-foreground">{userAddress}</div>
                         </Popup>
                       </Marker>
                     )}
@@ -3264,7 +3264,7 @@ export default function VolunteerEventHub({
                           >
                             <div className="max-w-[150px]">
                               <div className="truncate font-semibold">{event.organizationName}</div>
-                              <div className="text-[11px] font-medium text-[#236383]">
+                              <div className="text-sm font-medium text-[#236383]">
                                 {getEventDateLabel(event)}
                               </div>
                             </div>
@@ -3387,7 +3387,7 @@ export default function VolunteerEventHub({
                       <SelectItem value="driver">Driver</SelectItem>
                     </SelectContent>
                   </Select>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     {filteredSignups.length} of {mySignups.length}
                   </span>
                 </div>
@@ -3426,7 +3426,7 @@ export default function VolunteerEventHub({
                                 />
                               )}
                             </div>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
                               <span>Signed up {format(parseISO(signup.signedUpAt), 'MMM d, yyyy')}</span>
                               {signup.notes && <span>— {signup.notes}</span>}
                             </div>
@@ -3438,7 +3438,7 @@ export default function VolunteerEventHub({
                                   : signup.event.volunteerInstructions;
                               if (!roleInstructions || !roleInstructions.trim()) return null;
                               return (
-                                <div className="rounded-md border border-[#FBAD3F]/30 bg-[#FFF7E6] px-3 py-2 text-xs text-[#236383] whitespace-pre-line">
+                                <div className="rounded-md border border-[#FBAD3F]/30 bg-[#FFF7E6] px-3 py-2 text-sm text-[#236383] whitespace-pre-line">
                                   <span className="font-semibold">What to expect:</span> {roleInstructions}
                                 </div>
                               );
@@ -3474,7 +3474,7 @@ export default function VolunteerEventHub({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-lg font-semibold text-[#236383]">Events You Marked Not Available</h3>
-                      <p className="text-xs text-gray-500">{myUnavailable.length} event{myUnavailable.length !== 1 ? 's' : ''}</p>
+                      <p className="text-sm text-gray-500">{myUnavailable.length} event{myUnavailable.length !== 1 ? 's' : ''}</p>
                     </div>
                     {myUnavailable.map((unavailable) => {
                       const unavailableDate = getEffectiveEventDate(unavailable.event);
@@ -3507,7 +3507,7 @@ export default function VolunteerEventHub({
                                 {unavailable.notes && (
                                   <p className="text-sm text-gray-600 italic bg-[#A31C41]/5 px-3 py-1.5 rounded-md">"{unavailable.notes}"</p>
                                 )}
-                                <div className="text-xs text-gray-400">
+                                <div className="text-sm text-gray-400">
                                   Updated {format(parseISO(unavailable.updatedAt), 'MMM d, yyyy')}
                                 </div>
                               </div>
@@ -3601,7 +3601,7 @@ export default function VolunteerEventHub({
                             {signup.notes && (
                               <p className="text-sm text-gray-600 italic bg-amber-50 px-3 py-1.5 rounded-md">"{signup.notes}"</p>
                             )}
-                            <div className="text-xs text-gray-400">
+                            <div className="text-sm text-gray-400">
                               Signed up {format(parseISO(signup.signedUpAt), 'MMM d, yyyy h:mm a')}
                             </div>
                           </div>
@@ -3638,7 +3638,7 @@ export default function VolunteerEventHub({
             <div className="mt-8">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-semibold text-[#236383]">Approved &amp; Declined Signups</h3>
-                <p className="text-xs text-gray-500">{allSignups.filter((s: any) => s.status !== 'pending').length} total</p>
+                <p className="text-sm text-gray-500">{allSignups.filter((s: any) => s.status !== 'pending').length} total</p>
               </div>
               {(() => {
                 const managed = allSignups.filter((s: any) => s.status !== 'pending');
@@ -3690,7 +3690,7 @@ export default function VolunteerEventHub({
                                     </Badge>
                                   )}
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2 rounded bg-gray-50 px-2.5 py-1 text-xs text-gray-700">
+                                <div className="flex flex-wrap items-center gap-2 rounded bg-gray-50 px-2.5 py-1 text-sm text-gray-700">
                                   <Building2 className="w-3.5 h-3.5 text-[#236383] shrink-0" />
                                   <span className="font-medium truncate">{signup.event?.organizationName || 'Unknown Event'}</span>
                                   {eventDate && (
@@ -3704,7 +3704,7 @@ export default function VolunteerEventHub({
                                     </>
                                   )}
                                 </div>
-                                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
+                                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-gray-500">
                                   {signup.volunteerEmail && <span>{signup.volunteerEmail}</span>}
                                   {signup.volunteerPhone && <span>{signup.volunteerPhone}</span>}
                                 </div>
@@ -3714,7 +3714,7 @@ export default function VolunteerEventHub({
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="border-[#FBAD3F] text-[#a07227] hover:bg-[#FBAD3F]/10 h-7 px-2 text-xs"
+                                    className="border-[#FBAD3F] text-[#a07227] hover:bg-[#FBAD3F]/10 h-7 px-2 text-sm"
                                     onClick={() => {
                                       setManageSignup(signup);
                                       setManageMode('change_role');
@@ -3726,7 +3726,7 @@ export default function VolunteerEventHub({
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="border-[#A31C41] text-[#A31C41] hover:bg-[#A31C41]/10 h-7 px-2 text-xs"
+                                    className="border-[#A31C41] text-[#A31C41] hover:bg-[#A31C41]/10 h-7 px-2 text-sm"
                                     onClick={() => {
                                       setManageSignup(signup);
                                       setManageMode('remove');
@@ -3742,7 +3742,7 @@ export default function VolunteerEventHub({
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="border-green-500 text-green-700 hover:bg-green-50 h-7 px-2 text-xs"
+                                    className="border-green-500 text-green-700 hover:bg-green-50 h-7 px-2 text-sm"
                                     onClick={() => updateSignupStatusMutation.mutate({ signupId: signup.id, status: 'assigned' })}
                                     disabled={updateSignupStatusMutation.isPending}
                                   >
@@ -3857,7 +3857,7 @@ export default function VolunteerEventHub({
                                     {role.unfilled > 0 ? `${role.unfilled} open` : 'Filled'}
                                   </Badge>
                                 </div>
-                                <p className="mt-1 text-xs text-gray-500">
+                                <p className="mt-1 text-sm text-gray-500">
                                   {role.assigned} filled of {role.needed}
                                 </p>
                               </div>
@@ -3878,11 +3878,11 @@ export default function VolunteerEventHub({
                                         <RoleBadge role={signup.role} />
                                         <StatusBadge status={signup.status} />
                                       </div>
-                                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-gray-500">
                                         {signup.volunteerEmail && <span>{signup.volunteerEmail}</span>}
                                         {signup.volunteerPhone && <span>{signup.volunteerPhone}</span>}
                                       </div>
-                                      {signup.notes && <p className="mt-1 text-xs text-gray-600 italic">"{signup.notes}"</p>}
+                                      {signup.notes && <p className="mt-1 text-sm text-gray-600 italic">"{signup.notes}"</p>}
                                     </div>
                                   ))}
                                 </div>
@@ -3902,7 +3902,7 @@ export default function VolunteerEventHub({
                                         <RoleBadge role={signup.role} />
                                         <Badge variant="outline" className="bg-gray-100 text-gray-700 border-gray-300">Declined</Badge>
                                       </div>
-                                      {signup.notes && <p className="mt-1 text-xs text-gray-600 italic">"{signup.notes}"</p>}
+                                      {signup.notes && <p className="mt-1 text-sm text-gray-600 italic">"{signup.notes}"</p>}
                                     </div>
                                   ))}
                                 </div>
@@ -3921,11 +3921,11 @@ export default function VolunteerEventHub({
                                         <Ban className="w-4 h-4 text-[#A31C41]" />
                                         <span className="text-sm font-semibold text-gray-900">{unavailable.volunteerName || 'Unknown'}</span>
                                       </div>
-                                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-gray-500">
                                         {unavailable.volunteerEmail && <span>{unavailable.volunteerEmail}</span>}
                                         {unavailable.volunteerPhone && <span>{unavailable.volunteerPhone}</span>}
                                       </div>
-                                      {unavailable.notes && <p className="mt-1 text-xs text-gray-600 italic">"{unavailable.notes}"</p>}
+                                      {unavailable.notes && <p className="mt-1 text-sm text-gray-600 italic">"{unavailable.notes}"</p>}
                                     </div>
                                   ))}
                                 </div>

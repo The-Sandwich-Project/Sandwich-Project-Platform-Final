@@ -757,7 +757,7 @@ export default function VolunteerManagement() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-sm text-gray-500">
                     New volunteers must be paired with an experienced volunteer when
                     assigned to an event.
                   </p>

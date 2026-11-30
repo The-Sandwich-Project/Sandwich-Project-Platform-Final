@@ -439,31 +439,31 @@ export default function UserManagementFinal() {
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)} className="space-y-6">
         <TabsList className="flex flex-wrap h-auto gap-1 p-1">
-          <TabsTrigger value="users" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="users" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Users
           </TabsTrigger>
-          <TabsTrigger value="pending" className="flex items-center gap-1.5 sm:gap-2 relative text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="pending" className="flex items-center gap-1.5 sm:gap-2 relative text-sm sm:text-sm px-2 sm:px-3">
             <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Pending Approvals</span>
             <span className="sm:hidden">Pending</span>
             {pendingRegistrations.length > 0 && (
-              <Badge variant="destructive" className="ml-0.5 sm:ml-1 h-4 w-4 sm:h-5 sm:w-5 p-0 flex items-center justify-center text-[10px] sm:text-xs">
+              <Badge variant="destructive" className="ml-0.5 sm:ml-1 h-4 w-4 sm:h-5 sm:w-5 p-0 flex items-center justify-center text-sm sm:text-sm">
                 {pendingRegistrations.length}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="permissions" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="permissions" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Permissions</span>
             <span className="sm:hidden">Perms</span>
           </TabsTrigger>
-          <TabsTrigger value="activity" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="activity" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Activity className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Activity</span>
             <span className="sm:hidden">Activity</span>
           </TabsTrigger>
-          <TabsTrigger value="impact" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="impact" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Impact
           </TabsTrigger>
@@ -482,7 +482,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Users className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-sm text-gray-500 mt-2">
                   {userStats.active} active, {userStats.inactive} inactive
                 </p>
               </CardContent>
@@ -500,7 +500,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Shield className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Super admins & admins</p>
+                <p className="text-sm text-gray-500 mt-2">Super admins & admins</p>
               </CardContent>
             </Card>
 
@@ -516,7 +516,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Award className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Hosts & volunteers</p>
+                <p className="text-sm text-gray-500 mt-2">Hosts & volunteers</p>
               </CardContent>
             </Card>
 
@@ -531,7 +531,7 @@ export default function UserManagementFinal() {
                   </div>
                   <UserCheck className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Community members</p>
+                <p className="text-sm text-gray-500 mt-2">Community members</p>
               </CardContent>
             </Card>
           </div>
@@ -759,7 +759,7 @@ export default function UserManagementFinal() {
                             </div>
 
                             {registration.metadata?.smsConsent?.enabled && (
-                              <Badge variant="outline" className="mt-2 text-xs bg-green-50 text-green-700 border-green-200">
+                              <Badge variant="outline" className="mt-2 text-sm bg-green-50 text-green-700 border-green-200">
                                 <MessageCircle className="h-3 w-3 mr-1" />
                                 Opted in to SMS alerts
                               </Badge>

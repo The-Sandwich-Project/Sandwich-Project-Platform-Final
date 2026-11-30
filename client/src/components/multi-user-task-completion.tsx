@@ -207,7 +207,7 @@ export function MultiUserTaskCompletion({
           <>
             <Badge
               variant="secondary"
-              className="text-xs bg-green-100 text-green-800"
+              className="text-sm bg-green-100 text-green-800"
             >
               ✓ Done
             </Badge>
@@ -283,7 +283,7 @@ export function MultiUserTaskCompletion({
                   ? 'Removing...'
                   : 'Mark Incomplete'}
               </Button>
-              <div className="text-xs text-gray-500">
+              <div className="text-sm text-gray-500">
                 Completed{' '}
                 {new Date(
                   currentUserCompletion.completedAt
@@ -346,7 +346,7 @@ export function MultiUserTaskCompletion({
 
       {/* Show completion notes if any */}
       {completions.length > 0 && (
-        <div className="text-xs text-gray-500">
+        <div className="text-sm text-gray-500">
           <Clock className="w-3 h-3 inline mr-1" />
           Last activity:{' '}
           {new Date(

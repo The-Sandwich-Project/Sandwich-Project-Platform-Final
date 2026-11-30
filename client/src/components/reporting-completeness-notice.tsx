@@ -49,10 +49,10 @@ export function ReportingCompletenessNotice({
                 </span>
               )}
             </p>
-            <p className="text-xs text-amber-800 mt-0.5">
+            <p className="text-sm text-amber-800 mt-0.5">
               From the weekly monitor. These weeks will look low until the logs are entered.
             </p>
-            <ul className="mt-2 space-y-1 text-xs">
+            <ul className="mt-2 space-y-1 text-sm">
               {completeness.byWeek.map((w) => (
                 <li key={w.startStr}>
                   <span className="font-medium">Week of {fmtDay(w.startStr)}:</span>{' '}
@@ -62,14 +62,14 @@ export function ReportingCompletenessNotice({
             </ul>
             {onCompareThrough && completeness.completeThrough && (
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <span className="text-xs text-amber-800">
+                <span className="text-sm text-amber-800">
                   Every host&apos;s log is in through{' '}
                   <strong>{fmtDay(completeness.completeThrough)}</strong>.
                 </span>
                 <button
                   type="button"
                   onClick={onCompareThrough}
-                  className="w-fit rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                  className="w-fit rounded-md border border-amber-300 bg-white px-2.5 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
                 >
                   Compare through {fmtDay(completeness.completeThrough)} instead
                 </button>
@@ -81,7 +81,7 @@ export function ReportingCompletenessNotice({
       {showGroupCaveat && (
         <div className="flex items-start gap-2">
           <Info className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
-          <p className="text-xs text-amber-800">
+          <p className="text-sm text-amber-800">
             <strong className="font-medium">Group event counts may not be entered up to today yet.</strong>{' '}
             They&apos;re logged after each event, often days later, so recent group totals
             (and the overall total) can rise as they come in

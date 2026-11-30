@@ -14,7 +14,7 @@ export function RolePermissionBadge({ role, permissionCount }: RolePermissionBad
       {permissionCount > 0 && (
         <>
           <span className="text-gray-400">·</span>
-          <Badge variant="outline" className="text-xs">
+          <Badge variant="outline" className="text-sm">
             <Shield className="h-3 w-3 mr-1" />
             {permissionCount} {permissionCount === 1 ? 'permission' : 'permissions'}
           </Badge>

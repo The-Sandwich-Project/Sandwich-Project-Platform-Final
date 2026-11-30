@@ -314,7 +314,7 @@ export default function EditContactAttemptDialog({
                         <User className="w-4 h-4" />
                         <span>{displayName}</span>
                         {member.email && member.email !== displayName && (
-                          <span className="text-xs text-gray-500">({member.email})</span>
+                          <span className="text-sm text-gray-500">({member.email})</span>
                         )}
                       </div>
                     </SelectItem>
@@ -374,7 +374,7 @@ export default function EditContactAttemptDialog({
               {contactOutcome === 'other' ? (
                 <>
                   Notes <span className="text-red-600">*</span>{' '}
-                  <span className="text-xs font-normal text-red-600">
+                  <span className="text-sm font-normal text-red-600">
                     (required — please describe what "Other" means)
                   </span>
                 </>

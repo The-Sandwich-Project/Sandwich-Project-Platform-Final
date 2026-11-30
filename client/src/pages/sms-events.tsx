@@ -271,7 +271,7 @@ export default function SMSEventsPage() {
                       >
                         I agree to receive SMS notifications from The Sandwich Project about event reminders, event updates, and assignment notifications related to events I am organizing or supporting. I understand:
                       </Label>
-                      <ul className="text-xs text-gray-600 mt-2 space-y-1 ml-4">
+                      <ul className="text-sm text-gray-600 mt-2 space-y-1 ml-4">
                         <li>• Messages will be sent for event coordination purposes only</li>
                         <li>• I can unsubscribe at any time by replying <strong>STOP</strong></li>
                         <li>• Reply <strong>HELP</strong> for assistance</li>
@@ -309,7 +309,7 @@ export default function SMSEventsPage() {
                   {optInMutation.isPending ? 'Signing Up...' : 'Sign Up for Event Notifications'}
                 </Button>
 
-                <p className="text-center text-xs text-gray-500">
+                <p className="text-center text-sm text-gray-500">
                   By signing up, you agree to our{' '}
                   <Link href="/privacy-policy" className="text-teal-600 hover:underline">
                     Privacy Policy
@@ -326,7 +326,7 @@ export default function SMSEventsPage() {
               <p className="text-center text-sm text-gray-600 mb-2">
                 <strong>Need Help?</strong>
               </p>
-              <p className="text-center text-xs text-gray-500">
+              <p className="text-center text-sm text-gray-500">
                 Reply STOP to any message to unsubscribe. Reply HELP for assistance.
                 Contact: <a href="mailto:katie@thesandwichproject.org" className="text-teal-600">katie@thesandwichproject.org</a>
               </p>

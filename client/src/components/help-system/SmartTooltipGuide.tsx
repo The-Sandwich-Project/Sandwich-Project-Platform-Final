@@ -323,7 +323,7 @@ export function SmartTooltipGuide({
           title="Interactive tutorials and guided walkthroughs"
         >
           <HelpCircle className="w-6 h-6" />
-          <span className="text-xs font-medium">Guided Tours</span>
+          <span className="text-sm font-medium">Guided Tours</span>
         </Button>
       )}
 
@@ -365,11 +365,11 @@ export function SmartTooltipGuide({
               {activeSequence && (
                 <div className="mt-4">
                   <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs text-slate-600">
+                    <span className="text-sm text-slate-600">
                       Step {currentStepIndex + 1} of{' '}
                       {activeSequence.steps.length}
                     </span>
-                    <Badge variant="outline" className="text-xs">
+                    <Badge variant="outline" className="text-sm">
                       {activeSequence.category}
                     </Badge>
                   </div>
@@ -407,7 +407,7 @@ export function SmartTooltipGuide({
                       >
                         {sequence.promotion && (
                           <div className="absolute -top-2 -right-2 z-10">
-                            <Badge className="bg-gradient-to-r from-[#FBAD3F] to-yellow-500 text-white font-bold px-2 py-0.5 text-xs shadow-lg animate-pulse">
+                            <Badge className="bg-gradient-to-r from-[#FBAD3F] to-yellow-500 text-white font-bold px-2 py-0.5 text-sm shadow-lg animate-pulse">
                               {sequence.promotion}
                             </Badge>
                           </div>
@@ -417,16 +417,16 @@ export function SmartTooltipGuide({
                             <h4 className="font-medium text-slate-900 text-sm">
                               {sequence.name}
                             </h4>
-                            <p className="text-xs text-slate-600 mt-1">
+                            <p className="text-sm text-slate-600 mt-1">
                               {sequence.description}
                             </p>
                             <div className="flex gap-2 mt-2">
-                              <Badge variant="secondary" className="text-xs">
+                              <Badge variant="secondary" className="text-sm">
                                 {sequence.steps.length} steps
                               </Badge>
                               <Badge
                                 variant="outline"
-                                className={`text-xs ${
+                                className={`text-sm ${
                                   sequence.category === 'onboarding'
                                     ? 'border-purple-200 text-purple-700'
                                     : sequence.category === 'feature-discovery'
@@ -449,7 +449,7 @@ export function SmartTooltipGuide({
                       <div className="text-center py-8 text-slate-500">
                         <CheckCircle className="w-8 h-8 mx-auto mb-2" />
                         <p className="text-sm">All guides completed!</p>
-                        <p className="text-xs mt-1">
+                        <p className="text-sm mt-1">
                           You're all set. Keep up the great work!
                         </p>
                       </div>
@@ -468,7 +468,7 @@ export function SmartTooltipGuide({
                   >
                     {currentStep.promotion && (
                       <div className="absolute -top-2 -right-2 z-10">
-                        <Badge className="bg-gradient-to-r from-[#FBAD3F] to-yellow-500 text-white font-bold px-2 py-0.5 text-xs shadow-lg">
+                        <Badge className="bg-gradient-to-r from-[#FBAD3F] to-yellow-500 text-white font-bold px-2 py-0.5 text-sm shadow-lg">
                           {currentStep.promotion}
                         </Badge>
                       </div>

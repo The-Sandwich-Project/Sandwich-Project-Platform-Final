@@ -129,17 +129,17 @@ export function SMSDialog({
                   </p>
                 )}
                 {user?.metadata?.smsConsent?.confirmedAt && (
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-sm text-gray-400 mt-1">
                     Confirmed: {new Date(user.metadata.smsConsent.confirmedAt).toLocaleDateString()}
                   </p>
                 )}
                 {user?.metadata?.smsConsent?.confirmationMethod && (
-                  <p className="text-xs text-gray-400">
+                  <p className="text-sm text-gray-400">
                     Method: {user.metadata.smsConsent.confirmationMethod === 'admin_override' ? 'Admin override' : 'Verification code'}
                   </p>
                 )}
                 {user?.metadata?.smsConsent?.enabled && (
-                  <p className="text-xs text-gray-400">
+                  <p className="text-sm text-gray-400">
                     Campaigns: {getCampaignDisplay()}
                   </p>
                 )}
@@ -155,7 +155,7 @@ export function SMSDialog({
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="(555) 123-4567"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 Required for SMS notifications. Include area code.
               </p>
             </div>
@@ -176,7 +176,7 @@ export function SMSDialog({
                     <Home className="h-4 w-4 text-blue-600" />
                     <div>
                       <p className="font-medium">Collection Reminders</p>
-                      <p className="text-xs text-gray-500">Weekly reminders about sandwich collection submissions</p>
+                      <p className="text-sm text-gray-500">Weekly reminders about sandwich collection submissions</p>
                     </div>
                   </Label>
                 </div>
@@ -193,19 +193,19 @@ export function SMSDialog({
                     <Calendar className="h-4 w-4 text-purple-600" />
                     <div>
                       <p className="font-medium">Event Notifications</p>
-                      <p className="text-xs text-gray-500">Reminders about volunteer events and assignments</p>
+                      <p className="text-sm text-gray-500">Reminders about volunteer events and assignments</p>
                     </div>
                   </Label>
                 </div>
               </div>
               {campaignTypes.length === 0 && (
-                <p className="text-xs text-red-500">Please select at least one notification type</p>
+                <p className="text-sm text-red-500">Please select at least one notification type</p>
               )}
             </div>
           </div>
         </div>
         <div className="space-y-3">
-          <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded">
+          <p className="text-sm text-amber-600 bg-amber-50 p-2 rounded">
             Changes are only saved when you click the button below.
           </p>
           <div className="flex justify-between">

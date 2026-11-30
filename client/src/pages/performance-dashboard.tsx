@@ -337,7 +337,7 @@ export default function PerformanceDashboard() {
                 <div className="text-2xl font-bold">
                   {metrics?.database.slowQueries?.length || 0}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   queries over 100ms
                 </p>
               </CardContent>
@@ -354,7 +354,7 @@ export default function PerformanceDashboard() {
                 <div className="text-2xl font-bold">
                   {metrics?.database.optimizationSuggestions?.length || 0}
                 </div>
-                <p className="text-xs text-muted-foreground">recommendations</p>
+                <p className="text-sm text-muted-foreground">recommendations</p>
               </CardContent>
             </Card>
           </div>

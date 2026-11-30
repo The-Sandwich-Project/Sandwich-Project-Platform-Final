@@ -149,7 +149,7 @@ export function ReportIssueDialog({
               onChange={(e) => setPageLabel(e.target.value)}
               placeholder="e.g. Event Management — Scheduled tab"
             />
-            <p className="text-xs text-muted-foreground truncate" title={pagePath}>
+            <p className="text-sm text-muted-foreground truncate" title={pagePath}>
               Path: {pagePath || '—'}
             </p>
           </div>

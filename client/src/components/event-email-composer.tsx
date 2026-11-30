@@ -671,7 +671,7 @@ export function EventEmailComposer({
             <div className="space-y-3 p-4 bg-gray-50 rounded-lg border border-gray-200" data-testid="toolkit-next-step">
               <div>
                 <Label className="text-sm font-medium text-gray-700">Next step</Label>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-sm text-gray-500 mt-0.5">
                   Finishes the sentence "Once you've had a chance to look it over, …"
                 </p>
               </div>
@@ -685,7 +685,7 @@ export function EventEmailComposer({
                   <RadioGroupItem value="availability" id="next-step-availability" data-testid="radio-next-availability" />
                   <Label htmlFor="next-step-availability" className="cursor-pointer font-normal leading-snug">
                     <span className="font-medium">Request availability</span>
-                    <span className="block text-xs text-gray-500">"I'd love to set up a time to chat. Just reply with a few dates and times that work for you."</span>
+                    <span className="block text-sm text-gray-500">"I'd love to set up a time to chat. Just reply with a few dates and times that work for you."</span>
                   </Label>
                 </div>
                 <div className="flex items-start space-x-2">
@@ -700,7 +700,7 @@ export function EventEmailComposer({
                     className={`font-normal leading-snug ${callMeAvailable ? 'cursor-pointer' : 'text-gray-400'}`}
                   >
                     <span className="font-medium">Call me</span>
-                    <span className="block text-xs text-gray-500">
+                    <span className="block text-sm text-gray-500">
                       {callMeAvailable
                         ? `"…please feel free to give me a call at ${senderPhone} whenever it's convenient."`
                         : 'Add your phone number in your profile to use this.'}
@@ -740,7 +740,7 @@ export function EventEmailComposer({
               )}
 
               {hasManualEdits && (
-                <p className="text-xs text-brand-primary-muted italic bg-brand-primary-lighter p-2 rounded border border-brand-primary-border">
+                <p className="text-sm text-brand-primary-muted italic bg-brand-primary-lighter p-2 rounded border border-brand-primary-border">
                   💡 Your edits are kept. Use "Reset to Template" below to apply these choices.
                 </p>
               )}
@@ -777,7 +777,7 @@ export function EventEmailComposer({
               )}
               {hasManualEdits && (
                 <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200">
+                  <div className="flex items-center gap-1 text-sm text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200">
                     <AlertTriangle className="w-3 h-3" />
                     Custom content
                   </div>
@@ -786,7 +786,7 @@ export function EventEmailComposer({
                     size="sm"
                     onClick={resetToTemplate}
                     disabled={aiBusy}
-                    className="text-xs h-7 bg-brand-primary-lighter border-brand-primary-border-strong text-brand-primary hover:bg-brand-primary-light"
+                    className="text-sm h-7 bg-brand-primary-lighter border-brand-primary-border-strong text-brand-primary hover:bg-brand-primary-light"
                     data-testid="button-reset-template"
                   >
                     <RefreshCw className="w-3 h-3 mr-1" />
@@ -796,7 +796,7 @@ export function EventEmailComposer({
               )}
 
               <div className="border rounded-lg overflow-hidden bg-white">
-                  <div className="bg-gray-100 px-3 py-2 text-xs text-gray-600 border-b">
+                  <div className="bg-gray-100 px-3 py-2 text-sm text-gray-600 border-b">
                     <strong>Click any text below to edit it.</strong> This is
                     how the recipient will see it.
                   </div>
@@ -851,7 +851,7 @@ export function EventEmailComposer({
                           >
                             {doc.title}
                           </p>
-                          <p className="text-xs text-gray-500 uppercase">
+                          <p className="text-sm text-gray-500 uppercase">
                             {doc.category || 'Document'}
                           </p>
                         </div>

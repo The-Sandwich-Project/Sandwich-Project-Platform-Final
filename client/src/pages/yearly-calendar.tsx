@@ -961,7 +961,7 @@ export default function YearlyCalendar() {
                       type="button"
                       onClick={() => toggleChip(chip.key)}
                       aria-pressed={isActive}
-                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium border transition-colors ${
+                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-sm font-medium border transition-colors ${
                         isActive
                           ? `${chip.activeBg} ${chip.activeText} border-transparent hover:opacity-90`
                           : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
@@ -1478,7 +1478,7 @@ export default function YearlyCalendar() {
                   value={formStartDate}
                   onChange={(e) => setFormStartDate(e.target.value)}
                 />
-                <p className="text-xs text-gray-500">For calendar grid display</p>
+                <p className="text-sm text-gray-500">For calendar grid display</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-end-date">End Date (optional)</Label>
@@ -1489,7 +1489,7 @@ export default function YearlyCalendar() {
                   onChange={(e) => setFormEndDate(e.target.value)}
                   min={formStartDate}
                 />
-                <p className="text-xs text-gray-500">Leave blank for single day</p>
+                <p className="text-sm text-gray-500">Leave blank for single day</p>
               </div>
             </div>
             {/* Recurrence Options */}
@@ -1554,7 +1554,7 @@ export default function YearlyCalendar() {
                     onChange={(e) => setFormRecurrenceEndDate(e.target.value)}
                     min={formStartDate || undefined}
                   />
-                  <p className="text-xs text-gray-500">Leave blank to recur indefinitely</p>
+                  <p className="text-sm text-gray-500">Leave blank to recur indefinitely</p>
                 </div>
               )}
             </div>
@@ -1615,7 +1615,7 @@ export default function YearlyCalendar() {
                 className="font-mono text-sm"
               />
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Items with matching IDs will be updated. New items will be created.
             </p>
           </div>
@@ -1669,7 +1669,7 @@ export default function YearlyCalendar() {
                 className="font-mono text-sm"
               />
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Items with matching IDs will be updated. New items will be created.
             </p>
           </div>

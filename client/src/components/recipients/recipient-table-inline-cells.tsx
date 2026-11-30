@@ -95,7 +95,7 @@ export function InlineTextCell({
             setEditing(false);
           }
         }}
-        className={`h-7 text-xs ${className}`}
+        className={`h-7 text-sm ${className}`}
       />
     );
   }
@@ -193,7 +193,7 @@ export function InlineAddressCell({
           }
         }}
         placeholder="123 Main St, City, State 12345"
-        className="h-7 text-xs"
+        className="h-7 text-sm"
       />
     );
   }
@@ -304,7 +304,7 @@ export function InlineNumberCell({
             setEditing(false);
           }
         }}
-        className="h-7 text-xs w-20"
+        className="h-7 text-sm w-20"
       />
     );
   }
@@ -341,7 +341,7 @@ export function InlineStatusSelect({
 } & InlineBaseProps) {
   if (!canEdit) {
     return (
-      <Badge variant={status === 'active' ? 'default' : 'secondary'} className="text-xs">
+      <Badge variant={status === 'active' ? 'default' : 'secondary'} className="text-sm">
         {status}
       </Badge>
     );
@@ -354,7 +354,7 @@ export function InlineStatusSelect({
         disabled={isSaving}
         onValueChange={(v) => onSave(v as 'active' | 'inactive')}
       >
-        <SelectTrigger className="h-7 text-xs w-[88px] border-dashed">
+        <SelectTrigger className="h-7 text-sm w-[88px] border-dashed">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -379,9 +379,9 @@ export function InlineContractCell({
 
   if (!canEdit) {
     return signed ? (
-      <Badge className="bg-green-100 text-green-800 border-green-200 text-xs">Signed</Badge>
+      <Badge className="bg-green-100 text-green-800 border-green-200 text-sm">Signed</Badge>
     ) : (
-      <Badge variant="secondary" className="text-xs bg-amber-50 text-amber-800">
+      <Badge variant="secondary" className="text-sm bg-amber-50 text-amber-800">
         Pending
       </Badge>
     );
@@ -400,7 +400,7 @@ export function InlineContractCell({
           });
         }}
       >
-        <SelectTrigger className="h-7 text-xs w-[90px] border-dashed">
+        <SelectTrigger className="h-7 text-sm w-[90px] border-dashed">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -434,7 +434,7 @@ export function InlineEstimatedSandwichesCell({
   if (breakdown.length > 0) {
     const total = sumBreakdownRange(breakdown);
     return (
-      <div className="text-xs leading-tight space-y-0.5">
+      <div className="text-sm leading-tight space-y-0.5">
         {breakdown.map((row, i) => (
           <div key={i} className="text-slate-700">
             <span className="font-medium tabular-nums">{formatRange(row.min, row.max)}</span>{' '}
@@ -442,7 +442,7 @@ export function InlineEstimatedSandwichesCell({
           </div>
         ))}
         {total && (
-          <div className="pt-0.5 border-t border-slate-200 mt-1 text-[11px] text-slate-500">
+          <div className="pt-0.5 border-t border-slate-200 mt-1 text-sm text-slate-500">
             = <span className="font-semibold text-slate-700 tabular-nums">{formatRange(total.min, total.max)}</span>
           </div>
         )}
@@ -452,7 +452,7 @@ export function InlineEstimatedSandwichesCell({
 
   const range = getEstimatedSandwichesRange(recipient);
   if (!range) {
-    return <span className="text-xs text-slate-400 italic">—</span>;
+    return <span className="text-sm text-slate-400 italic">—</span>;
   }
 
   return (
@@ -484,11 +484,11 @@ export function InlineCadenceCell({
 
   if (!canEdit) {
     if (!meta) {
-      return <span className="text-xs text-slate-400 italic">—</span>;
+      return <span className="text-sm text-slate-400 italic">—</span>;
     }
     return (
       <Badge
-        className={`text-xs ${meta.badgeClass}`}
+        className={`text-sm ${meta.badgeClass}`}
         title={note || meta.description}
       >
         {meta.label}
@@ -508,7 +508,7 @@ export function InlineCadenceCell({
         }}
       >
         <SelectTrigger
-          className={`h-7 text-xs w-[140px] border-dashed ${
+          className={`h-7 text-sm w-[140px] border-dashed ${
             meta ? meta.badgeClass : ''
           }`}
           title={note || meta?.description || 'Not categorized'}
@@ -578,7 +578,7 @@ export function InlinePeopleServedCombinedCell({
 
   if (!canEdit) {
     if (count == null && !freq) {
-      return <span className="text-xs text-slate-400 italic">—</span>;
+      return <span className="text-sm text-slate-400 italic">—</span>;
     }
     return (
       <span className="text-sm text-slate-800">
@@ -605,7 +605,7 @@ export function InlinePeopleServedCombinedCell({
           } as Partial<Recipient>);
         }}
         placeholder="—"
-        className="h-7 text-xs w-[60px] tabular-nums"
+        className="h-7 text-sm w-[60px] tabular-nums"
         aria-label="People served"
       />
       <Select
@@ -616,7 +616,7 @@ export function InlinePeopleServedCombinedCell({
         }
       >
         <SelectTrigger
-          className="h-7 text-xs w-[78px] border-dashed"
+          className="h-7 text-sm w-[78px] border-dashed"
           aria-label="Frequency"
         >
           <SelectValue placeholder="—" />
@@ -651,7 +651,7 @@ export function InlinePeopleServedFrequencyCell({
     return label ? (
       <span className="text-sm text-slate-700">{label}</span>
     ) : (
-      <span className="text-xs text-slate-400 italic">—</span>
+      <span className="text-sm text-slate-400 italic">—</span>
     );
   }
 
@@ -664,7 +664,7 @@ export function InlinePeopleServedFrequencyCell({
           onSave({ peopleServedFrequency: v === 'none' ? null : v } as Partial<Recipient>)
         }
       >
-        <SelectTrigger className="h-7 text-xs w-[100px] border-dashed">
+        <SelectTrigger className="h-7 text-sm w-[100px] border-dashed">
           <SelectValue placeholder="—" />
         </SelectTrigger>
         <SelectContent>
@@ -719,7 +719,7 @@ export function InlineFruitSnacksCell({
     if (recvState) {
       return (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium border bg-[#47B3CB]/15 text-[#236383] border-[#47B3CB]/40"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-sm font-medium border bg-[#47B3CB]/15 text-[#236383] border-[#47B3CB]/40"
           title="Currently receiving fruit & snacks"
         >
           Yes
@@ -729,7 +729,7 @@ export function InlineFruitSnacksCell({
     if (wantState) {
       return (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium border bg-[#FBAD3F]/20 text-[#B8860B] border-[#FBAD3F]/40"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-sm font-medium border bg-[#FBAD3F]/20 text-[#B8860B] border-[#FBAD3F]/40"
           title="Said they'd like to receive fruit & snacks"
         >
           Wants
@@ -737,7 +737,7 @@ export function InlineFruitSnacksCell({
       );
     }
     return (
-      <span className="text-xs text-slate-400" title="Not receiving / not interested">
+      <span className="text-sm text-slate-400" title="Not receiving / not interested">
         —
       </span>
     );
@@ -793,14 +793,14 @@ export function InlineSurveyCell({
   if (!canEdit) {
     return submitted ? (
       <Badge
-        className="bg-[#47B3CB]/15 text-[#236383] border-[#47B3CB]/40 text-xs gap-1"
+        className="bg-[#47B3CB]/15 text-[#236383] border-[#47B3CB]/40 text-sm gap-1"
         title={titleText}
       >
         <Check className="w-3 h-3" />
         Returned
       </Badge>
     ) : (
-      <span className="text-xs text-slate-400 italic" title={titleText}>
+      <span className="text-sm text-slate-400 italic" title={titleText}>
         —
       </span>
     );
@@ -819,7 +819,7 @@ export function InlineSurveyCell({
             surveySubmittedDate: !submitted && !submittedDate ? new Date() : submittedDate,
           } as Partial<Recipient>)
         }
-        className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors ${
+        className={`inline-flex items-center gap-1 px-2 py-1 rounded text-sm font-medium border transition-colors ${
           submitted
             ? 'bg-[#47B3CB]/15 text-[#236383] border-[#47B3CB]/40 hover:bg-[#47B3CB]/25'
             : 'bg-white text-slate-500 border-dashed border-slate-300 hover:border-[#47B3CB] hover:text-[#236383]'
@@ -930,7 +930,7 @@ function ScheduleInlineEditor({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs font-semibold text-slate-700">{label} schedule</p>
+      <p className="text-sm font-semibold text-slate-700">{label} schedule</p>
       <div className="flex flex-wrap gap-1">
         {WEEK_DAYS.map((day) => {
           const selected = days.includes(day);
@@ -947,7 +947,7 @@ function ScheduleInlineEditor({
               key={day}
               type="button"
               onClick={() => toggleDay(day)}
-              className={`px-2 py-1 text-xs font-semibold rounded border ${chipClass}`}
+              className={`px-2 py-1 text-sm font-semibold rounded border ${chipClass}`}
             >
               {DAY_ABBREV[day]}
             </button>
@@ -958,12 +958,12 @@ function ScheduleInlineEditor({
         value={time}
         onChange={(e) => setTime(e.target.value)}
         placeholder="Time, e.g. 9:00 AM"
-        className="h-8 text-xs"
+        className="h-8 text-sm"
       />
       <Button
         type="button"
         size="sm"
-        className="w-full h-8 text-xs"
+        className="w-full h-8 text-sm"
         onClick={() => onSave(buildScheduleFromDaysAndTime(days, time))}
       >
         Save schedule
@@ -996,7 +996,7 @@ export function InlineFocusAreasCell({
           <Badge
             key={area}
             variant="outline"
-            className="text-xs bg-brand-primary-lighter/50 text-brand-primary border-brand-primary-border px-1.5 py-0"
+            className="text-sm bg-brand-primary-lighter/50 text-brand-primary border-brand-primary-border px-1.5 py-0"
           >
             {area}
           </Badge>
@@ -1021,7 +1021,7 @@ export function InlineFocusAreasCell({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64" align="start" onClick={stopRowClick}>
-        <p className="text-xs font-semibold text-slate-700 mb-2">Focus areas</p>
+        <p className="text-sm font-semibold text-slate-700 mb-2">Focus areas</p>
         <div className="flex flex-wrap gap-1 mb-3">
           {RECIPIENT_FOCUS_AREAS.map((area) => {
             const selected = areas.includes(area);
@@ -1029,7 +1029,7 @@ export function InlineFocusAreasCell({
               <Badge
                 key={area}
                 variant={selected ? 'default' : 'outline'}
-                className="cursor-pointer text-xs"
+                className="cursor-pointer text-sm"
                 onClick={() => {
                   const next = selected
                     ? areas.filter((a) => a !== area)
@@ -1085,29 +1085,29 @@ function PrimaryContactInlineEditor({
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold text-slate-700">Primary contact</p>
+      <p className="text-sm font-semibold text-slate-700">Primary contact</p>
       <Input
         value={draftName}
         onChange={(e) => setDraftName(e.target.value)}
         placeholder="Name"
-        className="h-8 text-xs"
+        className="h-8 text-sm"
       />
       <Input
         value={draftPhone}
         onChange={(e) => setDraftPhone(e.target.value)}
         placeholder="Phone"
-        className="h-8 text-xs"
+        className="h-8 text-sm"
       />
       <Input
         value={draftEmail}
         onChange={(e) => setDraftEmail(e.target.value)}
         placeholder="Email"
-        className="h-8 text-xs"
+        className="h-8 text-sm"
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit();
         }}
       />
-      <Button type="button" size="sm" className="w-full h-8 text-xs" onClick={commit}>
+      <Button type="button" size="sm" className="w-full h-8 text-sm" onClick={commit}>
         Save contact
       </Button>
     </div>
@@ -1132,7 +1132,7 @@ export function InlinePrimaryContactCell({
     return (
       <div className="space-y-0.5">
         {name && <div className="text-sm font-medium truncate">{name}</div>}
-        {phone && <div className="text-xs text-slate-500 truncate">{phone}</div>}
+        {phone && <div className="text-sm text-slate-500 truncate">{phone}</div>}
         {!name && !phone && !email && (
           <span className="text-sm text-slate-400 italic">—</span>
         )}
@@ -1158,7 +1158,7 @@ export function InlinePrimaryContactCell({
                 <span className="text-sm text-slate-400 italic">Add contact</span>
               )}
               {phone && (
-                <div className="text-xs text-slate-500 truncate">{phone}</div>
+                <div className="text-sm text-slate-500 truncate">{phone}</div>
               )}
             </>
           )}

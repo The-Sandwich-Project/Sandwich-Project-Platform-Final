@@ -61,7 +61,7 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
                 <Clock className="h-5 w-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-xs text-blue-700 font-medium">Last Login</p>
+                <p className="text-sm text-blue-700 font-medium">Last Login</p>
                 <p className="text-sm font-semibold text-blue-900">
                   {(() => {
                     const date = new Date(lastLoginAt);
@@ -76,7 +76,7 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
                     return date.toLocaleString([], { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
                   })()}
                 </p>
-                <p className="text-xs text-blue-600 mt-0.5">
+                <p className="text-sm text-blue-600 mt-0.5">
                   Login events and basic navigation are filtered from the activity list below
                 </p>
               </div>
@@ -330,12 +330,12 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       {displaySection && (
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="outline" className="text-sm">
                           {displaySection}
                         </Badge>
                       )}
                       {durationDisplay && (
-                        <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700">
+                        <Badge variant="secondary" className="text-sm bg-blue-50 text-blue-700">
                           <Clock className="h-3 w-3 mr-1" />
                           {durationDisplay}
                         </Badge>
@@ -345,10 +345,10 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
                       {getReadableDescription()}
                     </p>
                     {log.feature && log.feature !== log.section && log.feature !== getReadableDescription() && (
-                      <p className="text-xs text-gray-500 mt-1">{log.feature}</p>
+                      <p className="text-sm text-gray-500 mt-1">{log.feature}</p>
                     )}
                   </div>
-                  <span className="text-xs text-gray-500 whitespace-nowrap">
+                  <span className="text-sm text-gray-500 whitespace-nowrap">
                     {formatDistanceToNow(new Date(log.createdAt), {
                       addSuffix: true,
                     })}

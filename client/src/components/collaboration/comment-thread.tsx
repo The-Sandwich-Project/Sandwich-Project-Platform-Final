@@ -139,7 +139,7 @@ function CommentItem({
     >
       <div className="flex gap-3">
         <Avatar className={cn("h-8 w-8 flex-shrink-0", getAvatarColor(comment.userId))}>
-          <AvatarFallback className="text-white text-xs font-medium">
+          <AvatarFallback className="text-white text-sm font-medium">
             {getInitials(comment.userName)}
           </AvatarFallback>
         </Avatar>
@@ -149,11 +149,11 @@ function CommentItem({
             <span className="text-sm font-semibold text-foreground">
               {comment.userName}
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
             </span>
             {comment.editedAt && (
-              <span className="text-xs text-muted-foreground italic">
+              <span className="text-sm text-muted-foreground italic">
                 (edited)
               </span>
             )}
@@ -206,7 +206,7 @@ function CommentItem({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-xs"
+                      className="h-7 text-sm"
                       onClick={() => onReply(comment.id)}
                       data-testid={`reply-button-${comment.id}`}
                     >
@@ -219,7 +219,7 @@ function CommentItem({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-xs"
+                        className="h-7 text-sm"
                         onClick={() => setIsEditing(true)}
                         data-testid={`edit-button-${comment.id}`}
                       >
@@ -229,7 +229,7 @@ function CommentItem({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-xs text-destructive hover:text-destructive"
+                        className="h-7 text-sm text-destructive hover:text-destructive"
                         onClick={handleDelete}
                         disabled={isSubmitting}
                         data-testid={`delete-button-${comment.id}`}
@@ -346,11 +346,11 @@ export function CommentThread({
               <>
                 <MessageSquare className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">{labels.empty}</p>
-                {!readOnly && <p className="text-xs mt-1">{labels.emptyHint}</p>}
+                {!readOnly && <p className="text-sm mt-1">{labels.emptyHint}</p>}
               </>
             )}
             {compact && (
-              <p className="text-xs opacity-60">{labels.empty}</p>
+              <p className="text-sm opacity-60">{labels.empty}</p>
             )}
           </div>
         ) : (
@@ -373,7 +373,7 @@ export function CommentThread({
         )}
 
         {typingUsers.length > 0 && (
-          <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground italic">
+          <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground italic">
             <Loader2 className="h-3 w-3 animate-spin" />
             {typingUsers.join(", ")} {typingUsers.length === 1 ? "is" : "are"} typing...
           </div>
@@ -384,13 +384,13 @@ export function CommentThread({
       <div className={cn("border-t", compact ? "pt-2 mt-2" : "pt-4 mt-4")}>
         {replyToId && (
           <div className="flex items-center justify-between mb-2 px-3 py-2 bg-muted rounded-md">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               Replying to comment
             </span>
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 text-xs"
+              className="h-6 text-sm"
               onClick={() => setReplyToId(null)}
             >
               Cancel
@@ -415,7 +415,7 @@ export function CommentThread({
           />
           <div className="flex justify-between items-center">
             {!compact && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 Tip: Press {navigator.platform.includes('Mac') ? 'Cmd' : 'Ctrl'} + Enter to submit
               </span>
             )}

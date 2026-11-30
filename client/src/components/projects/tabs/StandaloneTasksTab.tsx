@@ -184,22 +184,22 @@ export const StandaloneTasksTab: React.FC<StandaloneTasksTabProps> = ({
 
                 {/* Task Metadata */}
                 <div className="flex flex-wrap items-center gap-2 mt-3">
-                  <Badge className={`${getPriorityColor(task.priority)} font-roboto text-xs`}>
+                  <Badge className={`${getPriorityColor(task.priority)} font-roboto text-sm`}>
                     {task.priority}
                   </Badge>
-                  <Badge className={`${getStatusColor(task.status)} font-roboto text-xs`}>
+                  <Badge className={`${getStatusColor(task.status)} font-roboto text-sm`}>
                     {task.status.replace('_', ' ')}
                   </Badge>
 
                   {task.dueDate && (
-                    <span className="flex items-center text-xs text-gray-500 font-roboto">
+                    <span className="flex items-center text-sm text-gray-500 font-roboto">
                       <Calendar className="w-3 h-3 mr-1" />
                       {new Date(task.dueDate).toLocaleDateString()}
                     </span>
                   )}
 
                   {(task.assigneeName || (task.assigneeNames && task.assigneeNames.length > 0)) && (
-                    <span className="flex items-center text-xs text-gray-500 font-roboto">
+                    <span className="flex items-center text-sm text-gray-500 font-roboto">
                       <User className="w-3 h-3 mr-1" />
                       {task.assigneeNames && task.assigneeNames.length > 0
                         ? task.assigneeNames.join(', ')

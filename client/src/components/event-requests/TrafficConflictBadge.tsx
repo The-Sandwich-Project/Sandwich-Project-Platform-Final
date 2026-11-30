@@ -62,7 +62,7 @@ export function TrafficConflictBadge({
 
 function TrafficConflictTooltipBody({ conflict }: { conflict: TrafficConflict }) {
   return (
-    <div className="space-y-1 text-xs">
+    <div className="space-y-1 text-sm">
       <div className="font-semibold">{conflict.label}</div>
       <div>{conflict.detail}</div>
       <div className="opacity-80">Kickoff: {conflict.kickoffEt}</div>

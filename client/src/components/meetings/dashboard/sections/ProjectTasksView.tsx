@@ -80,13 +80,13 @@ export function ProjectTasksView({ projectId }: ProjectTasksViewProps) {
           tasks.map((task: ProjectTask) => (
             <div
               key={task.id}
-              className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs"
+              className="flex items-center justify-between p-2 bg-gray-50 rounded text-sm"
             >
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <Badge
                     {...getStatusBadgeProps(task.status)}
-                    className={`text-xs ${
+                    className={`text-sm ${
                       getStatusBadgeProps(task.status).className
                     }`}
                     style={getStatusBadgeProps(task.status).style}
@@ -103,7 +103,7 @@ export function ProjectTasksView({ projectId }: ProjectTasksViewProps) {
               </div>
               <div className="flex items-center gap-2">
                 {task.dueDate && (
-                  <div className="text-gray-500 text-xs">
+                  <div className="text-gray-500 text-sm">
                     Due: {formatDateForDisplay(task.dueDate)}
                   </div>
                 )}
@@ -111,7 +111,7 @@ export function ProjectTasksView({ projectId }: ProjectTasksViewProps) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 px-2 text-xs"
+                    className="h-6 px-2 text-sm"
                     onClick={() => markTaskCompleteMutation.mutate(task.id)}
                     disabled={markTaskCompleteMutation.isPending}
                     data-testid={`button-complete-task-${task.id}`}

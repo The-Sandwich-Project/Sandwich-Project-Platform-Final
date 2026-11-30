@@ -641,7 +641,7 @@ export default function DashboardOverview({
                   <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
                     {(statsData.lastMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
                     {statsData.lastMonthName} {statsData.lastMonthYear}
                   </p>
                 </div>
@@ -654,7 +654,7 @@ export default function DashboardOverview({
                   <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
                     {(statsData.ytdSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
                   {/* YoY pace pill — running total vs the same window last year.
@@ -662,7 +662,7 @@ export default function DashboardOverview({
                       comparable prior-year window so we never invent a trend. */}
                   {ytdYoY && (
                     <p
-                      className={`text-xs font-semibold mt-1 inline-flex items-center gap-0.5 ${
+                      className={`text-sm font-semibold mt-1 inline-flex items-center gap-0.5 ${
                         ytdYoY.pct >= 0 ? 'text-green-600' : 'text-amber-600'
                       }`}
                       title={`Year-to-date total vs Jan 1–today in ${ytdYoY.lastYear}`}
@@ -686,7 +686,7 @@ export default function DashboardOverview({
                   <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
                     {(statsData.currentMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
                     {statsData.currentMonthName} {statsData.currentMonthYear}
                   </p>
                   {/* Trend signal — projected month-end with a smart benchmark.
@@ -754,7 +754,7 @@ export default function DashboardOverview({
                     if (usingPct == null) return null;
                     const up = usingPct >= 0;
                     return (
-                      <p className={`text-xs font-medium mt-0.5 flex items-center justify-center gap-0.5 ${up ? 'text-green-600' : 'text-amber-600'}`}>
+                      <p className={`text-sm font-medium mt-0.5 flex items-center justify-center gap-0.5 ${up ? 'text-green-600' : 'text-amber-600'}`}>
                         {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                         on pace for ~{projected.toLocaleString()} ({up ? '+' : ''}{usingPct}% {comparisonLabel})
                       </p>
@@ -769,7 +769,7 @@ export default function DashboardOverview({
               const goalPct = Math.min(100, Math.round((statsData.ytdSandwiches / annualSandwichGoal) * 100));
               return (
                 <div className="max-w-md mx-auto mb-4">
-                  <div className="flex items-center justify-between text-xs sm:text-sm text-gray-600 mb-1">
+                  <div className="flex items-center justify-between text-sm sm:text-sm text-gray-600 mb-1">
                     <span>{statsData.ytdYear} progress toward goal</span>
                     <span className="font-semibold text-brand-primary">
                       {statsData.ytdSandwiches.toLocaleString()} / {annualSandwichGoal.toLocaleString()} ({goalPct}%)
@@ -1016,7 +1016,7 @@ export default function DashboardOverview({
                   and the min/avg/max anchors give the reader scale before
                   they hover any point. */}
               {weeklyTrendStats && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 text-xs text-gray-600">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 text-sm text-gray-600">
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className="inline-block w-3 h-3 rounded-sm"
@@ -1049,17 +1049,17 @@ export default function DashboardOverview({
                   <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="week"
-                    tick={{ fontSize: 11, fill: '#6b7280' }}
+                    tick={{ fontSize: 14, fill: '#6b7280' }}
                     interval="preserveStartEnd"
                     label={{
                       value: 'Week ending (Friday)',
                       position: 'insideBottom',
                       offset: -2,
-                      style: { fontSize: 10, fill: '#9ca3af' },
+                      style: { fontSize: 14, fill: '#9ca3af' },
                     }}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: '#6b7280' }}
+                    tick={{ fontSize: 14, fill: '#6b7280' }}
                     tickFormatter={formatCompactNumber}
                     width={44}
                     label={{
@@ -1067,7 +1067,7 @@ export default function DashboardOverview({
                       angle: -90,
                       position: 'insideLeft',
                       offset: 12,
-                      style: { fontSize: 10, fill: '#9ca3af', textAnchor: 'middle' },
+                      style: { fontSize: 14, fill: '#9ca3af', textAnchor: 'middle' },
                     }}
                   />
                   <RechartsTooltip
@@ -1109,7 +1109,7 @@ export default function DashboardOverview({
             <p className="premium-text-body-sm text-gray-600">
               Personal contributions
             </p>
-            <p className="text-xs text-gray-400 mt-1 uppercase tracking-wide">
+            <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
             </p>
           </div>
@@ -1136,7 +1136,7 @@ export default function DashboardOverview({
             <p className="premium-text-body-sm text-gray-600">
               Organization donations
             </p>
-            <p className="text-xs text-gray-400 mt-1 uppercase tracking-wide">
+            <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
             </p>
           </div>
@@ -1154,7 +1154,7 @@ export default function DashboardOverview({
               <AnimatedCounter value={statsData?.totalEntries || 0} />
             </div>
             <p className="premium-text-body-sm text-gray-600">Data submissions</p>
-            <p className="text-xs text-gray-400 mt-1 uppercase tracking-wide">
+            <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
             </p>
           </div>
@@ -1249,7 +1249,7 @@ export default function DashboardOverview({
                 </div>
                 <div className="mt-3 mb-1 space-y-1">
                   <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="text-xs font-semibold text-gray-500 uppercase shrink-0 w-9">
+                    <span className="text-sm font-semibold text-gray-500 uppercase shrink-0 w-9">
                       From
                     </span>
                     <span className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-brand-teal leading-none tabular-nums">
@@ -1257,7 +1257,7 @@ export default function DashboardOverview({
                     </span>
                   </div>
                   <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="text-xs font-semibold text-gray-500 uppercase shrink-0 w-9">
+                    <span className="text-sm font-semibold text-gray-500 uppercase shrink-0 w-9">
                       To
                     </span>
                     <span className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-brand-teal leading-none tabular-nums">
@@ -1386,7 +1386,7 @@ export default function DashboardOverview({
                 <FileText className="h-12 w-12 text-gray-300 mx-auto mb-3" />
                 <p className="text-sm text-gray-500 mb-2">No documents configured for dashboard</p>
                 {ADMIN_ACCESS && (
-                  <p className="text-xs text-gray-400">
+                  <p className="text-sm text-gray-400">
                     Admins can configure documents in the{' '}
                     <a href="/important-documents" className="text-brand-primary hover:underline">
                       Important Documents
@@ -1416,16 +1416,16 @@ export default function DashboardOverview({
                         {doc.title}
                       </h4>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded">
+                        <span className="text-sm bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded">
                           {doc.category}
                         </span>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-sm text-gray-500">
                           {isLink ? 'Link' : 'PDF'}
                         </span>
                       </div>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-600 mb-3 line-clamp-2">
+                  <p className="text-sm text-gray-600 mb-3 line-clamp-2">
                     {doc.description}
                   </p>
                   <div className="flex gap-2">
@@ -1433,7 +1433,7 @@ export default function DashboardOverview({
                       <Button
                         size="sm"
                         onClick={() => window.open(openUrl, '_blank', 'noopener,noreferrer')}
-                        className="flex-1 h-8 text-xs bg-brand-primary hover:bg-brand-primary-dark text-white"
+                        className="flex-1 h-8 text-sm bg-brand-primary hover:bg-brand-primary-dark text-white"
                       >
                         <ExternalLink className="h-3 w-3 mr-1" />
                         Open
@@ -1446,7 +1446,7 @@ export default function DashboardOverview({
                           onClick={() =>
                             openPreviewModal(doc.path, doc.title, 'pdf')
                           }
-                          className="flex-1 h-8 text-xs border-brand-primary/30 hover:border-brand-primary text-brand-primary"
+                          className="flex-1 h-8 text-sm border-brand-primary/30 hover:border-brand-primary text-brand-primary"
                         >
                           <Eye className="h-3 w-3 mr-1" />
                           Preview
@@ -1454,7 +1454,7 @@ export default function DashboardOverview({
                         <Button
                           size="sm"
                           onClick={() => window.open(openUrl, '_blank')}
-                          className="flex-1 h-8 text-xs bg-brand-primary hover:bg-brand-primary-dark text-white"
+                          className="flex-1 h-8 text-sm bg-brand-primary hover:bg-brand-primary-dark text-white"
                         >
                           <Download className="h-3 w-3 mr-1" />
                           Download
@@ -1479,7 +1479,7 @@ export default function DashboardOverview({
             position="top"
             trigger="hover"
           >
-            <div className="text-center text-xs sm:text-sm text-gray-500 cursor-help">
+            <div className="text-center text-sm sm:text-sm text-gray-500 cursor-help">
               Need help? Hover here for guidance
             </div>
           </HelpBubble>

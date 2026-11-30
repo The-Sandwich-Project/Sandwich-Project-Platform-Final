@@ -127,7 +127,7 @@ export default function LoginPage() {
                 Thank you for signing up! Your account is currently being reviewed by our team.
                 You'll receive an email notification once your account has been approved.
               </p>
-              <p className="text-xs sm:text-sm text-gray-500 mb-6 sm:mb-8">
+              <p className="text-sm sm:text-sm text-gray-500 mb-6 sm:mb-8">
                 This usually takes 1-2 business days.
               </p>
               <div className="space-y-3">

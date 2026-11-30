@@ -70,7 +70,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               type="button"
               variant="outline"
               size="sm"
-              className="flex-shrink-0 gap-1.5 text-xs"
+              className="flex-shrink-0 gap-1.5 text-sm"
               onClick={() => geocodeMutation.mutate(eventRequestId)}
               disabled={geocodeMutation.isPending}
               title="Re-geocode this address to update map pin location"
@@ -127,7 +127,7 @@ export const DeliverySection: React.FC<DeliverySectionProps> = ({
               );
             })}
           </div>
-          <p className="text-xs text-blue-900/80">
+          <p className="text-sm text-blue-900/80">
             {effectiveNextDayPickup(formData as any) === 'option'
               ? 'The group can hold the sandwiches overnight if needed (handy when the van is busy that day).'
               : effectiveNextDayPickup(formData as any) === 'planned'

@@ -158,7 +158,7 @@ export default function TSPNetwork() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-medium text-gray-900 truncate">{result.name}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getSourceColor(result.sourceType)}`}>
+                        <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${getSourceColor(result.sourceType)}`}>
                           {result.sourceLabel}
                         </span>
                       </div>
@@ -177,7 +177,7 @@ export default function TSPNetwork() {
                         )}
                       </div>
                       {(result.organization || result.role) && (
-                        <div className="text-xs text-gray-400 mt-1">
+                        <div className="text-sm text-gray-400 mt-1">
                           {result.role && <span>{result.role}</span>}
                           {result.role && result.organization && <span> at </span>}
                           {result.organization && <span>{result.organization}</span>}

@@ -152,7 +152,7 @@ export function MobileEventDetail() {
               </span>
             </div>
             {needsDrivers && (
-              <span className="text-xs bg-amber-100 dark:bg-amber-800 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-full">
+              <span className="text-sm bg-amber-100 dark:bg-amber-800 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-full">
                 Needs drivers
               </span>
             )}

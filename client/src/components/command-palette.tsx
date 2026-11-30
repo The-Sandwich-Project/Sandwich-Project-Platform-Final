@@ -224,12 +224,12 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
             {/* Show shortcut hints when search is empty */}
             {search === '' && (
-              <div className="px-3 py-2 text-xs text-muted-foreground bg-muted/30">
+              <div className="px-3 py-2 text-sm text-muted-foreground bg-muted/30">
                 <span className="font-medium">Quick shortcuts:</span>{' '}
                 <span className="inline-flex gap-1 flex-wrap">
                   {Object.entries(shortcuts).slice(0, 6).map(([key, { label }]) => (
                     <span key={key} className="inline-flex items-center">
-                      <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded border">{key.toUpperCase()}</kbd>
+                      <kbd className="px-1.5 py-0.5 text-sm font-semibold bg-muted rounded border">{key.toUpperCase()}</kbd>
                       <span className="ml-0.5 mr-2">{label}</span>
                     </span>
                   ))}
@@ -253,7 +253,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                         <Icon className="mr-2 h-4 w-4" />
                         <span>{item.label}</span>
                         {item.shortcut && (
-                          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-sm font-medium text-muted-foreground">
                             {item.shortcut}
                           </kbd>
                         )}
@@ -265,17 +265,17 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               </div>
             ))}
           </CommandList>
-          <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t px-3 py-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded border">↑↓</kbd>
+              <kbd className="px-1.5 py-0.5 text-sm font-semibold bg-muted rounded border">↑↓</kbd>
               <span>Navigate</span>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded border ml-2">↵</kbd>
+              <kbd className="px-1.5 py-0.5 text-sm font-semibold bg-muted rounded border ml-2">↵</kbd>
               <span>Select</span>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded border ml-2">Esc</kbd>
+              <kbd className="px-1.5 py-0.5 text-sm font-semibold bg-muted rounded border ml-2">Esc</kbd>
               <span>Close</span>
             </div>
             <div>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded border">⌘⇧K</kbd>
+              <kbd className="px-1.5 py-0.5 text-sm font-semibold bg-muted rounded border">⌘⇧K</kbd>
               <span className="ml-1">to open</span>
             </div>
           </div>

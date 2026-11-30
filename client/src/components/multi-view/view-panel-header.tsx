@@ -89,7 +89,7 @@ export function ViewPanelHeader({ panel, onSectionChange }: ViewPanelHeaderProps
         <DropdownMenuContent align="start" className="w-56 max-h-[400px] overflow-y-auto">
           {Object.entries(groupedItems).map(([group, items]) => (
             <React.Fragment key={group}>
-              <DropdownMenuLabel className="text-xs text-slate-500">
+              <DropdownMenuLabel className="text-sm text-slate-500">
                 {GROUP_LABELS[group] || group}
               </DropdownMenuLabel>
               {items.map(item => (

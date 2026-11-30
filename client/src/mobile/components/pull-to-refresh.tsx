@@ -70,7 +70,7 @@ export function PullToRefresh({
               }}
             />
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
             {isRefreshing ? 'Refreshing...' : pullProgress >= 1 ? 'Release to refresh' : 'Pull to refresh'}
           </span>
         </div>

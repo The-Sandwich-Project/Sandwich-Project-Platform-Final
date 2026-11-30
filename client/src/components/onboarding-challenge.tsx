@@ -505,13 +505,13 @@ export default function OnboardingChallenge({
                                     </p>
                                   )}
                                   {challenge.isCompleted && challenge.completedAt && (
-                                    <p className="text-xs text-green-600 mt-2">
+                                    <p className="text-sm text-green-600 mt-2">
                                       ✓ Completed{' '}
                                       {new Date(challenge.completedAt).toLocaleDateString()}
                                     </p>
                                   )}
                                   {!challenge.isCompleted && challengeNavigation[challenge.actionKey] && (
-                                    <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 font-medium">
+                                    <div className="flex items-center gap-1 mt-2 text-sm text-blue-600 font-medium">
                                       <span>Click to navigate</span>
                                       <ArrowRight className="h-3 w-3" />
                                     </div>
@@ -566,7 +566,7 @@ export default function OnboardingChallenge({
                           <p className="text-2xl font-bold text-amber-600">
                             {entry.totalPoints}
                           </p>
-                          <p className="text-xs text-gray-500">points</p>
+                          <p className="text-sm text-gray-500">points</p>
                         </div>
                       </div>
                     </CardContent>

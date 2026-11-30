@@ -183,7 +183,7 @@ export function ClientErrorLog() {
                               {error.emailSent ? (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-green-300 text-green-700 bg-green-50"
+                                  className="text-sm border-green-300 text-green-700 bg-green-50"
                                 >
                                   <MailCheck className="w-3 h-3 mr-1" />
                                   Emailed
@@ -191,14 +191,14 @@ export function ClientErrorLog() {
                               ) : (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-gray-300 text-gray-500"
+                                  className="text-sm border-gray-300 text-gray-500"
                                 >
                                   <MailX className="w-3 h-3 mr-1" />
                                   Not emailed
                                 </Badge>
                               )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-600">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm text-gray-600">
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
                                 {formatDistanceToNow(createdDate, {
@@ -241,7 +241,7 @@ export function ClientErrorLog() {
                       </CollapsibleTrigger>
 
                       <CollapsibleContent>
-                        <div className="px-3 pb-4 pt-2 border-t border-gray-100 bg-gray-50 space-y-3 text-xs">
+                        <div className="px-3 pb-4 pt-2 border-t border-gray-100 bg-gray-50 space-y-3 text-sm">
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <div className="font-semibold text-gray-700 mb-1">
@@ -323,7 +323,7 @@ export function ClientErrorLog() {
                               <div className="font-semibold text-gray-700 mb-1">
                                 React Component Stack
                               </div>
-                              <pre className="text-gray-700 bg-white border border-gray-200 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap font-mono text-[11px]">
+                              <pre className="text-gray-700 bg-white border border-gray-200 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap font-mono text-sm">
                                 {error.componentStack}
                               </pre>
                             </div>
@@ -334,13 +334,13 @@ export function ClientErrorLog() {
                               <div className="font-semibold text-gray-700 mb-1">
                                 JavaScript Stack Trace
                               </div>
-                              <pre className="text-gray-100 bg-gray-900 rounded p-2 overflow-auto max-h-64 whitespace-pre-wrap font-mono text-[11px]">
+                              <pre className="text-gray-100 bg-gray-900 rounded p-2 overflow-auto max-h-64 whitespace-pre-wrap font-mono text-sm">
                                 {error.stack}
                               </pre>
                             </div>
                           )}
 
-                          <div className="flex gap-3 text-[11px] text-gray-400 pt-1">
+                          <div className="flex gap-3 text-sm text-gray-400 pt-1">
                             {error.ipAddress && <span>IP: {error.ipAddress}</span>}
                             {error.sessionId && (
                               <span className="truncate max-w-[200px]">

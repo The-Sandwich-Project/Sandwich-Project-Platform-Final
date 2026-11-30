@@ -195,7 +195,7 @@ const SectionLoader = () => (
     <div className="text-center">
       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
       <p className="text-muted-foreground">Loading section...</p>
-      <p className="text-xs text-muted-foreground/60 mt-2">This may take a moment on first load</p>
+      <p className="text-sm text-muted-foreground/60 mt-2">This may take a moment on first load</p>
     </div>
   </div>
 );
@@ -901,7 +901,7 @@ export default function Dashboard({
                   ("Low / High Weeks" being the worst offender). Greyed
                   and small so it guides without dominating. */}
               <p
-                className="mt-2 text-[13px] text-gray-500 leading-snug"
+                className="mt-2 text-sm text-gray-500 leading-snug"
                 aria-live="polite"
                 data-testid="analytics-tab-description"
               >
@@ -1239,7 +1239,7 @@ export default function Dashboard({
                       <TooltipContent side="bottom" sideOffset={8}>Help & Support</TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="end" sideOffset={8} className="w-52 z-[10000]">
-                      <DropdownMenuLabel className="text-xs text-slate-500">
+                      <DropdownMenuLabel className="text-sm text-slate-500">
                         Help & Support
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
@@ -1335,7 +1335,7 @@ export default function Dashboard({
                         <DropdownMenuLabel className="flex flex-col">
                           <span className="text-sm font-semibold text-slate-800 truncate">{displayName}</span>
                           {u?.email && (
-                            <span className="text-xs font-normal text-slate-500 truncate">{u.email}</span>
+                            <span className="text-sm font-normal text-slate-500 truncate">{u.email}</span>
                           )}
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
@@ -1430,7 +1430,7 @@ export default function Dashboard({
             {!isSidebarCollapsed && (
               <div className="px-4 py-3 border-t border-amber-200">
                 <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-lg px-3 py-2">
-                  <div className="text-xs text-teal-700 font-medium uppercase tracking-wide">
+                  <div className="text-sm text-teal-700 font-medium uppercase tracking-wide">
                     Organization EIN
                   </div>
                   <div className="text-sm font-bold text-teal-900 font-mono">

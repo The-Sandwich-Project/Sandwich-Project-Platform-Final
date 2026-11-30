@@ -504,7 +504,7 @@ export default function HistoricalImport() {
                               <TableCell className="text-red-700">
                                 {error.error}
                               </TableCell>
-                              <TableCell className="text-xs text-gray-600">
+                              <TableCell className="text-sm text-gray-600">
                                 {JSON.stringify(error.data).substring(0, 100)}...
                               </TableCell>
                             </TableRow>

@@ -275,7 +275,7 @@ export default function MyAvailability() {
               >
                 <div className="font-semibold text-sm mb-2 text-gray-900">
                   {format(day, 'EEE')}
-                  <div className="text-xs text-gray-500">
+                  <div className="text-sm text-gray-500">
                     {format(day, 'MMM dd')}
                   </div>
                 </div>
@@ -289,7 +289,7 @@ export default function MyAvailability() {
                     return (
                       <div
                         key={slot.id}
-                        className={`text-xs p-1.5 rounded cursor-pointer ${
+                        className={`text-sm p-1.5 rounded cursor-pointer ${
                           slot.status === 'unavailable'
                             ? 'bg-orange-100 text-orange-800 font-semibold'
                             : 'bg-gray-100 text-gray-600'
@@ -374,7 +374,7 @@ export default function MyAvailability() {
                           <Calendar className="inline h-4 w-4 mr-1" />
                           All Day
                           {!isSameDay(start, end) && (
-                            <span className="ml-2 text-xs text-gray-500">
+                            <span className="ml-2 text-sm text-gray-500">
                               (Multiple days)
                             </span>
                           )}
@@ -442,7 +442,7 @@ export default function MyAvailability() {
               <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                 <div>
                   <label className="text-sm font-medium text-gray-900">All Day</label>
-                  <p className="text-xs text-gray-500">Mark entire day(s) as unavailable</p>
+                  <p className="text-sm text-gray-500">Mark entire day(s) as unavailable</p>
                 </div>
                 <Switch
                   checked={isAllDay}

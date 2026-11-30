@@ -148,7 +148,7 @@ const CustomMessage = () => {
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="max-w-xs">
-                  <div className="text-xs">
+                  <div className="text-sm">
                     <p className="font-medium mb-1">
                       {memberCount === 0
                         ? 'Read'
@@ -182,7 +182,7 @@ const CustomMessage = () => {
                   <Check className="w-3.5 h-3.5 text-gray-400" />
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
+              <TooltipContent side="top" className="text-sm">
                 Sent
               </TooltipContent>
             </Tooltip>
@@ -307,13 +307,13 @@ const customChatStyles = `
     gap: 4px;
     margin-top: 4px;
     padding-left: 8px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   /* Make sender names more prominent and always visible in messages */
   .str-chat__message-sender-name {
     font-weight: 700 !important;
-    font-size: 13px !important;
+    font-size: 14px !important;
     color: #236383 !important;
     display: inline !important;
     visibility: visible !important;
@@ -330,12 +330,12 @@ const customChatStyles = `
 
   /* Avatar styling with better visibility */
   .str-chat__avatar {
-    font-size: 11px !important;
+    font-size: 14px !important;
   }
 
   /* Show full name text next to avatar in message */
   .str-chat__avatar-fallback {
-    font-size: 11px !important;
+    font-size: 14px !important;
     letter-spacing: 0.5px !important;
   }
 
@@ -390,7 +390,7 @@ const customChatStyles = `
     order: -1 !important;        /* before the bubble */
     margin-top: 0 !important;
     margin-bottom: 4px !important;
-    font-size: 12px !important;
+    font-size: 14px !important;
   }
 
   /* Lighter timestamp so the eye lands on the name first. */
@@ -398,7 +398,7 @@ const customChatStyles = `
   .str-chat__list .str-chat__message-timestamp {
     color: #6b7280 !important;
     font-weight: 400 !important;
-    font-size: 11px !important;
+    font-size: 14px !important;
   }
 
   /* ── #4: Hide deleted messages entirely ───────────────────────────
@@ -1022,7 +1022,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
             {/* Clarifier line: states that Team Chat is for real-time
                 messaging and links to Project Threads for users who want an
                 email-style thread instead. */}
-            <p className="text-xs text-white/80 mb-2 leading-snug">
+            <p className="text-sm text-white/80 mb-2 leading-snug">
               For quick back-and-forth with the team — messages are real-time.{' '}
               <a
                 href="/dashboard?section=gmail-inbox"
@@ -1034,7 +1034,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
             <div className="flex gap-1">
               <button
                 onClick={() => setActiveSection('rooms')}
-                className={`relative flex-1 px-2 py-1 rounded text-xs font-medium transition-colors ${
+                className={`relative flex-1 px-2 py-1 rounded text-sm font-medium transition-colors ${
                   activeSection === 'rooms'
                     ? 'bg-white text-[#236383]'
                     : 'bg-white/20 text-white hover:bg-white/30'
@@ -1042,14 +1042,14 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
               >
                 Rooms
                 {unreadCounts.rooms > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-sm font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                     {unreadCounts.rooms > 99 ? '99+' : unreadCounts.rooms}
                   </span>
                 )}
               </button>
               <button
                 onClick={() => setActiveSection('dms')}
-                className={`relative flex-1 px-2 py-1 rounded text-xs font-medium transition-colors ${
+                className={`relative flex-1 px-2 py-1 rounded text-sm font-medium transition-colors ${
                   activeSection === 'dms'
                     ? 'bg-white text-[#236383]'
                     : 'bg-white/20 text-white hover:bg-white/30'
@@ -1057,14 +1057,14 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
               >
                 DMs
                 {unreadCounts.dms > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-sm font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                     {unreadCounts.dms > 99 ? '99+' : unreadCounts.dms}
                   </span>
                 )}
               </button>
               <button
                 onClick={() => setActiveSection('groups')}
-                className={`relative flex-1 px-2 py-1 rounded text-xs font-medium transition-colors ${
+                className={`relative flex-1 px-2 py-1 rounded text-sm font-medium transition-colors ${
                   activeSection === 'groups'
                     ? 'bg-white text-[#236383]'
                     : 'bg-white/20 text-white hover:bg-white/30'
@@ -1072,7 +1072,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
               >
                 Groups
                 {unreadCounts.groups > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-sm font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                     {unreadCounts.groups > 99 ? '99+' : unreadCounts.groups}
                   </span>
                 )}
@@ -1142,12 +1142,12 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                               {room.name}
                             </span>
                             {unreadCount > 0 && (
-                              <Badge variant="destructive" className="text-xs flex-shrink-0">
+                              <Badge variant="destructive" className="text-sm flex-shrink-0">
                                 {unreadCount > 99 ? '99+' : unreadCount}
                               </Badge>
                             )}
                           </div>
-                          <span className="text-xs text-gray-500">
+                          <span className="text-sm text-gray-500">
                             {memberCount} member{memberCount !== 1 ? 's' : ''}
                           </span>
                         </div>
@@ -1220,13 +1220,13 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                               {getDMDisplayName(channel)}
                             </span>
                             {channel.state?.messages?.length > 0 && (
-                              <span className="text-xs text-gray-500 truncate block">
+                              <span className="text-sm text-gray-500 truncate block">
                                 {channel.state.messages[channel.state.messages.length - 1]?.text?.substring(0, 30)}...
                               </span>
                             )}
                           </div>
                           {unreadCount > 0 && (
-                            <Badge variant="destructive" className="text-xs">
+                            <Badge variant="destructive" className="text-sm">
                               {unreadCount}
                             </Badge>
                           )}
@@ -1326,7 +1326,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                             >
                               {(channel.data as any)?.name || `Group (${memberCount})`}
                             </span>
-                            <span className="text-xs text-gray-500 truncate block" title={memberDisplay}>
+                            <span className="text-sm text-gray-500 truncate block" title={memberDisplay}>
                               {memberNames.length > 0 ? (
                                 <>
                                   {memberNames.join(', ')}
@@ -1362,7 +1362,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                             </span>
                           </div>
                           {unreadCount > 0 && (
-                            <Badge variant="destructive" className="text-xs">
+                            <Badge variant="destructive" className="text-sm">
                               {unreadCount}
                             </Badge>
                           )}
@@ -1398,14 +1398,14 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                 </div>
                 {/* Members affordance: lets users see the full member list even when previews are truncated */}
                 <div className="px-4 py-2 border-b bg-white flex items-center justify-between">
-                  <div className="text-xs text-gray-600 truncate">
+                  <div className="text-sm text-gray-600 truncate">
                     Members hidden in preview? View the full list here.
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 px-2 text-xs"
+                    className="h-7 px-2 text-sm"
                     onClick={() => openMembersDialog(activeChannel)}
                   >
                     <Users className="w-3.5 h-3.5 mr-1" />
@@ -1486,13 +1486,13 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                     return (
                       <div key={m.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-gray-50">
                         <Avatar className="w-8 h-8">
-                          <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-xs">
+                          <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-sm">
                             {initials || 'TM'}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium text-gray-900 truncate">{m.name}</div>
-                          <div className="text-xs text-gray-500 truncate">{m.id}</div>
+                          <div className="text-sm text-gray-500 truncate">{m.id}</div>
                         </div>
                         {isEditableGroup && canRemoveMembers && (
                           <button
@@ -1562,13 +1562,13 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                             >
                               <Checkbox checked={membersToAdd.includes(u.id)} />
                               <Avatar className="w-8 h-8">
-                                <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-xs">
+                                <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-sm">
                                   {getUserInitials(u)}
                                 </AvatarFallback>
                               </Avatar>
                               <div className="flex-1 min-w-0">
                                 <div className="font-medium text-sm truncate">{getUserDisplayName(u)}</div>
-                                <div className="text-xs text-gray-500 truncate">{u.email}</div>
+                                <div className="text-sm text-gray-500 truncate">{u.email}</div>
                               </div>
                             </div>
                           ))
@@ -1670,7 +1670,7 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                   </Avatar>
                   <div className="flex-1">
                     <div className="font-medium text-sm">{getUserDisplayName(u)}</div>
-                    <div className="text-xs text-gray-500">{u.email}</div>
+                    <div className="text-sm text-gray-500">{u.email}</div>
                   </div>
                   <MessageCircle className="w-4 h-4 text-gray-400" />
                 </div>
@@ -1745,13 +1745,13 @@ export default function StreamChatRooms({ defaultTab }: { defaultTab?: string | 
                     onCheckedChange={() => toggleUserSelection(u.id)}
                   />
                   <Avatar className="w-8 h-8">
-                    <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-xs">
+                    <AvatarFallback className="bg-[#47B3CB]/20 text-[#007E8C] text-sm">
                       {getUserInitials(u)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
                     <div className="font-medium text-sm">{getUserDisplayName(u)}</div>
-                    <div className="text-xs text-gray-500">{u.email}</div>
+                    <div className="text-sm text-gray-500">{u.email}</div>
                   </div>
                 </div>
               ))}

@@ -263,7 +263,7 @@ function ImageGuideCard({
       </div>
       <CardContent className="p-4">
         <h4 className="font-medium text-sm mb-1">{title}</h4>
-        <p className="text-xs text-muted-foreground mb-3">{description}</p>
+        <p className="text-sm text-muted-foreground mb-3">{description}</p>
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -297,7 +297,7 @@ function PdfThumbnail({ url, title }: { url: string; title: string }) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-1 bg-gradient-to-br from-[#a31c41]/5 to-[#a31c41]/15">
         <FileText className="w-8 h-8 text-[#a31c41]/60" />
-        <span className="text-[10px] font-semibold text-[#a31c41]/60 uppercase tracking-wide">PDF</span>
+        <span className="text-sm font-semibold text-[#a31c41]/60 uppercase tracking-wide">PDF</span>
       </div>
     );
   }
@@ -413,7 +413,7 @@ function DocumentCard({
               ) : (
                 <div className="flex flex-col items-center justify-center h-full gap-1 bg-gradient-to-br from-[#a31c41]/5 to-[#a31c41]/15">
                   <FileText className="w-8 h-8 text-[#a31c41]/60" />
-                  <span className="text-[10px] font-semibold text-[#a31c41]/60 uppercase tracking-wide">{fileType}</span>
+                  <span className="text-sm font-semibold text-[#a31c41]/60 uppercase tracking-wide">{fileType}</span>
                 </div>
               )}
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
@@ -427,8 +427,8 @@ function DocumentCard({
             <div className="flex-1 min-w-0 flex flex-col justify-between">
               <div>
                 <h4 className="font-medium text-sm">{title}</h4>
-                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{description}</p>
-                <Badge variant="outline" className="mt-2 text-[10px] bg-[#a31c41]/10 text-[#a31c41] border-[#a31c41]/30">
+                <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{description}</p>
+                <Badge variant="outline" className="mt-2 text-sm bg-[#a31c41]/10 text-[#a31c41] border-[#a31c41]/30">
                   {fileType}
                 </Badge>
               </div>
@@ -635,7 +635,7 @@ function UploadResourceDialog({
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               required
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {category === 'document' ? 'PDF files up to 15MB' : 'Image files (JPG, PNG, WEBP) up to 15MB'}
             </p>
           </div>
@@ -756,7 +756,7 @@ export default function HostResources() {
                 <ClipboardList className="w-7 h-7 text-[#3d2800]" aria-hidden="true" />
               </div>
               <div className="flex-1 min-w-0 text-center sm:text-left">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#fbad3f] mb-1">
+                <p className="text-sm font-bold uppercase tracking-wide text-[#fbad3f] mb-1">
                   Weekly action
                 </p>
                 <h2 className="text-lg sm:text-xl font-bold text-[#236383]">Log Your Collections</h2>

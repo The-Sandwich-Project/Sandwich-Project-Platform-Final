@@ -117,10 +117,10 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
             <p className="text-sm font-medium text-stone-700 mb-1">Reason</p>
             <p className="text-sm text-stone-600">{(request as any).nonEventReason}</p>
             {(request as any).nonEventNotes && (
-              <p className="text-xs text-stone-500 mt-1">{(request as any).nonEventNotes}</p>
+              <p className="text-sm text-stone-500 mt-1">{(request as any).nonEventNotes}</p>
             )}
             {(request as any).nonEventBy && (
-              <p className="text-xs text-stone-400 mt-1">
+              <p className="text-sm text-stone-400 mt-1">
                 Marked by {resolveUserName((request as any).nonEventBy)}
                 {(request as any).nonEventAt && ` on ${new Date((request as any).nonEventAt).toLocaleDateString()}`}
               </p>

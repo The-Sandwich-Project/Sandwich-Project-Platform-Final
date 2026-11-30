@@ -145,7 +145,7 @@ export default function QuickSMSLinks() {
                 disabled={sendSMSMutation.isPending}
                 data-testid="input-phone-number"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 Enter any format - the recipient must have SMS enabled in their profile to receive messages
               </p>
             </div>
@@ -169,7 +169,7 @@ export default function QuickSMSLinks() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 Choose what feature you want to share
               </p>
             </div>
@@ -187,7 +187,7 @@ export default function QuickSMSLinks() {
                 maxLength={300}
                 data-testid="textarea-custom-message"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 {customMessage.length}/300 characters
               </p>
             </div>

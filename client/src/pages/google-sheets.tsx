@@ -53,7 +53,7 @@ export default function GoogleSheetsPage() {
         <h3 className="font-semibold text-brand-primary-darker mb-2 text-sm sm:text-base">
           About This Data Sheet:
         </h3>
-        <ul className="text-xs sm:text-sm text-brand-primary-dark space-y-1">
+        <ul className="text-sm sm:text-sm text-brand-primary-dark space-y-1">
           <li>• Complete sandwich collection totals spanning 2023-2025</li>
           <li>• Shows the most recent version of the data spreadsheet</li>
           <li>

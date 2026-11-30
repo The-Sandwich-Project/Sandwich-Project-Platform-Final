@@ -142,7 +142,7 @@ export function MeetingOverviewTab({
                       {project.title}
                     </span>
                     {project.priority && (
-                      <Badge className="ml-2 text-xs" variant="outline">
+                      <Badge className="ml-2 text-sm" variant="outline">
                         {project.priority}
                       </Badge>
                     )}
@@ -259,7 +259,7 @@ export function MeetingOverviewTab({
                         <Edit3 className="w-3 h-3" />
                         <span className="ml-1 md:hidden">Edit</span>
                       </Button>
-                      <Badge className="bg-teal-100 text-teal-800 text-xs">
+                      <Badge className="bg-teal-100 text-teal-800 text-sm">
                         Upcoming
                       </Badge>
                     </div>

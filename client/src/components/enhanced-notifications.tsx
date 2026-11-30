@@ -340,7 +340,7 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="text-xs sm:text-sm"
+              className="text-sm sm:text-sm"
               onClick={(e) => handleShareNotification(action.shareText || '', e)}
             >
               {action.text}
@@ -426,7 +426,7 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
             {totalUnreadCount > 0 && (
               <Badge
                 variant="destructive"
-                className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+                className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-sm"
                 data-testid="badge-notification-count"
                 aria-label={`${totalUnreadCount} unread notifications`}
               >
@@ -462,7 +462,7 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => markAllAsReadMutation.mutate()}
-                className="text-xs h-7 px-2 hidden sm:inline-flex"
+                className="text-sm h-7 px-2 hidden sm:inline-flex"
                 data-testid="button-mark-all-read"
               >
                 Mark all read
@@ -483,7 +483,7 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                         ? 'default'
                         : 'outline'
                     }
-                    className="text-xs cursor-pointer"
+                    className="text-sm cursor-pointer"
                     onClick={() => {
                       setFilters((prev) => ({
                         ...prev,
@@ -509,19 +509,19 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
           className="w-full"
         >
           <TabsList className="grid w-full grid-cols-3 m-2 mb-0">
-            <TabsTrigger value="all" className="text-xs" data-testid="tab-all">
+            <TabsTrigger value="all" className="text-sm" data-testid="tab-all">
               All
             </TabsTrigger>
             <TabsTrigger
               value="chat"
-              className="text-xs"
+              className="text-sm"
               data-testid="tab-chat"
             >
               Chat {streamChatUnread > 0 && `(${streamChatUnread})`}
             </TabsTrigger>
             <TabsTrigger
               value="unread"
-              className="text-xs"
+              className="text-sm"
               data-testid="tab-unread"
             >
               Unread ({systemUnreadCount})
@@ -552,12 +552,12 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm">{room.name}</p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             {room.unread} new message
                             {room.unread !== 1 ? 's' : ''}
                           </p>
                         </div>
-                        <Badge variant="destructive" className="text-xs">
+                        <Badge variant="destructive" className="text-sm">
                           {room.unread}
                         </Badge>
                       </div>
@@ -576,12 +576,12 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm">Direct Messages</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {dmsUnread} unread direct message
                           {dmsUnread !== 1 ? 's' : ''}
                         </p>
                       </div>
-                      <Badge variant="destructive" className="text-xs">
+                      <Badge variant="destructive" className="text-sm">
                         {dmsUnread}
                       </Badge>
                     </div>
@@ -599,12 +599,12 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm">Group Chats</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {groupsUnread} unread message
                           {groupsUnread !== 1 ? 's' : ''} in group chats
                         </p>
                       </div>
-                      <Badge variant="destructive" className="text-xs">
+                      <Badge variant="destructive" className="text-sm">
                         {groupsUnread}
                       </Badge>
                     </div>
@@ -662,14 +662,14 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                             )}
                           </div>
 
-                          <p className="text-xs text-muted-foreground line-clamp-2">
+                          <p className="text-sm text-muted-foreground line-clamp-2">
                             {notification.message}
                           </p>
 
                           <div className="flex items-center gap-2 mt-2">
                             <Badge
                               className={cn(
-                                'text-xs',
+                                'text-sm',
                                 getPriorityBadgeColor(notification.priority)
                               )}
                             >
@@ -677,12 +677,12 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                             </Badge>
 
                             {notification.category && (
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 {notification.category}
                               </Badge>
                             )}
 
-                            <span className="text-xs text-muted-foreground ml-auto">
+                            <span className="text-sm text-muted-foreground ml-auto">
                               {format(
                                 new Date(notification.createdAt),
                                 'MMM d, h:mm a'
@@ -782,14 +782,14 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                             )}
                           </div>
 
-                          <p className="text-xs text-muted-foreground line-clamp-2">
+                          <p className="text-sm text-muted-foreground line-clamp-2">
                             {notification.message}
                           </p>
 
                           <div className="flex items-center gap-2 mt-2">
                             <Badge
                               className={cn(
-                                'text-xs',
+                                'text-sm',
                                 getPriorityBadgeColor(notification.priority)
                               )}
                             >
@@ -797,12 +797,12 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
                             </Badge>
 
                             {notification.category && (
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 {notification.category}
                               </Badge>
                             )}
 
-                            <span className="text-xs text-muted-foreground ml-auto">
+                            <span className="text-sm text-muted-foreground ml-auto">
                               {format(
                                 new Date(notification.createdAt),
                                 'MMM d, h:mm a'
@@ -863,7 +863,7 @@ function EnhancedNotifications({ user }: EnhancedNotificationsProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="w-full text-xs"
+                className="w-full text-sm"
                 onClick={() => {
                   setIsOpen(false);
                   // Navigate to full notifications page if implemented

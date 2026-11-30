@@ -173,7 +173,7 @@ export const ResourceRequirementsSection: React.FC<ResourceRequirementsSectionPr
                   <Label htmlFor="isDhlVan">Use DHL van (external driver)</Label>
                 </div>
                 {formData.isDhlVan && (
-                  <p className="text-xs text-amber-700 mb-2">
+                  <p className="text-sm text-amber-700 mb-2">
                     We will not assign an internal van driver. This still counts as the van being covered.
                   </p>
                 )}

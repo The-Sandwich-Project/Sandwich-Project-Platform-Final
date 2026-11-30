@@ -403,7 +403,7 @@ export function ConfidentialDocuments() {
                               browse
                             </button>
                           </p>
-                          <p className="text-xs text-gray-500 mt-1">
+                          <p className="text-sm text-gray-500 mt-1">
                             PDF, DOC, DOCX, XLS, XLSX (max 100MB)
                           </p>
                         </div>
@@ -547,7 +547,7 @@ export function ConfidentialDocuments() {
                       </div>
                       <Badge
                         variant="secondary"
-                        className="text-xs bg-red-100 text-red-800 shrink-0"
+                        className="text-sm bg-red-100 text-red-800 shrink-0"
                       >
                         <Lock className="w-3 h-3 mr-1" />
                         Restricted
@@ -590,7 +590,7 @@ export function ConfidentialDocuments() {
                             {document.allowedEmails.map((email: string, index: number) => (
                               <div
                                 key={index}
-                                className="text-xs bg-gray-100 px-2 py-1 rounded-md font-mono"
+                                className="text-sm bg-gray-100 px-2 py-1 rounded-md font-mono"
                               >
                                 {email}
                               </div>

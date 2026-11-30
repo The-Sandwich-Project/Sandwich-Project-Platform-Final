@@ -95,7 +95,7 @@ export const CreateProjectDialog: React.FC = () => {
             />
             <label htmlFor="isMeetingProject" className="flex items-center gap-2 cursor-pointer">
               <span className="text-sm font-roboto">📊 Meeting Project</span>
-              <span className="text-xs text-gray-500">(Syncs with Google Sheets)</span>
+              <span className="text-sm text-gray-500">(Syncs with Google Sheets)</span>
             </label>
           </div>
 

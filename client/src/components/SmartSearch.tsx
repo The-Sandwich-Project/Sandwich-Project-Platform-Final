@@ -250,13 +250,13 @@ export function SmartSearch() {
   const getMatchTypeBadge = (matchType: string) => {
     switch (matchType) {
       case 'exact':
-        return <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">Exact Match</span>;
+        return <span className="text-sm px-2 py-0.5 rounded-full bg-green-100 text-green-700">Exact Match</span>;
       case 'semantic':
-        return <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1">
+        return <span className="text-sm px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1">
           <Sparkles className="w-3 h-3" /> AI Match
         </span>;
       case 'fuzzy':
-        return <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Similar</span>;
+        return <span className="text-sm px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Similar</span>;
       default:
         return null;
     }
@@ -308,7 +308,7 @@ export function SmartSearch() {
       >
         <Search className="w-4 h-4" />
         <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden sm:inline-block px-2 py-0.5 text-xs font-mono bg-gray-100 border border-gray-300 rounded">
+        <kbd className="hidden sm:inline-block px-2 py-0.5 text-sm font-mono bg-gray-100 border border-gray-300 rounded">
           {isMac ? '⌘K' : 'Ctrl+K'}
         </kbd>
       </button>
@@ -384,13 +384,13 @@ export function SmartSearch() {
                       {getMatchTypeBadge(result.matchType)}
                       {/* Show timestamp for messages/emails */}
                       {result.feature.timestamp && (
-                        <span className="text-xs text-gray-400 flex-shrink-0">
+                        <span className="text-sm text-gray-400 flex-shrink-0">
                           {formatTimestamp(result.feature.timestamp)}
                         </span>
                       )}
                     </div>
                     <p className="text-sm text-gray-600 mb-1 line-clamp-2">{result.feature.description}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
                       <span className={`px-2 py-0.5 rounded ${
                         result.feature.entityType === 'message' ? 'bg-blue-50 text-blue-700' :
                         result.feature.entityType === 'email' ? 'bg-orange-50 text-orange-700' :
@@ -415,7 +415,7 @@ export function SmartSearch() {
             </div>
 
             {/* Footer Hints */}
-            <div className="px-4 py-2 bg-gray-50 border-t flex items-center justify-between text-xs text-gray-500">
+            <div className="px-4 py-2 bg-gray-50 border-t flex items-center justify-between text-sm text-gray-500">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   <kbd className="px-2 py-0.5 bg-white border rounded">↑↓</kbd> Navigate
@@ -428,7 +428,7 @@ export function SmartSearch() {
                 </span>
               </div>
               {query && !isLoading && (
-                <span className="text-xs text-gray-400">
+                <span className="text-sm text-gray-400">
                   Press Enter for AI search
                 </span>
               )}

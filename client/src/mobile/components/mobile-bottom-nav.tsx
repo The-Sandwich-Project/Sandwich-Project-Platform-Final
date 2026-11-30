@@ -83,14 +83,14 @@ export function MobileBottomNav() {
                 )}
                 {/* Badge for notifications */}
                 {item.badge && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-xs font-medium rounded-full px-1">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-sm font-medium rounded-full px-1">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 )}
               </div>
               <span
                 className={cn(
-                  "text-xs mt-1 font-medium transition-colors",
+                  "text-sm mt-1 font-medium transition-colors",
                   active
                     ? "text-brand-primary"
                     : "text-slate-500 dark:text-slate-400"

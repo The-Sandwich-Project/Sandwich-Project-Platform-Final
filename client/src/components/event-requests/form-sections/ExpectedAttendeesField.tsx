@@ -71,9 +71,9 @@ export const ExpectedAttendeesField: React.FC<ExpectedAttendeesFieldProps> = ({ 
         data-testid="input-expected-attendees"
       />
       {error ? (
-        <p className="text-xs text-red-700">{error}</p>
+        <p className="text-sm text-red-700">{error}</p>
       ) : (
-        <p className="text-xs text-gray-600">
+        <p className="text-sm text-gray-600">
           A number or a range. Rough estimate is fine; it's expected to change as planning goes on.
         </p>
       )}

@@ -252,27 +252,27 @@ export function AdminOverviewDialog({
                   {/* Status Breakdown */}
                   <div className="flex flex-wrap gap-2 ml-13">
                     {stat.byStatus.new > 0 && (
-                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                      <Badge variant="outline" className="text-sm bg-blue-50 text-blue-700 border-blue-200">
                         New: {stat.byStatus.new}
                       </Badge>
                     )}
                     {stat.byStatus.in_process > 0 && (
-                      <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">
+                      <Badge variant="outline" className="text-sm bg-yellow-50 text-yellow-700 border-yellow-200">
                         In Process: {stat.byStatus.in_process}
                       </Badge>
                     )}
                     {stat.byStatus.scheduled > 0 && (
-                      <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
+                      <Badge variant="outline" className="text-sm bg-purple-50 text-purple-700 border-purple-200">
                         Scheduled: {stat.byStatus.scheduled}
                       </Badge>
                     )}
                     {stat.byStatus.completed > 0 && (
-                      <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                      <Badge variant="outline" className="text-sm bg-green-50 text-green-700 border-green-200">
                         Completed: {stat.byStatus.completed}
                       </Badge>
                     )}
                     {stat.byStatus.declined > 0 && (
-                      <Badge variant="outline" className="text-xs bg-red-50 text-red-700 border-red-200">
+                      <Badge variant="outline" className="text-sm bg-red-50 text-red-700 border-red-200">
                         Declined: {stat.byStatus.declined}
                       </Badge>
                     )}

@@ -92,11 +92,11 @@ export function PreEventFlagsBanner({ flags, eventId, eventName, compact = false
         onClick={() => setShowDialog(true)}
       >
         <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-        <span className="text-xs font-medium flex-1 truncate">
+        <span className="text-sm font-medium flex-1 truncate">
           {priorityFlag.message}
         </span>
         {activeFlags.length > 1 && (
-          <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
+          <Badge variant="secondary" className="text-sm px-1 py-0 h-4">
             +{activeFlags.length - 1}
           </Badge>
         )}
@@ -112,24 +112,24 @@ export function PreEventFlagsBanner({ flags, eventId, eventName, compact = false
           <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <Badge className={`${config.badgeColor} text-xs`}>
+              <Badge className={`${config.badgeColor} text-sm`}>
                 {config.label}
               </Badge>
               {priorityFlag.dueDate && (
-                <div className="flex items-center gap-1 text-xs text-gray-600">
+                <div className="flex items-center gap-1 text-sm text-gray-600">
                   <Clock className="w-3 h-3" />
                   Due: {format(new Date(priorityFlag.dueDate), 'MMM d')}
                 </div>
               )}
             </div>
             <p className="text-sm font-medium">{priorityFlag.message}</p>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-sm text-gray-500 mt-1">
               Added by {priorityFlag.createdByName} on {format(new Date(priorityFlag.createdAt), 'MMM d, yyyy')}
             </p>
             {activeFlags.length > 1 && (
               <button
                 onClick={() => setShowDialog(true)}
-                className="text-xs text-blue-600 hover:text-blue-800 mt-2 font-medium"
+                className="text-sm text-blue-600 hover:text-blue-800 mt-2 font-medium"
               >
                 View all {activeFlags.length} flags →
               </button>
@@ -220,7 +220,7 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
             <h3 className="font-semibold text-sm mb-3">Add New Flag</h3>
             <div className="space-y-3">
               <div>
-                <Label htmlFor="flag-type" className="text-xs">Priority</Label>
+                <Label htmlFor="flag-type" className="text-sm">Priority</Label>
                 <Select value={newFlagType} onValueChange={(v: any) => setNewFlagType(v)}>
                   <SelectTrigger id="flag-type" className="h-9">
                     <SelectValue />
@@ -233,7 +233,7 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
                 </Select>
               </div>
               <div>
-                <Label htmlFor="flag-message" className="text-xs">Message</Label>
+                <Label htmlFor="flag-message" className="text-sm">Message</Label>
                 <Textarea
                   id="flag-message"
                   value={newFlagMessage}
@@ -269,12 +269,12 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
                         <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <Badge className={`${config.badgeColor} text-xs`}>
+                            <Badge className={`${config.badgeColor} text-sm`}>
                               {config.label}
                             </Badge>
                           </div>
                           <p className="text-sm font-medium">{flag.message}</p>
-                          <p className="text-xs text-gray-600 mt-1">
+                          <p className="text-sm text-gray-600 mt-1">
                             Added by {flag.createdByName} on {format(new Date(flag.createdAt), 'MMM d, yyyy h:mm a')}
                           </p>
                         </div>
@@ -283,7 +283,7 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
                           size="sm"
                           onClick={() => handleResolveFlag(flag.id)}
                           disabled={resolveFlagMutation.isPending}
-                          className="h-7 px-2 text-xs"
+                          className="h-7 px-2 text-sm"
                         >
                           <CheckCircle className="w-3 h-3 mr-1" />
                           {resolveFlagMutation.isPending ? '...' : 'Resolve'}
@@ -307,7 +307,7 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
                       <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm line-through">{flag.message}</p>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-sm text-gray-500 mt-1">
                           Resolved by {flag.resolvedByName} on {flag.resolvedAt && format(new Date(flag.resolvedAt), 'MMM d, yyyy')}
                         </p>
                       </div>
@@ -323,7 +323,7 @@ export function PreEventFlagsDialog({ flags, eventId, eventName, isOpen, onClose
               <Flag className="w-12 h-12 mx-auto mb-2 opacity-30" />
               <p className="text-sm">No flags yet</p>
               {allowAdd && (
-                <p className="text-xs mt-1">Add flags for critical items that need attention before this event</p>
+                <p className="text-sm mt-1">Add flags for critical items that need attention before this event</p>
               )}
             </div>
           )}

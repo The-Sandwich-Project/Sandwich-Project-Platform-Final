@@ -426,10 +426,10 @@ function PersonSelector({
                 <div className="flex-1">
                   <div className="text-sm font-medium">{person.name}</div>
                   {person.details && (
-                    <div className="text-xs text-gray-500">{person.details}</div>
+                    <div className="text-sm text-gray-500">{person.details}</div>
                   )}
                 </div>
-                {isSelected && <Badge variant="secondary" className="text-xs">Selected</Badge>}
+                {isSelected && <Badge variant="secondary" className="text-sm">Selected</Badge>}
               </button>
             );
           })}
@@ -1140,7 +1140,7 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                     <Badge variant="secondary">{assignedRecipientIds.length} selected</Badge>
                   )}
                 </h4>
-                <p className="text-xs text-gray-500">Select where the sandwiches from this event will be delivered</p>
+                <p className="text-sm text-gray-500">Select where the sandwiches from this event will be delivered</p>
 
                 {/* Selected recipients - detailed list */}
                 {assignedRecipientIds.length > 0 ? (
@@ -1152,10 +1152,10 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                           <div className="flex flex-col">
                             <span className="font-medium text-sm">{recipient?.name || `Recipient #${recipientId}`}</span>
                             {recipient && getRecipientDisplayRegion(recipient) && (
-                              <span className="text-xs text-gray-500">{getRecipientDisplayRegion(recipient)}</span>
+                              <span className="text-sm text-gray-500">{getRecipientDisplayRegion(recipient)}</span>
                             )}
                             {recipient?.address && (
-                              <span className="text-xs text-gray-400">{recipient.address}</span>
+                              <span className="text-sm text-gray-400">{recipient.address}</span>
                             )}
                           </div>
                           <button
@@ -1194,7 +1194,7 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                         <SelectItem key={r.id} value={String(r.id)}>
                           <div className="flex flex-col">
                             <span>{r.name}</span>
-                            {getRecipientDisplayRegion(r) && <span className="text-xs text-gray-500">{getRecipientDisplayRegion(r)}</span>}
+                            {getRecipientDisplayRegion(r) && <span className="text-sm text-gray-500">{getRecipientDisplayRegion(r)}</span>}
                           </div>
                         </SelectItem>
                       ))}
@@ -1324,7 +1324,7 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
         )}
 
         <div className="flex items-center justify-between gap-2 pt-4 pb-6 px-6 border-t flex-shrink-0">
-          <div className="text-xs text-gray-500 italic min-h-[1rem]">
+          <div className="text-sm text-gray-500 italic min-h-[1rem]">
             {draftSavedAt
               ? `Draft autosaved ${formatDraftTimestamp(draftSavedAt)}`
               : ''}

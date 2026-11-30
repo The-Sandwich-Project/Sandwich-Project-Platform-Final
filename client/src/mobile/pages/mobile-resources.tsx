@@ -234,7 +234,7 @@ export function MobileResources() {
                             {resource.tags.slice(0, 3).map((tag) => (
                               <span
                                 key={tag.id}
-                                className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                                className="text-sm px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                               >
                                 {tag.name}
                               </span>
@@ -243,7 +243,7 @@ export function MobileResources() {
                         )}
 
                         {/* Stats */}
-                        <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-3 mt-2 text-sm text-slate-400">
                           <span className="flex items-center gap-1">
                             <Eye className="w-3 h-3" />
                             {resource.accessCount || 0}

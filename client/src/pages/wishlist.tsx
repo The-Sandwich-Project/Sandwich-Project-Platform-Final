@@ -304,7 +304,7 @@ function SupplySundayPreview() {
           style={{
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 700,
-            fontSize: 13,
+            fontSize: 14,
             letterSpacing: 2.5,
             textTransform: 'uppercase',
             color: COLORS.gold,
@@ -369,7 +369,7 @@ function SupplySundayPreview() {
           position: 'relative',
           zIndex: 1,
           fontFamily: "'Open Sans', sans-serif",
-          fontSize: 11,
+          fontSize: 14,
           opacity: 0.6,
           marginTop: 8,
         }}
@@ -468,7 +468,7 @@ function CantMakePreview() {
                   background: `${COLORS.sky}20`,
                   color: COLORS.navy,
                   fontFamily: "'Open Sans', sans-serif",
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: 600,
                   padding: '6px 12px',
                   borderRadius: 20,
@@ -536,7 +536,7 @@ function ByTheNumbersPreview() {
           style={{
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 700,
-            fontSize: 13,
+            fontSize: 14,
             letterSpacing: 2.5,
             textTransform: 'uppercase',
             color: COLORS.gold,
@@ -630,7 +630,7 @@ function UrgentPreview() {
           color: COLORS.crimson,
           fontFamily: "'Montserrat', sans-serif",
           fontWeight: 800,
-          fontSize: 11,
+          fontSize: 14,
           padding: '6px 14px',
           borderRadius: 20,
           letterSpacing: 1,
@@ -670,13 +670,13 @@ function UrgentPreview() {
               <div
                 style={{
                   fontFamily: "'Open Sans', sans-serif",
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: 600,
                 }}
               >
                 {item.name.split('(')[0].trim()}
               </div>
-              <div style={{ fontSize: 11, opacity: 0.7 }}>
+              <div style={{ fontSize: 14, opacity: 0.7 }}>
                 {item.has}/{item.need} fulfilled
               </div>
             </div>
@@ -784,7 +784,7 @@ function ThankYouPreview() {
       <div
         style={{
           fontFamily: "'Open Sans', sans-serif",
-          fontSize: 12,
+          fontSize: 14,
           opacity: 0.5,
         }}
       >
@@ -915,7 +915,7 @@ export default function WishlistToolkit() {
                 padding: '14px 20px',
                 fontFamily: "'Montserrat', sans-serif",
                 fontWeight: 700,
-                fontSize: 13,
+                fontSize: 14,
                 color: activeTab === tab.id ? COLORS.teal : COLORS.midGray,
                 background: 'none',
                 border: 'none',
@@ -959,7 +959,7 @@ export default function WishlistToolkit() {
                     borderRadius: 20,
                     fontFamily: "'Open Sans', sans-serif",
                     fontWeight: 600,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: activeTemplate === t.id ? COLORS.white : COLORS.navy,
                     background:
                       activeTemplate === t.id ? COLORS.navy : `${COLORS.sky}20`,
@@ -1011,7 +1011,7 @@ export default function WishlistToolkit() {
                     style={{
                       background: `${COLORS.teal}15`,
                       color: COLORS.teal,
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: 600,
                       padding: '3px 10px',
                       borderRadius: 12,
@@ -1023,7 +1023,7 @@ export default function WishlistToolkit() {
                     style={{
                       background: `${COLORS.navy}10`,
                       color: COLORS.navy,
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: 600,
                       padding: '3px 10px',
                       borderRadius: 12,
@@ -1052,7 +1052,7 @@ export default function WishlistToolkit() {
                     border: `2px solid ${COLORS.navy}`,
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 700,
-                    fontSize: 13,
+                    fontSize: 14,
                     padding: '10px 20px',
                     borderRadius: 10,
                     cursor: 'pointer',
@@ -1075,7 +1075,7 @@ export default function WishlistToolkit() {
                   >
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 14,
                         fontWeight: 700,
                         color: COLORS.teal,
                         textTransform: 'uppercase',
@@ -1088,7 +1088,7 @@ export default function WishlistToolkit() {
                     <pre
                       style={{
                         fontFamily: "'Open Sans', sans-serif",
-                        fontSize: 13,
+                        fontSize: 14,
                         color: COLORS.darkText,
                         whiteSpace: 'pre-wrap',
                         lineHeight: 1.6,
@@ -1177,7 +1177,7 @@ export default function WishlistToolkit() {
                             style={{
                               fontFamily: "'Montserrat', sans-serif",
                               fontWeight: 700,
-                              fontSize: 12,
+                              fontSize: 14,
                               color: COLORS.midGray,
                               width: 80,
                               flexShrink: 0,
@@ -1190,7 +1190,7 @@ export default function WishlistToolkit() {
                               style={{
                                 fontFamily: "'Montserrat', sans-serif",
                                 fontWeight: 700,
-                                fontSize: 13,
+                                fontSize: 14,
                                 color: COLORS.navy,
                               }}
                             >
@@ -1198,7 +1198,7 @@ export default function WishlistToolkit() {
                             </div>
                             <div
                               style={{
-                                fontSize: 12,
+                                fontSize: 14,
                                 color: COLORS.midGray,
                                 marginTop: 2,
                               }}
@@ -1208,7 +1208,7 @@ export default function WishlistToolkit() {
                           </div>
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 14,
                               fontWeight: 600,
                               color:
                                 tmpl.bgColor === '#FFFFFF'
@@ -1287,7 +1287,7 @@ export default function WishlistToolkit() {
                         <div
                           style={{
                             fontFamily: "'Open Sans', sans-serif",
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: 600,
                             color: COLORS.darkText,
                             whiteSpace: 'nowrap',
@@ -1343,7 +1343,7 @@ export default function WishlistToolkit() {
                         </div>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 14,
                             color: COLORS.midGray,
                           }}
                         >
@@ -1368,7 +1368,7 @@ export default function WishlistToolkit() {
                 style={{
                   fontFamily: "'Montserrat', sans-serif",
                   fontWeight: 700,
-                  fontSize: 13,
+                  fontSize: 14,
                   color: COLORS.crimson,
                   marginBottom: 4,
                 }}
@@ -1376,7 +1376,7 @@ export default function WishlistToolkit() {
                 🔴 Priority items to feature
               </div>
               <div
-                style={{ fontSize: 13, color: COLORS.midGray, lineHeight: 1.5 }}
+                style={{ fontSize: 14, color: COLORS.midGray, lineHeight: 1.5 }}
               >
                 CLIF Bars (33%), Zbar Protein (40%), Del Monte Fruit Cups (60%),
                 and Mott's Mighty Applesauce (60%) are your best candidates for
@@ -1397,7 +1397,7 @@ export default function WishlistToolkit() {
                 style={{
                   fontFamily: "'Montserrat', sans-serif",
                   fontWeight: 700,
-                  fontSize: 13,
+                  fontSize: 14,
                   color: COLORS.teal,
                   marginBottom: 4,
                 }}
@@ -1405,7 +1405,7 @@ export default function WishlistToolkit() {
                 ✅ Over-fulfilled — refresh quantities
               </div>
               <div
-                style={{ fontSize: 13, color: COLORS.midGray, lineHeight: 1.5 }}
+                style={{ fontSize: 14, color: COLORS.midGray, lineHeight: 1.5 }}
               >
                 Nature Valley Sweet & Salty, Mott's Applesauce 18ct, Jack
                 Link's, and several others are at or above target. Update

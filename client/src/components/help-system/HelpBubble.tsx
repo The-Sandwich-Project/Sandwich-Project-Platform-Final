@@ -170,7 +170,7 @@ export function HelpBubble({
                     <h4 className="font-semibold text-gray-900 text-sm">
                       {content.title}
                     </h4>
-                    <span className="text-xs text-gray-500 capitalize">
+                    <span className="text-sm text-gray-500 capitalize">
                       {content.character || 'guide'}
                     </span>
                   </div>
@@ -200,7 +200,7 @@ export function HelpBubble({
                       key={index}
                       variant={action.primary ? 'default' : 'outline'}
                       size="sm"
-                      className="text-xs"
+                      className="text-sm"
                       onClick={() => {
                         action.action();
                         // Dismiss the bubble for both primary and secondary actions

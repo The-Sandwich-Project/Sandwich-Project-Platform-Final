@@ -135,12 +135,12 @@ export function EventContextCard({
       <div className="flex items-start gap-2">
         <CalendarDays className="h-4 w-4 mt-0.5 text-[#D68319] flex-shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A35C00]">
+          <div className="text-sm font-semibold uppercase tracking-wide text-[#A35C00]">
             About an event
           </div>
           <div className="text-sm font-semibold leading-snug break-words">{title}</div>
           {(date || status) && (
-            <div className="text-xs text-gray-600">
+            <div className="text-sm text-gray-600">
               {[date, status].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -149,7 +149,7 @@ export function EventContextCard({
       <button
         type="button"
         onClick={() => openEvent(context.id)}
-        className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#236383] hover:underline"
+        className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-[#236383] hover:underline"
       >
         Open event <ExternalLink className="h-3 w-3" aria-hidden />
       </button>
@@ -166,7 +166,7 @@ export function EventReplyTag({ context, onDark = false }: { context: ChatEventC
       onClick={() => openEvent(context.id)}
       title="Open this event"
       className={cn(
-        'mb-0.5 inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium',
+        'mb-0.5 inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-sm font-medium',
         onDark ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-amber-100 text-[#A35C00] hover:bg-amber-200'
       )}
     >
@@ -195,7 +195,7 @@ export function ReplyingAboutChip({
 }) {
   const label = useEventContextLabel(context);
   return (
-    <div className="flex items-center gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-xs text-[#7A4500]">
+    <div className="flex items-center gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-sm text-[#7A4500]">
       <CalendarDays className="h-3.5 w-3.5 flex-shrink-0 text-[#D68319]" aria-hidden />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-semibold">{isNewMessage ? 'About: ' : 'Replying about: '}</span>

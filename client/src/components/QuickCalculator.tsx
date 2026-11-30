@@ -207,7 +207,7 @@ export function QuickCalculator() {
             </DialogTitle>
           </DialogHeader>
           {/* Expression preview */}
-          <div className="text-right text-white/50 text-xs h-4 font-mono">
+          <div className="text-right text-white/50 text-sm h-4 font-mono">
             {previousValue != null && operator
               ? `${parseFloat(previousValue.toFixed(10)).toLocaleString('en-US')} ${operator}`
               : ''}
@@ -221,9 +221,9 @@ export function QuickCalculator() {
         <div className="bg-gray-50 p-3 space-y-2">
           {/* Memory row */}
           <div className="grid grid-cols-4 gap-1.5">
-            <button onClick={memoryClear} className={`${btnFunc} text-xs`}>MC</button>
-            <button onClick={memoryRecall} className={`${btnFunc} text-xs ${hasMemory ? 'ring-1 ring-[#007E8C]' : ''}`}>MR</button>
-            <button onClick={memoryAdd} className={`${btnFunc} text-xs`}>M+</button>
+            <button onClick={memoryClear} className={`${btnFunc} text-sm`}>MC</button>
+            <button onClick={memoryRecall} className={`${btnFunc} text-sm ${hasMemory ? 'ring-1 ring-[#007E8C]' : ''}`}>MR</button>
+            <button onClick={memoryAdd} className={`${btnFunc} text-sm`}>M+</button>
             <button onClick={clear} className={`${btnBase} bg-red-50 hover:bg-red-100 text-red-600 text-sm h-12 border border-red-200 font-bold`}>AC</button>
           </div>
 
@@ -264,7 +264,7 @@ export function QuickCalculator() {
             <button onClick={handleEquals} className={btnEquals}>=</button>
           </div>
 
-          <p className="text-[10px] text-gray-400 text-center pt-1">Keyboard supported</p>
+          <p className="text-sm text-gray-400 text-center pt-1">Keyboard supported</p>
         </div>
       </DialogContent>
     </Dialog>

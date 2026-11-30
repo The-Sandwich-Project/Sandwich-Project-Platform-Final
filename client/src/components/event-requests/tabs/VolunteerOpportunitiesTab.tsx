@@ -258,14 +258,14 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
         {/* Role chips */}
         <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-gray-100">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
+          <span className="text-sm font-semibold uppercase tracking-wide text-gray-500 mr-1">
             Show
           </span>
           <FilterChip active={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>
             All openings
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'all' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -280,7 +280,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
             Volunteers
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'volunteer' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -295,7 +295,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
             Drivers
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'driver' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -411,7 +411,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                         style={{ borderColor: `${BRAND.teal}30` }}
                       >
                         <div
-                          className="text-[10px] font-bold tracking-wider text-white py-1"
+                          className="text-sm font-bold tracking-wider text-white py-1"
                           style={{ backgroundColor: BRAND.teal }}
                         >
                           {dateInfo.month}
@@ -457,7 +457,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                     {request.isConfirmed && (
                       <div className="shrink-0">
                         <Badge
-                          className="text-white border-transparent text-[11px] font-semibold px-2 py-1"
+                          className="text-white border-transparent text-sm font-semibold px-2 py-1"
                           style={{ backgroundColor: BRAND.teal }}
                         >
                           <Check className="w-3 h-3 mr-0.5" />
@@ -494,7 +494,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
                   {/* Open roles section */}
                   <div className="px-5 py-4 border-t border-gray-100 bg-gray-50/50">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2.5">
+                    <div className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2.5">
                       Roles still open
                     </div>
                     <div className="space-y-2">
@@ -553,7 +553,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           style={{ color: BRAND.tealLight }}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
+                          <div className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-1">
                             Notes from the host
                           </div>
                           <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
@@ -566,7 +566,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
                   {/* Footer: contact + assigned people */}
                   {(request.name || request.email || request.phone || hasAssigned) && (
-                    <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 flex flex-wrap gap-x-5 gap-y-2 text-xs text-gray-600">
+                    <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
                       {request.name && (
                         <div className="flex items-center gap-1.5">
                           <User className="w-3.5 h-3.5 text-gray-400" />
@@ -687,7 +687,7 @@ const RoleRow: React.FC<RoleRowProps> = ({
         <div className="text-sm font-semibold leading-tight" style={{ color: '#1A2332' }}>
           {label}
         </div>
-        <div className="text-xs text-gray-500 mt-0.5">
+        <div className="text-sm text-gray-500 mt-0.5">
           {needed > 0
             ? `${assigned} of ${needed} signed up · ${remaining} ${
                 remaining === 1 ? 'spot' : 'spots'
@@ -700,7 +700,7 @@ const RoleRow: React.FC<RoleRowProps> = ({
         onClick={onSignup}
         disabled={signedUp || disabled}
         className={cn(
-          'shrink-0 h-8 px-3 text-xs font-semibold rounded-md',
+          'shrink-0 h-8 px-3 text-sm font-semibold rounded-md',
           signedUp && 'cursor-default',
         )}
         style={

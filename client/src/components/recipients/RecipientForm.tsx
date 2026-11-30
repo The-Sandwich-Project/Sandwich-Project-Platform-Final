@@ -79,7 +79,7 @@ function ScheduleEntryList({
         return (
           <div key={idx} className="border border-slate-200 rounded-lg p-3 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+              <span className="text-sm font-medium text-slate-500 uppercase tracking-wide">
                 {label} {entries.length > 1 ? `#${idx + 1}` : 'time'}
               </span>
               <button
@@ -93,7 +93,7 @@ function ScheduleEntryList({
             </div>
             {/* Day of week chips */}
             <div>
-              <Label className="text-xs text-slate-600 mb-1.5 block">Days</Label>
+              <Label className="text-sm text-slate-600 mb-1.5 block">Days</Label>
               <div className="flex flex-wrap gap-1">
                 {DAYS_OF_WEEK.map((day) => {
                   const isSelected = selectedDays.includes(day);
@@ -102,7 +102,7 @@ function ScheduleEntryList({
                       key={day}
                       type="button"
                       onClick={() => toggleDay(idx, day)}
-                      className={`px-2 py-1 text-xs rounded-md border transition-colors ${
+                      className={`px-2 py-1 text-sm rounded-md border transition-colors ${
                         isSelected
                           ? 'bg-blue-100 border-blue-300 text-blue-800 font-medium'
                           : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-100'
@@ -119,25 +119,25 @@ function ScheduleEntryList({
                 value={entry.day}
                 onChange={(e) => updateEntry(idx, 'day', e.target.value)}
                 placeholder="Or type: e.g. Every other Monday, 1st & 3rd Tuesday"
-                className="mt-1.5 text-xs h-8"
+                className="mt-1.5 text-sm h-8"
                 id={`${idPrefix}${label}-day-${idx}`}
               />
             </div>
             {/* Time */}
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">Time</Label>
+              <Label className="text-sm text-slate-600 mb-1 block">Time</Label>
               <Input
                 type="text"
                 value={entry.time}
                 onChange={(e) => updateEntry(idx, 'time', e.target.value)}
                 placeholder="e.g. 9:00 AM, 11:30 AM - 1:00 PM"
-                className="text-xs h-8"
+                className="text-sm h-8"
                 id={`${idPrefix}${label}-time-${idx}`}
               />
             </div>
             {/* Notes */}
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">
+              <Label className="text-sm text-slate-600 mb-1 block">
                 Notes / frequency (optional)
               </Label>
               <Input
@@ -145,7 +145,7 @@ function ScheduleEntryList({
                 value={entry.notes || ''}
                 onChange={(e) => updateEntry(idx, 'notes', e.target.value)}
                 placeholder="e.g. 3rd Monday of every month, biweekly, side entrance"
-                className="text-xs h-8"
+                className="text-sm h-8"
                 id={`${idPrefix}${label}-notes-${idx}`}
               />
             </div>
@@ -157,7 +157,7 @@ function ScheduleEntryList({
         variant="outline"
         size="sm"
         onClick={addEntry}
-        className="text-xs"
+        className="text-sm"
       >
         <Plus className="w-3 h-3 mr-1" />
         Add {label} time
@@ -193,7 +193,7 @@ function ExtraAddressesList({
   return (
     <div className="space-y-2">
       {entries.length === 0 && (
-        <p className="text-xs text-slate-500 italic">
+        <p className="text-sm text-slate-500 italic">
           No additional addresses. The primary above is used for the map.
         </p>
       )}
@@ -203,24 +203,24 @@ function ExtraAddressesList({
           className="grid grid-cols-[120px_1fr_auto] gap-2 items-start p-2 rounded border border-slate-200 bg-slate-50/40"
         >
           <div>
-            <Label className="text-xs text-slate-600 mb-1 block">Label</Label>
+            <Label className="text-sm text-slate-600 mb-1 block">Label</Label>
             <Input
               type="text"
               value={entry.label}
               onChange={(e) => updateEntry(idx, 'label', e.target.value)}
               placeholder="e.g. Warehouse"
-              className="text-xs h-8"
+              className="text-sm h-8"
               id={`${idPrefix}address-label-${idx}`}
             />
           </div>
           <div>
-            <Label className="text-xs text-slate-600 mb-1 block">Address</Label>
+            <Label className="text-sm text-slate-600 mb-1 block">Address</Label>
             <Input
               type="text"
               value={entry.address}
               onChange={(e) => updateEntry(idx, 'address', e.target.value)}
               placeholder="123 Main St, City, State 12345"
-              className="text-xs h-8"
+              className="text-sm h-8"
               id={`${idPrefix}address-value-${idx}`}
             />
           </div>
@@ -229,7 +229,7 @@ function ExtraAddressesList({
             variant="ghost"
             size="sm"
             onClick={() => removeEntry(idx)}
-            className="text-xs text-slate-500 hover:text-red-600 mt-5"
+            className="text-sm text-slate-500 hover:text-red-600 mt-5"
             aria-label="Remove address"
           >
             <X className="w-3 h-3" />
@@ -241,7 +241,7 @@ function ExtraAddressesList({
         variant="outline"
         size="sm"
         onClick={addEntry}
-        className="text-xs"
+        className="text-sm"
       >
         <Plus className="w-3 h-3 mr-1" />
         Add another address
@@ -292,7 +292,7 @@ function PlannedBreakdownList({
   return (
     <div className="space-y-2">
       {entries.length === 0 && (
-        <p className="text-xs text-slate-500 italic">
+        <p className="text-sm text-slate-500 italic">
           No type breakdown yet. Add rows to capture planned distribution by sandwich type.
         </p>
       )}
@@ -304,37 +304,37 @@ function PlannedBreakdownList({
             className="grid grid-cols-[1fr_80px_80px_auto] gap-2 items-end p-2 rounded border border-slate-200 bg-slate-50/40"
           >
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">Sandwich type</Label>
+              <Label className="text-sm text-slate-600 mb-1 block">Sandwich type</Label>
               <Input
                 type="text"
                 value={entry.type}
                 onChange={(e) => updateEntry(idx, 'type', e.target.value)}
                 placeholder="e.g. Deli, PB&J, Veggie"
-                className="text-xs h-8"
+                className="text-sm h-8"
                 id={`${idPrefix}breakdown-type-${idx}`}
               />
             </div>
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">Min</Label>
+              <Label className="text-sm text-slate-600 mb-1 block">Min</Label>
               <Input
                 type="number"
                 min={0}
                 value={entry.min === 0 ? '' : entry.min}
                 onChange={(e) => updateEntry(idx, 'min', e.target.value)}
                 placeholder="0"
-                className="text-xs h-8"
+                className="text-sm h-8"
                 id={`${idPrefix}breakdown-min-${idx}`}
               />
             </div>
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">Max</Label>
+              <Label className="text-sm text-slate-600 mb-1 block">Max</Label>
               <Input
                 type="number"
                 min={0}
                 value={entry.max === 0 ? '' : entry.max}
                 onChange={(e) => updateEntry(idx, 'max', e.target.value)}
                 placeholder="0"
-                className={`text-xs h-8 ${minGtMax ? 'border-red-400' : ''}`}
+                className={`text-sm h-8 ${minGtMax ? 'border-red-400' : ''}`}
                 id={`${idPrefix}breakdown-max-${idx}`}
                 title={minGtMax ? 'Max should be at least the min' : undefined}
               />
@@ -344,7 +344,7 @@ function PlannedBreakdownList({
               variant="ghost"
               size="sm"
               onClick={() => removeEntry(idx)}
-              className="text-xs text-slate-500 hover:text-red-600"
+              className="text-sm text-slate-500 hover:text-red-600"
               aria-label="Remove breakdown row"
             >
               <X className="w-3 h-3" />
@@ -358,18 +358,18 @@ function PlannedBreakdownList({
           variant="outline"
           size="sm"
           onClick={addEntry}
-          className="text-xs"
+          className="text-sm"
         >
           <Plus className="w-3 h-3 mr-1" />
           Add type
         </Button>
         {entries.length > 0 && (
-          <div className="text-xs text-slate-600">
+          <div className="text-sm text-slate-600">
             Total planned: <span className="font-semibold text-slate-800">{totalLabel}</span>
           </div>
         )}
       </div>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-sm text-slate-500">
         Use the same value for min and max for a single number; differ them for a range
         (e.g., min 150, max 200 = "150-200").
       </p>
@@ -475,7 +475,7 @@ export function RecipientForm({
               </div>
               <div>
                 <Label className="text-sm">Status</Label>
-                <p className="text-xs text-slate-500 mb-1.5">
+                <p className="text-sm text-slate-500 mb-1.5">
                   Inactive orgs are hidden from default filters but kept for history.
                 </p>
                 <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
@@ -557,7 +557,7 @@ export function RecipientForm({
               <div className="sm:col-span-2 space-y-3">
                 <div>
                   <Label htmlFor={inputId('address')}>Primary street address</Label>
-                  <p className="text-xs text-slate-500 mb-1">
+                  <p className="text-sm text-slate-500 mb-1">
                     Used for the map and region detection.
                   </p>
                   <Input
@@ -569,7 +569,7 @@ export function RecipientForm({
                 </div>
                 <div>
                   <Label className="text-sm">Additional addresses (optional)</Label>
-                  <p className="text-xs text-slate-500 mb-1.5">
+                  <p className="text-sm text-slate-500 mb-1.5">
                     Use these for secondary sites — warehouse, north location, summer site, etc.
                   </p>
                   <ExtraAddressesList
@@ -772,14 +772,14 @@ export function RecipientForm({
                     className="w-32"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Leave the max blank for a single number; fill both for a range (e.g., 200 to 250).
                 </p>
               </div>
               <div className="sm:col-span-2 space-y-2 p-3 rounded border border-slate-200 bg-white">
                 <div>
                   <Label className="text-sm">Planned breakdown by sandwich type</Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm text-slate-500">
                     Capture per-type planned counts with optional ranges (e.g., 150 deli + 50-100 PB&J).
                   </p>
                 </div>
@@ -792,7 +792,7 @@ export function RecipientForm({
               <div className="sm:col-span-2 space-y-2 p-3 rounded border border-slate-200 bg-slate-50/40">
                 <div>
                   <Label className="text-sm">Delivery cadence</Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm text-slate-500">
                     How often we serve this org — separate from the sandwich count.
                   </p>
                 </div>
@@ -810,7 +810,7 @@ export function RecipientForm({
                           )
                         }
                         title={opt.description}
-                        className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                        className={`px-3 py-1.5 rounded text-sm font-medium border transition-colors ${
                           active
                             ? opt.badgeClass + ' ring-2 ring-offset-1 ring-[#007E8C]/40'
                             : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
@@ -824,7 +824,7 @@ export function RecipientForm({
                     <button
                       type="button"
                       onClick={() => onFieldChange('deliveryCadence', '')}
-                      className="px-2 py-1.5 rounded text-xs text-slate-500 hover:text-red-600"
+                      className="px-2 py-1.5 rounded text-sm text-slate-500 hover:text-red-600"
                     >
                       Clear
                     </button>
@@ -833,7 +833,7 @@ export function RecipientForm({
                 <div>
                   <Label
                     htmlFor={inputId('deliveryCadenceNote')}
-                    className="text-xs text-slate-600"
+                    className="text-sm text-slate-600"
                   >
                     Note (optional)
                   </Label>
@@ -843,7 +843,7 @@ export function RecipientForm({
                     value={formData.deliveryCadenceNote}
                     onChange={(e) => onFieldChange('deliveryCadenceNote', e.target.value)}
                     placeholder="e.g. Only during school year, every other Friday when staffed"
-                    className="text-xs h-8"
+                    className="text-sm h-8"
                   />
                 </div>
               </div>

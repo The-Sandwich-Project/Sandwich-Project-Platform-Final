@@ -152,7 +152,7 @@ const SummaryCard: React.FC<{
           <p className="text-sm font-medium text-gray-600">{title}</p>
           <p className="text-3xl font-bold text-gray-900 mt-1">{value}</p>
           {subtitle && (
-            <p className="text-xs text-gray-500 mt-1">{subtitle}</p>
+            <p className="text-sm text-gray-500 mt-1">{subtitle}</p>
           )}
         </div>
         <div className={`p-3 rounded-full ${color.replace('border-l-4', 'bg').replace('border-', 'bg-')}/20`}>
@@ -673,7 +673,7 @@ function EventOperationalDashboardContent() {
                 reflects events someone might actually act on. Toggle to
                 all-time for periodic data clean-up sweeps. */}
             <div className="flex items-center justify-between pb-3 border-b border-teal-100 mb-3">
-              <div className="text-xs text-gray-600">
+              <div className="text-sm text-gray-600">
                 Showing:{' '}
                 <span className="font-semibold text-gray-800">
                   {postEventWindow === '90'
@@ -686,7 +686,7 @@ function EventOperationalDashboardContent() {
                 onValueChange={(v) => setPostEventWindow(v as '90' | 'all')}
               >
                 <SelectTrigger
-                  className="h-7 w-[140px] text-xs"
+                  className="h-7 w-[140px] text-sm"
                   data-testid="select-post-event-window"
                 >
                   <SelectValue />
@@ -706,7 +706,7 @@ function EventOperationalDashboardContent() {
               </p>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs text-gray-500 pb-1">
+                <p className="text-sm text-gray-500 pb-1">
                   Completed events still missing a social-media post or a final sandwich count.
                 </p>
                 {attentionItems.postEventFollowUp.slice(0, 10).map((item) => {
@@ -751,7 +751,7 @@ function EventOperationalDashboardContent() {
                               markFollowedUpMutation.mutate(item.id);
                             }}
                             disabled={markFollowedUpMutation.isPending}
-                            className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline disabled:opacity-50"
+                            className="text-sm font-medium text-teal-700 hover:text-teal-900 hover:underline disabled:opacity-50"
                             data-testid={`mark-followed-up-${item.id}`}
                           >
                             Social post done
@@ -839,12 +839,12 @@ function EventOperationalDashboardContent() {
                   <LineChart data={requestVolumeData.chartData}>
                     <XAxis
                       dataKey="week"
-                      tick={{ fontSize: 12 }}
+                      tick={{ fontSize: 14 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      tick={{ fontSize: 12 }}
+                      tick={{ fontSize: 14 }}
                       tickLine={false}
                       axisLine={false}
                       allowDecimals={false}
@@ -872,7 +872,7 @@ function EventOperationalDashboardContent() {
                 No request data available for the {requestVolumeData.rangeLabel.toLowerCase()}
               </p>
             )}
-            <p className="text-xs text-gray-400 mt-4 text-center">
+            <p className="text-sm text-gray-400 mt-4 text-center">
               Based on form submission dates from Google Sheets
             </p>
           </CardContent>

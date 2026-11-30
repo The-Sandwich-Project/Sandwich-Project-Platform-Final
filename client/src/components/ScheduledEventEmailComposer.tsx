@@ -221,7 +221,7 @@ export function ScheduledEventEmailComposer({
                       className="flex-1 cursor-pointer text-sm"
                     >
                       <div className="font-medium">{doc.title}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-sm text-gray-500">
                         {doc.category} • {doc.fileName}
                       </div>
                     </label>

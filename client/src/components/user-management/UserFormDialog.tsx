@@ -201,7 +201,7 @@ export function UserFormDialog({
                 placeholder="Enter initial password (min 6 characters)"
                 data-testid="input-password"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 User will be able to change this password after logging in
               </p>
             </div>

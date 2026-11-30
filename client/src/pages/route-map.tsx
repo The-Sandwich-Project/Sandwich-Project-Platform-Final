@@ -617,7 +617,7 @@ export default function LocationsMapView() {
               </div>
               <div>
                 <h1 className="text-lg font-bold text-gray-900 leading-tight">Locations Map</h1>
-                <p className="text-xs text-gray-600">
+                <p className="text-sm text-gray-600">
                   {showHosts ? hosts.length : 0} hosts, {showRecipients ? recipientsWithCoords.length : 0} recipients, {showDrivers ? driversWithCoords.length : 0} drivers, {showVolunteers ? volunteersWithCoords.length : 0} volunteers shown
                 </p>
               </div>
@@ -742,7 +742,7 @@ export default function LocationsMapView() {
                 <div className="p-3 bg-green-50 border-b border-green-200 flex-shrink-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-medium text-green-800 flex items-center gap-1">
+                      <div className="text-sm font-medium text-green-800 flex items-center gap-1">
                         <Navigation className="w-3 h-3" />
                         Searched Location
                       </div>
@@ -756,19 +756,19 @@ export default function LocationsMapView() {
               )}
 
               <TabsList className="grid w-full grid-cols-4 m-2 mr-4 flex-shrink-0">
-                <TabsTrigger value="hosts" className="text-xs">
+                <TabsTrigger value="hosts" className="text-sm">
                   <Building2 className="w-3 h-3 mr-1" />
                   Hosts ({filteredHosts.length})
                 </TabsTrigger>
-                <TabsTrigger value="recipients" className="text-xs">
+                <TabsTrigger value="recipients" className="text-sm">
                   <Users className="w-3 h-3 mr-1" />
                   Recipients ({filteredRecipients.length})
                 </TabsTrigger>
-                <TabsTrigger value="drivers" className="text-xs" disabled={!canViewDrivers}>
+                <TabsTrigger value="drivers" className="text-sm" disabled={!canViewDrivers}>
                   <Navigation className="w-3 h-3 mr-1" />
                   Drivers ({filteredDrivers.length})
                 </TabsTrigger>
-                <TabsTrigger value="volunteers" className="text-xs" disabled={!canViewVolunteers}>
+                <TabsTrigger value="volunteers" className="text-sm" disabled={!canViewVolunteers}>
                   <Users className="w-3 h-3 mr-1" />
                   Volunteers ({filteredVolunteers.length})
                 </TabsTrigger>
@@ -801,20 +801,20 @@ export default function LocationsMapView() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-gray-900 text-sm truncate leading-tight">{contact.contactName}</div>
-                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                            <div className="text-sm text-gray-500 flex items-center gap-1">
                               <Building2 className="w-3 h-3 flex-shrink-0" />
                               <span className="truncate">{contact.hostLocationName}</span>
                               {contact.role && <span className="text-gray-400">· {contact.role}</span>}
                             </div>
                           </div>
                           {contact.distance !== undefined && (
-                            <Badge variant="secondary" className="text-xs shrink-0">
+                            <Badge variant="secondary" className="text-sm shrink-0">
                               {contact.distance.toFixed(1)} mi
                             </Badge>
                           )}
                         </div>
                         {contact.address && (
-                          <div className="text-xs text-gray-400 truncate leading-tight">📍 {contact.address}</div>
+                          <div className="text-sm text-gray-400 truncate leading-tight">📍 {contact.address}</div>
                         )}
                       </div>
                     ))}
@@ -853,20 +853,20 @@ export default function LocationsMapView() {
                             <div className="flex-1 min-w-0">
                               <div className="font-semibold text-gray-900 text-sm">{recipient.name}</div>
                               {getRecipientDisplayRegion(recipient) && (
-                                <Badge variant="outline" className="text-xs mt-1">{getRecipientDisplayRegion(recipient)}</Badge>
+                                <Badge variant="outline" className="text-sm mt-1">{getRecipientDisplayRegion(recipient)}</Badge>
                               )}
                             </div>
                             {recipient.distance !== undefined && (
-                              <Badge variant="secondary" className="text-xs ml-2 shrink-0">
+                              <Badge variant="secondary" className="text-sm ml-2 shrink-0">
                                 {recipient.distance.toFixed(1)} mi
                               </Badge>
                             )}
                           </div>
                           {recipient.address && (
-                            <div className="text-xs text-gray-500 mt-1 truncate">📍 {recipient.address}</div>
+                            <div className="text-sm text-gray-500 mt-1 truncate">📍 {recipient.address}</div>
                           )}
                           {recipient.estimatedWeeklySandwiches && (
-                            <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                            <div className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                               <Package className="w-3 h-3" />
                               ~{recipient.estimatedWeeklySandwiches} sandwiches/week
                             </div>
@@ -907,19 +907,19 @@ export default function LocationsMapView() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-gray-900 text-sm truncate leading-tight">{driver.name}</div>
-                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                            <div className="text-sm text-gray-500 flex items-center gap-1">
                               {driver.vehicleType && <span className="truncate">{driver.vehicleType}</span>}
-                              {driver.vanApproved && <Badge variant="outline" className="text-[10px] py-0 px-1 border-green-400 text-green-700">Van</Badge>}
+                              {driver.vanApproved && <Badge variant="outline" className="text-sm py-0 px-1 border-green-400 text-green-700">Van</Badge>}
                             </div>
                           </div>
                           {driver.distance !== undefined && (
-                            <Badge variant="secondary" className="text-xs shrink-0">
+                            <Badge variant="secondary" className="text-sm shrink-0">
                               {driver.distance.toFixed(1)} mi
                             </Badge>
                           )}
                         </div>
                         {(driver.address || driver.homeAddress) && (
-                          <div className="text-xs text-gray-400 truncate leading-tight">📍 {driver.address || driver.homeAddress}</div>
+                          <div className="text-sm text-gray-400 truncate leading-tight">📍 {driver.address || driver.homeAddress}</div>
                         )}
                       </div>
                     ))}
@@ -956,18 +956,18 @@ export default function LocationsMapView() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-gray-900 text-sm truncate leading-tight">{volunteer.name}</div>
-                            <div className="text-xs text-gray-500 flex items-center gap-1 flex-wrap">
-                              {volunteer.isDriver && <Badge variant="outline" className="text-[10px] py-0 px-1 border-yellow-400 text-yellow-700">Driver</Badge>}
+                            <div className="text-sm text-gray-500 flex items-center gap-1 flex-wrap">
+                              {volunteer.isDriver && <Badge variant="outline" className="text-sm py-0 px-1 border-yellow-400 text-yellow-700">Driver</Badge>}
                             </div>
                           </div>
                           {volunteer.distance !== undefined && (
-                            <Badge variant="secondary" className="text-xs shrink-0">
+                            <Badge variant="secondary" className="text-sm shrink-0">
                               {volunteer.distance.toFixed(1)} mi
                             </Badge>
                           )}
                         </div>
                         {(volunteer.address || volunteer.homeAddress) && (
-                          <div className="text-xs text-gray-400 truncate leading-tight">📍 {volunteer.address || volunteer.homeAddress}</div>
+                          <div className="text-sm text-gray-400 truncate leading-tight">📍 {volunteer.address || volunteer.homeAddress}</div>
                         )}
                       </div>
                     ))}
@@ -1027,20 +1027,20 @@ export default function LocationsMapView() {
                       {contact.hostLocationName}
                     </div>
                     {contact.role && (
-                      <Badge variant="outline" className="mb-2 text-xs">{contact.role}</Badge>
+                      <Badge variant="outline" className="mb-2 text-sm">{contact.role}</Badge>
                     )}
                     {contact.address && (
-                      <div className="text-xs text-gray-600 mb-2">{contact.address}</div>
+                      <div className="text-sm text-gray-600 mb-2">{contact.address}</div>
                     )}
                     <div className="space-y-1 pt-2 border-t border-gray-200">
                       {contact.phone && (
-                        <div className="flex items-center gap-1 text-xs text-gray-600">
+                        <div className="flex items-center gap-1 text-sm text-gray-600">
                           <Phone className="w-3 h-3" />
                           <a href={`tel:${contact.phone}`} className="hover:text-blue-600">{contact.phone}</a>
                         </div>
                       )}
                       {contact.email && (
-                        <div className="flex items-center gap-1 text-xs text-gray-600">
+                        <div className="flex items-center gap-1 text-sm text-gray-600">
                           <Mail className="w-3 h-3" />
                           <a href={`mailto:${contact.email}`} className="hover:text-blue-600">{contact.email}</a>
                         </div>
@@ -1051,7 +1051,7 @@ export default function LocationsMapView() {
                         href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(searchedLocation.address)}&destination=${encodeURIComponent(contact.address || `${contact.latitude},${contact.longitude}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium mt-2 pt-2 border-t border-gray-200"
+                        className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium mt-2 pt-2 border-t border-gray-200"
                       >
                         <Navigation className="w-3 h-3" />
                         Get Directions
@@ -1082,19 +1082,19 @@ export default function LocationsMapView() {
                   <div className="p-2 min-w-[180px]">
                     <div className="font-semibold text-purple-600 mb-1">{recipient.name}</div>
                     {getRecipientDisplayRegion(recipient) && (
-                      <Badge variant="outline" className="mb-2 text-xs">{getRecipientDisplayRegion(recipient)}</Badge>
+                      <Badge variant="outline" className="mb-2 text-sm">{getRecipientDisplayRegion(recipient)}</Badge>
                     )}
                     {recipient.address && (
-                      <div className="text-xs text-gray-600 mb-2">{recipient.address}</div>
+                      <div className="text-sm text-gray-600 mb-2">{recipient.address}</div>
                     )}
                     {recipient.estimatedWeeklySandwiches && (
-                      <div className="text-xs text-gray-600 mb-2">
+                      <div className="text-sm text-gray-600 mb-2">
                         <Package className="inline w-3 h-3 mr-1" />
                         ~{recipient.estimatedWeeklySandwiches} sandwiches/week
                       </div>
                     )}
                     {recipient.phone && (
-                      <div className="flex items-center gap-1 text-xs text-gray-600 pt-2 border-t border-gray-200">
+                      <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
                         <a href={`tel:${recipient.phone}`} className="hover:text-purple-600">{recipient.phone}</a>
                       </div>
@@ -1104,7 +1104,7 @@ export default function LocationsMapView() {
                         href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(searchedLocation.address)}&destination=${encodeURIComponent(recipient.address || `${recipient.latitude},${recipient.longitude}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium mt-2 pt-2 border-t border-gray-200"
+                        className="flex items-center gap-1 text-sm text-purple-600 hover:text-purple-800 font-medium mt-2 pt-2 border-t border-gray-200"
                       >
                         <Navigation className="w-3 h-3" />
                         Get Directions
@@ -1135,22 +1135,22 @@ export default function LocationsMapView() {
                   <div className="p-2 min-w-[180px]">
                     <div className="font-semibold text-yellow-700 mb-1">{driver.name}</div>
                     {driver.vehicleType && (
-                      <div className="text-xs text-gray-600 mb-1">{driver.vehicleType}</div>
+                      <div className="text-sm text-gray-600 mb-1">{driver.vehicleType}</div>
                     )}
                     {driver.vanApproved && (
-                      <Badge variant="outline" className="mb-2 text-[10px] border-green-400 text-green-700">Van approved</Badge>
+                      <Badge variant="outline" className="mb-2 text-sm border-green-400 text-green-700">Van approved</Badge>
                     )}
                     {(driver.address || driver.homeAddress) && (
-                      <div className="text-xs text-gray-600 mb-2">{driver.address || driver.homeAddress}</div>
+                      <div className="text-sm text-gray-600 mb-2">{driver.address || driver.homeAddress}</div>
                     )}
                     {driver.phone && (
-                      <div className="flex items-center gap-1 text-xs text-gray-600 pt-2 border-t border-gray-200">
+                      <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
                         <a href={`tel:${driver.phone}`} className="hover:text-yellow-700">{driver.phone}</a>
                       </div>
                     )}
                     {driver.email && (
-                      <div className="flex items-center gap-1 text-xs text-gray-600">
+                      <div className="flex items-center gap-1 text-sm text-gray-600">
                         <Mail className="w-3 h-3" />
                         <a href={`mailto:${driver.email}`} className="hover:text-yellow-700 truncate">{driver.email}</a>
                       </div>
@@ -1180,20 +1180,20 @@ export default function LocationsMapView() {
                     <div className="font-semibold text-amber-700 mb-1">{volunteer.name}</div>
                     <div className="flex items-center gap-1 flex-wrap mb-2">
                       {volunteer.isDriver && (
-                        <Badge variant="outline" className="text-[10px] border-yellow-400 text-yellow-700">Driver</Badge>
+                        <Badge variant="outline" className="text-sm border-yellow-400 text-yellow-700">Driver</Badge>
                       )}
                     </div>
                     {(volunteer.address || volunteer.homeAddress) && (
-                      <div className="text-xs text-gray-600 mb-2">{volunteer.address || volunteer.homeAddress}</div>
+                      <div className="text-sm text-gray-600 mb-2">{volunteer.address || volunteer.homeAddress}</div>
                     )}
                     {volunteer.phone && (
-                      <div className="flex items-center gap-1 text-xs text-gray-600 pt-2 border-t border-gray-200">
+                      <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
                         <a href={`tel:${volunteer.phone}`} className="hover:text-amber-700">{volunteer.phone}</a>
                       </div>
                     )}
                     {volunteer.email && (
-                      <div className="flex items-center gap-1 text-xs text-gray-600">
+                      <div className="flex items-center gap-1 text-sm text-gray-600">
                         <Mail className="w-3 h-3" />
                         <a href={`mailto:${volunteer.email}`} className="hover:text-amber-700 truncate">{volunteer.email}</a>
                       </div>
@@ -1221,30 +1221,30 @@ export default function LocationsMapView() {
 
           {/* Legend */}
           <div className="absolute bottom-4 right-4 z-[1000] bg-white rounded-lg shadow-lg p-3 border">
-            <div className="text-xs font-semibold text-gray-700 mb-2">Legend</div>
+            <div className="text-sm font-semibold text-gray-700 mb-2">Legend</div>
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 text-sm">
                 <span className="w-3 h-3 rounded-full bg-blue-500"></span>
                 <span>Hosts ({hosts.length})</span>
               </div>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 text-sm">
                 <span className="w-3 h-3 rounded-full bg-purple-500"></span>
                 <span>Recipients ({recipientsWithCoords.length})</span>
               </div>
               {canViewDrivers && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-sm">
                   <span className="inline-block w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-b-[7px] border-b-yellow-400" />
                   <span>Drivers ({driversWithCoords.length})</span>
                 </div>
               )}
               {canViewVolunteers && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-sm">
                   <span className="w-3 h-3 rounded-full bg-amber-400"></span>
                   <span>Volunteers ({volunteersWithCoords.length})</span>
                 </div>
               )}
               {searchedLocation && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-sm">
                   <span className="w-3 h-3 rounded-full bg-green-500"></span>
                   <span>Search Result</span>
                 </div>

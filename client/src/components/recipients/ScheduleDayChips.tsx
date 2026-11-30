@@ -91,7 +91,7 @@ export function ScheduleDayChips({ schedules, variant }: ScheduleDayChipsProps) 
               <div
                 className={`inline-flex flex-col rounded overflow-hidden cursor-default w-fit min-w-[56px] ${styles.container}`}
               >
-                <div className={`px-2 py-0.5 text-xs font-bold tracking-wide flex items-center gap-1 ${styles.header}`}>
+                <div className={`px-2 py-0.5 text-sm font-bold tracking-wide flex items-center gap-1 ${styles.header}`}>
                   <span>{label}</span>
                   {hasNote && (
                     <span
