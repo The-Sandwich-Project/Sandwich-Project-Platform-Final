@@ -46,6 +46,7 @@ import WeekOutlookModal from '@/components/modals/week-outlook-modal';
 import NextMonthPlanningModal from '@/components/modals/next-month-planning-modal';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { parseEventDate } from '@/lib/date-utils';
 
 interface ActionItem {
   id: string;
@@ -156,7 +157,8 @@ export default function ActionCenter() {
     const scheduledThisWeek = (eventRequests || []).filter((event) => {
       if (!event.desiredEventDate) return false;
       if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= currentWeekStart && eventDate <= currentWeekEnd;
     });
 
@@ -248,8 +250,10 @@ export default function ActionCenter() {
     // ============================================================
 
     // Find upcoming events (next 14 days) missing driver assignments
+    // End of day 14, inclusive. Event dates are noon on their day (parseEventDate).
     const twoWeeksFromNow = new Date(today);
     twoWeeksFromNow.setDate(today.getDate() + 14);
+    twoWeeksFromNow.setHours(23, 59, 59, 999);
 
     const upcomingEventsMissingDrivers = (eventRequests || []).filter((event) => {
       if (!['in_process', 'scheduled'].includes(event.status)) return false;
@@ -257,7 +261,8 @@ export default function ActionCenter() {
       if ((event.driversNeeded || 0) === 0) return false; // No drivers needed
       if (event.selfTransport) return false; // Self-transport events don't need TSP drivers
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       if (eventDate < today || eventDate > twoWeeksFromNow) return false;
 
       // Check if drivers are assigned - include van driver and DHL van in total
@@ -294,7 +299,8 @@ export default function ActionCenter() {
       if (!event.desiredEventDate) return false;
       if ((event.estimatedSandwichCount || 0) < 500) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= today && eventDate <= twoWeeksFromNow;
     });
 
@@ -329,7 +335,8 @@ export default function ActionCenter() {
         if (!event.desiredEventDate) return false;
         if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
 
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= weekStart && eventDate <= weekEnd;
       });
 
@@ -411,7 +418,8 @@ export default function ActionCenter() {
       const scheduledThisWeek = (eventRequests || []).filter((event) => {
         if (!event.desiredEventDate) return false;
         if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= currentWeekStart && eventDate <= currentWeekEnd;
       });
 
@@ -592,7 +600,8 @@ export default function ActionCenter() {
       if (event.status !== 'completed') return false;
       if (!event.desiredEventDate) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       const eventYear = eventDate.getFullYear();
       return eventYear >= twoYearsAgo && eventYear <= currentYear;
     });
@@ -653,11 +662,13 @@ export default function ActionCenter() {
       const nextMonthYear = nextMonth.getFullYear();
 
       // Check how many events are already scheduled for next month
-      const nextMonthEnd = new Date(nextMonthYear, nextMonth.getMonth() + 1, 0);
+      // End of the month's last day: event dates are noon on their day.
+      const nextMonthEnd = new Date(nextMonthYear, nextMonth.getMonth() + 1, 0, 23, 59, 59, 999);
       const scheduledNextMonth = (eventRequests || []).filter((event) => {
         if (!['in_process', 'scheduled'].includes(event.status)) return false;
         if (!event.desiredEventDate) return false;
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= nextMonth && eventDate <= nextMonthEnd;
       });
 
