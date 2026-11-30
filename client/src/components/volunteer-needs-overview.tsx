@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { getTodayString, parseDateOnly } from '@shared/date-utils';
+import { parseEventDate } from '@/lib/date-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
@@ -52,7 +53,7 @@ function formatEventDate(event: HubEventNeed): string {
   const dateString = getEffectiveEventDate(event);
   if (!dateString) return 'Date TBD';
   try {
-    const date = parseDateOnly(dateString);
+    const date = parseEventDate(dateString);
     return date && isValid(date) ? format(date, 'EEE, MMM d') : 'Date TBD';
   } catch {
     return 'Date TBD';
@@ -61,7 +62,7 @@ function formatEventDate(event: HubEventNeed): string {
 
 function isThisWeek(dateString: string | null): boolean {
   if (!dateString) return false;
-  const date = parseDateOnly(dateString);
+  const date = parseEventDate(dateString);
   if (!date || !isValid(date)) return false;
 
   const today = parseDateOnly(getTodayString());
@@ -130,8 +131,8 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
         const dateA = getEffectiveEventDate(a);
         const dateB = getEffectiveEventDate(b);
         if (dateA && dateB) {
-          const parsedA = parseDateOnly(dateA);
-          const parsedB = parseDateOnly(dateB);
+          const parsedA = parseEventDate(dateA);
+          const parsedB = parseEventDate(dateB);
           if (parsedA && parsedB) return parsedA.getTime() - parsedB.getTime();
         }
         if (dateA) return -1;
