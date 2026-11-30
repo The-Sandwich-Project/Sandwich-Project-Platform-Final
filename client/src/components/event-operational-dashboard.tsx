@@ -40,6 +40,7 @@ import {
 import sandwichLogo from '@assets/LOGOS/Copy of TSP_transparent.png';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { parseEventDate, formatEventDay } from '@/lib/date-utils';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
@@ -87,6 +88,16 @@ const isThisWeek = (dateInput: string | Date | null | undefined): boolean => {
   const weekStart = getWeekStart();
   const weekEnd = getWeekEnd();
   return date >= weekStart && date <= weekEnd;
+};
+
+// Driver gaps for the "missing details" list, using the shared coverage rule.
+const driverGaps = (e: EventRequest): string[] => {
+  const c = getDriverCoverage(e);
+  const gaps: string[] = [];
+  if (c.needsDriverRecruitment) gaps.push('Driver');
+  else if (c.awaitingDriverConfirmation) gaps.push('Driver confirmation');
+  if (c.needsVanDriver) gaps.push('Van driver');
+  return gaps;
 };
 
 // Helper to check if date is within next N days
@@ -258,17 +269,13 @@ function EventOperationalDashboardContent() {
       0
     );
 
-    // Drivers needed: events where total assigned drivers < drivers needed
-    // Include van driver and DHL van in the total assigned count
-    const driversNeeded = scheduledEvents.filter((e) => {
-      if (!e.driversNeeded || e.driversNeeded <= 0) return false;
-      if (e.driversArranged || e.selfTransport) return false;
-
-      const totalAssigned = (e.assignedDriverIds?.length || 0) +
-                           (e.assignedVanDriverId ? 1 : 0) +
-                           (e.isDhlVan ? 1 : 0);
-      return totalAssigned < e.driversNeeded;
-    }).length;
+    // Driver coverage uses the shared rule (shared/driver-coverage.ts):
+    // open regular-driver slots need recruiting; a tentative driver holds
+    // their slot; the van driver is a separate need.
+    const coverage = scheduledEvents.map((e) => getDriverCoverage(e));
+    const driversNeeded = coverage.filter((c) => c.needsDriverRecruitment).length;
+    const vanDriversNeeded = coverage.filter((c) => c.needsVanDriver).length;
+    const awaitingDriverConfirmation = coverage.filter((c) => c.awaitingDriverConfirmation).length;
 
     // Volunteers needed: events where volunteers needed > volunteers assigned
     const volunteersNeeded = scheduledEvents.filter((e) => {
@@ -277,7 +284,14 @@ function EventOperationalDashboardContent() {
       return needed > 0 && assigned < needed;
     }).length;
 
-    return { eventsCount, sandwichesExpected, driversNeeded, volunteersNeeded };
+    return {
+      eventsCount,
+      sandwichesExpected,
+      driversNeeded,
+      vanDriversNeeded,
+      awaitingDriverConfirmation,
+      volunteersNeeded,
+    };
   }, [events]);
 
   // Calculate attention needed items
@@ -319,15 +333,7 @@ function EventOperationalDashboardContent() {
         const missing: string[] = [];
         if (!e.eventAddress && !e.deliveryDestination) missing.push('Address');
         if (!e.estimatedSandwichCount) missing.push('Sandwich count');
-        if ((e.driversNeeded && e.driversNeeded > 0) && !e.driversArranged && !e.selfTransport) {
-          // Include van driver and DHL van in total assigned count
-          const totalDriversAssigned = (e.assignedDriverIds?.length || 0) +
-                                       (e.assignedVanDriverId ? 1 : 0) +
-                                       (e.isDhlVan ? 1 : 0);
-          if (totalDriversAssigned < e.driversNeeded) {
-            missing.push('Driver');
-          }
-        }
+        missing.push(...driverGaps(e));
 
         return missing.length > 0;
       })
@@ -335,15 +341,7 @@ function EventOperationalDashboardContent() {
         const missing: string[] = [];
         if (!e.eventAddress && !e.deliveryDestination) missing.push('Address');
         if (!e.estimatedSandwichCount) missing.push('Sandwich count');
-        if ((e.driversNeeded && e.driversNeeded > 0) && !e.driversArranged && !e.selfTransport) {
-          // Include van driver and DHL van in total assigned count
-          const totalDriversAssigned = (e.assignedDriverIds?.length || 0) +
-                                       (e.assignedVanDriverId ? 1 : 0) +
-                                       (e.isDhlVan ? 1 : 0);
-          if (totalDriversAssigned < e.driversNeeded) {
-            missing.push('Driver');
-          }
-        }
+        missing.push(...driverGaps(e));
 
         return {
           id: e.id,
@@ -545,7 +543,7 @@ function EventOperationalDashboardContent() {
             icon={<Calendar className="w-6 h-6 text-blue-600" />}
             color="border-l-4 border-blue-500 bg-white"
             onClick={() => navigateToEventRequests('this-week')}
-            subtitle="Scheduled events"
+            subtitle="Scheduled events, Mon–Sun"
           />
           <SummaryCard
             title="Sandwiches Expected"
@@ -561,7 +559,17 @@ function EventOperationalDashboardContent() {
             icon={<Car className="w-6 h-6 text-red-600" />}
             color="border-l-4 border-red-500 bg-white"
             onClick={() => navigateToEventRequests('needs-driver')}
-            subtitle="Events without drivers"
+            subtitle={[
+              'Scheduled this week with open driver slots',
+              thisWeekMetrics.vanDriversNeeded > 0
+                ? `+ ${thisWeekMetrics.vanDriversNeeded} need a van driver`
+                : null,
+              thisWeekMetrics.awaitingDriverConfirmation > 0
+                ? `${thisWeekMetrics.awaitingDriverConfirmation} awaiting a tentative driver`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <SummaryCard
             title="Volunteers Needed"

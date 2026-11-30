@@ -35,6 +35,8 @@ interface UpcomingDeadline {
   eventDate: string;
   status: string;
   needsDriver: boolean;
+  /** Van driver needed and not assigned (separate from regular drivers). */
+  needsVanDriver?: boolean;
   needsVolunteer: boolean;
   isToday: boolean;
 }
@@ -86,7 +88,12 @@ interface MyAssignments {
 
 interface OperationalStats {
   thisWeekEventsCount: number;
+  /** Events with open regular-driver slots (need recruiting). */
   eventsNeedingDrivers: number;
+  /** Events whose only driver gap is a tentative driver awaiting confirmation. */
+  eventsAwaitingDriverConfirmation?: number;
+  /** Events needing a van driver (separate from regular drivers). */
+  eventsNeedingVanDriver?: number;
   eventsNeedingVolunteers: number;
   totalDriversNeeded: number;
   totalVolunteersNeeded: number;
@@ -994,7 +1001,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
 
   // Check if there are urgent items: events today that still need staffing
   const hasUrgentItems = stats.upcomingDeadlines.some(
-    d => d.isToday && (d.needsDriver || d.needsVolunteer)
+    d => d.isToday && (d.needsDriver || d.needsVanDriver || d.needsVolunteer)
   );
 
   return (
@@ -1030,7 +1037,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
               <span className="text-sm font-medium text-gray-600">This Week</span>
             </div>
             <div className="text-2xl font-bold text-brand-primary">{stats.thisWeekEventsCount}</div>
-            <div className="text-sm text-gray-500">events scheduled</div>
+            <div className="text-sm text-gray-500">active events, Mon–Sun</div>
           </div>
 
           {/* Events Needing Drivers */}
@@ -1049,7 +1056,21 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
             <div className={`text-2xl font-bold ${stats.eventsNeedingDrivers > 0 ? 'text-red-600' : 'text-brand-orange'}`}>
               {stats.eventsNeedingDrivers}
             </div>
-            <div className="text-sm text-gray-500">events</div>
+            <div className="text-sm text-gray-500">scheduled events, today on, details complete</div>
+            {((stats.eventsNeedingVanDriver ?? 0) > 0 || (stats.eventsAwaitingDriverConfirmation ?? 0) > 0) && (
+              <div className="text-sm text-gray-600 mt-1">
+                {[
+                  (stats.eventsNeedingVanDriver ?? 0) > 0
+                    ? `+ ${stats.eventsNeedingVanDriver} need a van driver`
+                    : null,
+                  (stats.eventsAwaitingDriverConfirmation ?? 0) > 0
+                    ? `${stats.eventsAwaitingDriverConfirmation} awaiting a tentative driver`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
           </div>
 
           {/* Completion Rate */}
@@ -1074,7 +1095,7 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
         <div className="bg-gray-50 rounded-lg p-4 mb-6">
           <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
             <Users className="w-4 h-4" />
-            Staffing Needs Across All Active Events
+            Staffing Needs: Scheduled Events With Complete Details
           </h4>
           <div className="flex flex-wrap gap-4">
             <div className="flex items-center gap-2">
@@ -1083,6 +1104,14 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
               }`}>
                 <Car className="w-4 h-4 mr-1" />
                 {stats.totalDriversNeeded} {stats.totalDriversNeeded === 1 ? 'driver' : 'drivers'} needed
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+                (stats.eventsNeedingVanDriver ?? 0) > 0 ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'
+              }`}>
+                <Truck className="w-4 h-4 mr-1" />
+                {stats.eventsNeedingVanDriver ?? 0} {(stats.eventsNeedingVanDriver ?? 0) === 1 ? 'van driver' : 'van drivers'} needed
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -1129,6 +1158,12 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
                       <Badge variant="outline" className="border-red-300 text-red-700 bg-red-50 text-sm">
                         <Car className="w-3 h-3 mr-1" />
                         Driver
+                      </Badge>
+                    )}
+                    {deadline.needsVanDriver && (
+                      <Badge variant="outline" className="border-red-300 text-red-700 bg-red-50 text-sm">
+                        <Truck className="w-3 h-3 mr-1" />
+                        Van driver
                       </Badge>
                     )}
                     {deadline.needsVolunteer && (
