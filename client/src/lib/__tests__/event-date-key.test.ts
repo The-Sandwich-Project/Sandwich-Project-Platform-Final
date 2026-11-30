@@ -4,6 +4,7 @@ import { addDays, format } from 'date-fns';
 import {
   eventDateKey,
   eventDateTime,
+  eventDayStart,
   formatDateForDisplay,
   formatEventDay,
   groupByEventDate,
@@ -108,5 +109,24 @@ describe('eventDateTime', () => {
     const sorted = [...dates].sort((a, b) => eventDateTime(a) - eventDateTime(b));
     expect(sorted).toEqual([null, '2026-12-01T00:00:00.000Z', '2026-12-02', '2026-12-03T00:00:00.000Z']);
     expect(eventDateTime('nope', -1)).toBe(-1);
+  });
+});
+
+/**
+ * The event cards built `new Date(eventDate + 'T00:00:00')`, which is Invalid
+ * Date for the API's full timestamps, so "Past date" and "(Tomorrow)" never
+ * showed. eventDayStart gives local midnight on the event's own day.
+ */
+describe('eventDayStart', () => {
+  it('lands on local midnight of the source day for timestamps and plain dates', () => {
+    for (const value of ['2026-12-01T00:00:00.000Z', '2026-12-01']) {
+      const d = eventDayStart(value);
+      expect(format(d, 'yyyy-MM-dd HH:mm')).toBe('2026-12-01 00:00');
+    }
+  });
+
+  it('is an Invalid Date when there is no usable date', () => {
+    expect(Number.isNaN(eventDayStart(null).getTime())).toBe(true);
+    expect(Number.isNaN(eventDayStart('').getTime())).toBe(true);
   });
 });

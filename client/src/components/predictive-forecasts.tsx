@@ -38,7 +38,7 @@ import { isDateInExcludedWeek } from '@/lib/excluded-weeks';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
-import { parseEventDate } from '@/lib/date-utils';
+import { parseEventDate, eventDayStart } from '@/lib/date-utils';
 
 export default function PredictiveForecasts() {
   // Week offset: 0 = current week, -1 = last week, 1 = next week, etc.
@@ -357,8 +357,7 @@ export default function PredictiveForecasts() {
       const futureEventsThisMonth = (eventRequests || []).filter((e: any) => {
         const eventDate = getEffectiveEventDate(e);
         if (!eventDate || !['new', 'in_process', 'scheduled', 'completed'].includes(e.status)) return false;
-        const d = new Date(eventDate);
-        d.setHours(0, 0, 0, 0);
+        const d = eventDayStart(eventDate);
         return d >= todayStart && d >= monthStart && d <= monthEnd;
       });
       const scheduledMonthTotal = futureEventsThisMonth.reduce(

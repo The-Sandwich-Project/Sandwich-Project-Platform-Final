@@ -15,6 +15,7 @@ import { formatEventDate, formatTime12Hour } from '@/components/event-requests/u
 import { exportSandwichPlanning } from '@/lib/planning-pdf-export';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime } from '@/lib/date-utils';
 
 interface SandwichForecastWidgetProps {
   hideHeader?: boolean;
@@ -591,7 +592,7 @@ export default function SandwichForecastWidget({ hideHeader = false }: SandwichF
                       if (!dateA && !dateB) return 0;
                       if (!dateA) return 1;
                       if (!dateB) return -1;
-                      return new Date(dateA).getTime() - new Date(dateB).getTime();
+                      return eventDateTime(dateA) - eventDateTime(dateB);
                     })
                     .map((event) => {
                       const sandwichCount = event.status === 'completed' && event.actualSandwichCount

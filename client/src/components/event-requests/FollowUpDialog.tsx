@@ -17,6 +17,7 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatEventDay } from '@/lib/date-utils';
 
 // Follow-up Dialog Component
 interface FollowUpDialogProps {
@@ -82,7 +83,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
                 // date and may be stale after the event was scheduled.
                 (() => {
                   const effective = getEffectiveEventDate(eventRequest as any);
-                  return effective ? new Date(effective).toLocaleDateString() : 'Not specified';
+                  return effective ? formatEventDay(effective) : 'Not specified';
                 })()
               }</span></div>
               <div><strong className="text-[#236383]">Address:</strong> <span className="text-gray-700">{eventRequest?.eventAddress || 'Not specified'}</span></div>

@@ -38,7 +38,7 @@ import {
   ArrowUp,
   Download,
 } from 'lucide-react';
-import { formatDateForDisplay } from '@/lib/date-utils';
+import { formatDateForDisplay, eventDayStart } from '@/lib/date-utils';
 import { logger } from '@/lib/logger';
 import { StandardFilterBar } from '@/components/ui/standard-filter-bar';
 import { Label } from '@/components/ui/label';
@@ -151,9 +151,12 @@ const getCategoryBadgeColor = (category: string | null | undefined): string => {
 // Helper function to determine if an event is in the future
 function isFutureEvent(org: OrganizationContact): boolean {
   if (!org.eventDate) return false;
-  const eventDate = new Date(org.eventDate);
-  const now = new Date();
-  return (isScheduledOrRescheduled(org.status) || org.status === 'in_process') && eventDate > now;
+  // Calendar-day comparison: today's event is still upcoming, and the API's
+  // UTC-midnight timestamp isn't read as the evening before.
+  const eventDay = eventDayStart(org.eventDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return (isScheduledOrRescheduled(org.status) || org.status === 'in_process') && eventDay >= today;
 }
 
 export default function GroupCatalog({

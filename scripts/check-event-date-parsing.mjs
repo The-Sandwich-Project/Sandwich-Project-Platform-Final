@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Event date parsing gate: date-only event fields must not go through
- * `new Date(...)` or `parseISO(...)` in client code.
+ * `new Date(...)`, `parseISO(...)` or `parseDateOnly(...)` in client code.
  *
  * scheduledEventDate / desiredEventDate are calendar days stored as
  * `timestamp`, so the API sends UTC midnight ("2026-12-02T00:00:00.000Z").
@@ -14,9 +14,22 @@
  *   - formatDateShort(value)       → "Wed, Dec 2"
  *   - formatEventDay(value, opts)  → drop-in for new Date(value).toLocaleDateString(opts)
  *
+ *   - eventDayStart(value)         → Date at local midnight on the right day
+ *   - eventDateTime(value)         → sortable number
+ *
  * Flags, in client/src (tests and date-utils.ts skipped, comment lines ignored):
- *   new Date(<anything>EventDate ...)   parseISO(<anything>EventDate ...)
- * including calls split across lines.
+ *   1. new Date(<anything>EventDate ...)   parseISO(<anything>EventDate ...)
+ *      including calls split across lines.
+ *   2. A variable holding an event date, used the same way:
+ *        const d = getEffectiveEventDate(e);   // or = x.scheduledEventDate
+ *        new Date(d)   parseISO(d)   parseDateOnly(d)   d + 'T00:00:00'
+ *      (gluing a time on is Invalid Date for the API's full timestamps).
+ *      Tracked by name across the file, so reusing that name for a
+ *      different value is flagged too: rename it or use a helper.
+ *   3. parseDateOnly(...) at all, except parseDateOnly(getTodayString()).
+ *      It's for plain YYYY-MM-DD strings; the client gets event dates as
+ *      timestamps, which it turns into the evening before. Use parseEventDate,
+ *      which handles both.
  *
  * Existing offenders are baselined per file in
  * scripts/event-date-parsing-baseline.json. A PR fails if a file gets MORE
@@ -49,6 +62,18 @@ const SKIP = [/client\/src\/lib\/date-utils\.ts$/];
 // names a *EventDate field.
 const PATTERN = /\b(?:new\s+Date|parseISO)\(\s*[^()]*?\b\w*EventDate\b/g;
 
+// Rule 2: `const|let|var NAME = getEffectiveEventDate(` or `= <x>.scheduledEventDate`.
+const EVENT_DATE_ASSIGNMENT =
+  /\b(?:const|let|var)\s+(\w+)\s*(?::[^=;]+)?=\s*(?:getEffectiveEventDate\(|[\w.?!]*\b(?:scheduled|desired)EventDate\b)/g;
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const usedAsDate = (name) =>
+  new RegExp(
+    `\\b(?:new\\s+Date|parseISO|parseDateOnly)\\(\\s*${escapeRe(name)}\\b|\\b${escapeRe(name)}\\s*\\+\\s*['"\`]T\\d`,
+    'g'
+  );
+// Rule 3: any parseDateOnly( other than parseDateOnly(getTodayString()).
+const PARSE_DATE_ONLY = /\bparseDateOnly\(\s*(?!getTodayString\(\)\s*\))/g;
+
 /** Every match in a file's text as { line, text }, skipping comment lines. */
 export function findEventDateParsing(source) {
   const lineStarts = [0];
@@ -63,14 +88,26 @@ export function findEventDateParsing(source) {
     }
     return lo;
   };
-  const out = [];
-  for (const m of source.matchAll(PATTERN)) {
-    const line = lineOf(m.index);
+  const isComment = (line) => {
     const lineText = source.slice(lineStarts[line], lineStarts[line + 1] ?? source.length).trim();
-    if (lineText.startsWith('//') || lineText.startsWith('*') || lineText.startsWith('/*')) continue;
-    out.push({ line: line + 1, text: m[0].replace(/\s+/g, ' ').trim() });
+    return lineText.startsWith('//') || lineText.startsWith('*') || lineText.startsWith('/*');
+  };
+  const patterns = [PATTERN, PARSE_DATE_ONLY];
+  const names = new Set([...source.matchAll(EVENT_DATE_ASSIGNMENT)].map((m) => m[1]));
+  for (const name of names) patterns.push(usedAsDate(name));
+
+  const seen = new Set();
+  const out = [];
+  for (const re of patterns) {
+    for (const m of source.matchAll(re)) {
+      if (seen.has(m.index)) continue; // one report per call, whichever rule hit
+      seen.add(m.index);
+      const line = lineOf(m.index);
+      if (isComment(line)) continue;
+      out.push({ line: line + 1, text: m[0].replace(/\s+/g, ' ').trim() });
+    }
   }
-  return out;
+  return out.sort((a, b) => a.line - b.line);
 }
 
 function walk(dir, out = []) {
@@ -147,13 +184,16 @@ for (const [file, count] of counts) {
 }
 
 if (introduced.length) {
-  console.error('Date-only event fields parsed with new Date()/parseISO() (shows the day before in Eastern):\n');
+  console.error(
+    'Date-only event fields parsed with new Date()/parseISO()/parseDateOnly() or a glued-on time ' +
+      '(shows the day before in Eastern, or Invalid Date):\n'
+  );
   for (const { file, count, base } of introduced) {
     console.error(`  ${file}  (baselined ${base}, now ${count})`);
     for (const h of hits.get(file)) console.error(`    ${h}`);
   }
   console.error(
-    '\nUse parseEventDate / eventDateKey / formatEventDay / formatDateForDisplay / formatDateShort from ' +
+    '\nUse parseEventDate / eventDayStart / eventDateKey / eventDateTime / formatEventDay / formatDateForDisplay / formatDateShort from ' +
       'client/src/lib/date-utils.ts instead.'
   );
   process.exit(1);

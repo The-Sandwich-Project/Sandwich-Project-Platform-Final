@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { MobileShell } from '../components/mobile-shell';
 import { cn } from '@/lib/utils';
-import { format, isToday, isTomorrow, isThisWeek } from 'date-fns';
+import { format, isToday, isTomorrow, isThisWeek, startOfDay } from 'date-fns';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 
 /**
@@ -60,7 +60,8 @@ export function MobileEvents() {
       case 'week':
         return isThisWeek(eventDate);
       case 'upcoming':
-        return eventDate >= new Date();
+        // Today's events stay in Upcoming all day.
+        return eventDate >= startOfDay(new Date());
       default:
         return true;
     }

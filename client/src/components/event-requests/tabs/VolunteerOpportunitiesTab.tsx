@@ -33,6 +33,7 @@ import { EventCalendarView } from '@/components/event-calendar-view';
 import { VolunteerOpportunitiesMap } from './VolunteerOpportunitiesMap';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime, eventDayStart } from '@/lib/date-utils';
 
 // Brand palette (tokens from tailwind.config.ts → brand.*)
 const BRAND = {
@@ -95,8 +96,8 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       .sort((a: EventRequest, b: EventRequest) => {
         const dateA = getEffectiveEventDate(a);
         const dateB = getEffectiveEventDate(b);
-        const timeA = dateA ? new Date(dateA).getTime() : 0;
-        const timeB = dateB ? new Date(dateB).getTime() : 0;
+        const timeA = dateA ? eventDateTime(dateA) : 0;
+        const timeB = dateB ? eventDateTime(dateB) : 0;
         return timeA - timeB;
       });
   }, [eventRequests, roleFilter]);
@@ -128,7 +129,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       const datePart = dateStr.split('T')[0];
       const [year, month, day] = datePart.split('-').map(Number);
       const localDate =
-        year && month && day ? new Date(year, month - 1, day) : new Date(date);
+        year && month && day ? new Date(year, month - 1, day) : eventDayStart(date);
       return {
         weekday: format(localDate, 'EEEE'),
         long: format(localDate, 'MMMM d, yyyy'),

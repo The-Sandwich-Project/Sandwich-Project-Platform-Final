@@ -20,6 +20,7 @@ import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { buildAttendancePatch } from '../form-utils';
 import type { EventRequest } from '@shared/schema';
 import { emailOrganizer } from '../lib/emailOrganizer';
+import { eventDayStart } from '@/lib/date-utils';
 
 export const InProcessTab: React.FC = () => {
   const { toast } = useToast();
@@ -73,7 +74,7 @@ export const InProcessTab: React.FC = () => {
   const isEventDatePast = (request: any): boolean => {
     const eventDate = getEffectiveEventDate(request);
     if (!eventDate) return false;
-    const date = new Date(eventDate);
+    const date = eventDayStart(eventDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return date < today;

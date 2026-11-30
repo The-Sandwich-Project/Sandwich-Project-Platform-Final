@@ -36,6 +36,7 @@ import { getUnfilledCounts } from '@/lib/assignment-utils';
 import { getTrafficConflict } from '@shared/traffic-conflicts';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateKey } from '@/lib/date-utils';
 
 interface EventCalendarViewProps {
   onEventClick?: (event: EventRequest) => void;
@@ -465,7 +466,8 @@ export function EventCalendarView({
       const eventDate = getEffectiveEventDate(event);
       if (!eventDate) return;
 
-      const dateStr = new Date(eventDate).toISOString().split('T')[0];
+      const dateStr = eventDateKey(eventDate);
+      if (!dateStr) return;
       if (!grouped.has(dateStr)) {
         grouped.set(dateStr, []);
       }

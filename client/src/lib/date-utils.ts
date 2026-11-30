@@ -286,6 +286,20 @@ export function parseEventDate(value: string | Date | null | undefined): Date | 
 }
 
 /**
+ * Local midnight on the calendar day of a date-only event field, or an
+ * Invalid Date when there's no usable date. For whole-day comparisons against
+ * a midnight "today" (past/upcoming checks, "Tomorrow" / "In 3 days" labels).
+ * Replaces `new Date(eventDate + 'T00:00:00')`, which is Invalid Date for the
+ * full timestamps the API sends.
+ */
+export function eventDayStart(value: string | Date | null | undefined): Date {
+  const date = parseEventDate(value);
+  if (!date) return new Date(NaN);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+/**
  * The calendar day (YYYY-MM-DD) a date-only event field falls on, or null.
  *
  * Use this to group or match events by day (calendar cells, day headings)
