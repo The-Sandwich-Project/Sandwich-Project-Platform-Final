@@ -46,6 +46,7 @@ import {
   Mail,
   MapPin,
   Activity,
+  BellRing,
 } from 'lucide-react';
 import CleanPermissionsEditor from '@/components/clean-permissions-editor';
 import BulkPermissionsManager from '@/components/bulk-permissions-manager';
@@ -58,6 +59,14 @@ import { UserAvatar } from '@/components/user-management';
 import { ComprehensiveUserDialog } from '@/components/user-management/ComprehensiveUserDialog';
 import { PasswordDialog } from '@/components/user-management/PasswordDialog';
 import { SMSDialog } from '@/components/user-management/SMSDialog';
+import { CollectionReminderContacts } from '@/components/collection-reminder-contacts';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { SimplifiedUserTableRow } from '@/components/user-management/SimplifiedUserTableRow';
 import { IndividualUserActivity } from '@/components/individual-user-activity';
 import { UserActivityMonitor } from '@/components/user-management/UserActivityMonitor';
@@ -110,6 +119,7 @@ export default function UserManagementFinal() {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [showSMSDialog, setShowSMSDialog] = useState(false);
+  const [showReminderContacts, setShowReminderContacts] = useState(false);
   const [smsUser, setSmsUser] = useState<User | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
   const [isSendingSMSInstructions, setIsSendingSMSInstructions] = useState(false);
@@ -417,6 +427,15 @@ export default function UserManagementFinal() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 sm:flex-none"
+            onClick={() => setShowReminderContacts(true)}
+          >
+            <BellRing className="h-4 w-4 mr-2" />
+            Collection reminder contacts
+          </Button>
           <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
             <Download className="h-4 w-4 mr-2" />
             Export
@@ -889,6 +908,18 @@ export default function UserManagementFinal() {
         onSetPassword={handleSetPassword}
         isPending={setPasswordMutation.isPending}
       />
+
+      <Dialog open={showReminderContacts} onOpenChange={setShowReminderContacts}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Collection reminder contacts</DialogTitle>
+            <DialogDescription>
+              Who gets each host location's weekly "numbers haven't been submitted" reminder.
+            </DialogDescription>
+          </DialogHeader>
+          {showReminderContacts && <CollectionReminderContacts />}
+        </DialogContent>
+      </Dialog>
 
       <SMSDialog
         user={smsUser}

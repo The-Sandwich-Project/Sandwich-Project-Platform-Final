@@ -1552,6 +1552,7 @@ export const peopleRelations = relations(people, ({ one, many }) => ({
 export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
+  collectionReminderRecipients: many(collectionReminderRecipients),
 }));
 
 export const personNameAliasesRelations = relations(personNameAliases, ({ one }) => ({
@@ -1613,6 +1614,55 @@ export const hostContacts = pgTable('host_contacts', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
+
+// Who a host location's weekly "numbers haven't been submitted" reminder goes
+// to (email and text), picked by an admin. A location with no rows here uses
+// the built-in defaults in server/weekly-monitoring.ts. `location` is the
+// curated weekly-monitoring location name (e.g. "Sandy Springs/Chastain"),
+// which can span several host records, so it isn't a link to `hosts`.
+export const collectionReminderRecipients = pgTable(
+  'collection_reminder_recipients',
+  {
+    id: serial('id').primaryKey(),
+    location: text('location').notNull(),
+    hostContactId: integer('host_contact_id')
+      .notNull()
+      .references(() => hostContacts.id, { onDelete: 'cascade' }),
+    createdById: varchar('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    createdByName: text('created_by_name'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    locationContactIdx: uniqueIndex('collection_reminder_recipients_location_contact_unique').on(
+      table.location,
+      table.hostContactId
+    ),
+    locationNotEmpty: check(
+      'collection_reminder_recipients_location_check',
+      sql`btrim(${table.location}) <> ''`
+    ),
+  })
+);
+
+export const collectionReminderRecipientsRelations = relations(
+  collectionReminderRecipients,
+  ({ one }) => ({
+    hostContact: one(hostContacts, {
+      fields: [collectionReminderRecipients.hostContactId],
+      references: [hostContacts.id],
+    }),
+    createdBy: one(users, {
+      fields: [collectionReminderRecipients.createdById],
+      references: [users.id],
+    }),
+  })
+);
+
+export const hostContactsRelations = relations(hostContacts, ({ many }) => ({
+  collectionReminderRecipients: many(collectionReminderRecipients),
+}));
+
+export type CollectionReminderRecipient = typeof collectionReminderRecipients.$inferSelect;
 
 export const recipients = pgTable('recipients', {
   id: serial('id').primaryKey(),

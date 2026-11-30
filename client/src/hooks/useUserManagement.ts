@@ -252,6 +252,9 @@ export function useUserManagement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      queryClient.invalidateQueries({
+        predicate: (q) => String(q.queryKey[0]).startsWith('/api/collection-reminders'),
+      });
       toast({
         title: 'SMS Preferences Updated',
         description: 'User SMS preferences have been successfully updated.',

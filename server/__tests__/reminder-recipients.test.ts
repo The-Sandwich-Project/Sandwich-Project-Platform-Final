@@ -1,6 +1,7 @@
 import {
   isReminderContact,
   normalizePhone,
+  reminderTextBlocker,
   selectReminderRecipients,
 } from '../utils/reminder-recipients';
 
@@ -113,5 +114,24 @@ describe('selectReminderRecipients', () => {
     expect(
       selectReminderRecipients(users, [{ email: 'gone@example.com', phone: null }])
     ).toEqual([]);
+  });
+});
+
+describe('reminderTextBlocker', () => {
+  const consent = { status: 'confirmed', enabled: true, phoneNumber: '+14045550100' };
+
+  it('allows an active, confirmed collection-reminder sign-up', () => {
+    expect(reminderTextBlocker({ email: 'a@example.com', isActive: true, smsConsent: consent })).toBeNull();
+  });
+
+  it('explains each reason someone would not get a text', () => {
+    expect(reminderTextBlocker({ email: 'a', isActive: false, smsConsent: consent })).toBe('Inactive user');
+    expect(reminderTextBlocker({ email: 'a', smsConsent: null })).toBe('Not signed up for texts');
+    expect(
+      reminderTextBlocker({ email: 'a', smsConsent: { ...consent, status: 'pending_confirmation' } })
+    ).toBe('Text sign-up not confirmed');
+    expect(
+      reminderTextBlocker({ email: 'a', smsConsent: { ...consent, campaignTypes: ['events'] } })
+    ).toBe('Not signed up for Collection Reminders texts');
   });
 });

@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
+import { CollectionReminderContacts } from '@/components/collection-reminder-contacts';
 
 interface WeeklySubmissionStatus {
   location: string;
@@ -969,7 +970,7 @@ export default function WeeklyMonitoringDashboard() {
 
       {/* Main Content - Tabs for different views */}
       <Tabs defaultValue="weekly" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="weekly" className="flex items-center gap-2">
             <MapPin className="w-4 h-4" />
             <span className="hidden sm:inline">Weekly Status</span>
@@ -984,6 +985,11 @@ export default function WeeklyMonitoringDashboard() {
             <FileBarChart className="w-4 h-4" />
             <span className="hidden sm:inline">Multi-Week Report</span>
             <span className="sm:hidden">Report</span>
+          </TabsTrigger>
+          <TabsTrigger value="contacts" className="flex items-center gap-2">
+            <Users className="w-4 h-4" />
+            <span className="hidden sm:inline">Reminder Contacts</span>
+            <span className="sm:hidden">Contacts</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1511,6 +1517,16 @@ export default function WeeklyMonitoringDashboard() {
               </div>
             )}
           </div>
+        </TabsContent>
+        <TabsContent value="contacts" className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Who gets each location's reminder</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CollectionReminderContacts />
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 

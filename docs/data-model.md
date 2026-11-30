@@ -443,3 +443,31 @@ Sheet sync or cron jobs (which do bump `updated_at`). New events default to
 Both tables predate the schema rules: their `event_request_id` / `user_id`
 links have no foreign keys yet (listed in the baseline). Adding them needs a
 cleanup of orphaned rows first, so it's left for its own PR.
+
+---
+
+## 7. Collection reminders
+
+Who gets each weekly-monitoring location's "numbers haven't been submitted"
+reminder, by email and by text. Picked by an admin on the Weekly Monitoring
+page or in User Management ("Collection reminder contacts"). Resolved by
+`getReminderContacts()` in `server/weekly-monitoring.ts`; a location with no
+rows uses the built-in defaults there.
+
+```mermaid
+erDiagram
+    host_contacts ||--o{ collection_reminder_recipients : "host_contact_id (FK, cascade)"
+    users ||--o{ collection_reminder_recipients : "created_by_id (FK, set null)"
+
+    collection_reminder_recipients {
+        serial id PK
+        text location "weekly-monitoring location name; UNIQUE with contact"
+        int host_contact_id FK "host_contacts.id ON DELETE CASCADE"
+        varchar created_by_id FK "users.id ON DELETE SET NULL"
+        text created_by_name
+    }
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `collection_reminder_recipients` | One host contact picked to get one location's weekly collection reminder | `location` is the curated weekly-monitoring name (`EXPECTED_HOST_LOCATIONS`), not a `hosts` link: one location can span several host records. A text only goes out if the contact also matches an active app user who has confirmed text sign-up for collection reminders (`selectReminderRecipients()` in `server/utils/reminder-recipients.ts`). Former hosts are skipped. Links to the legacy `host_contacts`; when the people rebuild replaces it, these move with `legacy_person_ids`. |
