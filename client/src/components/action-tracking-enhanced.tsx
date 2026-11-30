@@ -39,6 +39,7 @@ import {
 import { format, isValid, subDays, subMonths } from 'date-fns';
 import { logger } from '@/lib/logger';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime, parseEventDate } from '@/lib/date-utils';
 
 interface Project {
   id: number;
@@ -387,10 +388,12 @@ const ActionTracking = () => {
     // Date Range filter
     let matchesDateRange = true;
     if (completedEventDateRange !== 'all' && event.desiredEventDate) {
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
       const now = new Date();
-      
-      if (completedEventDateRange === '30days') {
+
+      if (!eventDate) {
+        matchesDateRange = false;
+      } else if (completedEventDateRange === '30days') {
         matchesDateRange = eventDate >= subDays(now, 30);
       } else if (completedEventDateRange === '3months') {
         matchesDateRange = eventDate >= subMonths(now, 3);
@@ -409,8 +412,7 @@ const ActionTracking = () => {
     // Then by event date
     if (a.desiredEventDate && b.desiredEventDate) {
       return (
-        new Date(a.desiredEventDate).getTime() -
-        new Date(b.desiredEventDate).getTime()
+        eventDateTime(a.desiredEventDate) - eventDateTime(b.desiredEventDate)
       );
     }
 
@@ -421,8 +423,7 @@ const ActionTracking = () => {
   const sortedCompletedEvents = [...completedEvents].sort((a, b) => {
     if (a.desiredEventDate && b.desiredEventDate) {
       return (
-        new Date(b.desiredEventDate).getTime() -
-        new Date(a.desiredEventDate).getTime()
+        eventDateTime(b.desiredEventDate) - eventDateTime(a.desiredEventDate)
       );
     }
     return 0;

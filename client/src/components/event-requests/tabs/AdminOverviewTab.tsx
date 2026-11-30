@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { User, Calendar, ArrowUpDown, ChevronDown, ChevronRight, ExternalLink, MapPin, ArrowUp, ArrowDown } from 'lucide-react';
 import type { EventRequest } from '@shared/schema';
 import { useQuery } from '@tanstack/react-query';
-import { formatDateShort } from '@/lib/date-utils';
+import { eventDateTime, formatDateShort } from '@/lib/date-utils';
 import { LastContactAgeBadge } from '@/components/event-requests/LastContactAgeBadge';
 import { useEventRequestContext } from '../context/EventRequestContext';
 import { useEventDialogState } from '../context/EventDialogContext';
@@ -415,8 +415,8 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                       <div className="space-y-2">
                         {stat.events
                           .sort((a, b) => {
-                            const dateA = a.scheduledEventDate ? new Date(a.scheduledEventDate).getTime() : a.desiredEventDate ? new Date(a.desiredEventDate).getTime() : 0;
-                            const dateB = b.scheduledEventDate ? new Date(b.scheduledEventDate).getTime() : b.desiredEventDate ? new Date(b.desiredEventDate).getTime() : 0;
+                            const dateA = eventDateTime(a.scheduledEventDate || a.desiredEventDate);
+                            const dateB = eventDateTime(b.scheduledEventDate || b.desiredEventDate);
 
                             if (eventSortBy === 'status') {
                               // Sort by status first, then date (most upcoming first)
