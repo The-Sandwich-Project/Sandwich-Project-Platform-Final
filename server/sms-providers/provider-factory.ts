@@ -9,6 +9,7 @@ import { TwilioProvider } from './twilio-provider';
 import { PhoneGatewayProvider } from './phone-gateway-provider';
 import { isTwilioConnected, isReplitEnvironmentAvailable } from './replit-twilio-connector';
 import { logger } from '../utils/production-safe-logger';
+import { withSendLog } from './send-log';
 
 export class SMSProviderFactory {
   private static instance: SMSProviderFactory;
@@ -79,9 +80,14 @@ export class SMSProviderFactory {
   }
 
   /**
-   * Create provider from explicit config (for testing)
+   * Create provider from explicit config (for testing). Every provider is
+   * wrapped so each text it sends is recorded for the daily SMS digest.
    */
   createProvider(config: SMSProviderConfig): SMSProvider {
+    return withSendLog(this.createUnloggedProvider(config));
+  }
+
+  private createUnloggedProvider(config: SMSProviderConfig): SMSProvider {
     switch (config.provider) {
       case 'phone_gateway':
         // Allow PhoneGatewayProvider creation with missing config for graceful fallback

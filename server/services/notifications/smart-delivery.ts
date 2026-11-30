@@ -472,7 +472,8 @@ export class SmartDeliveryService {
       // Send SMS using provider (reuse provider from top of function)
       const result = await provider.sendSMS({
         to: formattedPhone,
-        body: smsBody
+        body: smsBody,
+        purpose: `Notification${notification.type ? ` - ${notification.type}` : ''}`,
       });
 
       if (!result.success) {
