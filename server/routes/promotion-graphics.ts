@@ -49,6 +49,37 @@ export const promotionGraphicsRouter = Router();
 // Initialize object storage service for file uploads
 const objectStorageService = new ObjectStorageService();
 
+/**
+ * Remove a graphic's old file from storage once nothing points at it any more.
+ * Call AFTER the database change has succeeded. Never throws: a failed cleanup
+ * only leaves an orphaned file, it must not fail the user's request.
+ */
+async function deleteFileIfUnused(fileUrl: string | null | undefined, graphicId: number) {
+  if (!fileUrl) return;
+  try {
+    // The create endpoint accepts any imageUrl, so another card could share it.
+    const [stillUsed] = await db
+      .select({ id: promotionGraphics.id })
+      .from(promotionGraphics)
+      .where(eq(promotionGraphics.imageUrl, fileUrl))
+      .limit(1);
+    if (stillUsed) {
+      logger.info('Keeping old graphic file: another graphic still uses it', {
+        graphicId,
+        otherGraphicId: stillUsed.id,
+      });
+      return;
+    }
+    await objectStorageService.deleteUploadedFile(fileUrl, 'promotion-graphics');
+  } catch (error) {
+    logger.error('Failed to delete old promotion graphic file (left in storage)', {
+      graphicId,
+      fileUrl,
+      error,
+    });
+  }
+}
+
 // GET /api/promotion-graphics - Get all promotion graphics
 promotionGraphicsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -398,6 +429,8 @@ promotionGraphicsRouter.put(
   requirePermission(PERMISSIONS.ADMIN_ACCESS),
   promotionGraphicsUpload.single('file'),
   async (req: AuthenticatedRequest, res: Response) => {
+    let newFileUrl: string | null = null;
+    let saved = false;
     try {
       if (!req.user?.id) {
         return res.status(401).json({ error: 'Authentication required' });
@@ -434,6 +467,7 @@ promotionGraphicsRouter.put(
         req.file.path,
         `promotion-graphics/${Date.now()}-${req.file.originalname}`
       );
+      newFileUrl = fileUrl;
 
       const [updatedGraphic] = await db
         .update(promotionGraphics)
@@ -446,6 +480,7 @@ promotionGraphicsRouter.put(
         })
         .where(eq(promotionGraphics.id, graphicId))
         .returning();
+      saved = true;
 
       logger.info('Successfully replaced promotion graphic file', {
         graphicId,
@@ -453,8 +488,20 @@ promotionGraphicsRouter.put(
       });
 
       res.json(updatedGraphic);
+
+      if (existingGraphic.imageUrl !== fileUrl) {
+        void deleteFileIfUnused(existingGraphic.imageUrl, graphicId);
+      }
     } catch (error) {
       logger.error('Failed to replace promotion graphic file', error);
+      // The new file reached storage but the row wasn't updated: don't orphan it.
+      if (newFileUrl && !saved) {
+        objectStorageService
+          .deleteUploadedFile(newFileUrl, 'promotion-graphics')
+          .catch((cleanupError) =>
+            logger.error('Failed to clean up unused new graphic file', cleanupError)
+          );
+      }
       res.status(500).json({
         error: 'Failed to replace file',
         message: 'An error occurred while replacing the graphic file',
@@ -512,6 +559,8 @@ promotionGraphicsRouter.delete(
       });
 
       res.json({ message: 'Promotion graphic deleted successfully' });
+
+      void deleteFileIfUnused(existingGraphic.imageUrl, graphicId);
     } catch (error) {
       logger.error('Failed to delete promotion graphic', error);
       res.status(500).json({
