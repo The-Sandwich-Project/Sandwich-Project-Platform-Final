@@ -156,7 +156,11 @@ export function getDriverCount(event: EventWithAssignments): number {
 }
 
 /**
- * Get total driver count including van driver and DHL
+ * Get total driver count including van driver and DHL.
+ *
+ * Display only. Don't use this to decide whether an event still needs
+ * drivers: the van driver is a separate need and never fills a regular slot.
+ * Use getDriverCoverage() from @shared/driver-coverage for that.
  */
 export function getTotalDriverCount(event: EventWithAssignments): number {
   let count = getDriverCount(event);

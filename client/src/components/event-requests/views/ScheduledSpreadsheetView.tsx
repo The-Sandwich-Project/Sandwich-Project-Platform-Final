@@ -64,7 +64,7 @@ import type { EventRequest } from '@shared/schema';
 import { parseSandwichTypes } from '@/lib/sandwich-utils';
 import { hasActiveSandwichRange } from '@shared/sandwich-count-utils';
 import {
-  getDriverIds, getDriverCount, getTotalDriverCount,
+  getDriverIds, getDriverCount,
   getVolunteerIds, getVolunteerCount
 } from '@/lib/assignment-utils';
 import { SANDWICH_TYPES } from '../constants';
@@ -2295,7 +2295,8 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
     // Special handling for assignedStaff column - combined: shows needed counts with +/- buttons AND assigned names
     if (column.id === 'assignedStaff') {
       // Calculate current assignments
-      const driversAssigned = getTotalDriverCount(event);
+      // Regular drivers only: the van driver is a separate slot
+      const driversAssigned = getDriverCount(event);
       const volunteersAssigned = getVolunteerCount(event);
 
       // Calculate needs
@@ -2770,7 +2771,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
                   {(event.driversNeeded || event.volunteersNeeded) && (
                     <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-[#47B3CB]/20">
                       {event.driversNeeded > 0 && (() => {
-                        const totalDriversAssigned = getTotalDriverCount(event);
+                        const totalDriversAssigned = getDriverCount(event);
                         return (
                           <Badge
                             variant="outline"

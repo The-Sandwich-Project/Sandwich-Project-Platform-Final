@@ -15,6 +15,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { applyPatchResponseToCache } from '@/lib/queryClient';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { eventDateTime } from '@/lib/date-utils';
 
 interface MissingDriversModalProps {
@@ -87,12 +88,9 @@ export default function MissingDriversModal({
   };
 
   const getDriversNeeded = (event: EventRequest) => {
-    const needed = event.driversNeeded || 0;
-    // Include van driver and DHL van in total assigned count
-    const assigned = (event.assignedDriverIds || []).length +
-                    (event.assignedVanDriverId ? 1 : 0) +
-                    (event.isDhlVan ? 1 : 0);
-    return Math.max(0, needed - assigned);
+    // Open regular-driver slots (shared rule: van driver is a separate need,
+    // a tentative driver holds their slot)
+    return getDriverCoverage(event).openDriverSlots;
   };
 
   // Sort events by date (earliest first)
@@ -121,10 +119,8 @@ export default function MissingDriversModal({
           <div className="space-y-4">
             {sortedEvents.map((event) => {
               const driversNeeded = getDriversNeeded(event);
-              // Include van driver and DHL van in assigned count for display
-              const assignedCount = (event.assignedDriverIds || []).length +
-                                   (event.assignedVanDriverId ? 1 : 0) +
-                                   (event.isDhlVan ? 1 : 0);
+              // Confirmed regular drivers (van driver is a separate slot)
+              const assignedCount = getDriverCoverage(event).confirmedDrivers;
               const totalNeeded = event.driversNeeded || 0;
 
               return (

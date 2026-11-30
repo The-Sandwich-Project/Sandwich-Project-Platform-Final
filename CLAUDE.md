@@ -135,6 +135,9 @@ Intended to replace SignupGenius. Volunteers browse events and sign up for roles
 ### Quick Toggle Pattern
 Boolean fields on event cards (isConfirmed, addedToOfficialSheet, showOnVolunteerHub) use a `quickToggleBoolean` function that sends `{ [field]: !currentValue }` to the PATCH endpoint. No special server logic needed.
 
+### Driver coverage ("needs drivers")
+Every page decides "does this event still need drivers" with `getDriverCoverage()` in `shared/driver-coverage.ts` (Dashboard `/operational-stats`, the `needsDriver` list filter, Events Ops Dashboard, Driver Planning, Action Center, Missing Drivers modal, volunteer opportunities). Rules: regular drivers and the van driver are **separate needs** (a van driver or DHL van never fills a regular slot; an unfilled van slot means not covered); a **tentative** driver holds their slot (no recruiting) but doesn't fill it; self-transport needs neither. Don't hand-roll this math or add the van to `assignedDriverIds.length`. The `drivers_arranged` column is unused (no UI sets it); don't read it.
+
 ### Cron Jobs
 All in `server/services/cron-jobs.ts` (node-cron, `America/New_York`). Key jobs:
 - `autoCompletePassedEvents` — nightly at 12:05am, moves scheduled/rescheduled events past their date to completed
