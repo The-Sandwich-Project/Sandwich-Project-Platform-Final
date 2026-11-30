@@ -143,13 +143,16 @@ export function buildEventDataForServer(
     ? (formData.status || 'new')
     : mode === 'schedule'
       ? (formData.status || 'scheduled')
-      : (formData.status || eventRequestStatus || 'new');
+      : // An existing event saved with a blank status (Needs Review) stays
+        // blank until someone picks one, so picking New is a real change and
+        // saving other edits doesn't silently set it.
+        (formData.status || eventRequestStatus || '');
 
   const eventData: Record<string, any> = {
     // Status logic: different handling per mode (all resolve via resolvedStatus)
     ...(hasEventRequest && mode === 'schedule' ? { status: resolvedStatus } : {}),
     ...(!hasEventRequest ? { status: resolvedStatus } : {}),
-    ...(hasEventRequest && mode === 'edit' ? { status: resolvedStatus } : {}),
+    ...(hasEventRequest && mode === 'edit' && resolvedStatus ? { status: resolvedStatus } : {}),
 
     // Date fields - always include desiredEventDate so it can be set or cleared intentionally
     desiredEventDate: serializeDateToISO(formData.eventDate),
@@ -660,7 +663,8 @@ export function intelligentMergeFormData(
   }
 
   if (!mergedData.status) {
-    mergedData.status = currentServerData.status || 'new';
+    // ?? not ||: a blank stored status (Needs Review) stays blank.
+    mergedData.status = currentServerData.status ?? 'new';
   }
 
   return { mergedData, conflicts, serverUpdates, userChangesPreserved };
