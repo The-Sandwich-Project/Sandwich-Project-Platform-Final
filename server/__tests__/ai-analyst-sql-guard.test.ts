@@ -2,6 +2,7 @@ import {
   guardAnalystSql,
   MAX_ANALYST_QUERY_ROWS,
 } from '../services/ai-analyst-sql-guard';
+import { safeTextDateSql } from '../services/ai-analyst-query-runner';
 
 describe('AI Analyst SQL guard', () => {
   it('allows a full-history aggregation against an approved relation', () => {
@@ -150,3 +151,31 @@ describe('AI Analyst SQL guard', () => {
     }
   });
 });
+
+describe('safeTextDateSql (analyst collection_date)', () => {
+  const sql = safeTextDateSql('sc.collection_date');
+
+  it('rejects year 0000 before make_date can run', () => {
+    // make_date(0, m, d) throws in PostgreSQL, so the year check must come first.
+    expect(sql).toMatch(/SUBSTRING\(sc\.collection_date, 1, 4\)::integer >= 1/);
+    expect(sql.indexOf('>= 1')).toBeLessThan(sql.indexOf('make_date('));
+  });
+
+  it('nests the checks so no cast runs before the format check passes', () => {
+    const formatCheck = sql.indexOf("~ '^\\d{4}-\\d{2}-\\d{2}$'");
+    const firstCast = sql.indexOf('::integer');
+    expect(formatCheck).toBeGreaterThan(-1);
+    expect(formatCheck).toBeLessThan(firstCast);
+    // Three nested CASEs: format -> year/month -> day; never one flat AND chain.
+    expect(sql.match(/\bCASE WHEN\b/g)).toHaveLength(3);
+    expect(sql.match(/\bEND\b/g)).toHaveLength(3);
+    expect(sql.trim().endsWith('END')).toBe(true);
+  });
+
+  it('only casts to date in the innermost branch', () => {
+    expect(sql.indexOf('sc.collection_date::date')).toBeGreaterThan(
+      sql.indexOf('make_date(')
+    );
+  });
+});
+
