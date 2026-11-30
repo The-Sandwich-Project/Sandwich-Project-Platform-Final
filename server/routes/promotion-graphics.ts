@@ -391,6 +391,88 @@ promotionGraphicsRouter.put(
   }
 );
 
+// PUT /api/promotion-graphics/:id/file - Replace the file attached to a graphic
+// (image or PDF). Keeps the graphic's id, details, view count and history.
+promotionGraphicsRouter.put(
+  '/:id/file',
+  requirePermission(PERMISSIONS.ADMIN_ACCESS),
+  promotionGraphicsUpload.single('file'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      if (!req.user?.id) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const graphicId = parseInt(req.params.id, 10);
+      if (isNaN(graphicId)) {
+        return res.status(400).json({ error: 'Invalid graphic ID' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const [existingGraphic] = await db
+        .select()
+        .from(promotionGraphics)
+        .where(eq(promotionGraphics.id, graphicId));
+
+      if (!existingGraphic) {
+        return res.status(404).json({ error: 'Promotion graphic not found' });
+      }
+
+      logger.info('Replacing promotion graphic file', {
+        graphicId,
+        userId: req.user.id,
+        oldFileName: existingGraphic.fileName,
+        newFileName: req.file.originalname,
+        fileSize: req.file.size,
+        fileType: req.file.mimetype,
+      });
+
+      const fileUrl = await objectStorageService.uploadLocalFile(
+        req.file.path,
+        `promotion-graphics/${Date.now()}-${req.file.originalname}`
+      );
+
+      const [updatedGraphic] = await db
+        .update(promotionGraphics)
+        .set({
+          imageUrl: fileUrl,
+          fileName: req.file.originalname,
+          fileSize: req.file.size,
+          fileType: req.file.mimetype,
+          updatedAt: new Date(),
+        })
+        .where(eq(promotionGraphics.id, graphicId))
+        .returning();
+
+      logger.info('Successfully replaced promotion graphic file', {
+        graphicId,
+        userId: req.user.id,
+      });
+
+      res.json(updatedGraphic);
+    } catch (error) {
+      logger.error('Failed to replace promotion graphic file', error);
+      res.status(500).json({
+        error: 'Failed to replace file',
+        message: 'An error occurred while replacing the graphic file',
+      });
+    } finally {
+      // Remove multer's temp copy either way; the file now lives in object storage.
+      if (req.file?.path) {
+        try {
+          const fs = await import('fs/promises');
+          await fs.unlink(req.file.path);
+        } catch {
+          // already gone
+        }
+      }
+    }
+  }
+);
+
 // DELETE /api/promotion-graphics/:id - Delete a promotion graphic
 // Require ADMIN_ACCESS permission to delete graphics
 promotionGraphicsRouter.delete(
