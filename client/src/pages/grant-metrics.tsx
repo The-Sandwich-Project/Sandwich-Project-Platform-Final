@@ -81,6 +81,7 @@ import { normalizeFocusArea, sortFocusAreaEntries } from '@/lib/focus-area-group
 import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { parseEventDate } from '@/lib/date-utils';
 
 // =====================================================================
 // EXTERNAL REFERENCE FIGURES — update annually before grant submissions.
@@ -288,8 +289,8 @@ export default function GrantMetrics() {
       const selectedYear = parseInt(selectedFiscalYear);
       eventsToAnalyze = eventsToAnalyze.filter((e: any) => {
         if (!e.scheduledEventDate && !e.desiredEventDate) return false;
-        const eventDate = new Date(getEffectiveEventDate(e));
-        if (Number.isNaN(eventDate.getTime())) return false;
+        const eventDate = parseEventDate(getEffectiveEventDate(e));
+        if (!eventDate) return false;
 
         const year = eventDate.getFullYear();
         const month = eventDate.getMonth();
@@ -474,8 +475,8 @@ export default function GrantMetrics() {
       const selectedYear = parseInt(selectedFiscalYear);
       eventsToAnalyze = eventsToAnalyze.filter((e: any) => {
         if (!e.scheduledEventDate && !e.desiredEventDate) return false;
-        const eventDate = new Date(getEffectiveEventDate(e));
-        if (Number.isNaN(eventDate.getTime())) return false;
+        const eventDate = parseEventDate(getEffectiveEventDate(e));
+        if (!eventDate) return false;
 
         const year = eventDate.getFullYear();
         const month = eventDate.getMonth();
@@ -493,8 +494,8 @@ export default function GrantMetrics() {
       const quarter = parseInt(selectedQuarter);
       eventsToAnalyze = eventsToAnalyze.filter((e: any) => {
         if (!e.scheduledEventDate && !e.desiredEventDate) return false;
-        const eventDate = new Date(getEffectiveEventDate(e));
-        if (Number.isNaN(eventDate.getTime())) return false;
+        const eventDate = parseEventDate(getEffectiveEventDate(e));
+        if (!eventDate) return false;
 
         const year = eventDate.getFullYear();
         const month = eventDate.getMonth();

@@ -15,6 +15,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { applyPatchResponseToCache } from '@/lib/queryClient';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { eventDateTime } from '@/lib/date-utils';
 
 interface MissingDriversModalProps {
   open: boolean;
@@ -96,8 +97,8 @@ export default function MissingDriversModal({
 
   // Sort events by date (earliest first)
   const sortedEvents = [...events].sort((a, b) => {
-    const dateA = new Date(getEffectiveEventDate(a) || 0).getTime();
-    const dateB = new Date(getEffectiveEventDate(b) || 0).getTime();
+    const dateA = eventDateTime(getEffectiveEventDate(a));
+    const dateB = eventDateTime(getEffectiveEventDate(b));
     return dateA - dateB;
   });
 

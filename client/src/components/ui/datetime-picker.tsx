@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatTime12Hour } from '@/components/event-requests/utils';
 import { logger } from '@/lib/logger';
+import { parseEventDate } from '@/lib/date-utils';
 
 interface DateTimePickerProps {
   value?: string; // ISO string or datetime value
@@ -55,8 +56,9 @@ export function DateTimePicker({
       // If no value but we have a default event date, use that for the date
       if (defaultToEventDate) {
         try {
-          const defaultDate = new Date(defaultToEventDate);
-          if (!isNaN(defaultDate.getTime())) {
+          // Date-only event field: parseEventDate keeps it on its own day.
+          const defaultDate = parseEventDate(defaultToEventDate);
+          if (defaultDate) {
             setSelectedDate(defaultDate);
           }
         } catch (error) {
