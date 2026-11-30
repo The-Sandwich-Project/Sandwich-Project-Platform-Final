@@ -284,24 +284,39 @@ export default function PromotionGraphics() {
 
   // Update mutation
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) => {
+    mutationFn: async ({ id, data, file }: { id: number; data: any; file?: File | null }) => {
+      // Replace the file first, so a failed upload doesn't leave new details
+      // pointing at the old file.
+      if (file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await fetch(`/api/promotion-graphics/${id}/file`, {
+          method: 'PUT',
+          body: formData,
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(
+            errorData.message || errorData.error || `File upload failed with status ${response.status}`
+          );
+        }
+      }
       return apiRequest('PUT', `/api/promotion-graphics/${id}`, data);
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/promotion-graphics'] });
-      setShowEditDialog(false);
-      setEditingGraphic(null);
-      // Reset form fields
-      setTitle('');
-      setDescription('');
-      setIntendedUseDate('');
-      setTargetAudience('hosts');
+      closeEditDialog();
       toast({
         title: 'Success',
-        description: 'Graphic updated successfully.',
+        description: variables.file
+          ? 'Graphic and file updated successfully.'
+          : 'Graphic updated successfully.',
       });
     },
     onError: (error: any) => {
+      // The file may have been replaced even if the details save failed.
+      queryClient.invalidateQueries({ queryKey: ['/api/promotion-graphics'] });
       logger.error('Failed to update graphic', error);
       toast({
         title: 'Update Failed',
@@ -324,8 +339,16 @@ export default function PromotionGraphics() {
     },
   });
 
+  // Close the edit dialog and clear its fields, including any picked replacement file
+  const closeEditDialog = () => {
+    setShowEditDialog(false);
+    setEditingGraphic(null);
+    resetForm();
+  };
+
   // Handle opening edit dialog
   const handleEditClick = (graphic: PromotionGraphic) => {
+    resetForm();
     setEditingGraphic(graphic);
     setTitle(graphic.title);
     setDescription(graphic.description || '');
@@ -351,7 +374,7 @@ export default function PromotionGraphics() {
       updateData.intendedUseDate = null;
     }
 
-    updateMutation.mutate({ id: editingGraphic.id, data: updateData });
+    updateMutation.mutate({ id: editingGraphic.id, data: updateData, file: uploadedFile });
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -669,16 +692,70 @@ export default function PromotionGraphics() {
 
       {/* Edit Dialog */}
       {canUpload && (
-        <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <Dialog
+          open={showEditDialog}
+          onOpenChange={(open) => {
+            if (open) setShowEditDialog(true);
+            else if (!updateMutation.isPending) closeEditDialog();
+          }}
+        >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Graphic</DialogTitle>
               <DialogDescription>
-                Update the details of this social media graphic
+                Update the details of this social media graphic, or replace its file
               </DialogDescription>
             </DialogHeader>
             {editingGraphic && (
               <form onSubmit={handleEditSubmit} className="space-y-4">
+                <div>
+                  <Label htmlFor="edit-file">File</Label>
+                  <div className="mt-2 flex gap-4 items-start">
+                    <div className="w-32 h-32 shrink-0 border rounded-lg bg-gray-50 overflow-hidden flex items-center justify-center">
+                      {uploadedFile ? (
+                        localPreviewUrl ? (
+                          <img src={localPreviewUrl} alt="New file preview" className="w-full h-full object-contain" />
+                        ) : (
+                          <FileText className="h-12 w-12 text-gray-400" />
+                        )
+                      ) : editingGraphic.fileType === 'application/pdf' ? (
+                        <FileText className="h-12 w-12 text-gray-400" />
+                      ) : (
+                        <img
+                          src={`/api/objects/proxy?url=${encodeURIComponent(editingGraphic.imageUrl)}`}
+                          alt={editingGraphic.title}
+                          className="w-full h-full object-contain"
+                        />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <p className="text-sm text-gray-600 break-words">
+                        {uploadedFile ? (
+                          <>
+                            <span className="font-medium">New file:</span> {uploadedFile.name} ({formatFileSize(uploadedFile.size)})
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-medium">Current file:</span> {editingGraphic.fileName} ({formatFileSize(editingGraphic.fileSize)})
+                          </>
+                        )}
+                      </p>
+                      <Input
+                        id="edit-file"
+                        type="file"
+                        accept="image/*,.pdf"
+                        onChange={handleFileSelect}
+                        disabled={updateMutation.isPending}
+                      />
+                      <p className="text-sm text-gray-500">
+                        {uploadedFile
+                          ? 'This file will replace the current one when you save.'
+                          : 'Optional: choose a new image or PDF to replace the current file.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <Label htmlFor="edit-title">Title *</Label>
                   <Input
@@ -735,14 +812,8 @@ export default function PromotionGraphics() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => {
-                      setShowEditDialog(false);
-                      setEditingGraphic(null);
-                      setTitle('');
-                      setDescription('');
-                      setIntendedUseDate('');
-                      setTargetAudience('hosts');
-                    }}
+                    onClick={closeEditDialog}
+                    disabled={updateMutation.isPending}
                   >
                     Cancel
                   </Button>
@@ -751,7 +822,9 @@ export default function PromotionGraphics() {
                     disabled={updateMutation.isPending || !title || !description}
                     style={{ backgroundColor: '#007E8C', color: 'white' }}
                   >
-                    {updateMutation.isPending ? 'Updating...' : 'Update Graphic'}
+                    {updateMutation.isPending
+                      ? uploadedFile ? 'Uploading...' : 'Updating...'
+                      : 'Update Graphic'}
                   </Button>
                 </DialogFooter>
               </form>

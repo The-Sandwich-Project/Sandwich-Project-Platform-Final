@@ -25,7 +25,7 @@ import { PageBreadcrumbs } from '@/components/page-breadcrumbs';
 import { BaseMapTiles } from '@/components/maps/BaseMapTiles';
 import { isMapReady, parseLatLng } from '@/components/maps/map-coords';
 import {
-  getDriverIds, getDriverCount, getTotalDriverCount, hasDriver,
+  getDriverIds, getDriverCount, hasDriver,
   getSpeakerIds, getSpeakerCount,
   getVolunteerIds, getVolunteerCount
 } from '@/lib/assignment-utils';
@@ -61,6 +61,7 @@ import {
   ResizableHandle,
 } from '@/components/ui/resizable';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -1969,44 +1970,35 @@ export default function DriverPlanningDashboard() {
     });
   }, [upcomingEventsWithCoords, selectedEvent]);
 
-  // Filter events based on staffing needs toggle
+  // Driver coverage uses the shared rule (shared/driver-coverage.ts), the same
+  // one the Dashboard and Events Ops Dashboard use: open regular-driver slots
+  // need recruiting, a tentative driver holds their slot, and the van driver is
+  // a separate need (a van driver never fills a regular slot).
+  const coverageById = useMemo(
+    () => new Map(upcomingEvents.map(event => [event.id, getDriverCoverage(event)])),
+    [upcomingEvents]
+  );
+
+  // Filter events based on staffing needs toggle: events still recruiting a
+  // regular driver or a van driver.
   const events = useMemo(() => {
     if (!showOnlyUnmetStaffing) return upcomingEvents;
-
     return upcomingEvents.filter(event => {
-      // Skip self-transport events - they don't need TSP drivers
-      if (event.selfTransport) return false;
-
-      // Only consider events with explicit driver requirements
-      const driversNeeded = event.driversNeeded || 0;
-
-      // If no driver requirement configured, don't show as needing drivers
-      if (driversNeeded === 0) return false;
-
-      // Count ALL assigned drivers including van drivers
-      const driversAssigned = getTotalDriverCount(event);
-
-      return driversAssigned < driversNeeded;
+      const c = coverageById.get(event.id);
+      return !!c && (c.needsDriverRecruitment || c.needsVanDriver);
     });
-  }, [upcomingEvents, showOnlyUnmetStaffing]);
+  }, [upcomingEvents, showOnlyUnmetStaffing, coverageById]);
 
-  // Count of events with unmet staffing needs
-  const unmetStaffingCount = useMemo(() => {
-    return upcomingEvents.filter(event => {
-      // Skip self-transport events
-      if (event.selfTransport) return false;
-
-      // Only count events with explicit driver requirements
-      const driversNeeded = event.driversNeeded || 0;
-
-      if (driversNeeded === 0) return false;
-
-      // Count ALL assigned drivers including van drivers
-      const driversAssigned = getTotalDriverCount(event);
-
-      return driversAssigned < driversNeeded;
-    }).length;
-  }, [upcomingEvents]);
+  // Events with open regular-driver slots
+  const unmetStaffingCount = useMemo(
+    () => upcomingEvents.filter(event => coverageById.get(event.id)?.needsDriverRecruitment).length,
+    [upcomingEvents, coverageById]
+  );
+  // Events needing a van driver (separate need)
+  const vanDriverNeededCount = useMemo(
+    () => upcomingEvents.filter(event => coverageById.get(event.id)?.needsVanDriver).length,
+    [upcomingEvents, coverageById]
+  );
 
   // Get active drivers
   const activeDrivers = useMemo(() => {
@@ -2700,7 +2692,9 @@ export default function DriverPlanningDashboard() {
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Driver Planning</h1>
               <p className="text-sm text-gray-600">
-                {unmetStaffingCount} event{unmetStaffingCount !== 1 ? 's' : ''} needing drivers ({upcomingEvents.length} total upcoming)
+                {unmetStaffingCount} event{unmetStaffingCount !== 1 ? 's' : ''} needing drivers
+                {vanDriverNeededCount > 0 && ` · ${vanDriverNeededCount} needing a van driver`}
+                {' '}({upcomingEvents.length} scheduled{weeksAhead === 'all' ? ', today onward' : ''})
               </p>
             </div>
           </div>
@@ -2722,6 +2716,7 @@ export default function DriverPlanningDashboard() {
               <h1 className="text-lg font-bold text-gray-900 truncate">Driver Planning</h1>
               <p className="text-sm text-gray-600">
                 {unmetStaffingCount} needing drivers
+                {vanDriverNeededCount > 0 && ` · ${vanDriverNeededCount} van`}
               </p>
             </div>
           </div>
@@ -2903,11 +2898,8 @@ export default function DriverPlanningDashboard() {
                 // Has driver requirement if: driversNeeded > 0, or vanDriverNeeded, or drivers are already assigned
                 const hasDriverRequirement = driversNeeded > 0 || event.vanDriverNeeded || regularDriversAssigned > 0 || !!event.assignedVanDriverId;
 
-                // Count ALL assigned drivers including van drivers for status calculation
-                const totalDriversAssigned = getTotalDriverCount(event);
-                // Check if all driver needs are fulfilled (both regular drivers AND van driver if needed)
-                const driversFulfilled = totalDriversAssigned >= driversNeeded &&
-                                        (!event.vanDriverNeeded || !!event.assignedVanDriverId || !!event.isDhlVan);
+                // Every regular slot confirmed AND the van need met (shared rule)
+                const driversFulfilled = getDriverCoverage(event).fullyCovered;
 
                 return (
                   <Card
@@ -3005,12 +2997,12 @@ export default function DriverPlanningDashboard() {
                             ) : driversNeeded > 0 ? (
                               // Regular drivers only
                               <>
-                                {totalDriversAssigned}{driversTentative > 0 && <span className="text-amber-300">+{driversTentative}?</span>}/{driversNeeded} drivers
+                                {regularDriversAssigned}{driversTentative > 0 && <span className="text-amber-300">+{driversTentative}?</span>}/{driversNeeded} drivers
                               </>
                             ) : (
                               // No driver requirements but has assigned drivers
                               <>
-                                {totalDriversAssigned} drivers assigned
+                                {regularDriversAssigned} drivers assigned
                               </>
                             )}
                           </Badge>
@@ -3055,7 +3047,7 @@ export default function DriverPlanningDashboard() {
                         <div className="text-sm text-gray-700">
                           <span className="font-semibold">Staffing:</span>{' '}
                           <span className="text-gray-600">
-                            Drivers {totalDriversAssigned}/{driversNeeded || 0}
+                            Drivers {regularDriversAssigned}/{driversNeeded || 0}
                             {event.vanDriverNeeded && !event.isDhlVan && ` • Van ${event.assignedVanDriverId ? 'assigned' : 'needed'}`}
                             {event.isDhlVan && ' • DHL van'}
                             {volunteersNeeded > 0 && ` • Volunteers ${volunteersAssigned}/${volunteersNeeded}`}
@@ -5137,9 +5129,7 @@ export default function DriverPlanningDashboard() {
                 const driversNeeded = event.driversNeeded || 0;
                 // Has driver requirement if: driversNeeded > 0, or vanDriverNeeded, or drivers are already assigned
                 const hasDriverRequirement = driversNeeded > 0 || event.vanDriverNeeded || driversAssigned > 0 || !!event.assignedVanDriverId;
-                const driversFulfilled =
-                  getTotalDriverCount(event) >= driversNeeded &&
-                  (!event.vanDriverNeeded || !!event.assignedVanDriverId || !!event.isDhlVan);
+                const driversFulfilled = getDriverCoverage(event).fullyCovered;
 
                 return (
                   <Card
@@ -6075,9 +6065,10 @@ export default function DriverPlanningDashboard() {
                         : 'No date'}
                     </span>
                     {(() => {
-                      const totalDrivers = getTotalDriverCount(selectedEvent);
+                      // Regular drivers only; the van shows as its own label
+                      const totalDrivers = getDriverCount(selectedEvent);
                       const needed = selectedEvent.driversNeeded || 0;
-                      const fulfilled = totalDrivers >= needed;
+                      const fulfilled = getDriverCoverage(selectedEvent).fullyCovered;
                       const tentative = selectedEvent.tentativeDriverIds?.length || 0;
 
                       if (selectedEvent.selfTransport) {
@@ -6285,7 +6276,7 @@ export default function DriverPlanningDashboard() {
                       <div className="text-sm font-semibold text-gray-700">Assignments</div>
                       <div className="text-sm text-gray-600">
                         <span className="font-medium">Staffing:</span>{' '}
-                        Drivers {getTotalDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
+                        Drivers {getDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
                         {(selectedEvent.volunteersNeeded || 0) > 0 && ` • Volunteers ${getVolunteerCount(selectedEvent)}/${selectedEvent.volunteersNeeded || 0}`}
                       </div>
                       {getTspContactLabel(selectedEvent) && (
@@ -6718,7 +6709,7 @@ export default function DriverPlanningDashboard() {
                   <div className="text-sm font-semibold text-gray-700">Assignments</div>
                   <div className="text-sm text-gray-600">
                     <span className="font-medium">Staffing:</span>{' '}
-                    Drivers {getTotalDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
+                    Drivers {getDriverCount(selectedEvent)}/{selectedEvent.driversNeeded || 0}
                     {(selectedEvent.volunteersNeeded || 0) > 0 && ` • Volunteers ${getVolunteerCount(selectedEvent)}/${selectedEvent.volunteersNeeded || 0}`}
                   </div>
                   {getTspContactLabel(selectedEvent) && (
