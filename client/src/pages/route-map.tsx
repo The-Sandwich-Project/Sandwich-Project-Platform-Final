@@ -755,23 +755,34 @@ export default function LocationsMapView() {
                 </div>
               )}
 
-              <TabsList className="grid w-full grid-cols-4 m-2 mr-4 flex-shrink-0">
-                <TabsTrigger value="hosts" className="text-sm">
-                  <Building2 className="w-3 h-3 mr-1" />
-                  Hosts ({filteredHosts.length})
-                </TabsTrigger>
-                <TabsTrigger value="recipients" className="text-sm">
-                  <Users className="w-3 h-3 mr-1" />
-                  Recipients ({filteredRecipients.length})
-                </TabsTrigger>
-                <TabsTrigger value="drivers" className="text-sm" disabled={!canViewDrivers}>
-                  <Navigation className="w-3 h-3 mr-1" />
-                  Drivers ({filteredDrivers.length})
-                </TabsTrigger>
-                <TabsTrigger value="volunteers" className="text-sm" disabled={!canViewVolunteers}>
-                  <Users className="w-3 h-3 mr-1" />
-                  Volunteers ({filteredVolunteers.length})
-                </TabsTrigger>
+              {/* Category selector: a 2x2 grid so each label and count has room
+                  in the side panel (four across squeezed them unreadably). */}
+              <TabsList
+                aria-label="Location category"
+                className="grid grid-cols-2 gap-1 h-auto mx-3 my-2 flex-shrink-0 overflow-visible"
+              >
+                {([
+                  { value: 'hosts', label: 'Hosts', icon: Building2, count: filteredHosts.length, disabled: false },
+                  { value: 'recipients', label: 'Recipients', icon: Users, count: filteredRecipients.length, disabled: false },
+                  { value: 'drivers', label: 'Drivers', icon: Navigation, count: filteredDrivers.length, disabled: !canViewDrivers },
+                  { value: 'volunteers', label: 'Volunteers', icon: Users, count: filteredVolunteers.length, disabled: !canViewVolunteers },
+                ] as const).map(({ value, label, icon: Icon, count, disabled }) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    disabled={disabled}
+                    title={`${label} (${count})`}
+                    className="group w-full min-w-0 justify-between gap-2 px-3 py-2 text-sm sm:text-sm"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    <span className="flex-shrink-0 rounded-full px-2 text-sm leading-6 tabular-nums bg-gray-100 text-gray-700 group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white">
+                      {count}
+                    </span>
+                  </TabsTrigger>
+                ))}
               </TabsList>
 
               {/* Hosts Tab */}
