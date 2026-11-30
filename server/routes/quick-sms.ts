@@ -97,6 +97,7 @@ router.post('/send', async (req, res) => {
     const result = await smsProvider.sendSMS({
       to: normalizedPhone,
       body: message,
+      purpose: `Quick SMS - ${sectionLabel}`,
     });
 
     if (result.success) {
