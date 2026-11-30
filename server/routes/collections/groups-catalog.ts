@@ -4,6 +4,7 @@ import { GroupsCatalogDependencies, AuthenticatedRequest } from '../../types';
 import { logger } from '../../utils/production-safe-logger';
 import { canonicalizeOrgName, organizationNamesMatch } from '../../utils/organization-canonicalization';
 import { isScheduledOrRescheduled } from '../../../shared/event-status-workflow';
+import { isDateInPast } from '@shared/date-utils';
 import type { EventRequest, SandwichCollection, Organization } from '@shared/schema';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -152,18 +153,19 @@ function getCanonicalName(name: string, nameMap: Map<string, string>): string {
  */
 function deriveStatus(request: EventRequest): string {
   const status = request.status || 'new';
-  const eventDate = request.desiredEventDate ? new Date(request.desiredEventDate) : null;
-  const now = new Date();
+  // Whole calendar days (Eastern): an event is past only once its day is over,
+  // not from midnight UTC of the event day.
+  const eventDate = request.desiredEventDate ?? null;
 
   if (status === 'completed' || status === 'contact_completed') {
     return status;
   }
   if (isScheduledOrRescheduled(status)) {
-    if (eventDate && eventDate <= now) return 'past';
+    if (eventDate && isDateInPast(eventDate)) return 'past';
     return 'scheduled';
   }
   if (status === 'contacted') {
-    if (eventDate && eventDate > now) return 'in_process';
+    if (eventDate && !isDateInPast(eventDate)) return 'in_process';
     return 'contacted';
   }
   return status;

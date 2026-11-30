@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Users, Calendar, MapPin, ArrowRight, Sparkles } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { formatDateShort } from '@/lib/date-utils';
+import { formatDateShort, parseEventDate } from '@/lib/date-utils';
 import { getVolunteerCount } from '@/lib/assignment-utils';
 import { getDriverCoverage } from '@shared/driver-coverage';
 import type { EventRequest } from '@shared/schema';
@@ -12,14 +12,14 @@ import { parseDateOnly, getTodayString } from '@shared/date-utils';
 import { EVENT_REQUEST_LIST_FRESHNESS } from '@/components/event-requests/lib/eventRequestsListQuery';
 
 // Whole-day difference between an event's date and today, parsing the
-// date-only value as a local date (parseDateOnly) so YYYY-MM-DD isn't shifted
-// to the previous day by UTC-midnight interpretation in Eastern time.
+// event date with parseEventDate (local noon on its calendar day) so the
+// UTC-midnight timestamp from the API isn't shifted to the previous day.
 const daysUntil = (request: EventRequest): number => {
   const date = getEffectiveEventDate(request);
-  const parsed = date ? parseDateOnly(date) : null;
+  const parsed = date ? parseEventDate(date) : null;
   if (!parsed) return Infinity;
-  // Anchor "today" on the same local-noon basis as the event date (parseDateOnly
-  // returns noon, and getTodayString gives today's date in Eastern Time) so both
+  // Anchor "today" on the same local-noon basis as the event date (parseEventDate
+  // and parseDateOnly both return noon, and getTodayString gives today's date in Eastern Time) so both
   // timestamps share a noon reference. Otherwise a midnight "today" leaves a
   // half-day offset that rounds same-day events up to 1 and skews the urgency
   // thresholds.
@@ -101,8 +101,8 @@ export function VolunteerOpportunitiesSpotlight({ onNavigate }: VolunteerOpportu
     .sort((a, b) => {
       const dateA = getEffectiveEventDate(a);
       const dateB = getEffectiveEventDate(b);
-      const timeA = dateA ? (parseDateOnly(dateA)?.getTime() ?? Infinity) : Infinity;
-      const timeB = dateB ? (parseDateOnly(dateB)?.getTime() ?? Infinity) : Infinity;
+      const timeA = dateA ? (parseEventDate(dateA)?.getTime() ?? Infinity) : Infinity;
+      const timeB = dateB ? (parseEventDate(dateB)?.getTime() ?? Infinity) : Infinity;
       return timeA - timeB;
     });
 

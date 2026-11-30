@@ -9,6 +9,7 @@ import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { EVENT_REQUEST_LIST_FRESHNESS } from '@/components/event-requests/lib/eventRequestsListQuery';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { eventDayStart } from '@/lib/date-utils';
 
 interface LowVolumeAlertProps {
   /** Navigate to Event Requests filtered to a pipeline week (0 = this week). */
@@ -195,7 +196,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
         // Include new, in_process, and scheduled events
         if (!['new', 'in_process', 'scheduled'].includes(event.status)) return false;
 
-        const eventDate = new Date(eventDateStr);
+        const eventDate = eventDayStart(eventDateStr);
         return eventDate >= weekStart && eventDate <= weekEnd;
       });
 
@@ -208,7 +209,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
           organizationName: event.organizationName,
           sandwichCount: count,
           isRange,
-          date: new Date(eventDateStr!),
+          date: eventDayStart(eventDateStr),
         };
       });
 

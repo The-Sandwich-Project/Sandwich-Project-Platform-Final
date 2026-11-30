@@ -83,7 +83,7 @@ import { useEventRequestContext } from '../context/EventRequestContext';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { InfoBadge, CardActionRow, ActionRowSpacer } from './card-ui';
 import { needsNewDate } from '../lib/inProcessFilters';
-import { parseEventDate } from '@/lib/date-utils';
+import { parseEventDate, eventDayStart } from '@/lib/date-utils';
 import { EventNotesSection } from './EventNotesSection';
 import { TspShoppingBadge } from '../TspShopping';
 import { ExpectedAttendeesInline } from '../ExpectedAttendees';
@@ -198,7 +198,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const isPast = (() => {
     if (!displayDate) return false;
     // Parse the event date as midnight local time (not UTC)
-    const eventDate = new Date(displayDate + 'T00:00:00');
+    const eventDate = eventDayStart(displayDate);
     // Get today's date at midnight local time
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -209,12 +209,12 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   // Calculate relative time
   const getRelativeTime = (dateString: string) => {
     // Fix timezone issue by treating both dates as local
-    const date = new Date(dateString + 'T00:00:00');
+    const date = eventDayStart(dateString);
     const today = new Date();
     today.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
     
     const diffTime = date.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Tomorrow';

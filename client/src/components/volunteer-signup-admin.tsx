@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { formatTimeForDisplay } from '@/lib/date-utils';
+import { formatTimeForDisplay, eventDayStart } from '@/lib/date-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import {
   CheckCircle,
@@ -133,7 +133,7 @@ function SignupCard({ signup, onUpdateStatus }: {
                 <>
                   <span className="text-gray-400">|</span>
                   <Calendar className="w-3.5 h-3.5 text-[#236383]" />
-                  <span>{format(parseISO(eventDate), 'MMM d, yyyy')}</span>
+                  <span>{format(eventDayStart(eventDate), 'MMM d, yyyy')}</span>
                   {signup.event.eventStartTime && (
                     <span>at {formatTimeForDisplay(signup.event.eventStartTime)}</span>
                   )}
