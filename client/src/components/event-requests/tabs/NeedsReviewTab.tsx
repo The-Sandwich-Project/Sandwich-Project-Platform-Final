@@ -6,6 +6,7 @@ import { EventListSkeleton } from '../EventCardSkeleton';
 import { Button } from '@/components/ui/button';
 import { NEEDS_REVIEW_TAB } from '@shared/event-status-counts';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatEventDay } from '@/lib/date-utils';
 
 /**
  * Events whose status is blank, retired or unrecognized. They're counted in
@@ -54,7 +55,7 @@ export const NeedsReviewTab: React.FC = () => {
                   <div className="text-sm text-gray-700">
                     #{request.id}
                     {contact ? ` · ${contact}` : ''}
-                    {date ? ` · ${new Date(date).toLocaleDateString('en-US', { timeZone: 'America/New_York' })}` : ''}
+                    {date ? ` · ${formatEventDay(date as string | Date)}` : ''}
                   </div>
                   <div className="text-sm text-amber-900">
                     Stored status:{' '}
