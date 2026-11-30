@@ -1,3 +1,5 @@
+import { NEEDS_REVIEW_TAB } from '@shared/event-status-counts';
+
 export type EventRequestsQuickFilter = 'week' | 'today' | 'needsDriver' | 'needsVan' | null;
 
 /** Monday–Sunday calendar week scope (matches dashboard pipeline cards). */
@@ -99,6 +101,8 @@ export function buildEventRequestsListFilterParams(
   if (activeTab === 'new') return { status: 'new' };
   if (activeTab === 'in_process') return { status: 'in_process' };
   if (activeTab === 'scheduled') return { status: 'scheduled,rescheduled' };
+  // Rows whose status is blank, removed or unrecognized (server filters them).
+  if (activeTab === NEEDS_REVIEW_TAB) return { status: NEEDS_REVIEW_TAB };
 
   // Other status tabs (no date restrictions) - lazy load these on demand
   // "declined" tab shows both declined AND cancelled events

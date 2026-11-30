@@ -6,6 +6,11 @@ export interface SMSMessage {
   to: string;
   body: string;
   from?: string; // Optional for phone gateway (uses device number)
+  /**
+   * What the text is for, e.g. 'Weekly reminder - Dunwoody/PTC'. Not sent;
+   * shown in the admin's daily SMS digest (server/services/sms-log.ts).
+   */
+  purpose?: string;
 }
 
 export interface SMSResult {

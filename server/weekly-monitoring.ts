@@ -735,6 +735,142 @@ export function scheduleWeeklyMonitoring(): NodeJS.Timeout[] {
   return intervals;
 }
 
+type HostContactRow = typeof hostContacts.$inferSelect;
+
+export interface ReminderContact {
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+/**
+ * Pick the Dunwoody/PTC contacts for the named submitter groups (Lisa Hiles,
+ * Stephanie, Marcy), falling back to the primary contact.
+ */
+function pickDunwoodyContacts(
+  allContacts: HostContactRow[],
+  targetGroups: string[],
+  // Email reminders need an address; text reminders can match by phone.
+  reachable: (c: HostContactRow) => boolean = (c) => !!c.email
+): HostContactRow[] {
+  const targetContacts: HostContactRow[] = [];
+
+  for (const group of targetGroups) {
+    let match: HostContactRow | undefined;
+    if (group === 'lisa') {
+      match = allContacts.find(
+        (c) =>
+          c.name?.toLowerCase().includes('lisa') &&
+          c.name?.toLowerCase().includes('hiles') &&
+          reachable(c)
+      );
+    } else if (group === 'stephanie') {
+      match = allContacts.find(
+        (c) => c.name?.toLowerCase().includes('stephanie') && reachable(c)
+      );
+    } else if (group === 'marcy') {
+      match = allContacts.find(
+        (c) => c.name?.toLowerCase().includes('marcy') && reachable(c)
+      );
+    }
+    if (match) targetContacts.push(match);
+  }
+
+  if (targetContacts.length === 0) {
+    const primaryContact =
+      allContacts.find((c) => c.isPrimary && reachable(c)) ||
+      allContacts.find(reachable);
+    if (primaryContact) targetContacts.push(primaryContact);
+  }
+
+  return targetContacts;
+}
+
+/**
+ * Who a location's weekly collection reminder goes to. Email and text
+ * reminders both use this, so pressing a location's reminder button only
+ * reaches that location's contact(s):
+ *   - Dunwoody/PTC: its submitters (Lisa Hiles, Stephanie, Marcy)
+ *   - a location in LOCATION_CONTACT_EMAILS: that address (e.g. Sandy
+ *     Springs → Jen Cohen), with name/phone from the matching host contact
+ *   - otherwise: the host's primary contact, or its first contact with an email
+ */
+export async function getReminderContacts(
+  location: string
+): Promise<{ contacts: ReminderContact[]; error?: string }> {
+  const toReminderContact = (c: HostContactRow): ReminderContact => ({
+    name: c.name || location,
+    email: c.email || null,
+    phone: c.phone || null,
+  });
+
+  if (location === 'Dunwoody/PTC') {
+    const hostRecord = await db
+      .select()
+      .from(hosts)
+      .where(eq(hosts.name, 'Dunwoody/PTC'))
+      .limit(1);
+    if (hostRecord.length === 0) {
+      return { contacts: [], error: 'No Dunwoody/PTC host found' };
+    }
+    const allContacts = await db
+      .select()
+      .from(hostContacts)
+      .where(eq(hostContacts.hostId, hostRecord[0].id));
+    const picked = pickDunwoodyContacts(
+      allContacts,
+      ['lisa', 'stephanie', 'marcy'],
+      (c) => !!(c.email || c.phone)
+    );
+    return picked.length
+      ? { contacts: picked.map(toReminderContact) }
+      : { contacts: [], error: 'No contacts found for Dunwoody/PTC' };
+  }
+
+  const mappedEmail = LOCATION_CONTACT_EMAILS[location];
+  if (mappedEmail) {
+    const [contactRow] = await db
+      .select()
+      .from(hostContacts)
+      .where(sql`lower(${hostContacts.email}) = ${mappedEmail.toLowerCase()}`)
+      .limit(1);
+    return {
+      contacts: [
+        {
+          name: contactRow?.name || location,
+          email: mappedEmail,
+          phone: contactRow?.phone || null,
+        },
+      ],
+    };
+  }
+
+  const hostRecord = await db
+    .select()
+    .from(hosts)
+    .where(eq(hosts.name, location))
+    .limit(1);
+  if (hostRecord.length === 0) {
+    return {
+      contacts: [],
+      error: `No host found for location: ${location} and no fallback email configured`,
+    };
+  }
+
+  const allContacts = await db
+    .select()
+    .from(hostContacts)
+    .where(eq(hostContacts.hostId, hostRecord[0].id));
+  const contact =
+    allContacts.find((c) => c.isPrimary) ||
+    allContacts.find((c) => c.email) ||
+    allContacts[0];
+  if (!contact) {
+    return { contacts: [], error: `No contact person found for location: ${location}` };
+  }
+  return { contacts: [toReminderContact(contact)] };
+}
+
 /**
  * Send friendly email reminder to a specific host location
  */
@@ -776,68 +912,18 @@ export async function sendEmailReminder(
       }
     }
 
-    // Standard logic for other locations
-    // Try to get email from fallback mapping first (more reliable)
-    let contactEmail = LOCATION_CONTACT_EMAILS[location];
-    let contactName = location; // Default to location name
-    
-    // If no fallback mapping, try database lookup
-    if (!contactEmail) {
-      // Get host contact information for this location
-      // First find the host by name
-      const hostRecord = await db
-        .select()
-        .from(hosts)
-        .where(eq(hosts.name, location))
-        .limit(1);
-
-      if (hostRecord.length === 0) {
-        return {
-          success: false,
-          message: `No host found for location: ${location} and no fallback email configured`,
-        };
-      }
-
-      // Then get the primary contact for this host
-      const contacts = await db
-        .select()
-        .from(hostContacts)
-        .where(
-          and(
-            eq(hostContacts.hostId, hostRecord[0].id),
-            eq(hostContacts.isPrimary, true)
-          )
-        )
-        .limit(1);
-
-      // If no primary contact, get any contact with an email
-      let contact = contacts[0];
-      if (!contact) {
-        const allContacts = await db
-          .select()
-          .from(hostContacts)
-          .where(eq(hostContacts.hostId, hostRecord[0].id));
-
-        contact = allContacts.find((c) => c.email) || allContacts[0];
-      }
-
-      if (!contact) {
-        return {
-          success: false,
-          message: `No contact person found for location: ${location}`,
-        };
-      }
-
-      contactEmail = contact.email;
-      contactName = contact.name || location;
-      
-      if (!contactEmail) {
-        return {
-          success: false,
-          message: `No email address found for ${location} contact: ${contactName}`,
-        };
-      }
+    // Standard logic for other locations: the same contact a text reminder
+    // goes to (see getReminderContacts).
+    const resolved = await getReminderContacts(location);
+    const primary = resolved.contacts.find((c) => c.email);
+    if (!primary) {
+      return {
+        success: false,
+        message: resolved.error || `No email address found for ${location}`,
+      };
     }
+    const contactEmail = primary.email!;
+    const contactName = primary.name || location;
 
     const loginUrl =
       appUrl ||
@@ -980,38 +1066,7 @@ async function sendDunwoodyTargetedEmail(
       .from(hostContacts)
       .where(eq(hostContacts.hostId, hostRecord[0].id));
 
-    // Find contacts based on target groups
-    const targetContacts = [];
-
-    for (const group of targetGroups) {
-      if (group === 'lisa') {
-        const lisaContact = allContacts.find(
-          (c) =>
-            c.name?.toLowerCase().includes('lisa') &&
-            c.name?.toLowerCase().includes('hiles') &&
-            c.email
-        );
-        if (lisaContact) targetContacts.push(lisaContact);
-      } else if (group === 'stephanie') {
-        const stephanieContact = allContacts.find(
-          (c) => c.name?.toLowerCase().includes('stephanie') && c.email
-        );
-        if (stephanieContact) targetContacts.push(stephanieContact);
-      } else if (group === 'marcy') {
-        const marcyContact = allContacts.find(
-          (c) => c.name?.toLowerCase().includes('marcy') && c.email
-        );
-        if (marcyContact) targetContacts.push(marcyContact);
-      }
-    }
-
-    // If no specific contacts found, fall back to primary contact
-    if (targetContacts.length === 0) {
-      const primaryContact =
-        allContacts.find((c) => c.isPrimary && c.email) ||
-        allContacts.find((c) => c.email);
-      if (primaryContact) targetContacts.push(primaryContact);
-    }
+    const targetContacts = pickDunwoodyContacts(allContacts, targetGroups);
 
     if (targetContacts.length === 0) {
       return {
