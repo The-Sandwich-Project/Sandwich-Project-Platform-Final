@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Phone, Home, Calendar } from 'lucide-react';
 import type { User } from '@/types/user';
+import { UserTextSettingsPanel } from './UserTextSettingsPanel';
 
 type CampaignType = 'hosts' | 'events';
 
@@ -91,7 +92,7 @@ export function SMSDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Manage SMS Notifications for {user?.firstName} {user?.lastName}
@@ -204,9 +205,10 @@ export function SMSDialog({
             </div>
           </div>
         </div>
+        {user && <UserTextSettingsPanel userId={user.id} />}
         <div className="space-y-3">
           <p className="text-sm text-amber-600 bg-amber-50 p-2 rounded">
-            Changes are only saved when you click the button below.
+            Phone number and notification types are only saved when you click the button below.
           </p>
           <div className="flex justify-between">
             <div className="flex gap-2">

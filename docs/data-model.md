@@ -475,3 +475,31 @@ erDiagram
 | Table | One row is | Notes |
 |---|---|---|
 | `sms_send_log` | One text the app sent, or tried to send | No foreign keys: recipients are phone numbers, often people with no `users` row, and only the last 4 digits are kept. A digest run claims rows (`digest_claimed_at`) before emailing and marks them sent (`digest_sent_at`) only once the email is accepted. A failed email releases the claim; a run that never finishes (server restart mid-send) leaves a claim that goes stale after an hour and is taken by the next run. So no text is lost, and two runs can't send the same text. Digested rows older than 90 days are deleted by the same job. |
+
+---
+
+## 8. Collection reminders
+
+Who gets each weekly-monitoring location's "numbers haven't been submitted"
+reminder, by email and by text. Picked by an admin on the Weekly Monitoring
+page or in User Management ("Collection reminder contacts"). Resolved by
+`getReminderContacts()` in `server/weekly-monitoring.ts`; a location with no
+rows uses the built-in defaults there.
+
+```mermaid
+erDiagram
+    host_contacts ||--o{ collection_reminder_recipients : "host_contact_id (FK, cascade)"
+    users ||--o{ collection_reminder_recipients : "created_by_id (FK, set null)"
+
+    collection_reminder_recipients {
+        serial id PK
+        text location "weekly-monitoring location name; UNIQUE with contact"
+        int host_contact_id FK "host_contacts.id ON DELETE CASCADE"
+        varchar created_by_id FK "users.id ON DELETE SET NULL"
+        text created_by_name
+    }
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `collection_reminder_recipients` | One host contact picked to get one location's weekly collection reminder | `location` is the curated weekly-monitoring name (`EXPECTED_HOST_LOCATIONS`), not a `hosts` link: one location can span several host records. A text only goes out if the contact also matches an active app user who has confirmed text sign-up for collection reminders (`selectReminderRecipients()` in `server/utils/reminder-recipients.ts`). Former hosts are skipped. Links to the legacy `host_contacts`; when the people rebuild replaces it, these move with `legacy_person_ids`. |

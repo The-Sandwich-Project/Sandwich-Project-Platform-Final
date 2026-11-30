@@ -1,6 +1,11 @@
 import { sendEmailOrThrow, isEmailConfigured } from './services/email';
 import { db } from './db';
-import { sandwichCollections, hosts, hostContacts } from '@shared/schema';
+import {
+  sandwichCollections,
+  hosts,
+  hostContacts,
+  collectionReminderRecipients,
+} from '@shared/schema';
 import { eq, sql, and, gte, lte, like, or, isNull } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
 import { batchSendEmails } from './utils/batch-operations';
@@ -13,7 +18,7 @@ if (!isEmailConfigured()) {
 }
 
 // Expected host locations that should submit weekly
-const EXPECTED_HOST_LOCATIONS = [
+export const EXPECTED_HOST_LOCATIONS = [
   'East Cobb/Roswell',
   'Dunwoody/PTC',
   'Alpharetta',
@@ -26,7 +31,7 @@ const EXPECTED_HOST_LOCATIONS = [
 ];
 
 // Fallback email mapping for specific locations (when database lookup fails or for spam prevention)
-const LOCATION_CONTACT_EMAILS: Record<string, string> = {
+export const LOCATION_CONTACT_EMAILS: Record<string, string> = {
   'Alpharetta': 'atlantamillers@comcast.net', // Nancy Miller
   'East Cobb/Roswell': 'vickib@aol.com', // Vicki Tropauer
   'Intown/Druid Hills': 'jordan@thesandwichproject.org', // Jordan
@@ -224,7 +229,7 @@ function checkDunwoodyStatus(submissions: any[], location: string): any {
  * must be >= 4 chars) so "Dacula" matches "Dacula" without tiny names like
  * "UGA" matching unrelated hosts.
  */
-function locationMatchesHostName(location: string, hostName: string): boolean {
+export function locationMatchesHostName(location: string, hostName: string): boolean {
   const a = (location || '').toLowerCase().trim();
   const b = (hostName || '').toLowerCase().trim();
   if (!a || !b) return false;
@@ -741,6 +746,8 @@ export interface ReminderContact {
   name: string;
   email: string | null;
   phone: string | null;
+  /** The host contact row, when the contact came from one */
+  hostContactId?: number | null;
 }
 
 /**
@@ -790,19 +797,49 @@ function pickDunwoodyContacts(
  * Who a location's weekly collection reminder goes to. Email and text
  * reminders both use this, so pressing a location's reminder button only
  * reaches that location's contact(s):
- *   - Dunwoody/PTC: its submitters (Lisa Hiles, Stephanie, Marcy)
+ *   - Dunwoody/PTC: Lisa Hiles and Marcy
  *   - a location in LOCATION_CONTACT_EMAILS: that address (e.g. Sandy
  *     Springs → Jen Cohen), with name/phone from the matching host contact
  *   - otherwise: the host's primary contact, or its first contact with an email
  */
 export async function getReminderContacts(
   location: string
-): Promise<{ contacts: ReminderContact[]; error?: string }> {
+): Promise<{ contacts: ReminderContact[]; error?: string; source: 'picked' | 'default' }> {
   const toReminderContact = (c: HostContactRow): ReminderContact => ({
     name: c.name || location,
     email: c.email || null,
     phone: c.phone || null,
+    hostContactId: c.id,
   });
+
+  // Contacts an admin picked for this location win over the defaults below.
+  const picked = await db
+    .select({ contact: hostContacts })
+    .from(collectionReminderRecipients)
+    .innerJoin(hostContacts, eq(collectionReminderRecipients.hostContactId, hostContacts.id))
+    .where(eq(collectionReminderRecipients.location, location));
+  if (picked.length > 0) {
+    const current = picked
+      .map((row) => row.contact)
+      .filter((c) => !c.isFormerHost && (c.email || c.phone));
+    return current.length
+      ? { contacts: current.map(toReminderContact), source: 'picked' }
+      : {
+          contacts: [],
+          source: 'picked',
+          error: `The contacts picked for ${location} are former hosts or have no email or phone`,
+        };
+  }
+
+  const fallback = await getDefaultReminderContacts(location, toReminderContact);
+  return { ...fallback, source: 'default' };
+}
+
+/** The built-in defaults, used for a location nobody has picked contacts for. */
+async function getDefaultReminderContacts(
+  location: string,
+  toReminderContact: (c: HostContactRow) => ReminderContact
+): Promise<{ contacts: ReminderContact[]; error?: string }> {
 
   if (location === 'Dunwoody/PTC') {
     const hostRecord = await db
@@ -819,7 +856,7 @@ export async function getReminderContacts(
       .where(eq(hostContacts.hostId, hostRecord[0].id));
     const picked = pickDunwoodyContacts(
       allContacts,
-      ['lisa', 'stephanie', 'marcy'],
+      ['lisa', 'marcy'],
       (c) => !!(c.email || c.phone)
     );
     return picked.length
@@ -840,6 +877,7 @@ export async function getReminderContacts(
           name: contactRow?.name || location,
           email: mappedEmail,
           phone: contactRow?.phone || null,
+          hostContactId: contactRow?.id ?? null,
         },
       ],
     };
@@ -902,29 +940,60 @@ export async function sendEmailReminder(
               'Dunwoody has 2+ collection logs with individual sandwich counts - no reminder needed',
           };
         }
-        // Otherwise, send reminder to all Dunwoody contacts
-        else {
+        // Otherwise remind Dunwoody's submitters: the contacts an admin
+        // picked, or by default Lisa Hiles and Marcy.
+        const resolvedDunwoody = await getReminderContacts(location);
+        if (resolvedDunwoody.source === 'default') {
           return await sendDunwoodyTargetedEmail(
-            ['lisa', 'stephanie', 'marcy'],
+            ['lisa', 'marcy'],
             appUrl
           );
         }
       }
     }
 
-    // Standard logic for other locations: the same contact a text reminder
-    // goes to (see getReminderContacts).
+    // The same contact(s) a text reminder goes to (see getReminderContacts).
+    // Contacts an admin picked all get it; the built-in default is one person.
     const resolved = await getReminderContacts(location);
-    const primary = resolved.contacts.find((c) => c.email);
-    if (!primary) {
+    const withEmail = resolved.contacts.filter((c) => c.email);
+    if (withEmail.length === 0) {
       return {
         success: false,
         message: resolved.error || `No email address found for ${location}`,
       };
     }
-    const contactEmail = primary.email!;
-    const contactName = primary.name || location;
+    const recipients = resolved.source === 'picked' ? withEmail : withEmail.slice(0, 1);
+    const results = [];
+    for (const recipient of recipients) {
+      results.push(
+        await sendReminderEmailTo(location, recipient.email!, recipient.name || location, appUrl)
+      );
+    }
+    const sent = results.filter((r) => r.success);
+    if (results.length === 1) return results[0];
+    return {
+      success: sent.length > 0,
+      message: results.map((r) => r.message).join('; '),
+    };
+  } catch (error) {
+    logger.error(`❌ Failed to send email reminder to ${location}:`, error);
+    return {
+      success: false,
+      message: `Failed to send email reminder: ${
+        error instanceof Error ? error.message : 'Unknown error'
+      }`,
+    };
+  }
+}
 
+/** Send the weekly collection reminder email to one person. */
+async function sendReminderEmailTo(
+  location: string,
+  contactEmail: string,
+  contactName: string,
+  appUrl?: string
+): Promise<{ success: boolean; message: string }> {
+  try {
     const loginUrl =
       appUrl ||
       'https://sandwich-project-platform-final-katielong2316.replit.app/';

@@ -40,6 +40,7 @@ import { smsTestingRoutes } from './sms-testing';
 import { smsAnnouncementRoutes } from './sms-announcement';
 import quickSmsRouter from './quick-sms';
 import monitoringRouter from './monitoring';
+import collectionRemindersRouter from './collection-reminders';
 import enhancedActivityRouter from './enhanced-user-activity';
 import { wishlistSuggestionsRouter, wishlistActivityRouter } from './wishlist';
 import { streamRoutes } from './stream';
@@ -863,6 +864,15 @@ export function createMainRoutes(deps: RouterDependencies) {
     monitoringRouter
   );
   router.use('/api/monitoring', createErrorHandler('monitoring'));
+
+  // Who gets weekly collection reminders + per-user text settings (admin)
+  router.use(
+    '/api/collection-reminders',
+    deps.isAuthenticated,
+    ...createStandardMiddleware(),
+    collectionRemindersRouter
+  );
+  router.use('/api/collection-reminders', createErrorHandler('collection-reminders'));
 
   // Wishlist routes - mount directly to match frontend expectations
   router.use(
