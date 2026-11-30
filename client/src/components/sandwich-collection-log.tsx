@@ -96,26 +96,15 @@ import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getCollectionDefaults, getRoleViewDescription } from '@shared/role-view-defaults';
 
 /**
- * Every non-deleted collection as full rows. The list endpoint caps a page, so
- * this pages through by id (stable, so nothing is skipped or repeated between
- * requests) and returns rows sorted newest collection date first.
+ * Every non-deleted collection as full rows, newest collection date first,
+ * from one server query. (Paging the list endpoint could skip or repeat a row
+ * if one was deleted or restored between pages.)
  */
-async function fetchAllCollectionsPaged(): Promise<SandwichCollection[]> {
-  const pageSize = 5000;
-  const all: SandwichCollection[] = [];
-  for (let page = 1; ; page++) {
-    const response = await fetch(
-      `/api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc`
-    );
-    if (!response.ok) throw new Error('Failed to fetch all collections');
-    const pageData = await response.json();
-    const rows: SandwichCollection[] = pageData.collections || [];
-    all.push(...rows);
-    if (rows.length < pageSize || !pageData.pagination?.hasNext) break;
-  }
-  return all.sort((a, b) =>
-    a.collectionDate < b.collectionDate ? 1 : a.collectionDate > b.collectionDate ? -1 : 0
-  );
+async function fetchAllCollectionRows(): Promise<SandwichCollection[]> {
+  const response = await fetch('/api/sandwich-collections/all-rows');
+  if (!response.ok) throw new Error('Failed to fetch all collections');
+  const data = await response.json();
+  return data.collections || [];
 }
 
 // Full rows backing the log's search/filters. Fetched once and reused while
@@ -523,7 +512,7 @@ export default function SandwichCollectionLog() {
         // sort in place.
         const allRows = await queryClient.fetchQuery({
           queryKey: ALL_COLLECTION_ROWS_KEY,
-          queryFn: fetchAllCollectionsPaged,
+          queryFn: fetchAllCollectionRows,
           staleTime: 60_000,
         });
 
@@ -1759,7 +1748,7 @@ export default function SandwichCollectionLog() {
     try {
       // Fetch every collection for export, fresh. This used to be one request
       // capped at 10,000 rows, which would silently leave out the oldest ones.
-      const allCollections = await fetchAllCollectionsPaged();
+      const allCollections = await fetchAllCollectionRows();
 
       if (allCollections.length === 0) {
         toast({

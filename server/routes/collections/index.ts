@@ -249,6 +249,21 @@ collectionsRouter.get('/analytics-rows', async (req, res) => {
   }
 });
 
+// Every non-deleted collection as full rows, newest collection date first, from
+// one query (one consistent snapshot). For the collection log's search/filters
+// and CSV export, which show who entered rows and when. Paging GET / for this
+// could skip or repeat rows if one was deleted or restored between pages.
+// Not cached: the export should be current, and the log caches it client-side.
+collectionsRouter.get('/all-rows', async (req, res) => {
+  try {
+    const collections = await storage.getAllSandwichCollections();
+    res.json({ collections, pagination: { total: collections.length } });
+  } catch (error) {
+    logger.error('[Collections API] Error fetching all rows:', error);
+    res.status(500).json({ message: 'Failed to fetch collections' });
+  }
+});
+
 // Sandwich Collections
 collectionsRouter.get('/', async (req, res) => {
   try {

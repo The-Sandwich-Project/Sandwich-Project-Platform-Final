@@ -630,6 +630,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/sandwich-collections/5/restore | 1 | tests/unit/collections-delete-restore-route.test.ts |
 | /api/sandwich-collections/999 | 1 | tests/unit/collections-delete-restore-route.test.ts |
 | /api/sandwich-collections/all | 1 | client/src/hooks/useMonthlyAnalytics.ts |
+| /api/sandwich-collections/all-rows | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections/analytics-rows | 1 | client/src/hooks/useCollectionsData.ts |
 | /api/sandwich-collections/analyze-duplicates | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections/audit-cleanup-impact | 2 | client/src/pages/cleanup-audit.tsx |
@@ -647,7 +648,6 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/sandwich-collections?eventRequestId=${eventRequest?.id} | 1 | client/src/components/event-requests/EventCollectionLog.tsx |
 | /api/sandwich-collections?limit=100 | 2 | client/src/mobile/pages/mobile-collection-entry.tsx<br>client/src/mobile/pages/mobile-collections.tsx |
 | /api/sandwich-collections?page=${currentPage}&limit=${itemsPerPage}${sortParam} | 1 | client/src/components/sandwich-collection-log.tsx |
-| /api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc | 1 | client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections?page=1&limit=1000 | 1 | client/src/pages/landing.tsx |
 | /api/sandwich-collections?page=1&limit=5000 | 1 | client/src/hooks/useMonthlyAnalytics.ts |
 | /api/sandwich-distributions | 7 | client/src/components/donation-tracking.tsx<br>tests/integration/routes/auth.test.ts |
