@@ -62,6 +62,7 @@ import { TspShoppingCheckbox } from './TspShopping';
 import { vanReasonMissing, withEventDate } from './form-sections/VanDetailsPanel';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
 import { ExpectedAttendeesField } from './form-sections/ExpectedAttendeesField';
+import { NeedsReviewDates } from './form-sections/NeedsReviewDates';
 import {
   buildEventDataForServer,
   findMismatchedSavedFields,
@@ -1332,6 +1333,13 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
               </div>
             )}
           </div>
+          {!isCreateMode && eventRequest && (
+            <NeedsReviewDates
+              status={eventRequest.status}
+              createdAt={eventRequest.createdAt}
+              desiredEventDate={eventRequest.desiredEventDate}
+            />
+          )}
         </DialogHeader>
 
         {/* Scrollable content area */}
