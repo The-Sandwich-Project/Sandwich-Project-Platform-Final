@@ -56,6 +56,17 @@ const objectStorageService = new ObjectStorageService();
  */
 async function deleteFileIfUnused(fileUrl: string | null | undefined, graphicId: number) {
   if (!fileUrl) return;
+  // Dev and production share ONE storage bucket (.replit [objectStorage]) but not
+  // a database, and dev started as a copy of production's data. A dev row can
+  // point at a file production still shows, so only production deletes files.
+  // Dev leftovers are cleared by `npm run storage:cleanup-graphics`.
+  if (process.env.NODE_ENV !== 'production') {
+    logger.info('Not deleting old graphic file outside production (shared bucket)', {
+      graphicId,
+      fileUrl,
+    });
+    return;
+  }
   try {
     // The create endpoint accepts any imageUrl, so another card could share it.
     const [stillUsed] = await db
