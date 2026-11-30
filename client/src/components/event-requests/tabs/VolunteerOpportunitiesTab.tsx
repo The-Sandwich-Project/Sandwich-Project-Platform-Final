@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { EventRequest } from '@shared/schema';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { parseSandwichTypes } from '@/lib/sandwich-utils';
 import { EventCalendarView } from '@/components/event-calendar-view';
 import { VolunteerOpportunitiesMap } from './VolunteerOpportunitiesMap';
@@ -62,18 +63,11 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
     const volunteersAssignedCount = request.assignedVolunteerIds?.length || 0;
     const needsVolunteer = volunteersNeededCount > volunteersAssignedCount;
 
-    const driversNeededCount = request.driversNeeded ?? 0;
-    const driversAssignedCount =
-      (request.assignedDriverIds?.length || 0) +
-      (request.assignedVanDriverId ? 1 : 0) +
-      (request.isDhlVan ? 1 : 0);
-    const needsDriver = driversNeededCount > driversAssignedCount;
-
-    const needsVanDriver = !!(
-      request.vanDriverNeeded &&
-      !request.assignedVanDriverId &&
-      !request.isDhlVan
-    );
+    // Shared rule: open regular-driver slots; van driver is a separate need;
+    // a tentative driver holds their slot (no recruiting)
+    const driverCoverage = getDriverCoverage(request);
+    const needsDriver = driverCoverage.needsDriverRecruitment;
+    const needsVanDriver = driverCoverage.needsVanDriver;
 
     return {
       needsVolunteer,
@@ -81,8 +75,8 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       needsVanDriver,
       volunteersNeededCount,
       volunteersAssignedCount,
-      driversNeededCount,
-      driversAssignedCount,
+      driversNeededCount: driverCoverage.driversNeeded,
+      driversAssignedCount: driverCoverage.confirmedDrivers,
     };
   };
 

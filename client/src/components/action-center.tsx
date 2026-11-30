@@ -37,7 +37,7 @@ import {
 import { logger } from '@/lib/logger';
 import { REGULAR_THURSDAY_CAPACITY, SPECIAL_PLACEMENT_HIGH_THRESHOLD } from '@/lib/sandwich-utils';
 import { calculatePlacementTotals } from '@/lib/week-planning-utils';
-import { getTotalDriverCount } from '@/lib/assignment-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import LargeEventLogisticsModal from '@/components/modals/large-event-logistics-modal';
 import FollowUpEventsModal from '@/components/modals/follow-up-events-modal';
 import GrowthOpportunitiesModal from '@/components/modals/growth-opportunities-modal';
@@ -265,18 +265,14 @@ export default function ActionCenter() {
       if (!eventDate) return false;
       if (eventDate < today || eventDate > twoWeeksFromNow) return false;
 
-      // Check if drivers are assigned - include van driver and DHL van in total
-      const totalDriversAssigned = getTotalDriverCount(event);
-      const driversNeeded = event.driversNeeded || 0;
-
-      return totalDriversAssigned < driversNeeded;
+      // Open regular-driver slots (shared rule: van driver is a separate need,
+      // a tentative driver holds their slot)
+      return getDriverCoverage(event).needsDriverRecruitment;
     });
 
     if (upcomingEventsMissingDrivers.length > 0) {
       const totalDriversNeeded = upcomingEventsMissingDrivers.reduce((sum, e) => {
-        const assigned = getTotalDriverCount(e);
-        const needed = e.driversNeeded || 0;
-        return sum + (needed - assigned);
+        return sum + getDriverCoverage(e).openDriverSlots;
       }, 0);
 
       const atRiskSandwiches = upcomingEventsMissingDrivers.reduce((sum, e) => sum + (e.estimatedSandwichCount || 0), 0);

@@ -25,6 +25,7 @@ import {
 import { formatTime12Hour, formatEventDate } from '@/components/event-requests/utils';
 import { formatSandwichTypesDisplay, formatEventEstimate } from '@/lib/sandwich-utils';
 import type { EventRequest } from '@shared/schema';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
 import { getMissingIntakeInfo } from '@/lib/event-request-validation';
@@ -75,7 +76,8 @@ export const ScheduledCardCompact: React.FC<ScheduledCardCompactProps> = ({
   const dateInfo = displayDate ? formatEventDate(displayDate.toString()) : null;
 
   // Calculate staffing
-const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (request.assignedVanDriverId ? 1 : 0) + (request.isDhlVan ? 1 : 0);
+  // Confirmed regular drivers only: the van driver is a separate slot
+  const driverAssigned = getDriverCoverage(request).confirmedDrivers;
   const volunteerAssigned = parsePostgresArray(request.assignedVolunteerIds).length;
 
   const driverNeeded = request.driversNeeded || 0;

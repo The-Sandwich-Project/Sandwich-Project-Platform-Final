@@ -23,6 +23,11 @@ import { PageBreadcrumbs } from '@/components/page-breadcrumbs';
 import { PermissionDenied } from '@/components/permission-denied';
 import { AdminNavUserViewConfig } from '@/components/admin-nav-user-view-config';
 
+// Admin tab trigger: natural width (never shrinks below its full label),
+// and keeps a comfortable (≥44px tall) click target.
+const ADMIN_TAB_TRIGGER_CLASS =
+  'flex flex-none items-center justify-center gap-2 min-h-[44px] py-2.5 px-4 sm:px-4 rounded-lg whitespace-nowrap font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]';
+
 export default function AdminSettings() {
   const { user, isLoading } = useAuth();
   const { trackView, trackClick } = useActivityTracker();
@@ -89,77 +94,82 @@ export default function AdminSettings() {
         </div>
 
         <Tabs defaultValue="entity-audit-log" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 h-auto p-1 mb-8 border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] rounded-lg bg-white">
+          {/* Wrapping flex row: each tab keeps its full label and natural width,
+              and tabs flow onto extra rows when the page is too narrow for one. */}
+          <TabsList
+            aria-label="Admin settings sections"
+            className="flex w-full flex-wrap sm:flex-wrap h-auto gap-1 p-1 mb-8 border-0 overflow-visible shadow-[0_2px_8px_rgba(0,0,0,0.08)] rounded-lg bg-white"
+          >
             <TabsTrigger
               value="entity-audit-log"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-entity-audit-log"
               onClick={() => trackClick('Entity Audit Log Tab', 'Admin', 'Tab Navigation', 'Switched to entity audit log tab')}
             >
-              <Database className="h-4 w-4" />
+              <Database className="h-4 w-4 shrink-0" aria-hidden="true" />
               Entity Audit Log
             </TabsTrigger>
             <TabsTrigger
               value="audit-log"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-audit-log"
               onClick={() => trackClick('Event Request Audit Log Tab', 'Admin', 'Tab Navigation', 'Switched to event request audit log tab')}
             >
-              <Shield className="h-4 w-4" />
+              <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
               Event Requests
             </TabsTrigger>
             <TabsTrigger
               value="error-logs"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-error-logs"
               onClick={() => trackClick('Error Logs Tab', 'Admin', 'Tab Navigation', 'Switched to error logs tab')}
             >
-              <AlertTriangle className="h-4 w-4" />
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               Error Logs
             </TabsTrigger>
             <TabsTrigger
               value="dashboard-config"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-dashboard-config"
               onClick={() => trackClick('Dashboard Config Tab', 'Admin', 'Tab Navigation', 'Switched to dashboard config tab')}
             >
-              <FileText className="h-4 w-4" />
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
               Dashboard Config
             </TabsTrigger>
             <TabsTrigger
               value="onboarding-kudos"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-onboarding-kudos"
               onClick={() => trackClick('Onboarding Kudos Tab', 'Admin', 'Tab Navigation', 'Switched to onboarding kudos tab')}
             >
-              <Trophy className="h-4 w-4" />
+              <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
               Onboarding Kudos
             </TabsTrigger>
             <TabsTrigger
               value="communications"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-communications"
               onClick={() => trackClick('Communications Tab', 'Admin', 'Tab Navigation', 'Switched to communications tab')}
             >
-              <MessageSquare className="h-4 w-4" />
+              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
               Communications
             </TabsTrigger>
             <TabsTrigger
               value="volunteer-signups"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-volunteer-signups"
               onClick={() => trackClick('Volunteer Signups Tab', 'Admin', 'Tab Navigation', 'Switched to volunteer signups tab')}
             >
-              <HandHeart className="h-4 w-4" />
+              <HandHeart className="h-4 w-4 shrink-0" aria-hidden="true" />
               Volunteer Signups
             </TabsTrigger>
             <TabsTrigger
               value="nav-user-view"
-              className="flex items-center gap-2 py-4 px-6 rounded-lg font-medium text-brand-primary hover:bg-brand-primary/5 transition-all duration-200 ease-in-out data-[state=active]:bg-gradient-to-r data-[state=active]:from-brand-primary data-[state=active]:to-brand-primary-dark data-[state=active]:text-white data-[state=active]:shadow-[0_2px_8px_rgba(35,99,131,0.25)]"
+              className={ADMIN_TAB_TRIGGER_CLASS}
               data-testid="tab-nav-user-view"
               onClick={() => trackClick('Nav User View Tab', 'Admin', 'Tab Navigation', 'Switched to nav user view tab')}
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
               Nav User View
             </TabsTrigger>
           </TabsList>

@@ -3,7 +3,8 @@ import { Users, Calendar, MapPin, ArrowRight, Sparkles } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatDateShort, parseEventDate } from '@/lib/date-utils';
-import { getVolunteerCount, getTotalDriverCount } from '@/lib/assignment-utils';
+import { getVolunteerCount } from '@/lib/assignment-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
@@ -44,10 +45,11 @@ const getUnfilledNeeds = (request: EventRequest): UnfilledNeeds => {
   const needsVolunteer = volunteersNeededCount > volunteersAssignedCount;
   const volunteersNeeded = Math.max(0, volunteersNeededCount - volunteersAssignedCount);
 
-  const driversNeededCount = request.driversNeeded ?? 0;
-  const driversAssignedCount = getTotalDriverCount(request);
-  const needsDriver = driversNeededCount > driversAssignedCount;
-  const driversNeeded = Math.max(0, driversNeededCount - driversAssignedCount);
+  // Open regular-driver slots (shared rule: van driver is a separate need,
+  // a tentative driver holds their slot)
+  const driverCoverage = getDriverCoverage(request);
+  const needsDriver = driverCoverage.needsDriverRecruitment;
+  const driversNeeded = driverCoverage.openDriverSlots;
 
   return { needsVolunteer, needsDriver, volunteersNeeded, driversNeeded };
 };

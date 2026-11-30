@@ -26,6 +26,7 @@ export type EventRequestsListFilterParams = {
   needsAction?: string;
   needsDriver?: string;
   needsVan?: string;
+  readyForStaffing?: string;
 };
 
 function buildQueryString(filterParams: EventRequestsListFilterParams): string {
@@ -36,6 +37,7 @@ function buildQueryString(filterParams: EventRequestsListFilterParams): string {
   if (filterParams.needsAction) queryParams.set('needsAction', filterParams.needsAction);
   if (filterParams.needsDriver) queryParams.set('needsDriver', filterParams.needsDriver);
   if (filterParams.needsVan) queryParams.set('needsVan', filterParams.needsVan);
+  if (filterParams.readyForStaffing) queryParams.set('readyForStaffing', filterParams.readyForStaffing);
   return queryParams.toString();
 }
 
@@ -83,10 +85,12 @@ export function buildEventRequestsListFilterParams(
   }
 
   if (quickFilter === 'needsDriver') {
-    // Dashboard "Need Drivers" tile: all active events that need drivers,
-    // matching eventsNeedingDrivers. The chip stays scheduled-scoped.
+    // Dashboard "Need Drivers" tile: scheduled events, today or later, with
+    // time, address and sandwich count/types filled in, that have open driver
+    // slots (matches eventsNeedingDrivers in /operational-stats). The chip on
+    // the Scheduled tab stays broader.
     if (activeTab === 'all') {
-      return { status: ALL_ACTIVE_STATUSES, needsDriver: 'true' };
+      return { status: 'scheduled,rescheduled', needsDriver: 'true', readyForStaffing: 'true' };
     }
     // Show ALL scheduled (or rescheduled) events that need drivers (no date restriction)
     return { status: 'scheduled,rescheduled', needsDriver: 'true' };
