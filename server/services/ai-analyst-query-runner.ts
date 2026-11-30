@@ -20,6 +20,30 @@ export interface AnalystQueryResult {
   durationMs?: number;
 }
 
+/**
+ * SQL that turns a text YYYY-MM-DD column into a DATE, or NULL when the value
+ * is not a real date (bad format, year 0000, month 13, Feb 30, ...).
+ * collection_date is stored as text, and exposing it as a DATE lets the
+ * model's date_trunc / EXTRACT / date arithmetic work. The CASEs are nested
+ * on purpose: PostgreSQL does not promise the evaluation order of AND, so
+ * each integer cast and the make_date call sit inside a CASE branch that
+ * only runs once the checks before it have passed. One bad row must never
+ * fail a whole analyst query.
+ */
+export function safeTextDateSql(column: string): string {
+  const year = `SUBSTRING(${column}, 1, 4)::integer`;
+  const month = `SUBSTRING(${column}, 6, 2)::integer`;
+  const day = `SUBSTRING(${column}, 9, 2)::integer`;
+  return `CASE WHEN ${column} ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN
+        CASE WHEN ${year} >= 1 AND ${month} BETWEEN 1 AND 12 THEN
+          CASE WHEN ${day} BETWEEN 1 AND
+            EXTRACT(DAY FROM (make_date(${year}, ${month}, 1) + INTERVAL '1 month - 1 day'))::integer
+            THEN ${column}::date
+          END
+        END
+      END`;
+}
+
 function buildAnalystRelations(
   allowedRelations: ReadonlySet<AnalystRelation>
 ): string {
@@ -78,7 +102,7 @@ function buildAnalystRelations(
     analyst_collections AS (
     SELECT
       sc.id,
-      sc.collection_date,
+      ${safeTextDateSql('sc.collection_date')} AS collection_date,
       sc.host_name,
       sc.individual_sandwiches,
       sc.individual_deli,
