@@ -99,4 +99,45 @@ describe('AI Analyst SQL guard', () => {
       expect(result.sql).toContain('LIMIT 100000');
     }
   });
+
+  it('allows FROM/IN used as function arguments (EXTRACT, SUBSTRING, TRIM, POSITION)', () => {
+    for (const sql of [
+      'SELECT SUM(individual_sandwiches) FROM analyst_collections WHERE EXTRACT(YEAR FROM collection_date) = 2026',
+      'SELECT SUBSTRING(host_name FROM 1 FOR 3) FROM analyst_collections',
+      "SELECT TRIM(BOTH ' ' FROM host_name) FROM analyst_collections",
+      "SELECT POSITION('a' IN host_name) FROM analyst_collections",
+      "SELECT EXTRACT(MONTH FROM effective_event_date), COUNT(*) FROM analyst_events GROUP BY 1",
+    ]) {
+      expect(guardAnalystSql(sql)).toMatchObject({ ok: true });
+    }
+  });
+
+  it('still catches tables hidden inside function arguments', () => {
+    expect(
+      guardAnalystSql(
+        'SELECT SUBSTRING((SELECT email FROM users LIMIT 1) FROM 1 FOR 3) FROM analyst_events'
+      )
+    ).toMatchObject({ ok: false, error: expect.stringContaining('users') });
+    expect(
+      guardAnalystSql(
+        'SELECT EXTRACT(YEAR FROM (SELECT MAX(created_at) FROM sessions)) FROM analyst_events'
+      )
+    ).toMatchObject({ ok: false, error: expect.stringContaining('sessions') });
+  });
+
+  it('allows common date functions used for month-over-month and YTD trends', () => {
+    for (const sql of [
+      "SELECT COUNT(*) FROM analyst_collections WHERE collection_date >= now() - INTERVAL '30 days'",
+      'SELECT COUNT(*) FROM analyst_collections WHERE collection_date >= make_date(2026, 1, 1)',
+      "SELECT m, COUNT(c.id) FROM generate_series(make_date(2026,1,1), CURRENT_DATE, INTERVAL '1 month') AS m LEFT JOIN analyst_collections c ON date_trunc('month', c.collection_date) = m GROUP BY m",
+    ]) {
+      expect(guardAnalystSql(sql)).toMatchObject({ ok: true });
+    }
+  });
+
+  it('lists the allowed functions when it rejects one', () => {
+    const result = guardAnalystSql('SELECT md5(host_name) FROM analyst_collections');
+    expect(result).toMatchObject({ ok: false });
+    if (!result.ok) expect(result.error).toContain('date_trunc');
+  });
 });

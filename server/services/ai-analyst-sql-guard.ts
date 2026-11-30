@@ -110,6 +110,34 @@ const FORBIDDEN_KEYWORDS = [
 
 const SAFE_FUNCTIONS = new Set([
   'abs',
+  'age',
+  'concat',
+  'concat_ws',
+  'corr',
+  'date',
+  'generate_series',
+  'initcap',
+  'json_array_elements',
+  'json_array_length',
+  'jsonb_array_elements_text',
+  'make_date',
+  'make_interval',
+  'mod',
+  'mode',
+  'now',
+  'position',
+  'power',
+  'regr_slope',
+  'sign',
+  'split_part',
+  'sqrt',
+  'stddev',
+  'stddev_pop',
+  'stddev_samp',
+  'timezone',
+  'to_number',
+  'to_timestamp',
+  'variance',
   'array_agg',
   'avg',
   'bool_and',
@@ -180,6 +208,56 @@ function findUnsafeFunction(skeleton: string): string | null {
     if (!SAFE_FUNCTIONS.has(name)) return name;
   }
   return null;
+}
+
+// EXTRACT(YEAR FROM d), SUBSTRING(s FROM 1 FOR 4), TRIM(BOTH ' ' FROM s),
+// OVERLAY(... FROM ...) and POSITION(a IN b) use FROM/IN as argument syntax,
+// not as a table reference. Blank those keywords out before relation
+// extraction so a column name after them isn't mistaken for a table.
+const KEYWORD_ARGUMENT_FUNCTIONS = new Set([
+  'extract',
+  'substring',
+  'trim',
+  'overlay',
+  'position',
+]);
+
+export function blankFunctionArgumentKeywords(skeleton: string): string {
+  const characters = skeleton.split('');
+  // Stack of open parens; true when the paren opens a keyword-argument function.
+  const parens: boolean[] = [];
+  const tokenPattern = /[a-z_][a-z0-9_$]*|\(|\)/gi;
+  let previousWord: string | null = null;
+  let match: RegExpExecArray | null;
+  while ((match = tokenPattern.exec(skeleton)) !== null) {
+    const token = match[0];
+    if (token === '(') {
+      parens.push(
+        previousWord !== null && KEYWORD_ARGUMENT_FUNCTIONS.has(previousWord)
+      );
+      previousWord = null;
+      continue;
+    }
+    if (token === ')') {
+      parens.pop();
+      previousWord = null;
+      continue;
+    }
+    const word = token.toLowerCase();
+    if (
+      parens.length > 0 &&
+      parens[parens.length - 1] &&
+      (word === 'from' || word === 'for' || word === 'in')
+    ) {
+      for (let i = match.index; i < match.index + token.length; i += 1) {
+        characters[i] = ' ';
+      }
+    }
+    // Only a word immediately followed by "(" names a function.
+    const next = skeleton.slice(tokenPattern.lastIndex).match(/^\s*\(/);
+    previousWord = next ? word : null;
+  }
+  return characters.join('');
 }
 
 function extractRelations(skeleton: string): {
@@ -371,16 +449,18 @@ export function guardAnalystSql(rawSql: unknown): AnalystSqlGuardResult {
         error: `"${keyword.toUpperCase()}" is not allowed in read-only Analyst queries.`,
       };
     }
-    const unsafeFunction = findUnsafeFunction(skeleton);
-    if (unsafeFunction) {
-      return {
-        ok: false,
-        error: `Function "${unsafeFunction}" is not in the Analyst read-only function allowlist.`,
-      };
-    }
+  }
+  const unsafeFunction = findUnsafeFunction(skeleton);
+  if (unsafeFunction) {
+    return {
+      ok: false,
+      error: `Function "${unsafeFunction}" is not in the Analyst read-only function allowlist. Allowed functions: ${[...SAFE_FUNCTIONS].sort().join(', ')}. CURRENT_DATE, CURRENT_TIMESTAMP, INTERVAL literals and ::casts need no function call.`,
+    };
   }
 
-  const { relations, cteNames } = extractRelations(skeleton);
+  const { relations, cteNames } = extractRelations(
+    blankFunctionArgumentKeywords(skeleton)
+  );
   const physicalRelations = relations.filter(
     (relation) => !cteNames.has(relation)
   );

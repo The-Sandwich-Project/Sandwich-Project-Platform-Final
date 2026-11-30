@@ -78,7 +78,22 @@ function buildAnalystRelations(
     analyst_collections AS (
     SELECT
       sc.id,
-      sc.collection_date,
+      -- collection_date is stored as text; expose it as a real DATE so the
+      -- model's date_trunc / EXTRACT / date arithmetic work. Values that are
+      -- not a valid YYYY-MM-DD date become NULL instead of failing the query.
+      CASE
+        WHEN sc.collection_date ~ '^\\d{4}-\\d{2}-\\d{2}$'
+          AND SUBSTRING(sc.collection_date, 6, 2)::integer BETWEEN 1 AND 12
+          AND SUBSTRING(sc.collection_date, 9, 2)::integer BETWEEN 1 AND
+            EXTRACT(DAY FROM (
+              make_date(
+                SUBSTRING(sc.collection_date, 1, 4)::integer,
+                SUBSTRING(sc.collection_date, 6, 2)::integer,
+                1
+              ) + INTERVAL '1 month - 1 day'
+            ))::integer
+          THEN sc.collection_date::date
+      END AS collection_date,
       sc.host_name,
       sc.individual_sandwiches,
       sc.individual_deli,
