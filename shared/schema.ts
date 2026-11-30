@@ -5861,6 +5861,46 @@ export type EmailSuppressionScope = (typeof EMAIL_SUPPRESSION_SCOPES)[number];
 export type EmailSuppressionReason = (typeof EMAIL_SUPPRESSION_REASONS)[number];
 export type EmailSuppressionSource = (typeof EMAIL_SUPPRESSION_SOURCES)[number];
 
+// SMS send log: one row per text the app sends (or tries to). Written by the
+// SMS provider wrapper (server/sms-providers/send-log.ts); the admin gets a
+// once-a-day digest of new rows (server/services/sms-log.ts) instead of an
+// email per text. No foreign keys: recipients are phone numbers, often people
+// without a users row.
+export const SMS_SEND_LOG_PROVIDERS = ['twilio', 'phone_gateway', 'twilio_direct'] as const;
+export type SmsSendLogProvider = (typeof SMS_SEND_LOG_PROVIDERS)[number];
+
+export const smsSendLog = pgTable(
+  'sms_send_log',
+  {
+    id: serial('id').primaryKey(),
+    sentAt: timestamp('sent_at').defaultNow().notNull(),
+    // Last 4 digits only; full numbers aren't copied into the log.
+    recipientLast4: varchar('recipient_last4', { length: 4 }),
+    body: text('body').notNull(),
+    // What the text was for, e.g. 'Weekly reminder - Dunwoody/PTC'
+    purpose: text('purpose'),
+    provider: varchar('provider').notNull(),
+    success: boolean('success').notNull(),
+    // The provider's own message reference (Twilio SID), not a link
+    providerMessageRef: text('provider_message_ref'),
+    error: text('error'),
+    // When it went out in a daily digest; null = not sent yet
+    digestSentAt: timestamp('digest_sent_at'),
+  },
+  (table) => ({
+    providerCheck: check(
+      'sms_send_log_provider_check',
+      sql`${table.provider} IN ('twilio', 'phone_gateway', 'twilio_direct')`
+    ),
+    pendingIdx: index('idx_sms_send_log_pending')
+      .on(table.sentAt)
+      .where(sql`${table.digestSentAt} IS NULL`),
+    sentAtIdx: index('idx_sms_send_log_sent_at').on(table.sentAt),
+  })
+);
+
+export type SmsSendLogEntry = typeof smsSendLog.$inferSelect;
+
 export const emailSuppressions = pgTable(
   'email_suppressions',
   {

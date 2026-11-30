@@ -136,6 +136,7 @@ export async function sendSMSReminder(
         const result = await provider.sendSMS({
           to: phoneNumber,
           body: message,
+          purpose: `Weekly reminder - ${hostLocation}`,
         });
 
         results.push({
@@ -149,15 +150,6 @@ export async function sendSMSReminder(
           `✅ Collection reminder SMS sent to ${user.email} (${phoneNumber}) for ${hostLocation} [hosts campaign]`
         );
 
-        // MONITORING: Notify admin of SMS send
-        const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-        await notifyAdminOfSMS({
-          to: phoneNumber,
-          message,
-          messageType: `Weekly Reminder - ${hostLocation}`,
-          success: result.success,
-          messageId: result.messageId,
-        });
       } catch (error) {
         logger.error(`❌ Failed to send SMS to ${user.email}:`, error);
         const metadata = getUserMetadata(user);
@@ -168,20 +160,6 @@ export async function sendSMSReminder(
           error: (error as Error).message,
           success: false,
         });
-
-        // MONITORING: Notify admin of SMS failure
-        if (errorPhone !== 'unknown') {
-          // Reconstruct message since it's out of scope
-          const failedMessage = `Hi! 🥪 Friendly reminder: The Sandwich Project weekly numbers haven't been submitted yet for ${hostLocation}. Please submit at: ${appUrl} - Thanks for all you do!`;
-          const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-          await notifyAdminOfSMS({
-            to: errorPhone,
-            message: failedMessage,
-            messageType: `Weekly Reminder - ${hostLocation}`,
-            success: false,
-            errorMessage: (error as Error).message,
-          });
-        }
       }
     }
 
@@ -198,20 +176,6 @@ export async function sendSMSReminder(
     };
   } catch (error) {
     logger.error('Error sending SMS reminder:', error);
-
-    // MONITORING: Notify admin of system-level SMS failure
-    try {
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: 'system',
-        message: `Weekly reminder system failed for ${hostLocation}`,
-        messageType: `Weekly Reminder System Error - ${hostLocation}`,
-        success: false,
-        errorMessage: `System error: ${(error as Error).message}`,
-      });
-    } catch (monitorError) {
-      logger.error('Failed to send monitoring notification:', monitorError);
-    }
 
     return {
       success: false,
@@ -285,20 +249,12 @@ export async function sendTestSMS(
     const result = await provider.sendSMS({
       to: formattedPhone,
       body: testMessage,
+      purpose: 'Test SMS',
     });
 
     if (result.success) {
       logger.log(`✅ Test SMS sent to ${formattedPhone}`);
 
-      // MONITORING: Notify admin of SMS send
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: formattedPhone,
-        message: testMessage,
-        messageType: 'Test SMS',
-        success: true,
-        messageId: result.messageId,
-      });
 
       return {
         success: true,
@@ -306,15 +262,6 @@ export async function sendTestSMS(
         sentTo: formattedPhone,
       };
     } else {
-      // MONITORING: Notify admin of failed SMS
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: formattedPhone,
-        message: testMessage,
-        messageType: 'Test SMS',
-        success: false,
-        errorMessage: result.message,
-      });
 
       return {
         success: false,
@@ -323,20 +270,6 @@ export async function sendTestSMS(
     }
   } catch (error) {
     logger.error('Error sending test SMS:', error);
-
-    // MONITORING: Notify admin of SMS failure exception
-    try {
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: toPhoneNumber,
-        message: testMessage || 'Test SMS',
-        messageType: 'Test SMS',
-        success: false,
-        errorMessage: (error as Error).message,
-      });
-    } catch (monitorError) {
-      logger.error('Failed to send monitoring notification:', monitorError);
-    }
 
     return {
       success: false,
@@ -446,20 +379,12 @@ export async function sendConfirmationSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: confirmationMessage,
+      purpose: 'Verification code',
     });
 
     if (result.success) {
       logger.log(`✅ SMS confirmation sent via ${provider.name} to ${phoneNumber} (${result.messageId})`);
 
-      // MONITORING: Notify admin of SMS send
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: confirmationMessage,
-        messageType: 'SMS Verification Code',
-        success: true,
-        messageId: result.messageId,
-      });
 
       return {
         success: true,
@@ -467,15 +392,6 @@ export async function sendConfirmationSMS(
         verificationCode,
       };
     } else {
-      // MONITORING: Notify admin of failed SMS
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: confirmationMessage,
-        messageType: 'SMS Verification Code',
-        success: false,
-        errorMessage: result.message,
-      });
 
       return {
         success: false,
@@ -527,18 +443,20 @@ export async function sendConfirmationSMS(
       });
 
       logger.log(`✅ SMS confirmation sent to ${phoneNumber} (${result.sid})`);
+
+      // This send skips the provider, so record it for the daily SMS digest here
+      const { recordSmsSend } = await import('./services/sms-log');
+      await recordSmsSend({
+        to: phoneNumber,
+        body: confirmationMessage,
+        purpose: 'Verification code (direct Twilio fallback)',
+        provider: 'twilio_direct',
+        success: true,
+        providerMessageRef: result.sid,
+      });
       logger.log('Message status:', result.status);
       logger.log('Message price:', result.price);
 
-      // MONITORING: Notify admin of SMS send (Twilio fallback)
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: confirmationMessage,
-        messageType: 'SMS Verification Code (Twilio Fallback)',
-        success: true,
-        messageId: result.sid,
-      });
 
       return {
         success: true,
@@ -551,21 +469,16 @@ export async function sendConfirmationSMS(
       logger.error('Error message:', twilioError.message);
       logger.error('More info:', twilioError.moreInfo);
 
-      // MONITORING: Notify admin of Twilio fallback failure
-      const errorMessage = twilioError.message || 'Unknown Twilio error';
-      try {
-        const confirmationMessage = `Sandwich Project: Your verification code is ${verificationCode}. Reply with this code or YES to confirm weekly reminders.`;
-        const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-        await notifyAdminOfSMS({
-          to: phoneNumber,
-          message: confirmationMessage,
-          messageType: 'SMS Verification Code (Twilio Fallback Failed)',
-          success: false,
-          errorMessage: `Twilio Error ${twilioError.code || 'UNKNOWN'}: ${errorMessage}`,
-        });
-      } catch (monitorError) {
-        logger.error('Failed to send monitoring notification:', monitorError);
-      }
+      // Record the failed fallback for the daily SMS digest
+      const { recordSmsSend } = await import('./services/sms-log');
+      await recordSmsSend({
+        to: phoneNumber,
+        body: `Sandwich Project: Your verification code is ${verificationCode}. Reply with this code or YES to confirm weekly reminders.`,
+        purpose: 'Verification code (direct Twilio fallback)',
+        provider: 'twilio_direct',
+        success: false,
+        error: `Twilio Error ${twilioError.code || 'UNKNOWN'}: ${twilioError.message || 'Unknown Twilio error'}`,
+      });
 
       // Check for specific Twilio error codes
       if (twilioError.code === 21211) {
@@ -662,20 +575,12 @@ export async function sendWelcomeSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: welcomeMessage,
+      purpose: 'Welcome SMS',
     });
 
     if (result.success) {
       logger.log(`✅ Welcome SMS sent via ${provider.name} to ${redactedPhone} (${result.messageId})`);
 
-      // MONITORING: Notify admin of SMS send
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: welcomeMessage,
-        messageType: 'Welcome SMS',
-        success: true,
-        messageId: result.messageId,
-      });
 
       return {
         success: true,
@@ -683,15 +588,6 @@ export async function sendWelcomeSMS(
         sentTo: phoneNumber,
       };
     } else {
-      // MONITORING: Notify admin of failed SMS
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: welcomeMessage,
-        messageType: 'Welcome SMS',
-        success: false,
-        errorMessage: result.message,
-      });
 
       return {
         success: false,
@@ -700,22 +596,6 @@ export async function sendWelcomeSMS(
     }
   } catch (error) {
     logger.error('Error sending welcome SMS:', error);
-
-    // MONITORING: Notify admin of SMS failure exception
-    try {
-      const messages = getWelcomeMessages(provider!);
-      const welcomeMessage = messages.welcome();
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message: welcomeMessage,
-        messageType: 'Welcome SMS',
-        success: false,
-        errorMessage: (error as Error).message,
-      });
-    } catch (monitorError) {
-      logger.error('Failed to send monitoring notification:', monitorError);
-    }
 
     return {
       success: false,
@@ -780,20 +660,12 @@ export async function sendTspContactAssignmentSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `TSP contact assignment - ${organizationName}`,
     });
 
     if (result.success) {
       logger.log(`✅ TSP contact assignment SMS sent to ${phoneNumber} (${result.messageId})`);
 
-      // MONITORING: Notify admin of SMS send
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message,
-        messageType: `TSP Contact Assignment - ${organizationName}`,
-        success: true,
-        messageId: result.messageId,
-      });
 
       return {
         success: true,
@@ -801,15 +673,6 @@ export async function sendTspContactAssignmentSMS(
         sentTo: phoneNumber,
       };
     } else {
-      // MONITORING: Notify admin of failed SMS
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message,
-        messageType: `TSP Contact Assignment - ${organizationName}`,
-        success: false,
-        errorMessage: result.message,
-      });
 
       return {
         success: false,
@@ -818,21 +681,6 @@ export async function sendTspContactAssignmentSMS(
     }
   } catch (error) {
     logger.error('Error sending TSP contact assignment SMS:', error);
-
-    // MONITORING: Notify admin of SMS failure exception
-    try {
-      const message = `The Sandwich Project: You've been assigned as TSP contact for ${organizationName}.`;
-      const { notifyAdminOfSMS } = await import('./utils/sms-monitoring');
-      await notifyAdminOfSMS({
-        to: phoneNumber,
-        message,
-        messageType: `TSP Contact Assignment - ${organizationName}`,
-        success: false,
-        errorMessage: (error as Error).message,
-      });
-    } catch (monitorError) {
-      logger.error('Failed to send monitoring notification:', monitorError);
-    }
 
     return {
       success: false,
@@ -1186,6 +1034,7 @@ export async function sendEventReminderSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `Event reminder - ${organizationName}`,
     });
 
     if (result.success) {
@@ -1236,6 +1085,7 @@ export async function sendChatMentionSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `Chat mention - ${channelName}`,
     });
 
     if (result.success) {
@@ -1286,6 +1136,7 @@ export async function sendTeamBoardAssignmentSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: 'Team board assignment',
     });
 
     if (result.success) {
@@ -1335,6 +1186,7 @@ export async function sendTSPContactAssignmentSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `TSP contact assignment - ${organizationName}`,
     });
 
     if (result.success) {
@@ -1384,6 +1236,7 @@ export async function sendCollectionReminderSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `Collection reminder - ${hostLocation}`,
     });
 
     if (result.success) {
@@ -1450,6 +1303,7 @@ export async function sendEventCommentSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: `Event comment - ${organizationName}`,
     });
 
     if (result.success) {
@@ -1495,6 +1349,7 @@ export async function sendTSPFollowupReminderSMS(
     const result = await provider.sendSMS({
       to: phoneNumber,
       body: message,
+      purpose: 'TSP follow-up reminder',
     });
 
     if (result.success) {

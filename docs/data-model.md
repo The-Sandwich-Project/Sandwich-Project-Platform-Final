@@ -443,3 +443,34 @@ Sheet sync or cron jobs (which do bump `updated_at`). New events default to
 Both tables predate the schema rules: their `event_request_id` / `user_id`
 links have no foreign keys yet (listed in the baseline). Adding them needs a
 cleanup of orphaned rows first, so it's left for its own PR.
+
+---
+
+## 7. SMS log
+
+Every text the app sends, kept so the admin gets one daily digest instead of
+an email per text. Written by the SMS provider wrapper
+(`server/sms-providers/send-log.ts`, applied to every provider the factory
+creates) and by the one direct-Twilio fallback in `server/sms-service.ts`.
+The 7:10 AM ET cron (`sendDailySmsDigest()` in `server/services/sms-log.ts`,
+production only) emails everything not yet digested.
+
+```mermaid
+erDiagram
+    sms_send_log {
+        serial id PK
+        timestamp sent_at
+        varchar recipient_last4 "last 4 digits only"
+        text body
+        text purpose "e.g. 'Weekly reminder - Dunwoody/PTC'"
+        varchar provider "CHECK twilio / phone_gateway / twilio_direct"
+        bool success
+        text provider_message_ref "Twilio SID; not a link"
+        text error
+        timestamp digest_sent_at "NULL = not in a digest yet"
+    }
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `sms_send_log` | One text the app sent, or tried to send | No foreign keys: recipients are phone numbers, often people with no `users` row, and only the last 4 digits are kept. The digest claims rows by setting `digest_sent_at` before emailing and clears it again if the email fails, so failed digests are retried the next day and texts are never reported twice. Digested rows older than 90 days are deleted by the same job. |
