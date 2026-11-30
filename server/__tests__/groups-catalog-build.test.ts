@@ -25,7 +25,11 @@ const request = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-const collection = (id: number, date: string, groups: Array<{ name: string; count: number }>) => ({
+const collection = (
+  id: number,
+  date: string,
+  groups: Array<{ name: string; count: number; department?: string }>,
+) => ({
   id,
   collectionDate: date,
   groupCollections: groups,
@@ -60,8 +64,10 @@ describe('buildCatalog', () => {
     const orgs = run(
       [],
       [
-        collection(1, '2024-01-05', [{ name: 'Peachtree Rotary', count: 50 }]),
-        collection(2, '2024-02-05', [{ name: 'Peachtree Rotary Club', count: 70 }]),
+        // Departments differ only in case: they stay separate entries until the merge
+        // step, where department matching is case-insensitive.
+        collection(1, '2024-01-05', [{ name: 'Peachtree Rotary', count: 50, department: 'Outreach' }]),
+        collection(2, '2024-02-05', [{ name: 'Peachtree Rotary Club', count: 70, department: 'outreach' }]),
       ],
     );
     const all = orgs.flatMap(o => o.departments);
