@@ -37,6 +37,7 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingState } from '@/components/ui/loading';
 import { DateTimePicker } from '@/components/ui/datetime-picker';
 import { apiRequest } from '@/lib/queryClient';
+import { formatDateForDisplay, groupByEventDate } from '@/lib/date-utils';
 
 interface User {
   id: string;
@@ -211,25 +212,12 @@ export default function TeamAvailability() {
   }, [users, slots]);
 
   // Group events by date for rendering alongside availability
-  const eventsByDate = useMemo(() => {
-    const grouped: Record<string, CalendarEvent[]> = {};
-    events.forEach((event) => {
-      if (!event.scheduledEventDate) return;
-      // Parse date string directly without timezone conversion
-      // scheduledEventDate comes as "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM:SS..."
-      const dateStr = String(event.scheduledEventDate);
-      const dateKey = dateStr.split('T')[0]; // Extract just the date portion
-      if (!grouped[dateKey]) grouped[dateKey] = [];
-      grouped[dateKey].push(event);
-    });
-    Object.values(grouped).forEach((list) =>
-      list.sort(
-        (a, b) =>
-          String(a.scheduledEventDate).localeCompare(String(b.scheduledEventDate))
-      )
-    );
-    return grouped;
-  }, [events]);
+  // Keyed by eventDateKey(): scheduledEventDate arrives as UTC midnight, and
+  // new Date() on it lands on the previous day in Eastern.
+  const eventsByDate = useMemo(
+    () => groupByEventDate(events, (event) => event.scheduledEventDate),
+    [events]
+  );
 
   // Generate week days for calendar view
   const weekDays = useMemo(() => {
@@ -273,8 +261,7 @@ export default function TeamAvailability() {
   };
 
   const getEventsForDay = (day: Date) => {
-    const dateKey = format(day, 'yyyy-MM-dd');
-    return eventsByDate[dateKey] || [];
+    return eventsByDate[format(day, 'yyyy-MM-dd')] || [];
   };
 
   const getUserDisplayName = (user: User) => {
@@ -878,21 +865,15 @@ export default function TeamAvailability() {
                   <Card key={dateKey} className="p-4">
                     <div className="mb-3">
                       <h3 className="text-lg font-semibold text-gray-900">
-                        {format(new Date(dateKey), 'EEEE, MMMM d, yyyy')}
+                        {formatDateForDisplay(dateKey)}
                       </h3>
                     </div>
                     <div className="space-y-3">
                       {dateEvents.map((event) => {
-                        const startTime =
-                          event.startTime ||
-                          (event.scheduledEventDate
-                            ? format(new Date(event.scheduledEventDate), 'p')
-                            : null);
-                        const endTime =
-                          event.endTime ||
-                          (event.scheduledEventDate
-                            ? format(new Date(event.scheduledEventDate), 'p')
-                            : null);
+                        // scheduledEventDate is date-only (stored as UTC
+                        // midnight), so it has no time to fall back on.
+                        const startTime = event.startTime;
+                        const endTime = event.endTime;
 
                         return (
                           <div

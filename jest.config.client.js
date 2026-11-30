@@ -1,3 +1,7 @@
+// Run client tests in the app's timezone (all users are in Eastern), so
+// date-only bugs that shift a day west of UTC fail here instead of in prod.
+process.env.TZ = 'America/New_York';
+
 export default {
   displayName: 'client',
   preset: 'ts-jest',

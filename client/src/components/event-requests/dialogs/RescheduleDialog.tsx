@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -95,13 +96,13 @@ export const RescheduleDialog: React.FC<RescheduleDialogProps> = ({
   if (!request) return null;
 
   const currentDate = request.scheduledEventDate
-    ? new Date(request.scheduledEventDate).toLocaleDateString('en-US', {
+    ? formatEventDay(request.scheduledEventDate, {
         month: 'long',
         day: 'numeric',
         year: 'numeric',
       })
     : request.originalScheduledDate
-    ? new Date(request.originalScheduledDate).toLocaleDateString('en-US', {
+    ? formatEventDay(request.originalScheduledDate, {
         month: 'long',
         day: 'numeric',
         year: 'numeric',
