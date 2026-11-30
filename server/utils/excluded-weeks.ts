@@ -165,7 +165,7 @@ export function getExcludedWeeksInRange(startDate: string, endDate: string): str
   const allExcludedWeeks: string[] = [];
 
   for (let year = startYear; year <= endYear; year++) {
-    const yearExclusions = getExcludedWeeksForYear(year);
+    const yearExclusions = getExcludedWeeksStartingInYear(year);
     for (const exclusion of yearExclusions) {
       const wednesdayDate = parseDate(exclusion.wednesday);
       if (wednesdayDate >= start && wednesdayDate <= end) {
@@ -178,16 +178,35 @@ export function getExcludedWeeksInRange(startDate: string, endDate: string): str
 }
 
 /**
+ * Excluded weeks whose Wednesday falls in `year`.
+ *
+ * getExcludedWeeksForYear(year) files each week under its holiday's year, but
+ * New Year's week can start the December before (Jan 1, 2027 is in the week
+ * of Wed Dec 30, 2026). So a year's weeks come from its own list plus the
+ * next year's, filtered by where the Wednesday actually falls.
+ */
+export function getExcludedWeeksStartingInYear(year: number): Array<{ wednesday: string; reason: string }> {
+  const prefix = `${year}-`;
+  const seen = new Set<string>();
+  return [...getExcludedWeeksForYear(year), ...getExcludedWeeksForYear(year + 1)].filter((w) => {
+    if (!w.wednesday.startsWith(prefix) || seen.has(w.wednesday)) return false;
+    seen.add(w.wednesday);
+    return true;
+  });
+}
+
+/**
  * Check if a specific date falls within an excluded collection week.
  * The date can be any day - we'll find which collection week it belongs to.
  */
 export function isInExcludedWeek(dateStr: string): { excluded: boolean; reason?: string } {
   const date = parseDate(dateStr);
-  const year = date.getFullYear();
   const wednesday = getWednesdayOfWeek(date);
   const wednesdayStr = formatDate(wednesday);
 
-  const excludedWeeks = getExcludedWeeksForYear(year);
+  // Look up by the week's Wednesday, not the date: the date may be in January
+  // while the week (and its holiday) started in December.
+  const excludedWeeks = getExcludedWeeksStartingInYear(wednesday.getFullYear());
   const match = excludedWeeks.find(w => w.wednesday === wednesdayStr);
 
   if (match) {
@@ -220,8 +239,10 @@ export function getExcludedWeekRanges(startDate: string, endDate: string): Array
 
   const ranges: Array<{ start: string; end: string; reason: string }> = [];
 
-  for (let year = startYear; year <= endYear; year++) {
-    const yearExclusions = getExcludedWeeksForYear(year);
+  // Start a year early: a week that began the December before the range
+  // (e.g. New Year's week) can still overlap its first days.
+  for (let year = startYear - 1; year <= endYear; year++) {
+    const yearExclusions = getExcludedWeeksStartingInYear(year);
     for (const exclusion of yearExclusions) {
       const wednesday = parseDate(exclusion.wednesday);
 
@@ -248,7 +269,7 @@ export function getExcludedWeekRanges(startDate: string, endDate: string): Array
  * Useful for calculating adjusted monthly averages.
  */
 export function getExcludedWeeksInMonth(year: number, month: number): Array<{ wednesday: string; reason: string }> {
-  const excludedWeeks = getExcludedWeeksForYear(year);
+  const excludedWeeks = getExcludedWeeksStartingInYear(year);
 
   return excludedWeeks.filter(week => {
     const wednesday = parseDate(week.wednesday);
