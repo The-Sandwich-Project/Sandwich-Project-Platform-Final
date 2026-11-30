@@ -95,6 +95,35 @@ import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getCollectionDefaults, getRoleViewDescription } from '@shared/role-view-defaults';
 
+/**
+ * Every non-deleted collection as full rows. The list endpoint caps a page, so
+ * this pages through by id (stable, so nothing is skipped or repeated between
+ * requests) and returns rows sorted newest collection date first.
+ */
+async function fetchAllCollectionsPaged(): Promise<SandwichCollection[]> {
+  const pageSize = 5000;
+  const all: SandwichCollection[] = [];
+  for (let page = 1; ; page++) {
+    const response = await fetch(
+      `/api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc`
+    );
+    if (!response.ok) throw new Error('Failed to fetch all collections');
+    const pageData = await response.json();
+    const rows: SandwichCollection[] = pageData.collections || [];
+    all.push(...rows);
+    if (rows.length < pageSize || !pageData.pagination?.hasNext) break;
+  }
+  return all.sort((a, b) =>
+    a.collectionDate < b.collectionDate ? 1 : a.collectionDate > b.collectionDate ? -1 : 0
+  );
+}
+
+// Full rows backing the log's search/filters. Fetched once and reused while
+// the user changes filters; sits under ['/api/sandwich-collections'] so edits'
+// invalidations mark it stale and the next filter run refetches it.
+const ALL_COLLECTION_ROWS_KEY = ['/api/sandwich-collections', 'log-all-rows'] as const;
+
+
 interface ImportResult {
   totalRecords: number;
   successCount: number;
@@ -488,11 +517,17 @@ export default function SandwichCollectionLog() {
           'Fetching all data for filtering with filters:',
           debouncedSearchFilters
         );
-        const response = await fetch('/api/sandwich-collections?limit=5000');
-        if (!response.ok) throw new Error('Failed to fetch collections');
-        const data = await response.json();
+        // Every collection (this used to be one 5,000-row page, so searches
+        // missed anything older). Cached for a minute so changing a filter
+        // doesn't download the table again. Copied because the steps below
+        // sort in place.
+        const allRows = await queryClient.fetchQuery({
+          queryKey: ALL_COLLECTION_ROWS_KEY,
+          queryFn: fetchAllCollectionsPaged,
+          staleTime: 60_000,
+        });
 
-        let filteredCollections = data.collections || [];
+        let filteredCollections: SandwichCollection[] = [...allRows];
         logger.log('Initial collections count:', filteredCollections.length);
 
         // Apply filters using debounced values
@@ -1722,25 +1757,9 @@ export default function SandwichCollectionLog() {
   // Export function
   const exportToCSV = async () => {
     try {
-      // Fetch every collection for export. This used to be one request capped
-      // at 10,000 rows, which would silently leave out the oldest ones once the
-      // log grew past that. Pages are ordered by id so none are skipped or
-      // repeated between requests, then sorted newest date first as before.
-      const pageSize = 5000;
-      const allCollections: SandwichCollection[] = [];
-      for (let page = 1; ; page++) {
-        const response = await fetch(
-          `/api/sandwich-collections?page=${page}&limit=${pageSize}&sort=id&order=asc`
-        );
-        if (!response.ok) throw new Error('Failed to fetch all collections');
-        const pageData = await response.json();
-        const rows: SandwichCollection[] = pageData.collections || [];
-        allCollections.push(...rows);
-        if (rows.length < pageSize || !pageData.pagination?.hasNext) break;
-      }
-      allCollections.sort((a, b) =>
-        a.collectionDate < b.collectionDate ? 1 : a.collectionDate > b.collectionDate ? -1 : 0
-      );
+      // Fetch every collection for export, fresh. This used to be one request
+      // capped at 10,000 rows, which would silently leave out the oldest ones.
+      const allCollections = await fetchAllCollectionsPaged();
 
       if (allCollections.length === 0) {
         toast({
