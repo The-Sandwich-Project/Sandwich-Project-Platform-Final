@@ -23,9 +23,25 @@
  * canonicalizeOrgName("FBC") => "fbc"
  * canonicalizeOrgName("St. Mary's") => "saintmarys"
  */
+// Matching loops (groups catalog, returning-org detection) call this millions of
+// times on a few thousand distinct names, so results are memoized. Cleared when
+// it grows past the cap so a long-running server can't accumulate it forever.
+const CANONICAL_CACHE_LIMIT = 50_000;
+const canonicalCache = new Map<string, string>();
+
 export function canonicalizeOrgName(name: string): string {
   if (!name || typeof name !== 'string') return '';
 
+  const cached = canonicalCache.get(name);
+  if (cached !== undefined) return cached;
+
+  const canonical = computeCanonicalOrgName(name);
+  if (canonicalCache.size >= CANONICAL_CACHE_LIMIT) canonicalCache.clear();
+  canonicalCache.set(name, canonical);
+  return canonical;
+}
+
+function computeCanonicalOrgName(name: string): string {
   let canonical = name.trim().toLowerCase();
 
   // Remove leading "The" or "The " (common prefix that shouldn't affect matching)
