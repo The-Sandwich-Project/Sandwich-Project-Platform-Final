@@ -12,6 +12,8 @@ import {
 } from '../services/planning-sheet-values';
 import { normalizeNextDayPickupPatch } from '@shared/next-day-pickup';
 import { normalizeVanPatch, vanTimeOfDay } from '@shared/van-rules';
+import { getDriverCoverage } from '@shared/driver-coverage';
+import { isReadyForStaffing } from '../utils/staffing-ready';
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { storage } from '../storage-wrapper';
@@ -1493,6 +1495,7 @@ router.get(
       // fallback returns the same set instead of silently broadening the data
       // (e.g. dropping the week scope). Keep the two handlers in sync.
       const needsDriverParam = req.query.needsDriver as string | undefined;
+      const readyForStaffingParam = req.query.readyForStaffing as string | undefined;
       const weekParam = req.query.week as string | undefined;
       const needsVanParam = req.query.needsVan as string | undefined;
 
@@ -1561,11 +1564,8 @@ router.get(
           if (eventDateObj > twoWeeksFromNow) return false;
           
           // Events needing drivers
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = event.assignedDriverIds 
-            ? (Array.isArray(event.assignedDriverIds) ? event.assignedDriverIds.length : 1)
-            : 0;
-          const needsDriver = driversNeeded > assignedDrivers;
+          // Open regular-driver slots only (shared/driver-coverage.ts).
+          const needsDriver = getDriverCoverage(event).needsDriverRecruitment;
 
           // (Speaker role retired — speaker needs no longer counted.)
 
@@ -1588,13 +1588,16 @@ router.get(
       // exactly so a client fallback (list -> this endpoint) returns the same
       // set instead of silently broadening it.
       if (needsDriverParam === 'true') {
-        eventRequests = eventRequests.filter(event => {
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = Array.isArray(event.assignedDriverIds)
-            ? event.assignedDriverIds.filter(Boolean).length
-            : 0;
-          return (driversNeeded - assignedDrivers) > 0 && !event.selfTransport;
-        });
+        eventRequests = eventRequests.filter(
+          event => getDriverCoverage(event).needsDriverRecruitment,
+        );
+      }
+
+      // Dashboard drill-down: only events ready to staff (scheduled, today or
+      // later, details complete), matching the Need Drivers tile.
+      if (readyForStaffingParam === 'true') {
+        const todayKey = getTodayString();
+        eventRequests = eventRequests.filter(event => isReadyForStaffing(event, todayKey));
       }
 
       if (needsVanParam === 'true') {
@@ -1633,6 +1636,7 @@ router.get(
       const statusParam = req.query.status as string | undefined;
       const needsActionParam = req.query.needsAction as string | undefined;
       const needsDriverParam = req.query.needsDriver as string | undefined;
+      const readyForStaffingParam = req.query.readyForStaffing as string | undefined;
       const weekParam = req.query.week as string | undefined;
 
       // Use database-level filtering when status is specified (much faster than loading all rows)
@@ -1691,11 +1695,8 @@ router.get(
           eventDateObj.setHours(0, 0, 0, 0);
           if (eventDateObj > twoWeeksFromNow) return false;
 
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = event.assignedDriverIds
-            ? (Array.isArray(event.assignedDriverIds) ? event.assignedDriverIds.length : 1)
-            : 0;
-          const needsDriver = driversNeeded > assignedDrivers;
+          // Open regular-driver slots only (shared/driver-coverage.ts).
+          const needsDriver = getDriverCoverage(event).needsDriverRecruitment;
 
           // (Speaker role retired — speaker needs no longer counted.)
 
@@ -1711,18 +1712,21 @@ router.get(
       }
 
       // Filter for events that still need regular drivers. This intentionally
-      // mirrors eventsNeedingDrivers in /operational-stats exactly (regular
-      // drivers only, self-transport excluded, same assigned-count semantics)
-      // so the dashboard "Need Drivers" tile and the list it opens agree.
-      // Van-only needs are surfaced by the separate "Needs Van" filter.
+      // uses the same rule as eventsNeedingDrivers in /operational-stats
+      // (shared/driver-coverage.ts: open regular slots; tentative drivers hold
+      // their slot; van driver is a separate need) so the dashboard "Need
+      // Drivers" tile and the list it opens agree.
       if (needsDriverParam === 'true') {
-        eventRequests = eventRequests.filter(event => {
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = Array.isArray(event.assignedDriverIds)
-            ? event.assignedDriverIds.filter(Boolean).length
-            : 0;
-          return (driversNeeded - assignedDrivers) > 0 && !event.selfTransport;
-        });
+        eventRequests = eventRequests.filter(
+          event => getDriverCoverage(event).needsDriverRecruitment,
+        );
+      }
+
+      // Dashboard drill-down: only events ready to staff (scheduled, today or
+      // later, details complete), matching the Need Drivers tile.
+      if (readyForStaffingParam === 'true') {
+        const todayKey = getTodayString();
+        eventRequests = eventRequests.filter(event => isReadyForStaffing(event, todayKey));
       }
 
       // Filter for events that need a van (vanDriverNeeded is true)
@@ -5212,8 +5216,7 @@ router.get(
         if (!date) return false;
         return date >= today && date < dayAfterTomorrow;
       }).map(event => {
-        const driversNeeded = event.driversNeeded || 0;
-        const assignedDrivers = getAssignedCount(event.assignedDriverIds);
+        const coverage = getDriverCoverage(event);
         const volunteersNeeded = event.volunteersNeeded || 0;
         const assignedVolunteers = getAssignedCount(event.assignedVolunteerIds);
 
@@ -5222,7 +5225,8 @@ router.get(
           organizationName: event.organizationName,
           eventDate: getEffectiveEventDate(event),
           status: event.status,
-          needsDriver: (driversNeeded - assignedDrivers) > 0 && !event.selfTransport,
+          needsDriver: coverage.needsDriverRecruitment,
+          needsVanDriver: coverage.needsVanDriver,
           needsSpeaker: false, // Speaker role retired — never a speaker need.
           needsVolunteer: (volunteersNeeded - assignedVolunteers) > 0,
           isToday: toDateOnlyString(getEffectiveEventDate(event)) === todayString,
@@ -5233,35 +5237,47 @@ router.get(
         return dateA - dateB;
       });
 
-      // Events needing drivers (active events that still need more drivers assigned)
-      const eventsNeedingDrivers = activeEvents.filter(event => {
-        const driversNeeded = event.driversNeeded || 0;
-        const assignedDrivers = getAssignedCount(event.assignedDriverIds);
-        const selfTransport = event.selfTransport || false;
-        return (driversNeeded - assignedDrivers) > 0 && !selfTransport;
-      });
+      // Driver coverage: one rule for every page (shared/driver-coverage.ts).
+      // Regular drivers and the van driver are separate needs; a tentative
+      // driver holds their slot (no recruiting) but doesn't fill it.
+      const coverageById = new Map(activeEvents.map(event => [event.id, getDriverCoverage(event)]));
+      const coverageOf = (event: (typeof activeEvents)[number]) => coverageById.get(event.id)!;
+
+      // Staffing counts only cover events that are ready to staff: scheduled,
+      // today or later, with time, address, sandwich count and types filled
+      // in (server/utils/staffing-ready.ts). Incomplete ones surface in the
+      // missing-info alert instead.
+      const readyEvents = activeEvents.filter(event => isReadyForStaffing(event, todayString));
+
+      // Events with open regular-driver slots (need recruiting)
+      const eventsNeedingDrivers = readyEvents.filter(event => coverageOf(event).needsDriverRecruitment);
+      // Events whose only driver gap is a tentative driver awaiting confirmation
+      const eventsAwaitingDriverConfirmation = readyEvents.filter(
+        event => coverageOf(event).awaitingDriverConfirmation,
+      );
+      // Events needing a van driver (separate from regular drivers)
+      const eventsNeedingVanDriver = readyEvents.filter(event => coverageOf(event).needsVanDriver);
 
       // Events needing speakers — speaker role retired, always empty.
       const eventsNeedingSpeakers: typeof activeEvents = [];
 
-      // Events needing volunteers
-      const eventsNeedingVolunteers = activeEvents.filter(event => {
+      // Events needing volunteers (ready events only, same as drivers)
+      const eventsNeedingVolunteers = readyEvents.filter(event => {
         const volunteersNeeded = event.volunteersNeeded || 0;
         const assignedVolunteers = getAssignedCount(event.assignedVolunteerIds);
         return (volunteersNeeded - assignedVolunteers) > 0;
       });
 
       // Calculate total staffing needs (remaining unfilled positions)
-      const totalDriversNeeded = activeEvents.reduce((sum, event) => {
-        if (event.selfTransport) return sum;
-        const needed = event.driversNeeded || 0;
-        const assigned = getAssignedCount(event.assignedDriverIds);
-        return sum + Math.max(0, needed - assigned);
-      }, 0);
+      // Open regular-driver slots across active events (tentative slots excluded)
+      const totalDriversNeeded = readyEvents.reduce(
+        (sum, event) => sum + coverageOf(event).openDriverSlots,
+        0,
+      );
 
       const totalSpeakersNeeded = 0; // Speaker role retired.
 
-      const totalVolunteersNeeded = activeEvents.reduce((sum, event) => {
+      const totalVolunteersNeeded = readyEvents.reduce((sum, event) => {
         const needed = event.volunteersNeeded || 0;
         const assigned = getAssignedCount(event.assignedVolunteerIds);
         return sum + Math.max(0, needed - assigned);
@@ -5488,6 +5504,8 @@ router.get(
       res.json({
         thisWeekEventsCount: thisWeekEvents.length,
         eventsNeedingDrivers: eventsNeedingDrivers.length,
+        eventsAwaitingDriverConfirmation: eventsAwaitingDriverConfirmation.length,
+        eventsNeedingVanDriver: eventsNeedingVanDriver.length,
         eventsNeedingSpeakers: eventsNeedingSpeakers.length,
         eventsNeedingVolunteers: eventsNeedingVolunteers.length,
         totalDriversNeeded,
