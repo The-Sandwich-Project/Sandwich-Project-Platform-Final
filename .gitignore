@@ -128,3 +128,6 @@ Thumbs.db
 
 # People-data audit reports (contain personal contact details)
 audit-output/
+
+# Event status review files (contain organization names)
+event-status-review*.json

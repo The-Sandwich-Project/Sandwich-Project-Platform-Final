@@ -16,6 +16,7 @@ import { CompletedTab } from './tabs/CompletedTab';
 import { DeclinedTab } from './tabs/DeclinedTab';
 import { StandbyTab } from './tabs/StandbyTab';
 import { StalledTab } from './tabs/StalledTab';
+import { NeedsReviewTab } from './tabs/NeedsReviewTab';
 import { NonEventTab } from './tabs/NonEventTab';
 import { MyAssignmentsTab } from './tabs/MyAssignmentsTab';
 import { AllEventsTab } from './tabs/AllEventsTab';
@@ -431,6 +432,7 @@ const EventRequestsManagementContent: React.FC = () => {
       standby: <StandbyTab />,
       stalled: <StalledTab />,
       non_event: <NonEventTab />,
+      needs_review: <NeedsReviewTab />,
       my_assignments: <MyAssignmentsTab />,
     };
 
