@@ -18,12 +18,16 @@
  *   with size and upload date, and prints N.
  * --apply deletes them, and only if the count it finds right then equals
  *   --expect <N> from the dry run (so nothing new slips in between).
+ * --bucket-dir <dir> cleans that bucket/folder instead of this environment's
+ *   PRIVATE_OBJECT_DIR (e.g. "/replit-objstore-.../.private"). The script refuses
+ *   to clean a bucket that no graphic links point at, and prints where they do point.
  * --min-age-days <d> (default 7) skips files newer than that: an upload whose
  *   row isn't written yet, and images still linked from recent notification emails.
  *
- * Refuses to run when: no --db is production (a *.neon.tech host); a database
- * has graphics but none of their files are in this bucket (wrong database or
- * bucket); or PRIVATE_OBJECT_DIR is unset. Must run in the Replit Shell (the
+ * Refuses to run when: no --db is production (a *.neon.tech host); no graphic
+ * links into the bucket being cleaned (the app reads each file from the bucket in
+ * its link, so that bucket would be a copy); none of the linked files exist there
+ * (wrong bucket or no access); or there's no bucket to clean. Must run in the Replit Shell (the
  * storage credentials come from Replit's sidecar).
  */
 import pg from 'pg';
@@ -74,17 +78,59 @@ async function main() {
     fail('none of the --db URLs is production (a *.neon.tech host). Production must be included.');
   }
 
-  const dir = (process.env.PRIVATE_OBJECT_DIR || '').replace(/^\/+|\/+$/g, '');
-  if (!dir) fail('PRIVATE_OBJECT_DIR is not set (run this in the Replit Shell).');
+  // Which bucket to clean: --bucket-dir, else this environment's PRIVATE_OBJECT_DIR.
+  const dirArg = argValues('--bucket-dir')[0];
+  const dir = (dirArg ?? process.env.PRIVATE_OBJECT_DIR ?? '').replace(/^\/+|\/+$/g, '');
+  if (!dir) fail('PRIVATE_OBJECT_DIR is not set (run this in the Replit Shell) and no --bucket-dir given.');
   const [bucketName, ...dirParts] = dir.split('/');
   const objectPrefix = [...dirParts, PREFIX].filter(Boolean).join('/');
+  const folderUrl = `${GCS_HOST}${bucketName}/${objectPrefix}`;
 
   console.log(`Mode:        ${apply ? 'APPLY (deletes files)' : 'dry run (changes nothing)'}`);
-  console.log(`Bucket:      ${bucketName}`);
+  console.log(`Bucket:      ${bucketName}${dirArg ? ' (from --bucket-dir)' : ' (from PRIVATE_OBJECT_DIR)'}`);
   console.log(`Folder:      ${objectPrefix}`);
-  console.log(`Min age:     ${minAgeDays} days`);
+  console.log(`Min age:     ${minAgeDays} days\n`);
 
-  // 1. Every file in the folder.
+  // 1. Every file URL any database references, and which buckets they point at.
+  const referenced: string[] = [];
+  const linksByBucket = new Map<string, number>();
+  for (const url of dbUrls) {
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      const res = await client.query<{ image_url: string | null }>(
+        'SELECT image_url FROM promotion_graphics'
+      );
+      const urls = res.rows.map((r) => r.image_url).filter((u): u is string => !!u);
+      const here = urls.filter((u) => u.startsWith(folderUrl)).length;
+      console.log(`DB ${hostOf(url)}: ${urls.length} graphics, ${here} linking into this folder`);
+      for (const u of urls) {
+        const bucket = u.startsWith(GCS_HOST) ? u.slice(GCS_HOST.length).split('/')[0] : '(not a storage link)';
+        linksByBucket.set(bucket, (linksByBucket.get(bucket) ?? 0) + 1);
+      }
+      referenced.push(...urls);
+    } finally {
+      await client.end();
+    }
+  }
+
+  // The app serves each graphic from the bucket named in its link
+  // (/api/objects/proxy), so a bucket no link points at is not one the app reads:
+  // cleaning it would act on a copy, and only loose name matching would keep its
+  // files. Stop and say where the links actually point.
+  const linksHere = referenced.filter((u) => u.startsWith(folderUrl)).length;
+  if (referenced.length > 0 && linksHere === 0) {
+    const where = [...linksByBucket.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([b, n]) => `  ${b}: ${n} links`)
+      .join('\n');
+    fail(
+      `no graphic links into ${bucketName}/${objectPrefix}. The links point at:\n${where}\n` +
+        'To clean the bucket the app actually reads, rerun with --bucket-dir "/<that bucket>/.private".'
+    );
+  }
+
+  // 2. Every file in the folder.
   const [gcsFiles] = await objectStorageClient.bucket(bucketName).getFiles({ prefix: objectPrefix });
   const files: BucketFile[] = gcsFiles
     .filter((f) => !f.name.endsWith('/'))
@@ -94,31 +140,13 @@ async function main() {
       size: Number(f.metadata.size ?? 0),
       created: new Date(String(f.metadata.timeCreated ?? 0)),
     }));
-  console.log(`Files found: ${files.length}\n`);
-
-  // 2. Every file URL any database references.
-  const referenced: string[] = [];
-  for (const url of dbUrls) {
-    const client = new pg.Client({ connectionString: url });
-    await client.connect();
-    try {
-      const res = await client.query<{ image_url: string | null }>(
-        'SELECT image_url FROM promotion_graphics'
-      );
-      const urls = res.rows.map((r) => r.image_url).filter((u): u is string => !!u);
-      const inBucket = urls.filter((u) => files.some((f) => f.url === u)).length;
-      console.log(`DB ${hostOf(url)}: ${urls.length} graphics, ${inBucket} with a file in this folder`);
-      const ownUploads = urls.filter((u) => u.startsWith(`${GCS_HOST}${bucketName}/${objectPrefix}`));
-      if (ownUploads.length > 0 && inBucket === 0) {
-        fail(
-          `${hostOf(url)} has ${ownUploads.length} graphics in this folder but none of their files exist. ` +
-            'Wrong database or wrong bucket; not deleting anything.'
-        );
-      }
-      referenced.push(...urls);
-    } finally {
-      await client.end();
-    }
+  console.log(`\nFiles found: ${files.length}`);
+  const missing = referenced.filter((u) => u.startsWith(folderUrl) && !files.some((f) => f.url === u));
+  if (missing.length > 0) {
+    console.log(`Links with no file in this folder (shown blank in the app): ${new Set(missing).size}`);
+  }
+  if (linksHere > 0 && missing.length === linksHere) {
+    fail('none of the files these graphics link to exist here. Wrong bucket or no access; not deleting anything.');
   }
 
   // 3. Unused = no database mentions it. Matching is deliberately loose (exact URL,
