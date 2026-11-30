@@ -218,7 +218,7 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
                   <Clock className="w-4 h-4" />
                   {expectedDateInfo?.text}
                   {isExpectedDatePast && (
-                    <Badge variant="destructive" className="ml-2 text-xs">
+                    <Badge variant="destructive" className="ml-2 text-sm">
                       Overdue - Check In!
                     </Badge>
                   )}

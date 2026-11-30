@@ -184,7 +184,7 @@ export default function EventSendTemplateEmailDialog({
                   checked={useReturningTemplate}
                   onCheckedChange={setUseReturningTemplate}
                 />
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {useReturningTemplate ? 'Returning' : 'New'}
                 </span>
               </div>
@@ -211,7 +211,7 @@ export default function EventSendTemplateEmailDialog({
                 className="min-h-[200px] font-mono text-sm"
                 placeholder="Email body..."
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Merge variables like {'{{contact_name}}'} will be replaced with actual data when sent.
               </p>
             </div>
@@ -263,7 +263,7 @@ export default function EventSendTemplateEmailDialog({
               </div>
               <div>
                 <span className="text-muted-foreground">Body:</span>
-                <div className="mt-1 p-3 bg-muted rounded-md whitespace-pre-wrap text-xs max-h-[200px] overflow-y-auto">
+                <div className="mt-1 p-3 bg-muted rounded-md whitespace-pre-wrap text-sm max-h-[200px] overflow-y-auto">
                   {sentResult.processedBody}
                 </div>
               </div>

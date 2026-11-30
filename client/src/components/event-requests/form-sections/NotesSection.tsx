@@ -69,7 +69,7 @@ export const NotesSection: React.FC<NotesSectionProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => { setMessageBeforeEdit(formData.message || ''); setIsMessageEditable(true); }}
-                className="text-xs text-gray-500 hover:text-gray-700"
+                className="text-sm text-gray-500 hover:text-gray-700"
                 data-testid="button-edit-message"
               >
                 {formData.message ? 'Edit' : 'Add'}

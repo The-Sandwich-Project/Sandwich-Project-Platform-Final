@@ -278,7 +278,7 @@ export function RecipientAllocationEditor({
             )}
             {/* Show hint when not searching and recipients exist */}
             {!searchTerm && !recipientsLoading && !recipientsError && recipients.length > 0 && (
-              <div className="text-xs text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 {recipients.length} recipient{recipients.length !== 1 ? 's' : ''} available. Start typing to search.
               </div>
             )}
@@ -319,7 +319,7 @@ export function RecipientAllocationEditor({
                       <div className="grid grid-cols-2 gap-3">
                         {/* Sandwich count */}
                         <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Sandwich Count</label>
+                          <label className="text-sm text-muted-foreground">Sandwich Count</label>
                           <Input
                             type="number"
                             min="0"
@@ -335,7 +335,7 @@ export function RecipientAllocationEditor({
 
                         {/* Sandwich type (optional) */}
                         <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Type (optional)</label>
+                          <label className="text-sm text-muted-foreground">Type (optional)</label>
                           <Select
                             value={sandwichTypeChoiceValue(allocation.sandwichType) ?? 'none'}
                             onValueChange={(value) => updateAllocation(allocation.recipientId, {

@@ -167,7 +167,7 @@ export function CollaborationDrawer({
             <Badge 
               variant="outline" 
               className={cn(
-                "text-xs",
+                "text-sm",
                 isConnected 
                   ? "border-green-500 text-green-700 bg-green-50" 
                   : "border-red-500 text-red-700 bg-red-50"
@@ -190,25 +190,25 @@ export function CollaborationDrawer({
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <TabsList className="grid w-full grid-cols-3 p-1 bg-gray-100">
-          <TabsTrigger value="team" className="text-xs sm:text-sm data-[state=active]:bg-white">
+          <TabsTrigger value="team" className="text-sm sm:text-sm data-[state=active]:bg-white">
             <Users className="w-4 h-4 mr-1 sm:mr-1.5" />
             <span className="hidden sm:inline">Team</span>
             {otherUsers.length > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {otherUsers.length}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="discussion" className="text-xs sm:text-sm data-[state=active]:bg-white">
+          <TabsTrigger value="discussion" className="text-sm sm:text-sm data-[state=active]:bg-white">
             <MessageSquare className="w-4 h-4 mr-1 sm:mr-1.5" />
             <span className="hidden sm:inline">Chat</span>
             {comments.length > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {comments.length}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="history" className="text-xs sm:text-sm data-[state=active]:bg-white">
+          <TabsTrigger value="history" className="text-sm sm:text-sm data-[state=active]:bg-white">
             <History className="w-4 h-4 mr-1 sm:mr-1.5" />
             <span className="hidden sm:inline">Activity</span>
           </TabsTrigger>
@@ -248,7 +248,7 @@ export function CollaborationDrawer({
                               <span className="text-[#007E8C] ml-1">(You)</span>
                             )}
                           </p>
-                          <p className="text-xs text-gray-500 flex items-center gap-1">
+                          <p className="text-sm text-gray-500 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
                             Joined {formatRelativeTime(user.joinedAt)}
                           </p>
@@ -285,7 +285,7 @@ export function CollaborationDrawer({
                             <span className="font-medium">{activity.userName}</span>{' '}
                             {activity.description}
                           </p>
-                          <p className="text-xs text-gray-500 mt-0.5">
+                          <p className="text-sm text-gray-500 mt-0.5">
                             {formatRelativeTime(activity.timestamp)}
                           </p>
                         </div>
@@ -335,7 +335,7 @@ export function CollaborationDrawer({
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
                           <Avatar className={cn("h-6 w-6", getAvatarColor(revision.editedBy))}>
-                            <AvatarFallback className="text-white text-xs">
+                            <AvatarFallback className="text-white text-sm">
                               {getInitials(revision.editedByName)}
                             </AvatarFallback>
                           </Avatar>
@@ -343,7 +343,7 @@ export function CollaborationDrawer({
                             {revision.editedByName}
                           </span>
                         </div>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-sm text-gray-500">
                           {formatRelativeTime(revision.createdAt)}
                         </span>
                       </div>
@@ -354,7 +354,7 @@ export function CollaborationDrawer({
                         </span>
                       </div>
                       {revision.newValue && (
-                        <div className="mt-1 text-xs text-gray-500 truncate">
+                        <div className="mt-1 text-sm text-gray-500 truncate">
                           → {String(revision.newValue).substring(0, 50)}
                           {String(revision.newValue).length > 50 && '...'}
                         </div>

@@ -205,7 +205,7 @@ export function ComprehensiveUserDialog({
                 }
                 placeholder="Leave blank to let user set their own"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 If left blank, the user will be prompted to create a password on their first login.
               </p>
             </div>
@@ -247,15 +247,15 @@ export function ComprehensiveUserDialog({
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="profile" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="profile" className="flex items-center gap-1 text-sm">
                 <UserIcon className="h-3 w-3" />
                 Profile
               </TabsTrigger>
-              <TabsTrigger value="permissions" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="permissions" className="flex items-center gap-1 text-sm">
                 <Shield className="h-3 w-3" />
                 Permissions
               </TabsTrigger>
-              <TabsTrigger value="activity" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="activity" className="flex items-center gap-1 text-sm">
                 <BarChart3 className="h-3 w-3" />
                 Activity
               </TabsTrigger>
@@ -341,7 +341,7 @@ export function ComprehensiveUserDialog({
                     }
                     placeholder="123 Main St, City, State ZIP"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 mt-1">
                     Used to show location on the driver planning map
                   </p>
                 </div>
@@ -357,7 +357,7 @@ export function ComprehensiveUserDialog({
                   <Label htmlFor="vanApproved" className="text-sm flex items-center gap-1.5">
                     <Truck className="h-3.5 w-3.5" />
                     Approved Van Driver
-                    <span className="block text-xs text-slate-500 ml-1">
+                    <span className="block text-sm text-slate-500 ml-1">
                       Can be assigned to drive the van for events
                     </span>
                   </Label>
@@ -377,7 +377,7 @@ export function ComprehensiveUserDialog({
                   <Label htmlFor="driverApproved" className="text-sm flex items-center gap-1.5">
                     <Car className="h-3.5 w-3.5" />
                     Approved Driver
-                    <span className="block text-xs text-slate-500 ml-1">
+                    <span className="block text-sm text-slate-500 ml-1">
                       Vetted to drive for event pickups and deliveries
                     </span>
                   </Label>

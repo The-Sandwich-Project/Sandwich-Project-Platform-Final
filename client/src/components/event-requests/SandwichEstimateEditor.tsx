@@ -80,7 +80,7 @@ export const SandwichEstimateEditor: React.FC<SandwichEstimateEditorProps> = ({
     <div className="space-y-3" data-testid={`${idPrefix}-editor`}>
       <div>
         <Label className={labelClass}>Estimated sandwiches</Label>
-        <p className={`text-xs ${hintClass}`} data-testid={`${idPrefix}-range-hint`}>
+        <p className={`text-sm ${hintClass}`} data-testid={`${idPrefix}-range-hint`}>
           Any box takes a single number or a range, like <strong>400</strong> or <strong>400-500</strong>.
         </p>
       </div>
@@ -133,13 +133,13 @@ export const SandwichEstimateEditor: React.FC<SandwichEstimateEditorProps> = ({
             data-testid={`${idPrefix}-total`}
           />
           {state.rest.length > 0 ? (
-            <div className={`text-xs ${hintClass} flex flex-wrap items-center gap-2`}>
+            <div className={`text-sm ${hintClass} flex flex-wrap items-center gap-2`}>
               <span>Part of this total is still type TBD.</span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 px-2 text-xs"
+                className="h-6 px-2 text-sm"
                 onClick={() => update({ ...state, rest: [] })}
                 data-testid={`${idPrefix}-clear-rest`}
               >
@@ -147,7 +147,7 @@ export const SandwichEstimateEditor: React.FC<SandwichEstimateEditorProps> = ({
               </Button>
             </div>
           ) : (
-            <p className={`text-xs ${hintClass}`}>For when the group knows roughly how many but not the split yet.</p>
+            <p className={`text-sm ${hintClass}`}>For when the group knows roughly how many but not the split yet.</p>
           )}
         </div>
       ) : (
@@ -170,7 +170,7 @@ export const SandwichEstimateEditor: React.FC<SandwichEstimateEditorProps> = ({
         {result.notes
           .filter((n) => !n.startsWith('Total worked out from the types'))
           .map((n) => (
-            <p key={n} className={onDark ? 'text-amber-200 text-xs' : 'text-amber-700 text-xs'}>
+            <p key={n} className={onDark ? 'text-amber-200 text-sm' : 'text-amber-700 text-sm'}>
               {n}
             </p>
           ))}

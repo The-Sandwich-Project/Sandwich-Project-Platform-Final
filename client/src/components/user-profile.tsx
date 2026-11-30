@@ -82,14 +82,14 @@ type SMSFormData = z.infer<typeof smsSchema>;
 function ApprovalBadge({ approved }: { approved?: boolean | null }) {
   if (approved) {
     return (
-      <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#007e8c]">
+      <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-[#007e8c]">
         <CheckCircle2 className="w-3.5 h-3.5" />
         Coordinator approved
       </span>
     );
   }
   return (
-    <span className="mt-1 inline-block text-xs text-muted-foreground">
+    <span className="mt-1 inline-block text-sm text-muted-foreground">
       Pending coordinator approval
     </span>
   );

@@ -246,7 +246,7 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
                       </div>
                     </td>
                     <td className="p-3 lg:p-4">
-                      <span className="premium-badge-info text-xs">
+                      <span className="premium-badge-info text-sm">
                         {collection.individualSandwiches}
                       </span>
                     </td>
@@ -254,14 +254,14 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
                       {groupCollections.length > 0 ? (
                         <div className="space-y-1">
                           {groupCollections.map((group: any, idx: number) => (
-                            <div key={idx} className="text-xs flex items-center gap-1.5 overflow-hidden">
+                            <div key={idx} className="text-sm flex items-center gap-1.5 overflow-hidden">
                               <span className="font-semibold text-[#236383] truncate">{group.groupName}:</span>
-                              <span className="premium-badge-success text-xs flex-shrink-0">{group.sandwichCount}</span>
+                              <span className="premium-badge-success text-sm flex-shrink-0">{group.sandwichCount}</span>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-gray-400 text-xs italic">None</span>
+                        <span className="text-gray-400 text-sm italic">None</span>
                       )}
                     </td>
                     <td className="p-3 lg:p-4">
@@ -272,10 +272,10 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
                     <td className="p-3 lg:p-4 text-sm">
                       <div className="flex items-center gap-1.5 overflow-hidden">
                         <User className="h-3.5 w-3.5 text-[#007E8C] flex-shrink-0" />
-                        <span className="text-gray-700 text-xs truncate">{(collection as any).createdByName || 'Unknown User'}</span>
+                        <span className="text-gray-700 text-sm truncate">{(collection as any).createdByName || 'Unknown User'}</span>
                       </div>
                     </td>
-                    <td className="p-3 lg:p-4 text-xs text-gray-600">
+                    <td className="p-3 lg:p-4 text-sm text-gray-600">
                       {(() => {
                         const dateStr = collection.submittedAt;
                         if (!dateStr) return 'No date';
@@ -368,7 +368,7 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
               {/* Content Grid */}
               <div className="space-y-3 mb-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#236383] uppercase tracking-wide">Individual</span>
+                  <span className="text-sm font-semibold text-[#236383] uppercase tracking-wide">Individual</span>
                   <span className="premium-badge-info">
                     {collection.individualSandwiches}
                   </span>
@@ -376,12 +376,12 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
 
                 {groupCollections.length > 0 && (
                   <div>
-                    <span className="text-xs font-semibold text-[#236383] uppercase tracking-wide block mb-2">Groups</span>
+                    <span className="text-sm font-semibold text-[#236383] uppercase tracking-wide block mb-2">Groups</span>
                     <div className="space-y-2 ml-2">
                       {groupCollections.map((group: any, idx: number) => (
                         <div key={idx} className="flex items-center justify-between text-sm">
                           <span className="font-semibold text-gray-700">{group.groupName}</span>
-                          <span className="premium-badge-success text-xs">{group.sandwichCount}</span>
+                          <span className="premium-badge-success text-sm">{group.sandwichCount}</span>
                         </div>
                       ))}
                     </div>
@@ -389,11 +389,11 @@ export function CollectionTable({ collections, onEdit, onDelete, isUpdating, isD
                 )}
 
                 <div className="pt-2 border-t border-gray-100">
-                  <div className="flex items-center gap-2 text-xs text-gray-600">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
                     <User className="h-3 w-3 text-[#007E8C]" />
                     <span>Submitted by <span className="font-medium text-gray-800">{(collection as any).createdByName || 'Unknown User'}</span></span>
                   </div>
-                  <div className="text-xs text-gray-500 mt-1 ml-5">
+                  <div className="text-sm text-gray-500 mt-1 ml-5">
                     {(() => {
                       const dateStr = collection.submittedAt;
                       if (!dateStr) return 'No date';

@@ -82,7 +82,7 @@ export default function ForgotPassword() {
                 >
                   Back to Login
                 </Button>
-                <p className="text-xs sm:text-sm text-gray-600">
+                <p className="text-sm sm:text-sm text-gray-600">
                   Didn't receive the email? Check your spam folder or{' '}
                   <button
                     onClick={() => {

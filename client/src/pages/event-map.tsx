@@ -438,9 +438,9 @@ const generateClusterTooltip = (cluster: any): string => {
   // Build organizations list
   const orgList = orgNames.length > 0
     ? `<div class="border-t border-gray-200 pt-2 mt-2">
-        <div class="text-xs font-semibold text-gray-500 mb-1">TOP ORGANIZATIONS</div>
-        ${orgNames.map(name => `<div class="text-xs truncate">${name}</div>`).join('')}
-        ${events.length > 5 ? `<div class="text-xs text-gray-400 italic">+${events.length - 5} more...</div>` : ''}
+        <div class="text-sm font-semibold text-gray-500 mb-1">TOP ORGANIZATIONS</div>
+        ${orgNames.map(name => `<div class="text-sm truncate">${name}</div>`).join('')}
+        ${events.length > 5 ? `<div class="text-sm text-gray-400 italic">+${events.length - 5} more...</div>` : ''}
       </div>`
     : '';
 
@@ -452,7 +452,7 @@ const generateClusterTooltip = (cluster: any): string => {
       </div>
       ${totalSandwiches > 0 ? `<div class="text-sm font-medium text-amber-700 border-t border-gray-200 pt-2 mt-2">🥪 ~${totalSandwiches.toLocaleString()} sandwiches</div>` : ''}
       ${orgList}
-      <div class="text-xs text-gray-400 mt-2 italic">Click to zoom in</div>
+      <div class="text-sm text-gray-400 mt-2 italic">Click to zoom in</div>
     </div>
   `;
 };
@@ -588,7 +588,7 @@ const EnhancedPopupContent = ({ event, navigate }: { event: EventMapData; naviga
         {event.email && (
           <div className="flex items-center gap-2">
             <Mail className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-gray-700 text-xs truncate">{event.email}</span>
+            <span className="text-gray-700 text-sm truncate">{event.email}</span>
           </div>
         )}
 
@@ -626,12 +626,12 @@ const EnhancedPopupContent = ({ event, navigate }: { event: EventMapData; naviga
 
         <div className="flex items-center gap-2">
           <MapPin className="w-3 h-3 text-gray-500 flex-shrink-0" />
-          <span className="text-xs text-gray-600 line-clamp-2">{event.eventAddress}</span>
+          <span className="text-sm text-gray-600 line-clamp-2">{event.eventAddress}</span>
         </div>
       </div>
 
       <div className="space-y-2 pt-2 border-t border-gray-200">
-        <div className="flex items-center justify-between text-xs text-gray-500">
+        <div className="flex items-center justify-between text-sm text-gray-500">
           <span>Event #{event.id}</span>
           {event.googleSheetRowId && (
             <span>Sheet Row: {event.googleSheetRowId}</span>
@@ -639,12 +639,12 @@ const EnhancedPopupContent = ({ event, navigate }: { event: EventMapData; naviga
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge className={`${statusColors[event.status as keyof typeof statusColors]} text-xs`}>
+          <Badge className={`${statusColors[event.status as keyof typeof statusColors]} text-sm`}>
             {event.status.replace('_', ' ').toUpperCase()}
           </Badge>
           <a
             href="/event-requests"
-            className="ml-auto text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline cursor-pointer"
+            className="ml-auto text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline cursor-pointer"
             onClick={(e) => {
               e.preventDefault();
               navigate('/event-requests');
@@ -765,7 +765,7 @@ function LocationMarker({
             <h3 className="font-semibold mb-2">{events.length} Events at this Location</h3>
             <p className="text-sm text-gray-600 mb-2">Click marker to expand</p>
             {events.map((event, idx) => (
-              <div key={event.id} className="text-xs mb-1">
+              <div key={event.id} className="text-sm mb-1">
                 {idx + 1}. {event.organizationName}
               </div>
             ))}
@@ -1361,7 +1361,7 @@ export default function EventMapView() {
               <MapPin className="w-5 h-5 text-brand-primary" />
               Currently Viewing ({filteredEvents.length})
             </h2>
-            <p className="text-xs text-gray-600 mt-1">
+            <p className="text-sm text-gray-600 mt-1">
               Events displayed on map
             </p>
           </div>
@@ -1387,7 +1387,7 @@ export default function EventMapView() {
 
                       {/* Event Date */}
                       {(getEffectiveEventDate(event)) && (
-                        <div className="flex items-center gap-1.5 text-xs text-gray-700 mt-1.5">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-700 mt-1.5">
                           <Calendar className="w-3 h-3 flex-shrink-0" />
                           <span>
                             {format(parseLocalDate(getEffectiveEventDate(event)!), 'MMM d, yyyy')}
@@ -1397,7 +1397,7 @@ export default function EventMapView() {
 
                       {/* Contact Person */}
                       {(event.firstName || event.lastName) && (
-                        <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600 mt-1">
                           <User className="w-3 h-3 flex-shrink-0" />
                           <span className="truncate">
                             {[event.firstName, event.lastName].filter(Boolean).join(' ')}
@@ -1405,17 +1405,17 @@ export default function EventMapView() {
                         </div>
                       )}
 
-                      <p className="text-xs text-gray-600 mt-1.5 line-clamp-2">
+                      <p className="text-sm text-gray-600 mt-1.5 line-clamp-2">
                         {event.eventAddress}
                       </p>
 
                       {/* Status Badge */}
                       <div className="flex items-center gap-2 mt-1.5">
-                        <Badge className={`${statusColors[event.status as keyof typeof statusColors]} text-xs`}>
+                        <Badge className={`${statusColors[event.status as keyof typeof statusColors]} text-sm`}>
                           {event.status.replace('_', ' ')}
                         </Badge>
                         {event.estimatedSandwichCount && (
-                          <span className="text-xs text-gray-500">
+                          <span className="text-sm text-gray-500">
                             {event.estimatedSandwichCount} sandwiches
                           </span>
                         )}
@@ -1462,7 +1462,7 @@ export default function EventMapView() {
                 className="min-h-[100px]"
                 data-testid="input-edit-address"
               />
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Include street address, city, state, and ZIP code for best results
               </p>
             </div>

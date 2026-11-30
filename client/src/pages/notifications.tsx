@@ -300,7 +300,7 @@ export default function NotificationsPage() {
                                 {notification.title}
                               </h3>
                               {notification.priority && notification.priority !== 'medium' && (
-                                <Badge variant="outline" className={cn("text-xs", priorityColors[notification.priority])}>
+                                <Badge variant="outline" className={cn("text-sm", priorityColors[notification.priority])}>
                                   {notification.priority}
                                 </Badge>
                               )}
@@ -315,14 +315,14 @@ export default function NotificationsPage() {
                             </p>
                           )}
                           <div className="flex items-center gap-3 mt-2">
-                            <div className="flex items-center gap-1 text-xs text-slate-400">
+                            <div className="flex items-center gap-1 text-sm text-slate-400">
                               <Clock className="w-3 h-3" />
                               <span>
                                 {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                               </span>
                             </div>
                             {notification.category && (
-                              <Badge variant="outline" className="text-xs capitalize">
+                              <Badge variant="outline" className="text-sm capitalize">
                                 {notification.category}
                               </Badge>
                             )}

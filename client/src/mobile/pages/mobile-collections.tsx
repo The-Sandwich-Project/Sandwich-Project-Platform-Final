@@ -237,7 +237,7 @@ function CollectionCard({
           </div>
 
           {/* Date */}
-          <div className="flex items-center gap-1 mt-2 text-xs text-slate-400">
+          <div className="flex items-center gap-1 mt-2 text-sm text-slate-400">
             <Calendar className="w-3 h-3" />
             <span>
               {collection.collectionDate

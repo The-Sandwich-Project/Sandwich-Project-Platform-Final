@@ -1191,7 +1191,7 @@ export default function GroupCatalog({
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900">
                   Active Organizations
                 </h2>
-                <Badge className="bg-teal-100 text-teal-700 text-xs sm:text-sm">
+                <Badge className="bg-teal-100 text-teal-700 text-sm sm:text-sm">
                   {totalActiveItems}
                 </Badge>
               </div>
@@ -1256,7 +1256,7 @@ export default function GroupCatalog({
                           const category = orgInfo?.category;
                           return (
                             <div className="flex items-center gap-1.5">
-                              <Badge className={`${getCategoryBadgeColor(category)} text-xs sm:text-sm`}>
+                              <Badge className={`${getCategoryBadgeColor(category)} text-sm sm:text-sm`}>
                                 {getCategoryLabel(category)}
                               </Badge>
                               {canEditCategories && (
@@ -1287,7 +1287,7 @@ export default function GroupCatalog({
                       </div>
 
                       {/* Department Count */}
-                      <div className="flex items-center text-xs sm:text-sm text-gray-600 ml-7 sm:ml-8">
+                      <div className="flex items-center text-sm sm:text-sm text-gray-600 ml-7 sm:ml-8">
                         <span className="flex items-center space-x-1">
                           <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           <span>
@@ -1326,7 +1326,7 @@ export default function GroupCatalog({
                                 <h3 className="text-sm sm:text-base font-semibold text-purple-900 break-words flex-1 min-w-0">
                                   {deptName}
                                 </h3>
-                                <Badge className="bg-purple-200 text-purple-800 text-xs sm:text-sm font-semibold">
+                                <Badge className="bg-purple-200 text-purple-800 text-sm sm:text-sm font-semibold">
                                   {deptEvents.length} event{deptEvents.length !== 1 ? 's' : ''}
                                 </Badge>
                               </div>
@@ -1391,7 +1391,7 @@ export default function GroupCatalog({
                                           {formatDateForDisplay(org.eventDate)}
                                         </span>
                                         {org.isFromCollectionOnly && (
-                                          <Badge className="bg-gray-100 text-gray-600 text-[10px] sm:text-xs">
+                                          <Badge className="bg-gray-100 text-gray-600 text-sm sm:text-sm">
                                             collection
                                           </Badge>
                                         )}
@@ -1405,14 +1405,14 @@ export default function GroupCatalog({
                                     {/* Partner Organization Badge (for entries created from partner data) - hidden on mobile */}
                                     {org.isPartnerEntry && org.primaryOrganization && (
                                       <div className="hidden sm:flex items-center mt-2">
-                                        <Badge className="bg-purple-100 text-purple-700 text-xs">
+                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
                                           {org.partnerRole === 'co-host' ? 'Co-hosted' : org.partnerRole === 'sponsor' ? 'Sponsored' : 'Partner'} with {org.primaryOrganization}
                                         </Badge>
                                       </div>
                                     )}
                                     {/* Partner Organizations Display - show below organization name */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
-                                      <div className="flex items-center mt-2 text-xs sm:text-sm text-gray-600">
+                                      <div className="flex items-center mt-2 text-sm sm:text-sm text-gray-600">
                                         <span className="font-medium">Partner:</span>{' '}
                                         <span>{org.coHostNames.join(', ')}</span>
                                       </div>
@@ -1420,7 +1420,7 @@ export default function GroupCatalog({
                                     {/* Co-host Badge (for primary entries that have co-hosts) - hidden on mobile */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
                                       <div className="hidden sm:flex items-center mt-2">
-                                        <Badge className="bg-purple-100 text-purple-700 text-xs">
+                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
                                           Co-hosted with {org.coHostNames.join(', ')}
                                         </Badge>
                                       </div>
@@ -1435,7 +1435,7 @@ export default function GroupCatalog({
                                     </div>
                                     {/* Partner Organizations Display - below organization name */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
-                                      <div className="mt-1 text-xs text-gray-600 ml-6">
+                                      <div className="mt-1 text-sm text-gray-600 ml-6">
                                         <span className="font-medium">Partner:</span>{' '}
                                         <span>{org.coHostNames.join(', ')}</span>
                                       </div>
@@ -1468,16 +1468,16 @@ export default function GroupCatalog({
                                   </div>
 
                                   {/* Status and Metrics */}
-                                  <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-2 sm:p-3 border border-orange-200 rounded text-xs sm:text-sm mt-2 sm:mt-3">
+                                  <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-2 sm:p-3 border border-orange-200 rounded text-sm sm:text-sm mt-2 sm:mt-3">
                                     <div className="flex items-center justify-between mb-1.5 sm:mb-2">
                                       <Badge
-                                        className={`${getStatusBadgeColor(org.status)} text-xs`}
+                                        className={`${getStatusBadgeColor(org.status)} text-sm`}
                                         variant="outline"
                                       >
                                         {getStatusText(org.status)}
                                       </Badge>
                                       {org.totalRequests > 1 && (
-                                        <span className="text-gray-600 font-medium text-xs">
+                                        <span className="text-gray-600 font-medium text-sm">
                                           {org.totalRequests} req
                                         </span>
                                       )}
@@ -1496,7 +1496,7 @@ export default function GroupCatalog({
                                             if (estimatedCount > 0) {
                                               return (
                                                 <span className="font-semibold text-orange-700 text-sm sm:text-base italic">
-                                                  {estimatedCount} <span className="text-[10px] sm:text-xs not-italic text-gray-600 hidden sm:inline">planned</span>
+                                                  {estimatedCount} <span className="text-sm sm:text-sm not-italic text-gray-600 hidden sm:inline">planned</span>
                                                 </span>
                                               );
                                             }
@@ -1576,12 +1576,12 @@ export default function GroupCatalog({
                                             >
                                               <div className="flex items-center space-x-1.5">
                                                 <Calendar className="w-3.5 h-3.5 text-teal-600" />
-                                                <span className="text-gray-700 text-xs">
+                                                <span className="text-gray-700 text-sm">
                                                   {formatDateForDisplay(event.date)}
                                                 </span>
                                               </div>
                                               <div className="flex items-center space-x-1.5">
-                                                <span className="font-semibold text-orange-700 text-xs">
+                                                <span className="font-semibold text-orange-700 text-sm">
                                                   {event.sandwichCount}
                                                 </span>
                                                 <img
@@ -1608,7 +1608,7 @@ export default function GroupCatalog({
                                     }}
                                     variant="outline"
                                     size="sm"
-                                    className="w-full text-xs sm:text-sm bg-brand-orange hover:bg-brand-orange/90 text-white border-brand-orange hover:border-brand-orange/90 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 touch-manipulation"
+                                    className="w-full text-sm sm:text-sm bg-brand-orange hover:bg-brand-orange/90 text-white border-brand-orange hover:border-brand-orange/90 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 touch-manipulation"
                                   >
                                     <ExternalLink className="w-4 h-4 mr-1" />
                                     <span className="sm:hidden">View History</span>
@@ -1620,7 +1620,7 @@ export default function GroupCatalog({
                             {/* Show indicator if there are more events */}
                             {deptEvents.length > 3 && (
                               <div className="text-center py-1.5 sm:py-2 px-2 sm:px-3 bg-gradient-to-r from-orange-50 to-yellow-50 rounded border border-orange-200">
-                                <p className="text-xs sm:text-sm text-gray-600 font-medium">
+                                <p className="text-sm sm:text-sm text-gray-600 font-medium">
                                   + {deptEvents.length - 3} more
                                 </p>
                               </div>
@@ -1754,13 +1754,13 @@ export default function GroupCatalog({
                                           {formatDateForDisplay(org.eventDate)}
                                         </span>
                                         {org.isFromCollectionOnly && (
-                                          <Badge className="bg-gray-100 text-gray-600 text-xs ml-1">
+                                          <Badge className="bg-gray-100 text-gray-600 text-sm ml-1">
                                             from log
                                           </Badge>
                                         )}
                                       </div>
                                     ) : (
-                                      <div className="flex items-center mt-1 text-xs text-gray-500">
+                                      <div className="flex items-center mt-1 text-sm text-gray-500">
                                         <Calendar className="w-3 h-3 mr-1" />
                                         <span>No date specified</span>
                                       </div>
@@ -1768,14 +1768,14 @@ export default function GroupCatalog({
                                     {/* Partner Organization Badge - Compact */}
                                     {org.isPartnerEntry && org.primaryOrganization && (
                                       <div className="mt-1">
-                                        <Badge className="bg-purple-100 text-purple-700 text-xs">
+                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
                                           {org.partnerRole === 'co-host' ? 'Co-host' : org.partnerRole === 'sponsor' ? 'Sponsor' : 'Partner'}: {org.primaryOrganization}
                                         </Badge>
                                       </div>
                                     )}
                                     {/* Partner Organizations Display - Compact */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
-                                      <div className="mt-1 text-xs text-gray-600">
+                                      <div className="mt-1 text-sm text-gray-600">
                                         <span className="font-medium">Partner:</span>{' '}
                                         <span>{org.coHostNames.join(', ')}</span>
                                       </div>
@@ -1783,7 +1783,7 @@ export default function GroupCatalog({
                                     {/* Co-host Badge - Compact (for primary entries that have co-hosts) */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
                                       <div className="mt-1">
-                                        <Badge className="bg-purple-100 text-purple-700 text-xs">
+                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
                                           Co-host: {org.coHostNames.join(', ')}
                                         </Badge>
                                       </div>
@@ -1793,14 +1793,14 @@ export default function GroupCatalog({
 
                                 {/* Contact Info - Compact */}
                                 <div className="space-y-1">
-                                  <div className="flex items-center space-x-1 text-xs text-gray-600">
+                                  <div className="flex items-center space-x-1 text-sm text-gray-600">
                                     <User className="w-3 h-3" />
                                     <span className="font-medium truncate">
                                       {org.contactName}
                                     </span>
                                   </div>
                                   {org.email && (
-                                    <div className="flex items-center space-x-1 text-xs text-gray-500">
+                                    <div className="flex items-center space-x-1 text-sm text-gray-500">
                                       <Mail className="w-3 h-3" />
                                       <span className="truncate">{org.email}</span>
                                     </div>
@@ -1820,7 +1820,7 @@ export default function GroupCatalog({
                                     }
                                     
                                     return tspContactName ? (
-                                      <div className="flex items-center space-x-1 text-xs">
+                                      <div className="flex items-center space-x-1 text-sm">
                                         <UserCheck className="w-3 h-3 text-purple-500" />
                                         <span className="text-purple-700 font-medium truncate">
                                           TSP: {tspContactName}
@@ -1831,7 +1831,7 @@ export default function GroupCatalog({
                                 </div>
 
                                 {/* Compact Key Metrics */}
-                                <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-2 border border-orange-200 rounded text-xs">
+                                <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-2 border border-orange-200 rounded text-sm">
                                   <div className="flex items-center justify-between mb-1">
                                     <Badge
                                       className={getStatusBadgeColor(org.status)}
@@ -1859,7 +1859,7 @@ export default function GroupCatalog({
                                           if (estimatedCount > 0) {
                                             return (
                                               <span className="font-semibold text-orange-700 italic">
-                                                {estimatedCount} <span className="text-xs not-italic text-gray-600">planned</span>
+                                                {estimatedCount} <span className="text-sm not-italic text-gray-600">planned</span>
                                               </span>
                                             );
                                           }
@@ -1909,7 +1909,7 @@ export default function GroupCatalog({
                                   {/* Past Events List - Compact */}
                                   {org.pastEvents && org.pastEvents.length > 0 && (
                                     <div className="mt-2 pt-2 border-t border-orange-300">
-                                      <div className="text-xs font-semibold text-gray-700 mb-1">
+                                      <div className="text-sm font-semibold text-gray-700 mb-1">
                                         Past Events:
                                       </div>
                                       <div className="space-y-1 max-h-24 overflow-y-auto">
@@ -1920,12 +1920,12 @@ export default function GroupCatalog({
                                           >
                                             <div className="flex items-center space-x-1">
                                               <Calendar className="w-2.5 h-2.5 text-teal-600" />
-                                              <span className="text-gray-700" style={{ fontSize: '10px' }}>
+                                              <span className="text-gray-700" style={{ fontSize: '14px' }}>
                                                 {formatDateForDisplay(event.date)}
                                               </span>
                                             </div>
                                             <div className="flex items-center space-x-1">
-                                              <span className="font-semibold text-orange-700" style={{ fontSize: '10px' }}>
+                                              <span className="font-semibold text-orange-700" style={{ fontSize: '14px' }}>
                                                 {event.sandwichCount}
                                               </span>
                                               <img 
@@ -1961,7 +1961,7 @@ export default function GroupCatalog({
                                     </button>
                                   </div>
                                   {org.email && (
-                                    <div className="flex items-center space-x-1 text-xs">
+                                    <div className="flex items-center space-x-1 text-sm">
                                       <Mail className="w-3 h-3 text-teal-500" />
                                       <a
                                         href={`mailto:${org.email}`}
@@ -1983,7 +1983,7 @@ export default function GroupCatalog({
                                   }}
                                   variant="outline"
                                   size="sm"
-                                  className="w-full text-xs bg-brand-orange hover:bg-brand-orange/90 text-white border-brand-orange hover:border-brand-orange/90 py-1"
+                                  className="w-full text-sm bg-brand-orange hover:bg-brand-orange/90 text-white border-brand-orange hover:border-brand-orange/90 py-1"
                                 >
                                   <ExternalLink className="w-3 h-3 mr-1" />
                                   View History
@@ -2191,7 +2191,7 @@ export default function GroupCatalog({
                                     </div>
                                   )}
                                   {contact.department && (
-                                    <div className="text-xs mt-1 text-brand-primary dark:text-blue-400">
+                                    <div className="text-sm mt-1 text-brand-primary dark:text-blue-400">
                                       {contact.department}
                                     </div>
                                   )}
@@ -2249,7 +2249,7 @@ export default function GroupCatalog({
                                       {event.contactName}
                                     </div>
                                     {event.email && (
-                                      <div className="text-xs text-gray-600 dark:text-gray-400">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
                                         {event.email}
                                       </div>
                                     )}
@@ -2460,7 +2460,7 @@ export default function GroupCatalog({
                           <p className="text-2xl font-bold text-brand-primary">
                             {selectedContact.actualEventCount}
                           </p>
-                          <p className="text-xs text-gray-600">
+                          <p className="text-sm text-gray-600">
                             Completed Event{selectedContact.actualEventCount !== 1 ? 's' : ''}
                           </p>
                         </div>
@@ -2470,7 +2470,7 @@ export default function GroupCatalog({
                           <p className="text-2xl font-bold text-brand-secondary">
                             {selectedContact.totalRequests}
                           </p>
-                          <p className="text-xs text-gray-600">
+                          <p className="text-sm text-gray-600">
                             Total Request{selectedContact.totalRequests !== 1 ? 's' : ''}
                           </p>
                         </div>
@@ -2606,7 +2606,7 @@ export default function GroupCatalog({
               )}
               {/* Show the custom category if one was entered */}
               {editCategory && !['school', 'church_faith', 'religious', 'nonprofit', 'government', 'hospital', 'political', 'club', 'neighborhood', 'greek_life', 'cultural', 'corp', 'large_corp', 'small_medium_corp', 'other'].includes(editCategory) && (
-                <p className="text-xs text-blue-600">
+                <p className="text-sm text-blue-600">
                   Custom category: {editCategory.replace(/_/g, ' ')}
                 </p>
               )}
@@ -2682,7 +2682,7 @@ export default function GroupCatalog({
                 placeholder="Enter organization name (or leave empty for co-hosted events)"
                 data-testid="input-edit-org-name"
               />
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 For co-hosted events: leave this empty and add both organizations as co-hosts below.
               </p>
             </div>
@@ -2702,13 +2702,13 @@ export default function GroupCatalog({
                     data-testid="input-edit-dept-name"
                   />
                   {editNameOrganization?.eventIds && editNameOrganization.eventIds.length > 1 && (
-                    <p className="text-xs text-amber-600">
+                    <p className="text-sm text-amber-600">
                       This will update the department for all {editNameOrganization.eventIds.length} events in this card.
                     </p>
                   )}
                   {!editNameOrganization?.linkedEventId && 
                    (!editNameOrganization?.eventIds || editNameOrganization.eventIds.length === 0) && (
-                    <p className="text-xs text-amber-600">
+                    <p className="text-sm text-amber-600">
                       This will update the department for all events matching this organization name.
                     </p>
                   )}

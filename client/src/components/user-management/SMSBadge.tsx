@@ -51,7 +51,7 @@ export function SMSBadge({ smsConsent }: SMSBadgeProps) {
             Events
           </Badge>
         )}
-        <span className="text-xs text-gray-500">
+        <span className="text-sm text-gray-500">
           {smsConsent.displayPhone || smsConsent.phoneNumber}
         </span>
       </div>

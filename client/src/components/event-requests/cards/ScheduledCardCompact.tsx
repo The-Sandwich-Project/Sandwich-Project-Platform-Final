@@ -129,7 +129,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
               </h3>
               {/* Partner Organizations */}
               {request.partnerOrganizations && Array.isArray(request.partnerOrganizations) && request.partnerOrganizations.length > 0 && (
-                <div className="text-xs text-gray-600 mt-1">
+                <div className="text-sm text-gray-600 mt-1">
                   <span className="font-medium">Partner:</span>{' '}
                   {request.partnerOrganizations.map((partner, index) => (
                     <span key={index}>
@@ -251,7 +251,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
 
             {/* Staffing Status Bar */}
             {!request.selfTransport && totalNeeded > 0 && (
-              <div className="mt-3 flex items-center gap-4 text-xs">
+              <div className="mt-3 flex items-center gap-4 text-sm">
                 {/* Driver staffing status */}
                 {request.vanDriverNeeded ? (
                   // Van driver requirement exists - driverAssigned already includes van counts
@@ -381,7 +381,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Contact Details */}
             {(request.contactEmail || request.contactPhone) && (
               <div className="bg-[#47B3CB]/5 rounded-lg p-3 border border-[#47B3CB]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Contact Info</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Contact Info</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                   {request.contactEmail && (
                     <div className="flex items-center gap-2">
@@ -414,7 +414,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Assignments */}
             {!request.selfTransport && totalNeeded > 0 && (
               <div className="bg-[#007E8C]/5 rounded-lg p-3 border border-[#007E8C]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Team Assignments</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Team Assignments</h4>
                 <div className="space-y-2 text-sm">
                   {driverNeeded > 0 && (
                     <div>
@@ -477,7 +477,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Notes */}
             {(request.message || request.planningNotes || request.schedulingNotes) && (
               <div className="bg-[#FBAD3F]/5 rounded-lg p-3 border border-[#FBAD3F]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Notes</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Notes</h4>
                 <div className="space-y-2 text-sm">
                   {request.message && (
                     <div>

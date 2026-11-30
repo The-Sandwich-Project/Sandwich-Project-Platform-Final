@@ -326,14 +326,14 @@ function ItemComments({ itemId, initialCommentCount, canView, canSubmit }: { ite
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2">
                         <Avatar className={`h-5 w-5 ${getAvatarColor(comment.userName)}`}>
-                          <AvatarFallback className="text-white text-xs">
+                          <AvatarFallback className="text-white text-sm">
                             {getInitials(comment.userName)}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                           {comment.userName}
                         </span>
-                        <span className="text-xs text-gray-400">
+                        <span className="text-sm text-gray-400">
                           {formatDate(comment.createdAt)}
                         </span>
                       </div>
@@ -504,7 +504,7 @@ function PresenceIndicators({
                     className={`h-8 w-8 border-2 border-white dark:border-gray-800 ${getAvatarColor(u.userName)}`}
                     data-testid={`avatar-presence-${index}`}
                   >
-                    <AvatarFallback className="text-white text-xs">
+                    <AvatarFallback className="text-white text-sm">
                       {getInitials(u.userName)}
                     </AvatarFallback>
                   </Avatar>
@@ -518,7 +518,7 @@ function PresenceIndicators({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Avatar className="h-8 w-8 border-2 border-white dark:border-gray-800 bg-gray-500">
-                    <AvatarFallback className="text-white text-xs">
+                    <AvatarFallback className="text-white text-sm">
                       +{otherUsers.length - 5}
                     </AvatarFallback>
                   </Avatar>
@@ -1323,7 +1323,7 @@ export default function HoldingZone() {
         data-testid={`button-like-${itemId}`}
       >
         <Heart className={`h-3.5 w-3.5 ${isLiked ? 'fill-current' : ''}`} />
-        {likeCount > 0 && <span className="text-xs">{likeCount}</span>}
+        {likeCount > 0 && <span className="text-sm">{likeCount}</span>}
       </Button>
     );
   };
@@ -1453,7 +1453,7 @@ export default function HoldingZone() {
             <ListTodo className="h-4 w-4" />
             Task-Drafts
             {filteredTasks.length > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {filteredTasks.length}
               </Badge>
             )}
@@ -1462,7 +1462,7 @@ export default function HoldingZone() {
             <CheckCircle2 className="h-4 w-4" />
             To-Do List
             {(filteredTodo.length + filteredPromotedSubtasks.length) > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {filteredTodo.length + filteredPromotedSubtasks.length}
               </Badge>
             )}
@@ -1471,7 +1471,7 @@ export default function HoldingZone() {
             <StickyNote className="h-4 w-4" />
             Notes & Ideas
             {filteredNotes.length > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {filteredNotes.length}
               </Badge>
             )}
@@ -1480,7 +1480,7 @@ export default function HoldingZone() {
             <LayoutTemplate className="h-4 w-4" />
             Canvases
             {filteredCanvases.length > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">
                 {filteredCanvases.length}
               </Badge>
             )}
@@ -1557,7 +1557,7 @@ export default function HoldingZone() {
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex-1 min-w-0">
                     {isChildItem && parentItem && (
-                      <div className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
+                      <div className="mb-1.5 flex items-center gap-1 text-sm text-muted-foreground">
                         <ChevronRight className="h-3 w-3 flex-shrink-0" />
                         <span className="truncate max-w-[400px]">{parentItem.content}</span>
                       </div>
@@ -1695,7 +1695,7 @@ export default function HoldingZone() {
                           <div key={section.id} className="rounded-lg border border-gray-200 p-3 bg-[#F9FBFC]">
                             <div className="flex items-center justify-between mb-1">
                               <span className="text-sm font-bold text-gray-800 truncate">{section.title}</span>
-                              <Badge variant="outline" className="text-[10px] capitalize">
+                              <Badge variant="outline" className="text-sm capitalize">
                                 {item.canvasStatus || 'draft'}
                               </Badge>
                             </div>
@@ -1725,7 +1725,7 @@ export default function HoldingZone() {
                           size="sm"
                           onClick={() => handleSaveDetails(item.id)}
                           disabled={updateDetailsMutation.isPending}
-                          className="h-7 text-xs"
+                          className="h-7 text-sm"
                         >
                           {updateDetailsMutation.isPending ? (
                             <Loader2 className="h-3 w-3 mr-1 animate-spin" />
@@ -1738,7 +1738,7 @@ export default function HoldingZone() {
                           size="sm"
                           variant="outline"
                           onClick={handleCancelEditingDetails}
-                          className="h-7 text-xs"
+                          className="h-7 text-sm"
                         >
                           Cancel
                         </Button>
@@ -1747,13 +1747,13 @@ export default function HoldingZone() {
                   ) : (
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Details</span>
+                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Details</span>
                         {(canSubmit || canManage) && (
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => handleStartEditingDetails(item)}
-                            className="h-6 px-2 text-xs"
+                            className="h-6 px-2 text-sm"
                             data-testid={`button-edit-details-${item.id}`}
                           >
                             {item.details ? <Edit2 className="h-3 w-3 mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
@@ -1797,11 +1797,11 @@ export default function HoldingZone() {
                           {item.assignedToNames.map((name, index) => (
                             <div
                               key={index}
-                              className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md text-xs"
+                              className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md text-sm"
                               data-testid={`assigned-user-${item.id}-${index}`}
                             >
                               <Avatar className={`h-4 w-4 ${getAvatarColor(name)}`}>
-                                <AvatarFallback className="text-white text-[8px]">
+                                <AvatarFallback className="text-white text-sm">
                                   {getInitials(name)}
                                 </AvatarFallback>
                               </Avatar>
@@ -1825,7 +1825,7 @@ export default function HoldingZone() {
                       size="sm"
                       variant="outline"
                       onClick={() => handleOpenAssignDialog(item)}
-                      className="h-8 text-xs"
+                      className="h-8 text-sm"
                       data-testid={`button-assign-${item.id}`}
                     >
                       <UserPlus className="h-3 w-3 mr-1" />
@@ -1840,13 +1840,13 @@ export default function HoldingZone() {
                     <div className="flex items-center gap-2">
                       <LikeButton itemId={item.id} likeCount={item.likeCount} isLiked={item.userHasLiked} />
                       {item.commentCount > 0 && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-sm text-gray-500">
                           {item.commentCount} {item.commentCount === 1 ? 'comment' : 'comments'}
                         </span>
                       )}
                     </div>
                   )}
-                  <div className="text-xs text-gray-500">
+                  <div className="text-sm text-gray-500">
                     Creator: <span className="font-medium">{item.createdByName}</span>
                   </div>
                 </div>
@@ -1874,7 +1874,7 @@ export default function HoldingZone() {
                             setPromoteDialogOpen(true);
                           }}
                           disabled={promoteToTaskMutation.isPending}
-                          className="text-xs"
+                          className="text-sm"
                           data-testid={`button-promote-${item.id}`}
                         >
                           <ArrowRight className="h-3 w-3 mr-1" />
@@ -1889,7 +1889,7 @@ export default function HoldingZone() {
                             setUpgradeToProjectDialogOpen(true);
                           }}
                           disabled={upgradeToProjectMutation.isPending}
-                          className="text-xs bg-[#236383] hover:bg-[#007E8C]"
+                          className="text-sm bg-[#236383] hover:bg-[#007E8C]"
                           data-testid={`button-upgrade-to-project-${item.id}`}
                         >
                           <FolderKanban className="h-3 w-3 mr-1" />
@@ -1905,7 +1905,7 @@ export default function HoldingZone() {
                         setSelectedParentId(item.parentItemId || null);
                         setLinkDialogOpen(true);
                       }}
-                      className="text-xs"
+                      className="text-sm"
                       data-testid={`button-link-${item.id}`}
                     >
                       {item.parentItemId ? (
@@ -1921,7 +1921,7 @@ export default function HoldingZone() {
                       )}
                     </Button>
                     {item.childCount != null && item.childCount > 0 && (
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="text-sm">
                         {item.childCount} linked {item.childCount === 1 ? 'item' : 'items'}
                       </Badge>
                     )}
@@ -1930,7 +1930,7 @@ export default function HoldingZone() {
                       variant="outline"
                       onClick={() => updateItemMutation.mutate({ id: item.id, status: 'done' })}
                       disabled={updateItemMutation.isPending}
-                      className="text-xs"
+                      className="text-sm"
                       data-testid={`button-mark-done-${item.id}`}
                     >
                       <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -2131,7 +2131,7 @@ export default function HoldingZone() {
                     </Button>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="new-category-name" className="text-xs">Category Name</Label>
+                    <Label htmlFor="new-category-name" className="text-sm">Category Name</Label>
                     <Input
                       id="new-category-name"
                       value={newCategoryName}
@@ -2142,7 +2142,7 @@ export default function HoldingZone() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="new-category-color" className="text-xs">Color</Label>
+                    <Label htmlFor="new-category-color" className="text-sm">Color</Label>
                     <div className="flex gap-2">
                       <Input
                         id="new-category-color"
@@ -2223,7 +2223,7 @@ export default function HoldingZone() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">Choose one person (e.g. Christine) to also see this item. Only you and they will see it.</p>
+                <p className="text-sm text-muted-foreground">Choose one person (e.g. Christine) to also see this item. Only you and they will see it.</p>
               </div>
             )}
 
@@ -2255,7 +2255,7 @@ export default function HoldingZone() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label>Canvas Sections</Label>
-                    <p className="text-xs text-gray-500">Keep it light: Context + Working Notes by default.</p>
+                    <p className="text-sm text-gray-500">Keep it light: Context + Working Notes by default.</p>
                   </div>
                   <Button
                     variant="outline"
@@ -2269,7 +2269,7 @@ export default function HoldingZone() {
                   {newCanvasSections.map((section, idx) => (
                     <div key={section.id} className="rounded border border-gray-200 p-3 space-y-2 bg-white">
                       <div className="flex items-center gap-2">
-                        <Label className="text-xs text-gray-600">Section {idx + 1}</Label>
+                        <Label className="text-sm text-gray-600">Section {idx + 1}</Label>
                         <Input
                           value={section.title}
                           onChange={(e) => updateCanvasSectionTitle(setNewCanvasSections, section.id, e.target.value)}
@@ -2504,7 +2504,7 @@ export default function HoldingZone() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">Only you and the selected person can see this item.</p>
+                <p className="text-sm text-muted-foreground">Only you and the selected person can see this item.</p>
               </div>
             )}
 
@@ -2534,7 +2534,7 @@ export default function HoldingZone() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label>Canvas Sections</Label>
-                    <p className="text-xs text-gray-500">Light structure the team can collaborate on.</p>
+                    <p className="text-sm text-gray-500">Light structure the team can collaborate on.</p>
                   </div>
                   <Button
                     variant="outline"
@@ -2548,7 +2548,7 @@ export default function HoldingZone() {
                   {editCanvasSections.map((section, idx) => (
                     <div key={section.id} className="rounded border border-gray-200 p-3 space-y-2 bg-white">
                       <div className="flex items-center gap-2">
-                        <Label className="text-xs text-gray-600">Section {idx + 1}</Label>
+                        <Label className="text-sm text-gray-600">Section {idx + 1}</Label>
                         <Input
                           value={section.title}
                           onChange={(e) => updateCanvasSectionTitle(setEditCanvasSections, section.id, e.target.value)}
@@ -2967,7 +2967,7 @@ export default function HoldingZone() {
                 </p>
                 {itemToUpgrade.details && (
                   <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Details:</p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Details:</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
                       {itemToUpgrade.details}
                     </p>
@@ -3090,7 +3090,7 @@ export default function HoldingZone() {
             <div className="space-y-4 py-4">
               {/* Current Item Preview */}
               <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 border">
-                <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">This item:</p>
+                <p className="text-sm text-gray-500 uppercase tracking-wide mb-1">This item:</p>
                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300 line-clamp-2">
                   {itemToLink.content}
                 </p>
@@ -3137,7 +3137,7 @@ export default function HoldingZone() {
                           {item.type === 'canvas' && <LayoutTemplate className="h-4 w-4 flex-shrink-0" />}
                           <span className="truncate">{item.content}</span>
                           {item.childCount != null && item.childCount > 0 && (
-                            <Badge variant="secondary" className="ml-auto text-xs flex-shrink-0">
+                            <Badge variant="secondary" className="ml-auto text-sm flex-shrink-0">
                               {item.childCount} linked
                             </Badge>
                           )}
@@ -3244,7 +3244,7 @@ export default function HoldingZone() {
                 <p className="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap mb-3">
                   {overdueItem.content}
                 </p>
-                <div className="flex items-center gap-2 text-xs text-orange-600 dark:text-orange-400">
+                <div className="flex items-center gap-2 text-sm text-orange-600 dark:text-orange-400">
                   <Calendar className="h-3 w-3" />
                   <span>
                     Due: {overdueItem.dueDate ? formatDate(overdueItem.dueDate) : 'No date'}
@@ -3282,7 +3282,7 @@ export default function HoldingZone() {
                   </div>
                   <div className="text-left">
                     <p className="font-medium">Mark as Complete</p>
-                    <p className="text-xs text-gray-500">The task was finished, just past due</p>
+                    <p className="text-sm text-gray-500">The task was finished, just past due</p>
                   </div>
                 </Button>
 
@@ -3294,7 +3294,7 @@ export default function HoldingZone() {
                     </div>
                     <div className="text-left">
                       <p className="font-medium">Postpone</p>
-                      <p className="text-xs text-gray-500">Set a new due date</p>
+                      <p className="text-sm text-gray-500">Set a new due date</p>
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -3355,7 +3355,7 @@ export default function HoldingZone() {
                     </div>
                     <div className="text-left">
                       <p className="font-medium">Transform into New Task</p>
-                      <p className="text-xs text-gray-500">Create a new task if requirements changed, then archive this one</p>
+                      <p className="text-sm text-gray-500">Create a new task if requirements changed, then archive this one</p>
                     </div>
                   </div>
                   <Textarea

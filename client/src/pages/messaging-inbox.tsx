@@ -234,7 +234,7 @@ export default function MessagingInbox() {
                   >
                     <div className="flex items-start gap-3">
                       <Avatar className="h-8 w-8 flex-shrink-0">
-                        <AvatarFallback className="text-xs bg-gray-200 text-gray-600">
+                        <AvatarFallback className="text-sm bg-gray-200 text-gray-600">
                           {getInitials(message.senderName)}
                         </AvatarFallback>
                       </Avatar>
@@ -264,19 +264,19 @@ export default function MessagingInbox() {
                           </div>
                         )}
 
-                        <div className="text-xs text-gray-500 truncate">
+                        <div className="text-sm text-gray-500 truncate">
                           {message.content.substring(0, 100)}
                           {message.content.length > 100 && '...'}
                         </div>
 
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-gray-400">
+                          <span className="text-sm text-gray-400">
                             {formatDistanceToNow(new Date(message.createdAt), {
                               addSuffix: true,
                             })}
                           </span>
                           {parseAttachments(message.attachments).length > 0 && (
-                            <span className="flex items-center gap-1 text-xs text-gray-400">
+                            <span className="flex items-center gap-1 text-sm text-gray-400">
                               <Paperclip className="w-3 h-3" />
                               {parseAttachments(message.attachments).length}
                             </span>
@@ -314,7 +314,7 @@ export default function MessagingInbox() {
                             {selectedMessage.senderEmail}
                           </div>
                         )}
-                        <div className="text-xs text-gray-400 mt-1">
+                        <div className="text-sm text-gray-400 mt-1">
                           {new Date(selectedMessage.createdAt).toLocaleString()}
                         </div>
                       </div>
@@ -322,7 +322,7 @@ export default function MessagingInbox() {
 
                     <div className="flex items-center gap-2">
                       {selectedMessage.read && (
-                        <Badge variant="secondary" className="text-xs">
+                        <Badge variant="secondary" className="text-sm">
                           <CheckCircle2 className="w-3 h-3 mr-1" />
                           Read
                         </Badge>
@@ -368,7 +368,7 @@ export default function MessagingInbox() {
                               <div className="flex items-start justify-between mb-2">
                                 <div className="flex items-center gap-2">
                                   <Avatar className="h-7 w-7">
-                                    <AvatarFallback className={`text-xs ${isCurrentMessage ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
+                                    <AvatarFallback className={`text-sm ${isCurrentMessage ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
                                       {getInitials(threadMsg.senderName)}
                                     </AvatarFallback>
                                   </Avatar>
@@ -377,18 +377,18 @@ export default function MessagingInbox() {
                                       {threadMsg.senderName}
                                     </span>
                                     {isCurrentMessage && (
-                                      <Badge className="ml-2 text-xs bg-blue-100 text-blue-700 border-blue-300">
+                                      <Badge className="ml-2 text-sm bg-blue-100 text-blue-700 border-blue-300">
                                         Current
                                       </Badge>
                                     )}
                                     {index === 0 && (
-                                      <Badge variant="outline" className="ml-2 text-xs text-gray-500">
+                                      <Badge variant="outline" className="ml-2 text-sm text-gray-500">
                                         Original
                                       </Badge>
                                     )}
                                   </div>
                                 </div>
-                                <span className="text-xs text-gray-500">
+                                <span className="text-sm text-gray-500">
                                   {formatDistanceToNow(new Date(threadMsg.createdAt), { addSuffix: true })}
                                 </span>
                               </div>
@@ -398,7 +398,7 @@ export default function MessagingInbox() {
 
                               {/* Show attachments indicator for each message */}
                               {parseAttachments(threadMsg.attachments).length > 0 && (
-                                <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+                                <div className="mt-3 flex items-center gap-2 text-sm text-gray-500">
                                   <Paperclip className="w-3 h-3" />
                                   <span>{parseAttachments(threadMsg.attachments).length} attachment{parseAttachments(threadMsg.attachments).length > 1 ? 's' : ''}</span>
                                 </div>
@@ -406,7 +406,7 @@ export default function MessagingInbox() {
 
                               {/* Show read status */}
                               {threadMsg.read && threadMsg.readAt && (
-                                <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                                <div className="mt-2 flex items-center gap-1 text-sm text-green-600">
                                   <Eye className="w-3 h-3" />
                                   <span>
                                     Read {formatDistanceToNow(new Date(threadMsg.readAt), { addSuffix: true })}
@@ -440,7 +440,7 @@ export default function MessagingInbox() {
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 <Avatar className="h-6 w-6">
-                                  <AvatarFallback className="bg-gray-300 text-gray-600 text-xs">
+                                  <AvatarFallback className="bg-gray-300 text-gray-600 text-sm">
                                     {getInitials(reply.senderName)}
                                   </AvatarFallback>
                                 </Avatar>
@@ -448,7 +448,7 @@ export default function MessagingInbox() {
                                   <div className="text-sm font-semibold text-gray-900">
                                     {reply.senderName}
                                   </div>
-                                  <div className="text-xs text-gray-500">
+                                  <div className="text-sm text-gray-500">
                                     {new Date(reply.createdAt).toLocaleString()}
                                   </div>
                                 </div>
@@ -500,7 +500,7 @@ export default function MessagingInbox() {
                                   <p className="text-sm font-medium text-gray-900 truncate">
                                     {attachment.name}
                                   </p>
-                                  <p className="text-xs text-gray-500">
+                                  <p className="text-sm text-gray-500">
                                     {formatFileSize(attachment.size)}
                                   </p>
                                 </div>

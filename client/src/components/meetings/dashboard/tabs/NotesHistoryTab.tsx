@@ -414,7 +414,7 @@ export function NotesHistoryTab({ selectedMeeting }: NotesHistoryTabProps) {
                     >
                       {note.status}
                     </Badge>
-                    <Badge variant="outline" className="text-xs">
+                    <Badge variant="outline" className="text-sm">
                       {note.type}
                     </Badge>
                   </div>
@@ -431,7 +431,7 @@ export function NotesHistoryTab({ selectedMeeting }: NotesHistoryTabProps) {
                 
                 <Separator />
                 
-                <div className="flex items-center justify-between text-xs text-gray-500">
+                <div className="flex items-center justify-between text-sm text-gray-500">
                   <div className="flex items-center gap-4">
                     {note.createdByName && (
                       <div className="flex items-center gap-1">

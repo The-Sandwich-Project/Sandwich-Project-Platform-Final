@@ -220,7 +220,7 @@ export default function CleanPermissionsEditor({
                     <SelectItem key={value} value={value} className="py-3">
                       <div>
                         <div className="font-medium">{getRoleDisplayName(value)}</div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-sm text-gray-500">
                           {defaultPermissions.size} permissions included
                         </div>
                       </div>
@@ -237,7 +237,7 @@ export default function CleanPermissionsEditor({
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedPermissions(new Set(getDefaultPermissionsForRole(selectedRole)))}
-                    className="ml-auto text-xs hover:bg-white/50 transition-all duration-200"
+                    className="ml-auto text-sm hover:bg-white/50 transition-all duration-200"
                   >
                     Reset to Role Default
                   </Button>
@@ -255,7 +255,7 @@ export default function CleanPermissionsEditor({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-sm">
                 <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-l-green-500 shadow-sm hover:shadow transition-all duration-200">
                   <span className="text-green-700 font-semibold">👁️ Safe</span>
                   <Badge variant="outline" className="bg-white text-green-700 border-green-400 font-medium">{riskCounts.safe}</Badge>
@@ -274,7 +274,7 @@ export default function CleanPermissionsEditor({
                 </div>
               </div>
               {riskCounts.critical > 0 && (
-                <div className="mt-3 text-xs text-red-700 bg-gradient-to-r from-red-50 to-rose-50 border-l-4 border-l-red-500 rounded-lg p-3 shadow-sm">
+                <div className="mt-3 text-sm text-red-700 bg-gradient-to-r from-red-50 to-rose-50 border-l-4 border-l-red-500 rounded-lg p-3 shadow-sm">
                   ⚠️ <strong>Warning:</strong> This user has {riskCounts.critical} critical permission{riskCounts.critical !== 1 ? 's' : ''} (can delete data or manage users)
                 </div>
               )}
@@ -298,7 +298,7 @@ export default function CleanPermissionsEditor({
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base text-slate-800 font-semibold">Custom Permissions</CardTitle>
-                  <CardDescription className="text-xs text-slate-600">
+                  <CardDescription className="text-sm text-slate-600">
                     {showAdvanced ? 'Showing all permissions' : 'Showing commonly adjusted permissions'}
                   </CardDescription>
                 </div>
@@ -306,7 +306,7 @@ export default function CleanPermissionsEditor({
                   variant="outline"
                   size="sm"
                   onClick={() => setShowAdvanced(!showAdvanced)}
-                  className="text-xs bg-white hover:bg-brand-primary hover:text-white transition-all duration-200 shadow-sm"
+                  className="text-sm bg-white hover:bg-brand-primary hover:text-white transition-all duration-200 shadow-sm"
                 >
                   {showAdvanced ? 'Show Common Only' : 'Show All Permissions'}
                 </Button>
@@ -349,7 +349,7 @@ export default function CleanPermissionsEditor({
                                     <ChevronRight className="h-4 w-4 text-brand-primary group-hover:scale-110 transition-transform" />
                                   )}
                                   <span className="font-bold text-sm text-brand-primary tracking-wide">{group.label}</span>
-                                  <Badge variant="outline" className="text-xs bg-white/80 text-brand-primary border-brand-primary/40 font-medium">
+                                  <Badge variant="outline" className="text-sm bg-white/80 text-brand-primary border-brand-primary/40 font-medium">
                                     {selectedCount}/{visiblePermissions.length}
                                   </Badge>
                                 </div>
@@ -358,7 +358,7 @@ export default function CleanPermissionsEditor({
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => toggleGroupPermissions(visiblePermissions, !allSelected)}
-                                    className="text-xs h-7 bg-white/50 hover:bg-white text-brand-primary hover:text-brand-primary-dark transition-all duration-200 shadow-sm"
+                                    className="text-sm h-7 bg-white/50 hover:bg-white text-brand-primary hover:text-brand-primary-dark transition-all duration-200 shadow-sm"
                                   >
                                     {allSelected ? 'Deselect All' : 'Select All'}
                                   </Button>
@@ -397,18 +397,18 @@ export default function CleanPermissionsEditor({
                                           <span className="flex-1">{label}</span>
                                           <div className="flex items-center gap-1.5">
                                             {isImpliedByVolunteerHub && (
-                                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-yellow-50 border-yellow-300 text-yellow-800 font-medium">
+                                              <Badge variant="outline" className="text-sm px-1.5 py-0 bg-yellow-50 border-yellow-300 text-yellow-800 font-medium">
                                                 Included with Volunteer Hub
                                               </Badge>
                                             )}
                                             <Badge
                                               variant="outline"
-                                              className={`text-[10px] px-1.5 py-0 border ${riskInfo.badgeColor} font-semibold`}
+                                              className={`text-sm px-1.5 py-0 border ${riskInfo.badgeColor} font-semibold`}
                                             >
                                               {riskInfo.icon} {riskInfo.level}
                                             </Badge>
                                             {isDefault && (
-                                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-brand-primary/10 border-brand-primary/30 text-brand-primary font-medium">
+                                              <Badge variant="outline" className="text-sm px-1.5 py-0 bg-brand-primary/10 border-brand-primary/30 text-brand-primary font-medium">
                                                 From Role
                                               </Badge>
                                             )}
@@ -423,8 +423,8 @@ export default function CleanPermissionsEditor({
                                         </TooltipTrigger>
                                         <TooltipContent side="left" className="max-w-xs bg-slate-900 text-white">
                                           <div className="space-y-1">
-                                            <p className="text-xs font-semibold">{getPermissionDescription(permission)}</p>
-                                            <p className="text-xs text-slate-300">{riskInfo.description}</p>
+                                            <p className="text-sm font-semibold">{getPermissionDescription(permission)}</p>
+                                            <p className="text-sm text-slate-300">{riskInfo.description}</p>
                                           </div>
                                         </TooltipContent>
                                       </Tooltip>

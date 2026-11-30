@@ -96,13 +96,13 @@ export function EventNotesSection({
               {comments.length}
             </Badge>
           )}
-          {!isFlags && <span className="text-xs text-gray-500 font-normal">(read-only)</span>}
+          {!isFlags && <span className="text-sm text-gray-500 font-normal">(read-only)</span>}
         </div>
         {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </Button>
 
       {isFlags && (
-        <p className="text-xs text-[#114145]/80 px-2">
+        <p className="text-sm text-[#114145]/80 px-2">
           Notes for the TSP contact before they reach out. They're included in the assignment email.
         </p>
       )}

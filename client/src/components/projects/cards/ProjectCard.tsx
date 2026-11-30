@@ -378,7 +378,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
           {/* Progress Bar (if in progress) */}
           {project.status === 'in_progress' && project.estimatedHours && project.actualHours && (
             <div className="space-y-1">
-              <div className="flex justify-between text-xs text-gray-600">
+              <div className="flex justify-between text-sm text-gray-600">
                 <span>Progress</span>
                 <span>{Math.round((project.actualHours / project.estimatedHours) * 100)}%</span>
               </div>

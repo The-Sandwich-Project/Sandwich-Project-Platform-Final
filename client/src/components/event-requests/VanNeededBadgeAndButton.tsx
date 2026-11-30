@@ -148,10 +148,10 @@ function SameDayVanTooltipLines({ otherEvents }: { otherEvents: SameDayVanReques
 
   return (
     <div className="mt-2 pt-2 border-t border-border/60">
-      <p className="text-xs font-medium text-amber-700">
+      <p className="text-sm font-medium text-amber-700">
         {otherEvents.length} other event{otherEvents.length !== 1 ? 's' : ''} on this date also need{otherEvents.length === 1 ? 's' : ''} a van:
       </p>
-      <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+      <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
         {otherEvents.map((event) => (
           <li key={event.id}>
             {event.organizationName || 'Unknown org'} ({formatStatusLabel(event.status)}
@@ -168,7 +168,7 @@ function SameDayVanTooltipLines({ otherEvents }: { otherEvents: SameDayVanReques
 function PendingVanNote({ otherEvents }: { otherEvents: SameDayVanRequest[] }) {
   const booked = otherEvents.filter((e) => e.vanDriverNeeded);
   return (
-    <p className="text-xs text-amber-800 mb-1">
+    <p className="text-sm text-amber-800 mb-1">
       The van is already booked that day: {booked.map((e) => describeVanEvent(e as any)).join('; ')}. Once the events team
       agrees, tick "Events team OK'd sharing the van" in Edit.
     </p>
@@ -358,7 +358,7 @@ export function VanNeededBadgeAndButton({
                 {!pending && hasSameDayVanRequests && (
                   <>
                     <AlertTriangle className="w-3 h-3 text-amber-200" />
-                    <span className="text-[10px] font-semibold">+{otherVanEvents.length}</span>
+                    <span className="text-sm font-semibold">+{otherVanEvents.length}</span>
                   </>
                 )}
               </Badge>
@@ -382,7 +382,7 @@ export function VanNeededBadgeAndButton({
           variant="outline"
           onClick={markVanNeeded}
           disabled={updateMutation.isPending}
-          className="h-6 px-2 text-xs border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10"
+          className="h-6 px-2 text-sm border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10"
           data-testid="button-mark-van-needed"
         >
           <Truck className="w-3 h-3 mr-1" />
@@ -410,7 +410,7 @@ export function VanNeededBadgeAndButton({
               {!pending && hasSameDayVanRequests && (
                 <>
                   <AlertTriangle className="w-3 h-3 text-amber-200" />
-                  <span className="text-[10px] font-semibold">+{otherVanEvents.length}</span>
+                  <span className="text-sm font-semibold">+{otherVanEvents.length}</span>
                 </>
               )}
             </Badge>
@@ -452,14 +452,14 @@ export function VanNeededBadgeAndButton({
               {hasSameDayVanRequests && (
                 <>
                   <AlertTriangle className="w-3 h-3 text-red-600" />
-                  <span className="text-[10px] font-semibold">+{otherVanEvents.length}</span>
+                  <span className="text-sm font-semibold">+{otherVanEvents.length}</span>
                 </>
               )}
             </Badge>
           </TooltipTrigger>
           <TooltipContent className="max-w-xs">
             <p>Flagged as possibly needing a van. You'll be asked about it when scheduling, but you can leave it unresolved if you're still not sure.</p>
-            {canEdit && <p className="text-xs text-muted-foreground mt-1">Click to change.</p>}
+            {canEdit && <p className="text-sm text-muted-foreground mt-1">Click to change.</p>}
             <SameDayVanTooltipLines otherEvents={otherVanEvents} />
           </TooltipContent>
         </Tooltip>
@@ -486,7 +486,7 @@ export function VanNeededBadgeAndButton({
         size="sm"
         variant="outline"
         onClick={() => setDialogOpen(true)}
-        className="h-6 px-2 text-xs border-slate-300 text-slate-600 hover:bg-slate-100"
+        className="h-6 px-2 text-sm border-slate-300 text-slate-600 hover:bg-slate-100"
         data-testid="button-needs-van"
       >
         <HelpCircle className="w-3 h-3 mr-1" />

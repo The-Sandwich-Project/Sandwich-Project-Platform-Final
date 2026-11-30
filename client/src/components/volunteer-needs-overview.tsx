@@ -229,7 +229,7 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
               <span className="text-sm font-medium text-gray-600">This Week</span>
             </div>
             <div className="text-2xl font-bold text-brand-primary">{stats.thisWeekCount}</div>
-            <div className="text-xs text-gray-500">events still needing people</div>
+            <div className="text-sm text-gray-500">events still needing people</div>
           </button>
 
           <button
@@ -248,7 +248,7 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
             <div className={`text-2xl font-bold ${stats.volunteerSlots > 0 ? 'text-blue-700' : 'text-brand-primary'}`}>
               {stats.volunteerSlots}
             </div>
-            <div className="text-xs text-gray-500">{stats.volunteerSlots === 1 ? 'open spot' : 'open spots'}</div>
+            <div className="text-sm text-gray-500">{stats.volunteerSlots === 1 ? 'open spot' : 'open spots'}</div>
           </button>
 
           <button
@@ -267,7 +267,7 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
             <div className={`text-2xl font-bold ${stats.driverSlots > 0 ? 'text-orange-600' : 'text-brand-orange'}`}>
               {stats.driverSlots}
             </div>
-            <div className="text-xs text-gray-500">{stats.driverSlots === 1 ? 'open spot' : 'open spots'}</div>
+            <div className="text-sm text-gray-500">{stats.driverSlots === 1 ? 'open spot' : 'open spots'}</div>
           </button>
         </div>
 
@@ -299,13 +299,13 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pl-8 sm:pl-0">
                     {event.volunteersUnfilled > 0 && (
-                      <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50 text-xs">
+                      <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50 text-sm">
                         <Users className="w-3 h-3 mr-1" />
                         {event.volunteersUnfilled} volunteer{event.volunteersUnfilled === 1 ? '' : 's'}
                       </Badge>
                     )}
                     {(event.driversUnfilled > 0 || event.vanDriverNeeded) && (
-                      <Badge variant="outline" className="border-orange-300 text-orange-700 bg-orange-50 text-xs">
+                      <Badge variant="outline" className="border-orange-300 text-orange-700 bg-orange-50 text-sm">
                         <Car className="w-3 h-3 mr-1" />
                         {event.driversUnfilled + (event.vanDriverNeeded ? 1 : 0)} driver
                         {event.driversUnfilled + (event.vanDriverNeeded ? 1 : 0) === 1 ? '' : 's'}
@@ -327,7 +327,7 @@ export default function VolunteerNeedsOverview({ onNavigate }: VolunteerNeedsOve
         )}
 
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+          <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-2">
             Open Volunteer Hub
           </p>
           <div className="flex flex-wrap gap-2">

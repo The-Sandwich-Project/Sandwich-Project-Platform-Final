@@ -766,7 +766,7 @@ export default function SuggestionsPortal() {
                 >
                   <span className="hidden sm:inline">All Suggestions</span>
                   <span className="sm:hidden">All</span>
-                  <Badge className="bg-gray-600 text-white text-xs min-w-[20px] justify-center">
+                  <Badge className="bg-gray-600 text-white text-sm min-w-[20px] justify-center">
                     {tabCounts.all}
                   </Badge>
                 </TabsTrigger>
@@ -776,7 +776,7 @@ export default function SuggestionsPortal() {
                 >
                   <span className="hidden sm:inline">Pending Review</span>
                   <span className="sm:hidden">Pending</span>
-                  <Badge className="bg-yellow-600 text-white text-xs min-w-[20px] justify-center">
+                  <Badge className="bg-yellow-600 text-white text-sm min-w-[20px] justify-center">
                     {tabCounts.pending}
                   </Badge>
                 </TabsTrigger>
@@ -786,7 +786,7 @@ export default function SuggestionsPortal() {
                 >
                   <span className="hidden sm:inline">In Progress</span>
                   <span className="sm:hidden">Active</span>
-                  <Badge className="bg-brand-primary text-white text-xs min-w-[20px] justify-center">
+                  <Badge className="bg-brand-primary text-white text-sm min-w-[20px] justify-center">
                     {tabCounts.inProgress}
                   </Badge>
                 </TabsTrigger>
@@ -796,7 +796,7 @@ export default function SuggestionsPortal() {
                 >
                   <span className="hidden sm:inline">Completed</span>
                   <span className="sm:hidden">Done</span>
-                  <Badge className="bg-green-600 text-white text-xs min-w-[20px] justify-center">
+                  <Badge className="bg-green-600 text-white text-sm min-w-[20px] justify-center">
                     {tabCounts.completed}
                   </Badge>
                 </TabsTrigger>
@@ -807,7 +807,7 @@ export default function SuggestionsPortal() {
                   >
                     <span className="hidden sm:inline">My Suggestions</span>
                     <span className="sm:hidden">Mine</span>
-                    <Badge className="bg-teal-600 text-white text-xs min-w-[20px] justify-center">
+                    <Badge className="bg-teal-600 text-white text-sm min-w-[20px] justify-center">
                       {tabCounts.mine}
                     </Badge>
                   </TabsTrigger>
@@ -929,7 +929,7 @@ export default function SuggestionsPortal() {
                                     <div className="flex items-center gap-2 mb-3">
                                       <Badge
                                         variant="outline"
-                                        className={`${statusConfig.bg} ${statusConfig.color} border-0 text-xs font-medium`}
+                                        className={`${statusConfig.bg} ${statusConfig.color} border-0 text-sm font-medium`}
                                       >
                                         {statusConfig.icon}
                                         <span className="ml-1">
@@ -940,7 +940,7 @@ export default function SuggestionsPortal() {
                                         variant="outline"
                                         className={`${getPriorityColor(
                                           suggestion.priority
-                                        )} border text-xs`}
+                                        )} border text-sm`}
                                       >
                                         {suggestion.priority
                                           .charAt(0)
@@ -984,7 +984,7 @@ export default function SuggestionsPortal() {
                                       </div>
                                       <Badge
                                         variant="outline"
-                                        className="text-xs"
+                                        className="text-sm"
                                       >
                                         {suggestion.category.replace('_', ' ')}
                                       </Badge>
@@ -1038,7 +1038,7 @@ export default function SuggestionsPortal() {
                                         disabled={
                                           suggestion.status === 'under_review'
                                         }
-                                        className="h-8 px-3 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+                                        className="h-8 px-3 text-sm text-blue-700 hover:bg-blue-50 hover:text-blue-800"
                                       >
                                         <Eye className="h-3 w-3 mr-1.5" />
                                         Review
@@ -1060,7 +1060,7 @@ export default function SuggestionsPortal() {
                                         disabled={
                                           suggestion.status === 'in_progress'
                                         }
-                                        className="h-8 px-3 text-xs text-orange-700 hover:bg-orange-50 hover:text-orange-800"
+                                        className="h-8 px-3 text-sm text-orange-700 hover:bg-orange-50 hover:text-orange-800"
                                       >
                                         <Clock className="h-3 w-3 mr-1.5" />
                                         In Progress
@@ -1082,7 +1082,7 @@ export default function SuggestionsPortal() {
                                         disabled={
                                           suggestion.status === 'completed'
                                         }
-                                        className="h-8 px-3 text-xs text-green-700 hover:bg-green-50 hover:text-green-800"
+                                        className="h-8 px-3 text-sm text-green-700 hover:bg-green-50 hover:text-green-800"
                                       >
                                         <CheckCircle className="h-3 w-3 mr-1.5" />
                                         Complete
@@ -1102,7 +1102,7 @@ export default function SuggestionsPortal() {
                                             );
                                           }
                                         }}
-                                        className="h-8 px-3 text-xs text-red-700 hover:bg-red-50 hover:text-red-800"
+                                        className="h-8 px-3 text-sm text-red-700 hover:bg-red-50 hover:text-red-800"
                                       >
                                         <Trash2 className="h-3 w-3 mr-1.5" />
                                         Delete

@@ -222,7 +222,7 @@ export default function ResetPassword() {
                 <CheckCircle className="h-4 w-4" />
                 <AlertDescription className="text-sm">{message}</AlertDescription>
               </Alert>
-              <p className="text-slate-600 text-xs sm:text-sm">
+              <p className="text-slate-600 text-sm sm:text-sm">
                 You will be redirected to login in 3 seconds...
               </p>
               <Button
@@ -297,7 +297,7 @@ export default function ResetPassword() {
                       hasUppercase: 'One uppercase letter',
                       hasNumber: 'One number',
                     }).map(([key, label]) => (
-                      <div key={key} className="flex items-center gap-2 text-xs">
+                      <div key={key} className="flex items-center gap-2 text-sm">
                         {passwordStrength[
                           key as keyof typeof passwordStrength
                         ] ? (

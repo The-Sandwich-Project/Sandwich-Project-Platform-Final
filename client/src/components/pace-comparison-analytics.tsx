@@ -719,7 +719,7 @@ export default function PaceComparisonAnalytics() {
       <div>
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-semibold text-slate-800">Breakdown by type</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-500">
             Last year window: {lyRangeLabel}
             {ppPctTotal !== null && (
               <> · Prior {ppDayCount}-day window: {ppRangeLabel}</>
@@ -792,7 +792,7 @@ export default function PaceComparisonAnalytics() {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   Projected total
                 </p>
                 <p className="mt-1 text-3xl font-bold text-slate-900">
@@ -800,7 +800,7 @@ export default function PaceComparisonAnalytics() {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   Annual goal
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
@@ -876,7 +876,7 @@ export default function PaceComparisonAnalytics() {
                 )}
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   % of goal
                 </p>
                 <p className="mt-1 text-3xl font-bold text-slate-900">
@@ -885,7 +885,7 @@ export default function PaceComparisonAnalytics() {
               </div>
             </div>
             <div>
-              <div className="mb-2 flex justify-between text-xs text-slate-600">
+              <div className="mb-2 flex justify-between text-sm text-slate-600">
                 <span>0</span>
                 <span>Goal: {fmtNum(ANNUAL_GOAL)}</span>
               </div>
@@ -999,7 +999,7 @@ function SnapshotStat({
         emphasize ? 'border-[#236383]/30 bg-white shadow-sm' : 'border-slate-200 bg-white/80'
       }`}
     >
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-sm font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-0.5 font-bold text-slate-900 ${emphasize ? 'text-2xl' : 'text-xl'}`}>
         {fmtNum(value)}
       </p>
@@ -1020,7 +1020,7 @@ function TrendPill({ pct, diff }: { pct: number | null; diff: number }) {
 
   return (
     <div className={`rounded-lg border px-4 py-3 min-w-[140px] ${classes}`}>
-      <p className="text-[11px] font-medium uppercase tracking-wide opacity-80">Change</p>
+      <p className="text-sm font-medium uppercase tracking-wide opacity-80">Change</p>
       <div className="mt-0.5 flex items-center gap-1.5">
         {tone === 'up' && <TrendingUp className="h-5 w-5 shrink-0" />}
         {tone === 'down' && <TrendingDown className="h-5 w-5 shrink-0" />}
@@ -1028,7 +1028,7 @@ function TrendPill({ pct, diff }: { pct: number | null; diff: number }) {
         <span className="text-xl font-bold">{pct === null ? '—' : fmtPct(pct)}</span>
       </div>
       {pct !== null && diff !== 0 && (
-        <p className="mt-1 text-xs opacity-90">
+        <p className="mt-1 text-sm opacity-90">
           {diff > 0 ? '+' : '−'}
           {fmtNum(Math.abs(diff))} sandwiches
         </p>
@@ -1055,7 +1055,7 @@ function ComparisonCard({
       </CardHeader>
       <CardContent className="pt-4">
         <div className="text-3xl font-bold text-slate-900 tabular-nums">{fmtNum(current)}</div>
-        {note && <p className="mt-1 text-xs text-amber-700">{note}</p>}
+        {note && <p className="mt-1 text-sm text-amber-700">{note}</p>}
         <div className="mt-4 space-y-2">
           {comparisons.map((c, i) => {
             const tone = trendTone(c.pct);
@@ -1067,7 +1067,7 @@ function ComparisonCard({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-700">{c.shortLabel}</p>
                   {c.detail && (
-                    <p className="text-[11px] text-slate-500 truncate" title={c.detail}>
+                    <p className="text-sm text-slate-500 truncate" title={c.detail}>
                       {c.detail}
                     </p>
                   )}

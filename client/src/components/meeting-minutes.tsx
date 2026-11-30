@@ -170,7 +170,7 @@ export default function MeetingMinutes() {
                     ? `${minute.summary.substring(0, 150)}...`
                     : minute.summary}
                 </p>
-                <div className="mt-2 text-xs text-brand-primary hover:text-brand-primary-dark">
+                <div className="mt-2 text-sm text-brand-primary hover:text-brand-primary-dark">
                   Click to view full meeting minutes →
                 </div>
               </div>

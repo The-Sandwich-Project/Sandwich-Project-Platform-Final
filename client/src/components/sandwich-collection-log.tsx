@@ -2263,7 +2263,7 @@ export default function SandwichCollectionLog() {
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3" align="start" side="bottom">
         <div className="space-y-2">
-          <p className="text-xs text-gray-600">
+          <p className="text-sm text-gray-600">
             Calculate your count (e.g., 150 - 25 = 125)
           </p>
 
@@ -2638,11 +2638,11 @@ export default function SandwichCollectionLog() {
                 <p className="font-semibold text-[#236383] mb-2">
                   What can I search?
                 </p>
-                <p className="text-slate-600 mb-2 text-xs">
+                <p className="text-slate-600 mb-2 text-sm">
                   This search box matches any of the fields below — partial
                   matches work too.
                 </p>
-                <ul className="space-y-1 text-xs text-slate-700">
+                <ul className="space-y-1 text-sm text-slate-700">
                   <li>
                     <span className="font-semibold">Host name</span> &nbsp;
                     <span className="text-slate-500">e.g. Alpharetta</span>
@@ -3175,22 +3175,12 @@ export default function SandwichCollectionLog() {
             const totalSandwiches = calculateTotal(collection);
             const isSelected = selectedCollections.has(collection.id);
 
-            // Check if the host is inactive
-            const hostData = hostsList.find(
-              (h) => h.name === collection.hostName
-            );
-            const isInactiveHost = hostData?.status === 'inactive';
-
             return (
               <div
                 key={collection.id}
                 // py-4 → py-3 trims 8px per card; gap reduced inside.
                 className={`border-b py-3 px-3 hover:bg-slate-50 transition-colors ${
-                  isSelected
-                    ? 'bg-brand-primary-lighter'
-                    : isInactiveHost
-                      ? 'bg-gray-50 opacity-70'
-                      : ''
+                  isSelected ? 'bg-brand-primary-lighter' : ''
                 }`}
               >
                 {/* Responsive layout: vertical stack for all rows.
@@ -3229,13 +3219,8 @@ export default function SandwichCollectionLog() {
                           {collection.hostName}
                         </span>
                         {collection.hostName === 'OG Sandwich Project' && (
-                          <span className="text-xs bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 px-2 py-1 rounded-full font-medium border border-amber-300 shrink-0">
+                          <span className="text-sm bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 px-2 py-1 rounded-full font-medium border border-amber-300 shrink-0">
                             👑
-                          </span>
-                        )}
-                        {isInactiveHost && (
-                          <span className="text-xs bg-gray-300 text-gray-800 px-2 py-1 rounded-full font-medium shrink-0">
-                            INACTIVE
                           </span>
                         )}
                       </div>
@@ -3252,7 +3237,7 @@ export default function SandwichCollectionLog() {
                     {/* Individual — render only when there's a value */}
                     {collection.individualSandwiches > 0 && (
                       <div className="w-full sm:min-w-[160px] sm:pl-3 md:pl-4">
-                        <div className="text-xs text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Individual</div>
+                        <div className="text-sm text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Individual</div>
                         <div className="text-base lg:text-lg font-bold">
                           {(() => {
                             const hasTypes = collection.individualDeli || collection.individualPbj || (collection as any).individualGeneric;
@@ -3283,7 +3268,7 @@ export default function SandwichCollectionLog() {
                     {/* Group Event — render only when there's data */}
                     {calculateGroupTotal(collection) > 0 && groupData.length > 0 && (
                       <div className="w-full sm:min-w-[200px] sm:pl-3 md:pl-4">
-                        <div className="text-xs text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Group Event</div>
+                        <div className="text-sm text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Group Event</div>
                         <div className="text-base lg:text-lg font-bold">
                           {(() => {
                             return (
@@ -3333,7 +3318,7 @@ export default function SandwichCollectionLog() {
                         without sacrificing legibility. text-xl on mobile,
                         text-xl on desktop (down from text-2xl). */}
                     <div className="shrink-0 flex items-center gap-2 lg:flex-col lg:items-end lg:gap-0 justify-self-end">
-                      <div className="text-xs text-slate-500 font-semibold">Total:</div>
+                      <div className="text-sm text-slate-500 font-semibold">Total:</div>
                       <div className="text-lg lg:text-xl font-bold">{totalSandwiches}</div>
                     </div>
 
@@ -3465,7 +3450,7 @@ export default function SandwichCollectionLog() {
                   </div>
 
                   {/* Submission info - small footer detail */}
-                  <div className="mt-1 ml-4 sm:ml-20 md:ml-28 lg:ml-32 text-xs text-slate-500 leading-snug">
+                  <div className="mt-1 ml-4 sm:ml-20 md:ml-28 lg:ml-32 text-sm text-slate-500 leading-snug">
                     Submitted {formatSubmittedAt(collection.submittedAt)}
                     {collection.createdByName && (
                       <span className="ml-1 font-medium">
@@ -4366,7 +4351,7 @@ export default function SandwichCollectionLog() {
                               Breakdown Total: {breakdownSum} / Expected: {individualSandwiches}
                             </div>
                             {!isValid && (
-                              <div className="text-xs text-red-600 mt-1">
+                              <div className="text-sm text-red-600 mt-1">
                                 {editIndividualBreakdownError}
                               </div>
                             )}
@@ -4498,7 +4483,7 @@ export default function SandwichCollectionLog() {
                         />
                         <label 
                           htmlFor={`group-${group.id}-breakdown`} 
-                          className="text-xs text-slate-600 cursor-pointer whitespace-nowrap"
+                          className="text-sm text-slate-600 cursor-pointer whitespace-nowrap"
                           title="Show sandwich types for this group"
                         >
                           Types
@@ -4523,7 +4508,7 @@ export default function SandwichCollectionLog() {
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-gray-50 p-2 rounded">
                           <div>
-                            <Label className="text-xs">Deli</Label>
+                            <Label className="text-sm">Deli</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4574,7 +4559,7 @@ export default function SandwichCollectionLog() {
                             </div>
                           </div>
                           <div>
-                            <Label className="text-xs">PBJ</Label>
+                            <Label className="text-sm">PBJ</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4625,7 +4610,7 @@ export default function SandwichCollectionLog() {
                             </div>
                           </div>
                           <div>
-                            <Label className="text-xs">Generic</Label>
+                            <Label className="text-sm">Generic</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4702,11 +4687,11 @@ export default function SandwichCollectionLog() {
                                   <AlertCircle className="h-4 w-4 text-red-600" />
                                 )}
                                 <div className="flex-1">
-                                  <div className="text-xs font-medium">
+                                  <div className="text-sm font-medium">
                                     Breakdown Total: {breakdownSum} / Expected: {groupCount}
                                   </div>
                                   {!isValid && errorMsg && (
-                                    <div className="text-xs text-red-600 mt-1">
+                                    <div className="text-sm text-red-600 mt-1">
                                       {errorMsg}
                                     </div>
                                   )}

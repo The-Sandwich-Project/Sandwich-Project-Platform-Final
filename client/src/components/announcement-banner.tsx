@@ -125,7 +125,7 @@ export default function AnnouncementBanner() {
               </h3>
               {(currentAnnouncement.priority === 'urgent' ||
                 currentAnnouncement.priority === 'high') && (
-                <span className="text-xs px-2 py-1 bg-white/30 dark:bg-white/10 rounded-full font-semibold uppercase tracking-wide">
+                <span className="text-sm px-2 py-1 bg-white/30 dark:bg-white/10 rounded-full font-semibold uppercase tracking-wide">
                   {currentAnnouncement.priority}
                 </span>
               )}

@@ -874,16 +874,16 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       <RefreshCw className="w-3 h-3 mr-1" />
                       Returning Org
                       {lastDateLabel && (
-                        <span className="ml-1 text-xs opacity-80">&middot; Last: {lastDateLabel}</span>
+                        <span className="ml-1 text-sm opacity-80">&middot; Last: {lastDateLabel}</span>
                       )}
                       {returningOrgData.isReturningContact
-                        ? <span className="ml-1 text-xs opacity-80">&middot; Same Contact</span>
+                        ? <span className="ml-1 text-sm opacity-80">&middot; Same Contact</span>
                         : (request.email || request.firstName || request.lastName || request.phone)
-                          ? <span className="ml-1 text-xs opacity-80">&middot; New Contact</span>
+                          ? <span className="ml-1 text-sm opacity-80">&middot; New Contact</span>
                           : null
                       }
                       {returningOrgData.pastEventCount > 0 && (
-                        <span className="ml-1 text-xs opacity-80">
+                        <span className="ml-1 text-sm opacity-80">
                           ({returningOrgData.pastEventCount} past event{returningOrgData.pastEventCount !== 1 ? 's' : ''})
                         </span>
                       )}
@@ -903,7 +903,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         </p>
                       )}
                       {returningOrgData.mostRecentEvent && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Most recent: {returningOrgData.mostRecentEvent.eventDate
                             ? new Date(returningOrgData.mostRecentEvent.eventDate).toLocaleDateString()
                             : 'Date unknown'}
@@ -911,33 +911,33 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         </p>
                       )}
                       {returningOrgData.pastDepartments && returningOrgData.pastDepartments.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Past department{returningOrgData.pastDepartments.length !== 1 ? 's' : ''}: {returningOrgData.pastDepartments.join(', ')}
                         </p>
                       )}
                       {returningOrgData.isReturningContact ? (
-                        <p className="text-xs text-purple-600 font-medium mt-2">
+                        <p className="text-sm text-purple-600 font-medium mt-2">
                           Same contact as a previous event &mdash; personalize your outreach!
                         </p>
                       ) : (request.email || request.firstName || request.lastName || request.phone) ? (
                         <div className="mt-2">
                           {returningOrgData.pastContactName && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm text-muted-foreground">
                               Past contact: {returningOrgData.pastContactName}
                             </p>
                           )}
-                          <p className="text-xs text-amber-600 font-medium">
+                          <p className="text-sm text-amber-600 font-medium">
                             New contact for this org &mdash; treat as a first-time outreach
                           </p>
                         </div>
                       ) : (
                         <div className="mt-2">
                           {returningOrgData.pastContactName && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm text-muted-foreground">
                               Past contact: {returningOrgData.pastContactName}
                             </p>
                           )}
-                          <p className="text-xs text-gray-500 font-medium">
+                          <p className="text-sm text-gray-500 font-medium">
                             No contact information provided for this request
                           </p>
                         </div>
@@ -964,8 +964,8 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       <User className="w-3 h-3 mr-1" />
                       Returning Contact
                       {likelySameOrg
-                        ? <span className="ml-1 text-xs opacity-80">&middot; Likely Same Org</span>
-                        : <span className="ml-1 text-xs opacity-80">&middot; Different Org</span>
+                        ? <span className="ml-1 text-sm opacity-80">&middot; Likely Same Org</span>
+                        : <span className="ml-1 text-sm opacity-80">&middot; Different Org</span>
                       }
                     </Badge>
                   </TooltipTrigger>
@@ -978,16 +978,16 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         </p>
                       )}
                       {likelySameOrg ? (
-                        <p className="text-xs text-orange-600 font-medium mt-2">
+                        <p className="text-sm text-orange-600 font-medium mt-2">
                           The org name is similar to a past submission &mdash; likely the same organization with a slightly different name. Consider updating the org name on one to match.
                         </p>
                       ) : (
-                        <p className="text-xs text-purple-600 font-medium mt-2">
+                        <p className="text-sm text-purple-600 font-medium mt-2">
                           Same person, different organization &mdash; personalize your outreach!
                         </p>
                       )}
                       {returningOrgData.pastContactName && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Past name on file: {returningOrgData.pastContactName}
                         </p>
                       )}
@@ -1129,7 +1129,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                 tone="urgent"
                 icon={MapPinOff}
                 onClick={canEdit ? (e) => { e.stopPropagation(); startEditing('eventAddress', ''); } : undefined}
-                className={`self-end sm:self-start shrink-0 order-first sm:order-none bg-red-600 hover:bg-red-600 text-white border-red-700 shadow-sm text-xs sm:text-sm font-semibold whitespace-nowrap sm:whitespace-nowrap ${canEdit ? 'hover:opacity-90' : ''}`}
+                className={`self-end sm:self-start shrink-0 order-first sm:order-none bg-red-600 hover:bg-red-600 text-white border-red-700 shadow-sm text-sm sm:text-sm font-semibold whitespace-nowrap sm:whitespace-nowrap ${canEdit ? 'hover:opacity-90' : ''}`}
                 title={canEdit ? 'No event location — click to add an address' : 'No event location'}
                 data-testid="badge-no-location"
               >
@@ -1141,7 +1141,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
           {/* Rescheduled Badge */}
           {request.status === 'rescheduled' && request.originalScheduledDate && (
             <div className="mb-1 lg:col-start-1">
-              <Badge className="bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium">
+              <Badge className="bg-blue-100 text-blue-700 border border-blue-200 text-sm font-medium">
                 <RefreshCw className="w-3 h-3 mr-1" />
                 Rescheduled from {new Date(request.originalScheduledDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
               </Badge>
@@ -1165,7 +1165,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
           <div className="flex flex-wrap items-center gap-1 xs:gap-1.5 sm:gap-2 min-w-0 lg:col-start-2 lg:row-start-1 lg:justify-end">
             <Badge
               onClick={(e) => { e.stopPropagation(); canEdit && quickToggleBoolean('isConfirmed', request.isConfirmed); }}
-              className={`cursor-pointer hover:opacity-90 transition-opacity text-xs sm:text-sm font-medium ${
+              className={`cursor-pointer hover:opacity-90 transition-opacity text-sm sm:text-sm font-medium ${
                 request.isConfirmed
                   ? // STATUS: date is confirmed — informational, mute it
                     'bg-gray-100 text-gray-700 border border-gray-300'
@@ -1185,7 +1185,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             <Badge
               onClick={(e) => { e.stopPropagation(); canEdit && quickToggleBoolean('addedToOfficialSheet', request.addedToOfficialSheet); }}
-              className={`cursor-pointer hover:opacity-90 transition-opacity text-xs sm:text-sm font-medium flex items-center gap-1 ${
+              className={`cursor-pointer hover:opacity-90 transition-opacity text-sm sm:text-sm font-medium flex items-center gap-1 ${
                 request.addedToOfficialSheet
                   ? // STATUS: on the calendar — mute
                     'bg-gray-100 text-gray-700 border border-gray-300'
@@ -1205,7 +1205,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             <Badge
               onClick={(e) => { e.stopPropagation(); canEdit && quickToggleBoolean('showOnVolunteerHub', (request as any).showOnVolunteerHub); }}
-              className={`cursor-pointer hover:opacity-90 transition-opacity text-xs sm:text-sm font-medium ${
+              className={`cursor-pointer hover:opacity-90 transition-opacity text-sm sm:text-sm font-medium ${
                 // STATUS in both states: hub is informational, not a
                 // call to action either way.
                 (request as any).showOnVolunteerHub
@@ -1229,7 +1229,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             <RefrigerationWarningBadge
               sandwichTypes={request.sandwichTypes}
               hasRefrigeration={request.hasRefrigeration}
-              className="text-xs sm:text-sm"
+              className="text-sm sm:text-sm"
             />
 
             <MissingDriverTimeBadge
@@ -1241,7 +1241,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               pickupDateTime={(request as any).pickupDateTime}
               pickupTimeWindow={(request as any).pickupTimeWindow}
               driverPickupTime={(request as any).driverPickupTime}
-              className="text-xs sm:text-sm"
+              className="text-sm sm:text-sm"
             />
 
             {/* Sandwich count badge.
@@ -1252,7 +1252,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               const isTbd = sandwichCountBadgeText === 'TBD';
               return (
                 <Badge
-                  className={`text-xs sm:text-sm font-medium flex items-center gap-1 min-w-0 max-w-full ${
+                  className={`text-sm sm:text-sm font-medium flex items-center gap-1 min-w-0 max-w-full ${
                     isTbd
                       ? 'bg-amber-500 text-white border border-amber-600'
                       : 'bg-gray-100 text-gray-700 border border-gray-300'
@@ -1279,7 +1279,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             {/* Attendance badge - show when attendance is set */}
             {(request.attendanceAdults || request.attendanceTeens || request.attendanceKids) && (
               <Badge
-                className="bg-[#007E8C] text-white border border-[#007E8C] text-xs sm:text-sm font-medium flex items-center gap-1"
+                className="bg-[#007E8C] text-white border border-[#007E8C] text-sm sm:text-sm font-medium flex items-center gap-1"
                 title={`${request.attendanceAdults || 0} adults, ${request.attendanceTeens || 0} teens, ${request.attendanceKids || 0} kids`}
               >
                 <Users className="w-3 h-3" />
@@ -1290,7 +1290,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             {/* Self-transport badge */}
             {request.selfTransport && (
-              <Badge className="bg-amber-50 text-amber-800 border border-amber-400 text-xs sm:text-sm font-medium flex items-center gap-1">
+              <Badge className="bg-amber-50 text-amber-800 border border-amber-400 text-sm sm:text-sm font-medium flex items-center gap-1">
                 <Car className="w-3 h-3" />
                 <span className="hidden sm:inline">Driving Own</span>
                 <span className="sm:hidden">Self</span>
@@ -1299,7 +1299,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             {/* Overnight holding badge */}
             {request.overnightHoldingLocation && (
-              <Badge className="bg-[#236383] text-white border border-[#236383] text-xs sm:text-sm font-medium flex items-center gap-1">
+              <Badge className="bg-[#236383] text-white border border-[#236383] text-sm sm:text-sm font-medium flex items-center gap-1">
                 <span>🌙</span>
                 <span className="hidden sm:inline">Holding Overnight</span>
                 <span className="sm:hidden">O/N</span>
@@ -1316,7 +1316,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               <>
                 {staffingComplete ? (
                   <>
-                    <Badge className="bg-gradient-to-br from-[#47B3CB] to-[#007E8C] text-white border border-[#47B3CB] text-xs sm:text-sm font-medium">
+                    <Badge className="bg-gradient-to-br from-[#47B3CB] to-[#007E8C] text-white border border-[#47B3CB] text-sm sm:text-sm font-medium">
                       Fully Staffed
                     </Badge>
                     {/* A full staff (and an assigned van driver) doesn't settle
@@ -1339,7 +1339,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   <>
                     {/* Show regular driver needs only if NOT a van driver event (van takes precedence) */}
                     {driverNeeded > driverAssigned && !request.vanDriverNeeded && (
-                      <Badge className={`${staffingBadgeColors} text-xs sm:text-sm font-medium`}>
+                      <Badge className={`${staffingBadgeColors} text-sm sm:text-sm font-medium`}>
                         <AlertTriangle className="w-3 h-3 mr-1" />
                         {driverNeeded - driverAssigned} driver{driverNeeded - driverAssigned > 1 ? 's' : ''} needed
                       </Badge>
@@ -1366,7 +1366,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       />
                     )}
                     {volunteerNeeded > volunteerAssigned && (
-                      <Badge className={`${staffingBadgeColors} text-xs sm:text-sm font-medium`}>
+                      <Badge className={`${staffingBadgeColors} text-sm sm:text-sm font-medium`}>
                         <AlertTriangle className="w-3 h-3 mr-1" />
                         {volunteerNeeded - volunteerAssigned} volunteer{volunteerNeeded - volunteerAssigned > 1 ? 's' : ''} needed
                       </Badge>
@@ -1381,7 +1381,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     without surfacing new operational info. */}
 
                 {request.isDhlVan && (
-                  <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-medium">
+                  <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-sm sm:text-sm font-medium">
                     🚚 DHL Van
                   </Badge>
                 )}
@@ -1391,7 +1391,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             {missingInfo.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge className="bg-gradient-to-br from-[#A31C41] to-[#8B1538] text-white border border-[#A31C41] text-xs sm:text-sm font-medium animate-pulse cursor-help">
+                  <Badge className="bg-gradient-to-br from-[#A31C41] to-[#8B1538] text-white border border-[#A31C41] text-sm sm:text-sm font-medium animate-pulse cursor-help">
                     <AlertTriangle className="w-3 h-3 mr-1" />
                     Missing: {missingInfo.join(', ')}
                   </Badge>
@@ -1414,7 +1414,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={onAddNextAction}
-                className="h-7 text-xs border-slate-300 text-slate-600 hover:bg-slate-100 ml-auto md:min-h-0 md:h-7"
+                className="h-7 text-sm border-slate-300 text-slate-600 hover:bg-slate-100 ml-auto md:min-h-0 md:h-7"
                 data-testid="button-add-action"
               >
                 <Plus className="w-3 h-3 mr-1" />
@@ -1431,7 +1431,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="p-1 text-[#236383]/50 hover:text-[#007E8C] hover:bg-[#007E8C]/10 rounded transition-colors text-xs"
+                      className="p-1 text-[#236383]/50 hover:text-[#007E8C] hover:bg-[#007E8C]/10 rounded transition-colors text-sm"
                       onClick={() => startEditing('department', '')}
                     >
                       <Building2 className="w-3 h-3 inline mr-1" />
@@ -1448,7 +1448,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="p-1 text-[#236383]/50 hover:text-[#007E8C] hover:bg-[#007E8C]/10 rounded transition-colors text-xs"
+                      className="p-1 text-[#236383]/50 hover:text-[#007E8C] hover:bg-[#007E8C]/10 rounded transition-colors text-sm"
                       onClick={() => {
                         startEditing('partnerOrganizations', JSON.stringify([{ name: '', department: '', role: 'partner' }]));
                       }}
@@ -1475,7 +1475,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
           || request.vanNeededFor
         ) && (
           <div className="mb-3 flex items-center gap-2 flex-wrap">
-            <span className="text-xs uppercase font-bold tracking-wide text-[#236383]/70">
+            <span className="text-sm uppercase font-bold tracking-wide text-[#236383]/70">
               Van:
             </span>
             {!request.assignedVanDriverId && !request.isDhlVan && (request.vanDriverNeeded || (request as any).vanNeededLikely) && (
@@ -1491,10 +1491,10 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               />
             )}
             {(request.vanDriverNeeded || request.assignedVanDriverId || request.isDhlVan) && request.vanNeededFor === 'transport' && (
-              <span className="text-xs text-[#236383]">Transport</span>
+              <span className="text-sm text-[#236383]">Transport</span>
             )}
             {(request.vanDriverNeeded || request.assignedVanDriverId || request.isDhlVan) && request.vanNeededFor === 'refrigeration' && (
-              <span className="text-xs text-[#236383]">Refrigeration</span>
+              <span className="text-sm text-[#236383]">Refrigeration</span>
             )}
           </div>
         )}
@@ -1503,7 +1503,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             The regular driver slot won't satisfy the van requirement — coordinator should
             review (likely reassign as van driver or remove). */}
         {!request.selfTransport && request.vanDriverNeeded && driverAssigned > 0 && !request.assignedVanDriverId && !request.isDhlVan && (
-          <div className="mb-3 flex items-start gap-2 rounded-md border border-[#A31C41]/40 bg-[#A31C41]/5 px-3 py-2 text-xs text-[#A31C41]">
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-[#A31C41]/40 bg-[#A31C41]/5 px-3 py-2 text-sm text-[#A31C41]">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div>
               <div className="font-semibold">Driver conflict — van is needed</div>
@@ -1781,7 +1781,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         </span>
                       </div>
                       <div className="flex items-center gap-1 text-gray-600">
-                        <span className="text-xs uppercase font-medium">Pickup:</span>
+                        <span className="text-sm uppercase font-medium">Pickup:</span>
                         <span 
                           className="font-bold text-gray-900 cursor-pointer"
                           onClick={() => canEdit && startEditing('pickupDateTime', request.pickupDateTime?.toString() || '')}
@@ -1800,7 +1800,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                           <span className="font-bold text-gray-900">
                             {(request.attendanceAdults || 0) + (request.attendanceTeens || 0) + (request.attendanceKids || 0)}
                           </span>
-                          <span className="text-xs">attending</span>
+                          <span className="text-sm">attending</span>
                         </div>
                       )}
                     </div>
@@ -1811,7 +1811,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     <div className="grid grid-cols-3 gap-3 text-sm flex-1 min-w-0">
                       {/* Start Time */}
                       <div className="min-w-0 rounded-md bg-[#E9EFF3]/70 px-3 py-2">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">Start</div>
+                        <div className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-1">Start</div>
                         {isEditingThisCard && editingField === 'eventStartTime' ? (
                           <div className="flex flex-col gap-2">
                             <Input
@@ -1840,7 +1840,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
                       {/* End Time */}
                       <div className="min-w-0 rounded-md bg-[#E9EFF3]/70 px-3 py-2">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">End</div>
+                        <div className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-1">End</div>
                         {isEditingThisCard && editingField === 'eventEndTime' ? (
                           <div className="flex flex-col gap-2">
                             <Input
@@ -1869,7 +1869,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
                     {/* Pickup Time */}
                     <div className="min-w-0 rounded-md bg-[#E9EFF3]/70 px-3 py-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">Pickup</div>
+                      <div className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-1">Pickup</div>
                       {isEditingThisCard && editingField === 'pickupDateTime' ? (
                         <div className="flex flex-col gap-2">
                           <DateTimePicker
@@ -1913,7 +1913,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                 return (
                                   <>
                                     {timeStr ? <span>{timeStr}</span> : <span className="text-gray-500 italic text-base font-normal">Time not set</span>}
-                                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 text-xs font-semibold max-w-full whitespace-normal break-words px-2 py-0.5">
+                                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 text-sm font-semibold max-w-full whitespace-normal break-words px-2 py-0.5">
                                       Next Day {nextDayDate ? `(${nextDayDate})` : ''}
                                     </Badge>
                                   </>
@@ -1949,7 +1949,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                   return (
                                     <>
                                       <span>{timeStr}</span>
-                                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 text-xs font-semibold max-w-full whitespace-normal break-words px-2 py-0.5">
+                                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 text-sm font-semibold max-w-full whitespace-normal break-words px-2 py-0.5">
                                         Next Day ({nextDayDateStr})
                                       </Badge>
                                     </>
@@ -2003,7 +2003,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   {(request.assignedRecipientIds && request.assignedRecipientIds.length > 0) || (isEditingThisCard && editingField === 'assignedRecipientIds') ? (
                     <div>
                       <div className="flex items-center justify-between mb-2 group">
-                        <span className="text-xs uppercase text-gray-600 font-medium">Recipients</span>
+                        <span className="text-sm uppercase text-gray-600 font-medium">Recipients</span>
                         {canEdit && !isEditingThisCard && (
                           <Button
                             size="sm"
@@ -2097,7 +2097,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                   {getRecipientName ? getRecipientName(id) : id}
                                 </span>
                                 {allocation && allocation.sandwichCount > 0 && (
-                                  <Badge variant="outline" className="bg-white text-[#236383] border-[#236383]/30 text-xs">
+                                  <Badge variant="outline" className="bg-white text-[#236383] border-[#236383]/30 text-sm">
                                     {allocation.sandwichCount} sandwiches
                                   </Badge>
                                 )}
@@ -2127,7 +2127,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   {request.overnightHoldingLocation && (
                     <div>
                       <div className="flex items-center gap-2 mb-2 group">
-                        <span className="text-xs uppercase text-gray-600 font-medium">Overnight Holding</span>
+                        <span className="text-sm uppercase text-gray-600 font-medium">Overnight Holding</span>
                         {canEdit && !isEditingThisCard && editingField !== 'overnightHoldingLocation' && (
                           <Button
                             size="sm"
@@ -2169,7 +2169,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   {nextDayPlanned && (
                     <div>
                       <div className="flex items-center gap-2 mb-2 group">
-                        <span className="text-xs uppercase text-gray-600 font-medium">Next-Day Pickup Time</span>
+                        <span className="text-sm uppercase text-gray-600 font-medium">Next-Day Pickup Time</span>
                         {canEdit && !(isEditingThisCard && editingField === 'overnightPickupTime') && (
                           <Button
                             size="sm"
@@ -2211,10 +2211,10 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             ) : canEdit ? (
               <div className="mt-3 pt-3 border-t border-gray-100">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Recipient Logistics</span>
+                  <span className="text-sm font-semibold uppercase tracking-wider text-gray-500">Recipient Logistics</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="bg-[#FBAD3F]/20 text-[#B8871F] border-[#FBAD3F] text-xs py-0.5 px-2">
+                  <Badge variant="outline" className="bg-[#FBAD3F]/20 text-[#B8871F] border-[#FBAD3F] text-sm py-0.5 px-2">
                     Not set
                   </Badge>
                   <Button
@@ -2224,7 +2224,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       setTempOvernightHolding(request.overnightHoldingLocation || '');
                       startEditing('assignedRecipientIds', JSON.stringify(request.assignedRecipientIds || []));
                     }}
-                    className="h-5 px-2 text-[#007E8C] text-xs md:min-h-0 md:h-5"
+                    className="h-5 px-2 text-[#007E8C] text-sm md:min-h-0 md:h-5"
                   >
                     <Edit2 className="w-3 h-3 mr-1" />
                     Set
@@ -2235,7 +2235,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             {/* Sandwiches - inside Event Details container, after Recipient Logistics */}
             <div className="mt-3 pt-3 border-t border-gray-100">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">Sandwiches &amp; attendees</div>
+            <div className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">Sandwiches &amp; attendees</div>
             <div className="flex items-center gap-2">
               <Package className="w-5 h-5 shrink-0" />
               {isEditingThisCard && editingField === 'sandwichTypes' ? (
@@ -2277,7 +2277,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               <Check className="w-5 h-5 shrink-0 text-green-600" aria-hidden="true" />
               {isEditingActualCount ? (
                 <div className="flex-1 bg-green-50 rounded p-3 space-y-2 border border-green-200">
-                  <div className="text-xs uppercase text-green-700 font-semibold">Record Final Count</div>
+                  <div className="text-sm uppercase text-green-700 font-semibold">Record Final Count</div>
                   <div className="flex gap-2 mb-2">
                     <Button
                       size="sm"
@@ -2351,7 +2351,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Final Count</div>
+                      <div className="text-sm font-semibold uppercase tracking-wider text-gray-500">Final Count</div>
                       <div className="text-sm font-semibold">
                         {(request as any).actualSandwichCount ? (
                           <span className="text-green-700">
@@ -2367,7 +2367,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         size="sm"
                         variant="outline"
                         onClick={startEditingActualCount}
-                        className="h-7 px-3 text-xs border-green-300 text-green-700 hover:bg-green-50 hover:border-green-400 md:min-h-0 md:h-7"
+                        className="h-7 px-3 text-sm border-green-300 text-green-700 hover:bg-green-50 hover:border-green-400 md:min-h-0 md:h-7"
                       >
                         <Edit2 className="w-3 h-3 mr-1" />
                         {(request as any).actualSandwichCount ? 'Edit' : 'Record Final Count'}
@@ -2429,7 +2429,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     <>
                       <UserPlus className="w-5 h-5 shrink-0 text-[#236383]" aria-hidden="true" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs uppercase text-gray-600 font-medium">TSP Contact</div>
+                        <div className="text-sm uppercase text-gray-600 font-medium">TSP Contact</div>
                         <div className="text-sm font-semibold text-gray-900 truncate" title={tspContactDisplay}>
                           {tspContactDisplay}
                         </div>
@@ -2480,7 +2480,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                           startEditing('selfTransport', 'false');
                           setTimeout(() => saveEdit(), 0);
                         }}
-                        className="h-5 px-2 text-[#007E8C] text-xs md:min-h-0 md:h-5"
+                        className="h-5 px-2 text-[#007E8C] text-sm md:min-h-0 md:h-5"
                       >
                         <Edit2 className="w-3 h-3 mr-0.5" />
                         Change
@@ -2603,7 +2603,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                     >
                                       <Minus className="w-3 h-3" />
                                     </button>
-                                    <span className="h-7 w-7 flex items-center justify-center text-xs font-semibold text-gray-700 border-x border-gray-200 bg-gray-50">{driverNeeded}</span>
+                                    <span className="h-7 w-7 flex items-center justify-center text-sm font-semibold text-gray-700 border-x border-gray-200 bg-gray-50">{driverNeeded}</span>
                                     <button
                                       onClick={() => {
                                         if (quickUpdateField) {
@@ -2747,11 +2747,11 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                       updateFieldsMutation.mutate({ assignedDriverIds: newArr, driverDetails: newDetails });
                                       cancelEdit();
                                     }}
-                                    className="h-7 px-2 text-xs md:min-h-0 md:h-7"
+                                    className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                                   >
                                     Save
                                   </Button>
-                                  <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-gray-600 md:min-h-0 md:h-7">
+                                  <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-sm text-gray-600 md:min-h-0 md:h-7">
                                     Cancel
                                   </Button>
                                 </div>
@@ -2778,12 +2778,12 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                           updateFieldsMutation.mutate({ driverDetails: updatedDetails });
                                           cancelEdit();
                                         }}
-                                        className="h-6 px-2 text-red-600 text-xs md:min-h-0 md:h-6"
+                                        className="h-6 px-2 text-red-600 text-sm md:min-h-0 md:h-6"
                                       >
                                         Delete
                                       </Button>
                                     )}
-                                    <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-xs md:min-h-0 md:h-6">
+                                    <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-sm md:min-h-0 md:h-6">
                                       Cancel
                                     </Button>
                                     <Button
@@ -2796,7 +2796,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                         updateFieldsMutation.mutate({ driverDetails: updatedDetails });
                                         cancelEdit();
                                       }}
-                                      className="h-6 px-2 text-xs md:min-h-0 md:h-6"
+                                      className="h-6 px-2 text-sm md:min-h-0 md:h-6"
                                     >
                                       Save
                                     </Button>
@@ -2804,7 +2804,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                 </div>
                               ) : driverPersonNotes ? (
                                 <p
-                                  className="mt-1 text-xs text-gray-600 italic cursor-pointer hover:text-gray-800 whitespace-pre-wrap"
+                                  className="mt-1 text-sm text-gray-600 italic cursor-pointer hover:text-gray-800 whitespace-pre-wrap"
                                   onClick={() => canEdit && startEditing(notesFieldKey, driverPersonNotes)}
                                   title={canEdit ? "Click to edit note" : undefined}
                                 >
@@ -2845,7 +2845,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                 <span className="text-base font-bold text-amber-700 flex-1 min-w-0 break-words leading-tight flex items-center gap-1">
                                   <HelpCircle className="w-4 h-4 text-amber-500 shrink-0" />
                                   {displayName}
-                                  <span className="text-xs text-amber-500">(tentative)</span>
+                                  <span className="text-sm text-amber-500">(tentative)</span>
                                 </span>
                                 {canEdit && (
                                   <div className="flex items-center gap-0.5 shrink-0">
@@ -2935,11 +2935,11 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                       updateFieldsMutation.mutate({ tentativeDriverIds: newArr, driverDetails: newDetails });
                                       cancelEdit();
                                     }}
-                                    className="h-7 px-2 text-xs md:min-h-0 md:h-7"
+                                    className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                                   >
                                     Save
                                   </Button>
-                                  <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-gray-600 md:min-h-0 md:h-7">
+                                  <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-sm text-gray-600 md:min-h-0 md:h-7">
                                     Cancel
                                   </Button>
                                 </div>
@@ -2966,12 +2966,12 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                           updateFieldsMutation.mutate({ driverDetails: updatedDetails });
                                           cancelEdit();
                                         }}
-                                        className="h-6 px-2 text-red-600 text-xs md:min-h-0 md:h-6"
+                                        className="h-6 px-2 text-red-600 text-sm md:min-h-0 md:h-6"
                                       >
                                         Delete
                                       </Button>
                                     )}
-                                    <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-xs md:min-h-0 md:h-6">
+                                    <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-sm md:min-h-0 md:h-6">
                                       Cancel
                                     </Button>
                                     <Button
@@ -2984,7 +2984,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                         updateFieldsMutation.mutate({ driverDetails: updatedDetails });
                                         cancelEdit();
                                       }}
-                                      className="h-6 px-2 text-xs md:min-h-0 md:h-6"
+                                      className="h-6 px-2 text-sm md:min-h-0 md:h-6"
                                     >
                                       Save
                                     </Button>
@@ -2992,7 +2992,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                 </div>
                               ) : tDriverPersonNotes ? (
                                 <p
-                                  className="mt-1 text-xs text-amber-800 italic cursor-pointer hover:text-amber-900 whitespace-pre-wrap"
+                                  className="mt-1 text-sm text-amber-800 italic cursor-pointer hover:text-amber-900 whitespace-pre-wrap"
                                   onClick={() => canEdit && startEditing(tDriverNotesFieldKey, tDriverPersonNotes)}
                                   title={canEdit ? "Click to edit note" : undefined}
                                 >
@@ -3012,7 +3012,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => startEditing('driversNeeded', '1')}
-                      className="h-5 px-2 text-[#007E8C] text-xs md:min-h-0 md:h-5"
+                      className="h-5 px-2 text-[#007E8C] text-sm md:min-h-0 md:h-5"
                     >
                       <Car className="w-3 h-3 mr-0.5" />
                       Add Driver Need
@@ -3024,7 +3024,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         startEditing('selfTransport', 'true');
                         setTimeout(() => saveEdit(), 0);
                       }}
-                      className="h-5 px-2 text-[#D68319] text-xs md:min-h-0 md:h-5"
+                      className="h-5 px-2 text-[#D68319] text-sm md:min-h-0 md:h-5"
                       title="Organization will transport sandwiches themselves"
                     >
                       <Car className="w-3 h-3 mr-0.5" />
@@ -3110,7 +3110,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                 >
                                   <Minus className="w-3 h-3" />
                                 </button>
-                                <span className="h-7 w-7 flex items-center justify-center text-xs font-semibold text-gray-700 border-x border-gray-200 bg-gray-50">{volunteerNeeded}</span>
+                                <span className="h-7 w-7 flex items-center justify-center text-sm font-semibold text-gray-700 border-x border-gray-200 bg-gray-50">{volunteerNeeded}</span>
                                 <button
                                   onClick={() => {
                                     if (quickUpdateField) {
@@ -3257,11 +3257,11 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                   updateFieldsMutation.mutate({ assignedVolunteerIds: newArr, volunteerDetails: newDetails });
                                   cancelEdit();
                                 }}
-                                className="h-7 px-2 text-xs md:min-h-0 md:h-7"
+                                className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                               >
                                 Save
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-gray-600 md:min-h-0 md:h-7">
+                              <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-sm text-gray-600 md:min-h-0 md:h-7">
                                 Cancel
                               </Button>
                             </div>
@@ -3288,12 +3288,12 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                       updateFieldsMutation.mutate({ volunteerDetails: updatedDetails });
                                       cancelEdit();
                                     }}
-                                    className="h-6 px-2 text-red-600 text-xs md:min-h-0 md:h-6"
+                                    className="h-6 px-2 text-red-600 text-sm md:min-h-0 md:h-6"
                                   >
                                     Delete
                                   </Button>
                                 )}
-                                <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-xs md:min-h-0 md:h-6">
+                                <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-sm md:min-h-0 md:h-6">
                                   Cancel
                                 </Button>
                                 <Button
@@ -3306,7 +3306,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                     updateFieldsMutation.mutate({ volunteerDetails: updatedDetails });
                                     cancelEdit();
                                   }}
-                                  className="h-6 px-2 text-xs md:min-h-0 md:h-6"
+                                  className="h-6 px-2 text-sm md:min-h-0 md:h-6"
                                 >
                                   Save
                                 </Button>
@@ -3314,7 +3314,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                             </div>
                           ) : volunteerPersonNotes ? (
                             <p
-                              className="mt-1 text-xs text-gray-600 italic cursor-pointer hover:text-gray-800 whitespace-pre-wrap"
+                              className="mt-1 text-sm text-gray-600 italic cursor-pointer hover:text-gray-800 whitespace-pre-wrap"
                               onClick={() => canEdit && startEditing(volunteerNotesFieldKey, volunteerPersonNotes)}
                               title={canEdit ? "Click to edit note" : undefined}
                             >
@@ -3346,7 +3346,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                             <span className="text-base font-bold text-amber-700 flex-1 min-w-0 break-words leading-tight flex items-center gap-1">
                               <HelpCircle className="w-4 h-4 text-amber-500 shrink-0" />
                               {displayName}
-                              <span className="text-xs text-amber-500">(tentative)</span>
+                              <span className="text-sm text-amber-500">(tentative)</span>
                             </span>
                             {canEdit && (
                               <div className="flex items-center gap-0.5 shrink-0">
@@ -3436,11 +3436,11 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                   updateFieldsMutation.mutate({ tentativeVolunteerIds: newArr, volunteerDetails: newDetails });
                                   cancelEdit();
                                 }}
-                                className="h-7 px-2 text-xs md:min-h-0 md:h-7"
+                                className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                               >
                                 Save
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-xs text-gray-600 md:min-h-0 md:h-7">
+                              <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 px-2 text-sm text-gray-600 md:min-h-0 md:h-7">
                                 Cancel
                               </Button>
                             </div>
@@ -3467,12 +3467,12 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                       updateFieldsMutation.mutate({ volunteerDetails: updatedDetails });
                                       cancelEdit();
                                     }}
-                                    className="h-6 px-2 text-red-600 text-xs md:min-h-0 md:h-6"
+                                    className="h-6 px-2 text-red-600 text-sm md:min-h-0 md:h-6"
                                   >
                                     Delete
                                   </Button>
                                 )}
-                                <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-xs md:min-h-0 md:h-6">
+                                <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-6 px-2 text-gray-600 text-sm md:min-h-0 md:h-6">
                                   Cancel
                                 </Button>
                                 <Button
@@ -3485,7 +3485,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                                     updateFieldsMutation.mutate({ volunteerDetails: updatedDetails });
                                     cancelEdit();
                                   }}
-                                  className="h-6 px-2 text-xs md:min-h-0 md:h-6"
+                                  className="h-6 px-2 text-sm md:min-h-0 md:h-6"
                                 >
                                   Save
                                 </Button>
@@ -3493,7 +3493,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                             </div>
                           ) : tVolunteerPersonNotes ? (
                             <p
-                              className="mt-1 text-xs text-amber-800 italic cursor-pointer hover:text-amber-900 whitespace-pre-wrap"
+                              className="mt-1 text-sm text-amber-800 italic cursor-pointer hover:text-amber-900 whitespace-pre-wrap"
                               onClick={() => canEdit && startEditing(tVolunteerNotesFieldKey, tVolunteerPersonNotes)}
                               title={canEdit ? "Click to edit note" : undefined}
                             >
@@ -3986,7 +3986,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                 </Badge>
               )}
               {request.lastContactAttempt && (
-                <span className="text-xs font-normal text-slate-500">
+                <span className="text-sm font-normal text-slate-500">
                   Last: {new Date(request.lastContactAttempt).toLocaleDateString()}
                 </span>
               )}
@@ -4056,7 +4056,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       return (
                         <div
                           key={attempt.attemptNumber || attempt.timestamp}
-                          className="bg-white rounded px-2.5 py-1.5 border border-amber-200 text-xs"
+                          className="bg-white rounded px-2.5 py-1.5 border border-amber-200 text-sm"
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-semibold text-amber-900 flex-shrink-0">
@@ -4135,7 +4135,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
             bottom of the card so it stays discoverable for context without
             competing with operational alerts at the top. */}
         {request.externalId && request.externalId.startsWith('manual-') && (
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-500 italic">
+          <div className="mt-3 flex items-center gap-1.5 text-sm text-gray-500 italic">
             <FileText className="w-3 h-3 text-gray-400" aria-hidden="true" />
             <span>Created via manual entry</span>
           </div>

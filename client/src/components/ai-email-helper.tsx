@@ -167,7 +167,7 @@ export function AiEmailHelper({
 
       {open && (
         <div className="px-3 pb-3 space-y-2">
-          <p className="text-xs text-purple-900/80">
+          <p className="text-sm text-purple-900/80">
             Tell it what to change, e.g. "mention we spoke on the phone Tuesday" or
             "ask if they can do a weekday instead".
             {format === 'html' && ' Only the wording changes; the design stays.'}
@@ -179,7 +179,7 @@ export function AiEmailHelper({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs bg-white"
+                className="h-7 text-sm bg-white"
                 disabled={mutation.isPending}
                 onClick={() => run(p)}
               >
@@ -199,7 +199,7 @@ export function AiEmailHelper({
             data-testid="textarea-ai-instruction"
           />
           {pending && (
-            <div className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 space-y-2">
+            <div className="rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 space-y-2">
               <p>
                 You changed the email while the AI was writing. Replacing it
                 will drop those changes.
@@ -209,7 +209,7 @@ export function AiEmailHelper({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs bg-white"
+                  className="h-7 text-sm bg-white"
                   onClick={() => applySuggestion(pending)}
                   data-testid="button-ai-replace-anyway"
                 >
@@ -219,7 +219,7 @@ export function AiEmailHelper({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 text-xs"
+                  className="h-7 text-sm"
                   onClick={() => setPending(null)}
                 >
                   Discard

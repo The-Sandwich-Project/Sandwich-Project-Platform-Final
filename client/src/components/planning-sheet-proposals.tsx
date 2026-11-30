@@ -138,7 +138,7 @@ function ProposalRowPreview({ rowData }: { rowData: string[] }) {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {keyFields.map((field, i) => (
-          <span key={i} className="text-xs bg-gray-100 px-2 py-1 rounded">
+          <span key={i} className="text-sm bg-gray-100 px-2 py-1 rounded">
             <strong>{field.label}:</strong> {field.value}
           </span>
         ))}
@@ -147,13 +147,13 @@ function ProposalRowPreview({ rowData }: { rowData: string[] }) {
         variant="ghost"
         size="sm"
         onClick={() => setExpanded(!expanded)}
-        className="text-xs"
+        className="text-sm"
       >
         {expanded ? <ChevronUp className="w-3 h-3 mr-1" /> : <ChevronDown className="w-3 h-3 mr-1" />}
         {expanded ? 'Hide details' : 'Show all fields'}
       </Button>
       {expanded && (
-        <div className="grid grid-cols-2 gap-1 text-xs bg-gray-50 p-2 rounded mt-2">
+        <div className="grid grid-cols-2 gap-1 text-sm bg-gray-50 p-2 rounded mt-2">
           {cells.map((value, idx) => (
             value && (
               <div key={idx} className="flex">
@@ -391,7 +391,7 @@ export function PlanningSheetProposals() {
                           {proposal.changeType === 'create_row' ? 'New Row' : proposal.changeType}
                         </Badge>
                         {proposal.proposalReason && (
-                          <div className="text-xs text-gray-500 mt-1">{proposal.proposalReason}</div>
+                          <div className="text-sm text-gray-500 mt-1">{proposal.proposalReason}</div>
                         )}
                       </TableCell>
                       <TableCell className="max-w-md">
@@ -410,7 +410,7 @@ export function PlanningSheetProposals() {
                       <TableCell>
                         <div className="text-sm">
                           <div>{proposal.proposedByName || 'System'}</div>
-                          <div className="text-gray-500 text-xs">
+                          <div className="text-gray-500 text-sm">
                             {format(new Date(proposal.proposedAt), 'MMM d, h:mm a')}
                           </div>
                         </div>

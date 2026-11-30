@@ -50,7 +50,7 @@ const activityTypeIcons: Record<string, typeof Activity> = {
 function StatusBadge({ status }: { status: string }) {
   const colorClass = statusColors[status] || 'bg-gray-100 text-gray-800';
   return (
-    <Badge variant="outline" className={`${colorClass} text-xs capitalize`}>
+    <Badge variant="outline" className={`${colorClass} text-sm capitalize`}>
       {status.replace(/_/g, ' ')}
     </Badge>
   );
@@ -84,18 +84,18 @@ function ActivityItemCard({ activity }: { activity: ActivityItem }) {
             </div>
           )}
           {activity.activityType === 'created' && (
-            <Badge variant="outline" className="bg-blue-50 text-blue-700 text-xs">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 text-sm">
               New Request
             </Badge>
           )}
         </div>
         {formattedEventDate && (
-          <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+          <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
             <Calendar className="h-3 w-3" />
             Event: {formattedEventDate}
           </p>
         )}
-        <p className="text-xs text-gray-500 mt-0.5">
+        <p className="text-sm text-gray-500 mt-0.5">
           by <span className="font-medium">{activity.userName}</span> {timeAgo}
         </p>
       </div>
@@ -178,7 +178,7 @@ export function ActivityFeed({
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             </Button>
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             Last {hours} hours of event activity
           </p>
         </CardHeader>

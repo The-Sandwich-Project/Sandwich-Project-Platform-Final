@@ -318,7 +318,7 @@ export default function PhotoScanner() {
                   onChange={(e) => setContextHint(e.target.value)}
                   className="h-12"
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Providing context can help improve accuracy
                 </p>
               </div>
@@ -365,7 +365,7 @@ export default function PhotoScanner() {
                 className="hidden"
               />
 
-              <p className="text-xs text-gray-500 text-center">
+              <p className="text-sm text-gray-500 text-center">
                 Supported formats: JPEG, PNG, WebP. For best results, ensure good lighting and clear handwriting.
               </p>
             </CardContent>
@@ -531,7 +531,7 @@ export default function PhotoScanner() {
                         ))}
                       </div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">
+                    <p className="text-sm text-gray-500 mt-2">
                       These entries have been totaled above. You can adjust the total if needed.
                     </p>
                   </div>

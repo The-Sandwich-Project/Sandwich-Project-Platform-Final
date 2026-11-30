@@ -218,7 +218,7 @@ export default function SMSOptInPage() {
                     </AlertDescription>
                   </Alert>
 
-                  <div className="bg-gray-50 p-3 sm:p-4 rounded-lg text-xs sm:text-sm text-gray-600 text-left">
+                  <div className="bg-gray-50 p-3 sm:p-4 rounded-lg text-sm sm:text-sm text-gray-600 text-left">
                     <h4 className="font-medium text-gray-900 mb-2 sm:mb-3">
                       Available SMS Alert Types:
                     </h4>
@@ -244,7 +244,7 @@ export default function SMSOptInPage() {
                         <span><strong>Collection Reminders</strong> - Reminders when weekly sandwich counts are missing</span>
                       </li>
                     </ul>
-                    <p className="mt-2 sm:mt-3 text-xs text-gray-500 italic">
+                    <p className="mt-2 sm:mt-3 text-sm text-gray-500 italic">
                       You can configure your SMS preferences in Alert Preferences.
                     </p>
                   </div>
@@ -269,7 +269,7 @@ export default function SMSOptInPage() {
                       <Smartphone className="h-4 w-4" />
                       Available SMS Alert Types
                     </h3>
-                    <ul className="text-xs sm:text-sm text-brand-primary space-y-1">
+                    <ul className="text-sm sm:text-sm text-brand-primary space-y-1">
                       <li className="flex items-start gap-2">
                         <span className="text-green-600 font-bold">✓</span>
                         <span><strong>Event Reminders</strong> - Before events you're scheduled for</span>
@@ -291,7 +291,7 @@ export default function SMSOptInPage() {
                         <span><strong>Collection Reminders</strong> - Missing sandwich counts</span>
                       </li>
                     </ul>
-                    <p className="mt-2 sm:mt-3 text-xs opacity-75">
+                    <p className="mt-2 sm:mt-3 text-sm opacity-75">
                       You can configure your SMS preferences after signing up.
                     </p>
                   </div>
@@ -307,7 +307,7 @@ export default function SMSOptInPage() {
                       required
                       className="text-base sm:text-lg h-11"
                     />
-                    <p className="text-xs sm:text-sm text-gray-500">
+                    <p className="text-sm sm:text-sm text-gray-500">
                       We'll format this automatically. US numbers only.
                     </p>
                   </div>
@@ -331,7 +331,7 @@ export default function SMSOptInPage() {
                           I consent to receive SMS text message notifications from The
                           Sandwich Project. I understand:
                         </Label>
-                        <ul className="text-xs text-gray-600 mt-2 space-y-1 ml-2 sm:ml-4">
+                        <ul className="text-sm text-gray-600 mt-2 space-y-1 ml-2 sm:ml-4">
                           <li>
                             • Messages may include event reminders, task assignments, chat mentions, and collection reminders
                           </li>
@@ -362,7 +362,7 @@ export default function SMSOptInPage() {
               )}
 
               <div className="text-center">
-                <p className="text-xs sm:text-sm text-gray-500">
+                <p className="text-sm sm:text-sm text-gray-500">
                   Questions? Contact us by replying to the announcement email.
                 </p>
               </div>

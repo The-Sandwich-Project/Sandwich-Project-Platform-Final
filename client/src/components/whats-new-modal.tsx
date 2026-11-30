@@ -92,7 +92,7 @@ export function WhatsNewModal() {
                 </div>
                 <div>
                   <span className="font-medium text-gray-900">Click the people icon</span>
-                  <p className="text-xs text-gray-600">Find it in the top navigation bar to see who's online</p>
+                  <p className="text-sm text-gray-600">Find it in the top navigation bar to see who's online</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 bg-white rounded-md p-3 shadow-sm">
@@ -101,7 +101,7 @@ export function WhatsNewModal() {
                 </div>
                 <div>
                   <span className="font-medium text-gray-900">Click any name to message</span>
-                  <p className="text-xs text-gray-600">Select a person from the list to start a conversation</p>
+                  <p className="text-sm text-gray-600">Select a person from the list to start a conversation</p>
                 </div>
               </div>
             </div>

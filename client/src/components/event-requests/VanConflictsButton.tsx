@@ -68,7 +68,7 @@ function StatusBadge({ status }: { status: string }) {
     rescheduled: 'bg-blue-50 text-blue-700 border-blue-200',
   };
   return (
-    <Badge variant="outline" className={`text-xs ${styles[status] || ''}`}>
+    <Badge variant="outline" className={`text-sm ${styles[status] || ''}`}>
       {formatStatusLabel(status)}
     </Badge>
   );
@@ -77,7 +77,7 @@ function StatusBadge({ status }: { status: string }) {
 function VanFlagBadge({ event }: { event: VanConflictEvent }) {
   if (event.vanDriverNeeded) {
     return (
-      <Badge className="bg-[#007E8C] text-white border-transparent text-xs">
+      <Badge className="bg-[#007E8C] text-white border-transparent text-sm">
         <Truck className="w-3 h-3 mr-1" />
         Confirmed
       </Badge>
@@ -86,7 +86,7 @@ function VanFlagBadge({ event }: { event: VanConflictEvent }) {
   return (
     <Badge
       variant="outline"
-      className="bg-amber-50 text-amber-700 border-amber-300 text-xs"
+      className="bg-amber-50 text-amber-700 border-amber-300 text-sm"
     >
       <Truck className="w-3 h-3 mr-1" />
       Possibly
@@ -111,7 +111,7 @@ function ConflictDateCard({
         <div className="font-semibold text-sm text-gray-900">
           {formatDateHeader(conflict.date)}
         </div>
-        <div className="text-xs text-gray-600">
+        <div className="text-sm text-gray-600">
           {conflict.events.length} events ·{' '}
           {conflict.confirmedCount > 0 && (
             <>
@@ -139,7 +139,7 @@ function ConflictDateCard({
                 {event.organizationName || 'Unknown organization'}
               </div>
               {event.eventStartTime && (
-                <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
+                <div className="text-sm text-gray-500 flex items-center gap-1 mt-0.5">
                   <Clock className="w-3 h-3" />
                   {event.eventStartTime}
                 </div>
@@ -219,7 +219,7 @@ export function VanConflictsButton({ isMobile = false }: VanConflictsButtonProps
           {data && (
             <div className="space-y-6">
               {/* Summary */}
-              <div className="flex items-center justify-between text-xs text-gray-600 border-b pb-2">
+              <div className="flex items-center justify-between text-sm text-gray-600 border-b pb-2">
                 <span>
                   Scanned {data.totalEventsScanned} event
                   {data.totalEventsScanned === 1 ? '' : 's'}.
@@ -256,7 +256,7 @@ export function VanConflictsButton({ isMobile = false }: VanConflictsButtonProps
                       {data.confirmed.length}
                     </Badge>
                   </div>
-                  <p className="text-xs text-gray-600 mb-3">
+                  <p className="text-sm text-gray-600 mb-3">
                     Two or more events on the same date with the van confirmed
                     as needed.
                   </p>
@@ -284,7 +284,7 @@ export function VanConflictsButton({ isMobile = false }: VanConflictsButtonProps
                       {data.potential.length}
                     </Badge>
                   </div>
-                  <p className="text-xs text-gray-600 mb-3">
+                  <p className="text-sm text-gray-600 mb-3">
                     Two or more van events on the same date, but at least one
                     is still soft-flagged as "possibly needed." May resolve
                     itself once the event is scheduled.

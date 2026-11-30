@@ -213,7 +213,7 @@ function EventCard({
           </div>
 
           {needsDrivers && (
-            <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full font-medium">
+            <span className="text-sm bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full font-medium">
               Needs drivers
             </span>
           )}

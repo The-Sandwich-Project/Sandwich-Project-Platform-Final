@@ -198,7 +198,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                 Stalled - No Response
               </span>
               {daysSinceStalled !== null && (
-                <Badge variant="outline" className="ml-2 text-xs">
+                <Badge variant="outline" className="ml-2 text-sm">
                   {daysSinceStalled} days
                 </Badge>
               )}
@@ -214,14 +214,14 @@ export const StalledCard: React.FC<StalledCardProps> = ({
             <div className="mt-3 grid grid-cols-2 gap-3">
               {request.stalledOutreachCount !== undefined && request.stalledOutreachCount > 0 && (
                 <div className="bg-white/50 rounded p-2">
-                  <p className="text-xs text-gray-500">Outreach Attempts</p>
+                  <p className="text-sm text-gray-500">Outreach Attempts</p>
                   <p className="text-lg font-semibold text-gray-800">{request.stalledOutreachCount}</p>
                 </div>
               )}
 
               {lastOutreachInfo && (
                 <div className="bg-white/50 rounded p-2">
-                  <p className="text-xs text-gray-500">Last Outreach</p>
+                  <p className="text-sm text-gray-500">Last Outreach</p>
                   <p className="text-sm font-medium text-gray-800">{lastOutreachInfo.text}</p>
                 </div>
               )}
@@ -236,7 +236,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   <Clock className="w-4 h-4" />
                   {nextOutreachInfo?.text}
                   {isNextOutreachDue && (
-                    <Badge variant="default" className="ml-2 text-xs bg-amber-600">
+                    <Badge variant="default" className="ml-2 text-sm bg-amber-600">
                       Time to Reach Out!
                     </Badge>
                   )}

@@ -576,7 +576,7 @@ export default function TeamAvailability() {
                       {dayEvents.map((event) => (
                         <div
                           key={event.id}
-                          className="bg-purple-100 border border-purple-300 rounded p-1.5 mb-1 text-xs"
+                          className="bg-purple-100 border border-purple-300 rounded p-1.5 mb-1 text-sm"
                         >
                           <div className="font-semibold text-purple-900 truncate">
                             {event.organizationName || event.title || 'Event'}
@@ -590,14 +590,14 @@ export default function TeamAvailability() {
                               {event.volunteers.slice(0, 3).map((vol) => (
                                 <span
                                   key={vol.id}
-                                  className="bg-purple-200 text-purple-800 px-1 py-0.5 rounded text-[10px]"
+                                  className="bg-purple-200 text-purple-800 px-1 py-0.5 rounded text-sm"
                                   title={`${vol.name} (${vol.role})`}
                                 >
                                   {vol.name.split(' ')[0]}
                                 </span>
                               ))}
                               {event.volunteers.length > 3 && (
-                                <span className="text-purple-600 text-[10px]">
+                                <span className="text-purple-600 text-sm">
                                   +{event.volunteers.length - 3}
                                 </span>
                               )}
@@ -623,7 +623,7 @@ export default function TeamAvailability() {
                             {userUnavailable.map((slot) => (
                               <div
                                 key={slot.id}
-                                className="bg-orange-100 border border-orange-300 rounded p-1.5 mb-1 text-xs"
+                                className="bg-orange-100 border border-orange-300 rounded p-1.5 mb-1 text-sm"
                               >
                                 <div className="font-semibold text-orange-900 truncate flex items-center gap-1">
                                   <UserX className="h-3 w-3" />
@@ -634,7 +634,7 @@ export default function TeamAvailability() {
                                   {format(new Date(slot.startAt), 'h:mm a')} - {format(new Date(slot.endAt), 'h:mm a')}
                                 </div>
                                 {slot.notes && (
-                                  <div className="text-orange-600 text-[10px] mt-0.5 truncate" title={slot.notes}>
+                                  <div className="text-orange-600 text-sm mt-0.5 truncate" title={slot.notes}>
                                     {slot.notes}
                                   </div>
                                 )}
@@ -644,7 +644,7 @@ export default function TeamAvailability() {
                             {userAvailable.map((slot) => (
                               <div
                                 key={slot.id}
-                                className="bg-green-50 border border-green-200 rounded p-1.5 mb-1 text-xs"
+                                className="bg-green-50 border border-green-200 rounded p-1.5 mb-1 text-sm"
                               >
                                 <div className="font-medium text-green-800 truncate flex items-center gap-1">
                                   <UserCheck className="h-3 w-3" />
@@ -662,7 +662,7 @@ export default function TeamAvailability() {
                     </div>
                   ) : (
                     dayEvents.length === 0 && (
-                      <div className="text-gray-400 text-xs text-center mt-4">
+                      <div className="text-gray-400 text-sm text-center mt-4">
                         No entries
                       </div>
                     )
@@ -747,7 +747,7 @@ export default function TeamAvailability() {
                       </h3>
                       <Badge
                         variant="outline"
-                        className="text-xs"
+                        className="text-sm"
                         data-testid={`badge-role-${user.id}`}
                       >
                         {user.role}
@@ -828,7 +828,7 @@ export default function TeamAvailability() {
                                     </div>
                                     {slot.notes && (
                                       <div
-                                        className="text-gray-500 mt-1 text-xs"
+                                        className="text-gray-500 mt-1 text-sm"
                                         data-testid={`text-notes-${slot.id}`}
                                       >
                                         {slot.notes}

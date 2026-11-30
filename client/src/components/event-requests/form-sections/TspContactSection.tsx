@@ -111,7 +111,7 @@ export const TspContactSection: React.FC<TspContactSectionProps> = ({
             disabled={isCollaborationEnabled && isFieldLockedByOther('tspContact')}
             data-testid="textarea-custom-tsp-contact"
           />
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             Use this for contacts not in the system. Enter name, email, phone, or other relevant information.
           </p>
         </TabsContent>

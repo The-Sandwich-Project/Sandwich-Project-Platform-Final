@@ -73,27 +73,27 @@ export default function GrowthOpportunitiesModal({
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
                               <div className="bg-gray-50 p-3 rounded-lg">
-                                <p className="text-xs text-gray-600 mb-1">Current Average</p>
+                                <p className="text-sm text-gray-600 mb-1">Current Average</p>
                                 <p className="text-2xl font-bold text-gray-700">
                                   {opportunity.avgSize}
                                 </p>
-                                <p className="text-xs text-gray-500">sandwiches per event</p>
+                                <p className="text-sm text-gray-500">sandwiches per event</p>
                               </div>
 
                               <div className="bg-green-50 p-3 rounded-lg">
-                                <p className="text-xs text-gray-600 mb-1">Growth Potential</p>
+                                <p className="text-sm text-gray-600 mb-1">Growth Potential</p>
                                 <p className="text-2xl font-bold text-green-700">
                                   {potentialSize}
                                 </p>
-                                <p className="text-xs text-gray-500">with 50% increase</p>
+                                <p className="text-sm text-gray-500">with 50% increase</p>
                               </div>
 
                               <div className="bg-blue-50 p-3 rounded-lg">
-                                <p className="text-xs text-gray-600 mb-1">Additional Impact</p>
+                                <p className="text-sm text-gray-600 mb-1">Additional Impact</p>
                                 <p className="text-2xl font-bold text-blue-700">
                                   +{potentialIncrease * opportunity.eventCount}
                                 </p>
-                                <p className="text-xs text-gray-500">sandwiches annually</p>
+                                <p className="text-sm text-gray-500">sandwiches annually</p>
                               </div>
                             </div>
                           </div>
@@ -115,7 +115,7 @@ export default function GrowthOpportunitiesModal({
 
                   <div className="space-y-2 text-sm text-gray-700">
                     <div className="flex items-start gap-2">
-                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-xs font-bold">
+                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-sm font-bold">
                         1
                       </div>
                       <div>
@@ -127,7 +127,7 @@ export default function GrowthOpportunitiesModal({
                     </div>
 
                     <div className="flex items-start gap-2">
-                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-xs font-bold">
+                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-sm font-bold">
                         2
                       </div>
                       <div>
@@ -139,7 +139,7 @@ export default function GrowthOpportunitiesModal({
                     </div>
 
                     <div className="flex items-start gap-2">
-                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-xs font-bold">
+                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-sm font-bold">
                         3
                       </div>
                       <div>
@@ -151,7 +151,7 @@ export default function GrowthOpportunitiesModal({
                     </div>
 
                     <div className="flex items-start gap-2">
-                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-xs font-bold">
+                      <div className="h-5 w-5 bg-brand-teal rounded-full flex items-center justify-center flex-shrink-0 text-white text-sm font-bold">
                         4
                       </div>
                       <div>
@@ -164,7 +164,7 @@ export default function GrowthOpportunitiesModal({
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-blue-200">
-                    <p className="text-xs text-gray-600 italic">
+                    <p className="text-sm text-gray-600 italic">
                       <strong>Remember:</strong> Growing with existing partners is often easier than recruiting new ones.
                       They already understand your mission and have proven their commitment.
                     </p>

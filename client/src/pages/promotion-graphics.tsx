@@ -563,8 +563,8 @@ export default function PromotionGraphics() {
                       <div className="mt-2 p-8 border rounded-lg bg-gray-50 flex flex-col items-center justify-center">
                         <FileText className="h-16 w-16 text-gray-400 mb-2" />
                         <p className="text-sm text-gray-600 font-medium">PDF Document</p>
-                        <p className="text-xs text-gray-500 mt-1">{uploadedFile.name}</p>
-                        <p className="text-xs text-gray-500">{formatFileSize(uploadedFile.size)}</p>
+                        <p className="text-sm text-gray-500 mt-1">{uploadedFile.name}</p>
+                        <p className="text-sm text-gray-500">{formatFileSize(uploadedFile.size)}</p>
                       </div>
                     ) : null}
                   </div>
@@ -633,7 +633,7 @@ export default function PromotionGraphics() {
                     >
                       Send email notifications to {targetAudience === 'all' ? 'everyone' : targetAudience}
                     </Label>
-                    <p className="text-xs text-gray-600 mt-1">
+                    <p className="text-sm text-gray-600 mt-1">
                       {sendNotification 
                         ? 'Email notifications will be sent when you upload this graphic' 
                         : 'Graphic will be uploaded without sending notifications'}
@@ -896,7 +896,7 @@ export default function PromotionGraphics() {
                           <span>{graphic.viewCount} {graphic.viewCount === 1 ? 'view' : 'views'}</span>
                         </div>
                       )}
-                      <div className="text-xs text-gray-500">
+                      <div className="text-sm text-gray-500">
                         Uploaded by {graphic.uploadedByName}
                       </div>
                     </div>
@@ -1033,7 +1033,7 @@ export default function PromotionGraphics() {
                         <Users className="h-4 w-4 mr-2" style={{ color: '#47B3CB' }} />
                         <span className="capitalize">{graphic.targetAudience}</span>
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-sm text-gray-500">
                         Uploaded by {graphic.uploadedByName}
                       </div>
                     </div>

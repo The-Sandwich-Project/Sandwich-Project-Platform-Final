@@ -272,7 +272,7 @@ export default function CheckInReminderPreferencesEditor() {
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
                   {usesSms(opt.value) && !smsReady && (
-                    <span className="text-xs text-gray-500"> (needs setup)</span>
+                    <span className="text-sm text-gray-500"> (needs setup)</span>
                   )}
                 </SelectItem>
               ))}
@@ -399,7 +399,7 @@ function RuleSection({
     <div className="space-y-3">
       <div>
         <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
-        <p className="text-xs text-gray-500">{subtitle}</p>
+        <p className="text-sm text-gray-500">{subtitle}</p>
       </div>
       {ruleTypes.map((rt) => {
         const rule = rules.find((r) => r.ruleType === rt.ruleType);
@@ -421,12 +421,12 @@ function RuleSection({
                 <p className={`text-sm font-medium ${rule.enabled ? 'text-gray-900' : 'text-gray-400'}`}>
                   {rt.label}
                 </p>
-                <p className="text-xs text-gray-500">{rt.description}</p>
+                <p className="text-sm text-gray-500">{rt.description}</p>
               </div>
             </div>
 
             {rule.enabled && (
-              <div className="flex flex-wrap items-center gap-2 pl-10 text-xs text-gray-600">
+              <div className="flex flex-wrap items-center gap-2 pl-10 text-sm text-gray-600">
                 <span>{rt.before}</span>
                 {rt.kind === 'checkpoints' ? (
                   <CheckpointEditor
@@ -472,7 +472,7 @@ function CheckpointEditor({ days, onChange }: { days: number[]; onChange: (days:
       {days.map((d) => (
         <span
           key={d}
-          className="inline-flex items-center gap-1 rounded-full bg-white border border-[#007E8C]/40 px-2 py-0.5 text-xs text-gray-800"
+          className="inline-flex items-center gap-1 rounded-full bg-white border border-[#007E8C]/40 px-2 py-0.5 text-sm text-gray-800"
         >
           {d === 0 ? 'day of' : d}
           <button

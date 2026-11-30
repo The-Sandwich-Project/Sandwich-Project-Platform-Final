@@ -511,7 +511,7 @@ export default function WeeklyCollectionsReport() {
                 className="w-full"
               />
               {!useExactDates && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Report will start from the Wednesday of this week
                 </p>
               )}
@@ -527,7 +527,7 @@ export default function WeeklyCollectionsReport() {
                 className="w-full"
               />
               {!useExactDates && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Report will end on the Tuesday of this week
                 </p>
               )}
@@ -650,23 +650,23 @@ export default function WeeklyCollectionsReport() {
                 <h3 className="font-semibold text-slate-900 mb-4">Sandwich Type Breakdown</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                   <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
-                    <p className="text-xs text-amber-700 font-medium">Deli</p>
+                    <p className="text-sm text-amber-700 font-medium">Deli</p>
                     <p className="text-xl font-bold text-amber-900">{data.grandTotalSandwichTypes.deli.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-orange-50 rounded-lg border border-orange-200">
-                    <p className="text-xs text-orange-700 font-medium">Turkey</p>
+                    <p className="text-sm text-orange-700 font-medium">Turkey</p>
                     <p className="text-xl font-bold text-orange-900">{data.grandTotalSandwichTypes.turkey.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-rose-50 rounded-lg border border-rose-200">
-                    <p className="text-xs text-rose-700 font-medium">Ham</p>
+                    <p className="text-sm text-rose-700 font-medium">Ham</p>
                     <p className="text-xl font-bold text-rose-900">{data.grandTotalSandwichTypes.ham.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-violet-50 rounded-lg border border-violet-200">
-                    <p className="text-xs text-violet-700 font-medium">PB&J</p>
+                    <p className="text-sm text-violet-700 font-medium">PB&J</p>
                     <p className="text-xl font-bold text-violet-900">{data.grandTotalSandwichTypes.pbj.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <p className="text-xs text-slate-700 font-medium">Other/Generic</p>
+                    <p className="text-sm text-slate-700 font-medium">Other/Generic</p>
                     <p className="text-xl font-bold text-slate-900">{data.grandTotalSandwichTypes.generic.toLocaleString()}</p>
                   </div>
                 </div>

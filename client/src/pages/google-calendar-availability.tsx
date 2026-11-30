@@ -363,7 +363,7 @@ export default function GoogleCalendarAvailability() {
           {/* Day headers */}
           <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-              <div key={day} className="p-2 text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <div key={day} className="p-2 text-center text-sm font-semibold text-slate-600 dark:text-slate-400">
                 {day}
               </div>
             ))}
@@ -396,7 +396,7 @@ export default function GoogleCalendarAvailability() {
                         <button
                           key={event.id || eventIndex}
                           onClick={() => setSelectedEvent(event)}
-                          className="w-full text-left text-xs px-1.5 sm:px-2 py-1 rounded font-medium cursor-pointer hover:opacity-80 transition-opacity"
+                          className="w-full text-left text-sm px-1.5 sm:px-2 py-1 rounded font-medium cursor-pointer hover:opacity-80 transition-opacity"
                           style={{
                             backgroundColor: event.backgroundColor || '#a4bdfc',
                             color: event.foregroundColor || '#1d1d1d',
@@ -480,7 +480,7 @@ export default function GoogleCalendarAvailability() {
               </div>
             )}
             {isMultiDayEvent(selectedEvent) && (
-              <div className="text-xs text-slate-500 dark:text-slate-400 italic">
+              <div className="text-sm text-slate-500 dark:text-slate-400 italic">
                 This is a multi-day event
               </div>
             )}

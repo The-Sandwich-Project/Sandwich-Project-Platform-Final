@@ -398,7 +398,7 @@ export default function WeeklyImpactReport() {
                         </TooltipContent>
                       </Tooltip>
                     </div>
-                    <div className="text-xs text-gray-500 mt-1">
+                    <div className="text-sm text-gray-500 mt-1">
                       {formatPercentage(reportData.summary.participation_rate)}{' '}
                       participation
                     </div>
@@ -433,7 +433,7 @@ export default function WeeklyImpactReport() {
                         </TooltipContent>
                       </Tooltip>
                     </div>
-                    <div className={`text-xs mt-1 font-semibold ${reportData.summary.week_over_week_change >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                    <div className={`text-sm mt-1 font-semibold ${reportData.summary.week_over_week_change >= 0 ? 'text-green-700' : 'text-red-700'}`}>
                       {reportData.summary.week_over_week_change >= 0 ? 'Growth' : 'Decline'} from previous week
                     </div>
                   </div>
@@ -458,7 +458,7 @@ export default function WeeklyImpactReport() {
                       value={reportData.summary.monthly_progress.percentage * 100}
                       className="mt-2 h-2"
                     />
-                    <div className="text-xs text-gray-500 mt-1">
+                    <div className="text-sm text-gray-500 mt-1">
                       {formatPercentage(
                         reportData.summary.monthly_progress.percentage
                       )}{' '}
@@ -473,19 +473,19 @@ export default function WeeklyImpactReport() {
           {/* Detailed Tabs */}
           <Tabs defaultValue="metrics" className="space-y-4">
             <TabsList className="grid w-full grid-cols-2 md:grid-cols-3 lg:grid-cols-5 h-auto">
-              <TabsTrigger value="metrics" className="text-xs md:text-sm">
+              <TabsTrigger value="metrics" className="text-sm md:text-sm">
                 Key Metrics
               </TabsTrigger>
-              <TabsTrigger value="locations" className="text-xs md:text-sm">
+              <TabsTrigger value="locations" className="text-sm md:text-sm">
                 Locations
               </TabsTrigger>
-              <TabsTrigger value="insights" className="text-xs md:text-sm">
+              <TabsTrigger value="insights" className="text-sm md:text-sm">
                 Insights
               </TabsTrigger>
-              <TabsTrigger value="preparation" className="text-xs md:text-sm">
+              <TabsTrigger value="preparation" className="text-sm md:text-sm">
                 Next Week
               </TabsTrigger>
-              <TabsTrigger value="celebration" className="text-xs md:text-sm">
+              <TabsTrigger value="celebration" className="text-sm md:text-sm">
                 Success
               </TabsTrigger>
             </TabsList>
@@ -696,7 +696,7 @@ export default function WeeklyImpactReport() {
                             <h4 className="font-semibold text-sm mb-2 capitalize">
                               {key.replace(/_/g, ' ')}
                             </h4>
-                            <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="grid grid-cols-2 gap-2 text-sm">
                               <div>
                                 <span className="text-gray-600">
                                   This Week:

@@ -699,7 +699,7 @@ export default function EnhancedMeetingDashboard() {
           </div>
           <div className="text-left md:text-right text-sm text-teal-600">
             <div className="font-medium">{dateRange.month}</div>
-            <div className="text-xs text-teal-500">
+            <div className="text-sm text-teal-500">
               Current Week: {dateRange.week}
             </div>
           </div>

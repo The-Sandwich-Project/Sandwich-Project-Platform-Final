@@ -645,7 +645,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
             <div className="space-y-3 pt-3 border-t border-slate-200">
               <div className="flex flex-col md:flex-row gap-3">
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-status" className="text-xs font-medium text-slate-600">Status</Label>
+                  <Label htmlFor="filter-status" className="text-sm font-medium text-slate-600">Status</Label>
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
                     <SelectTrigger id="filter-status" className="w-[140px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -656,7 +656,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-contract" className="text-xs font-medium text-slate-600">Contract</Label>
+                  <Label htmlFor="filter-contract" className="text-sm font-medium text-slate-600">Contract</Label>
                   <Select value={contractFilter} onValueChange={setContractFilter}>
                     <SelectTrigger id="filter-contract" className="w-[140px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -667,7 +667,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-region" className="text-xs font-medium text-slate-600">Region</Label>
+                  <Label htmlFor="filter-region" className="text-sm font-medium text-slate-600">Region</Label>
                   <Select value={regionFilter} onValueChange={setRegionFilter}>
                     <SelectTrigger id="filter-region" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -679,7 +679,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-tsp-contact" className="text-xs font-medium text-slate-600">TSP Contact</Label>
+                  <Label htmlFor="filter-tsp-contact" className="text-sm font-medium text-slate-600">TSP Contact</Label>
                   <Select value={tspContactFilter} onValueChange={setTspContactFilter}>
                     <SelectTrigger id="filter-tsp-contact" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -691,7 +691,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-sandwich-type" className="text-xs font-medium text-slate-600">Sandwich Type</Label>
+                  <Label htmlFor="filter-sandwich-type" className="text-sm font-medium text-slate-600">Sandwich Type</Label>
                   <Select value={sandwichTypeFilter} onValueChange={setSandwichTypeFilter}>
                     <SelectTrigger id="filter-sandwich-type" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -703,7 +703,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-focus-area" className="text-xs font-medium text-slate-600">Focus Area</Label>
+                  <Label htmlFor="filter-focus-area" className="text-sm font-medium text-slate-600">Focus Area</Label>
                   <Select value={focusAreaFilter} onValueChange={setFocusAreaFilter}>
                     <SelectTrigger id="filter-focus-area" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -715,7 +715,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-collection-day" className="text-xs font-medium text-slate-600">Collection Day</Label>
+                  <Label htmlFor="filter-collection-day" className="text-sm font-medium text-slate-600">Collection Day</Label>
                   <Select value={collectionDayFilter} onValueChange={setCollectionDayFilter}>
                     <SelectTrigger id="filter-collection-day" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -727,7 +727,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-feeding-day" className="text-xs font-medium text-slate-600">Feeding Day</Label>
+                  <Label htmlFor="filter-feeding-day" className="text-sm font-medium text-slate-600">Feeding Day</Label>
                   <Select value={feedingDayFilter} onValueChange={setFeedingDayFilter}>
                     <SelectTrigger id="filter-feeding-day" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -739,7 +739,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-cadence" className="text-xs font-medium text-slate-600">Cadence</Label>
+                  <Label htmlFor="filter-cadence" className="text-sm font-medium text-slate-600">Cadence</Label>
                   <Select value={cadenceFilter} onValueChange={setCadenceFilter}>
                     <SelectTrigger id="filter-cadence" className="w-[180px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -754,7 +754,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-serving-frequency" className="text-xs font-medium text-slate-600">
+                  <Label htmlFor="filter-serving-frequency" className="text-sm font-medium text-slate-600">
                     Serving frequency
                   </Label>
                   <Select value={servingFrequencyFilter} onValueChange={setServingFrequencyFilter}>

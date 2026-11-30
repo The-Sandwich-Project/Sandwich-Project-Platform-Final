@@ -375,21 +375,21 @@ export function MobileDriverPlanning() {
                     >
                       {/* Date badge */}
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                        <span className="text-sm font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" />
                           {getEventDate(event) ? format(getEventDate(event)!, 'EEE, MMM d') : 'No date'}
                           {event.eventStartTime && ` at ${event.eventStartTime}`}
                         </span>
                         {event.selfTransport ? (
-                          <span className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded-full font-medium">
+                          <span className="text-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded-full font-medium">
                             Self-transport
                           </span>
                         ) : needsDrivers ? (
-                          <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-medium">
+                          <span className="text-sm bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-medium">
                             Needs {driversShort} driver{driversShort > 1 ? 's' : ''}
                           </span>
                         ) : isFull ? (
-                          <span className="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                          <span className="text-sm bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" />
                             Full
                           </span>
@@ -434,7 +434,7 @@ export function MobileDriverPlanning() {
                         {/* Assigned staff */}
                         {getAssignedStaffLabel(event) && (
                           <div className="mb-3">
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">ASSIGNED STAFF</p>
+                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">ASSIGNED STAFF</p>
                             <p className="text-sm text-slate-900 dark:text-slate-100">
                               {getAssignedStaffLabel(event)}
                             </p>
@@ -444,7 +444,7 @@ export function MobileDriverPlanning() {
                         {/* Designated recipient */}
                         {Array.isArray(event.assignedRecipientIds) && event.assignedRecipientIds.length > 0 && (
                           <div className="mb-3">
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">RECIPIENT</p>
+                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">RECIPIENT</p>
                             <p className="text-sm text-slate-900 dark:text-slate-100">
                               {event.assignedRecipientIds.filter(Boolean).join(', ')}
                             </p>
@@ -454,7 +454,7 @@ export function MobileDriverPlanning() {
                         {/* Pickup info */}
                         {event.hostName && (
                           <div className="mb-3">
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">PICKUP</p>
+                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">PICKUP</p>
                             <p className="text-sm text-slate-900 dark:text-slate-100">
                               {event.hostName}
                               {event.pickupTime && ` at ${event.pickupTime}`}
@@ -474,7 +474,7 @@ export function MobileDriverPlanning() {
                         {/* Assigned drivers */}
                         {(event.assignedDriverIds?.length || 0) > 0 && (
                           <div className="mb-3">
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">ASSIGNED</p>
+                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">ASSIGNED</p>
                             <div className="space-y-1">
                               {event.assignedDriverIds?.map((driverId) => {
                                 const label = resolveAssignedDriverLabel(driverId);

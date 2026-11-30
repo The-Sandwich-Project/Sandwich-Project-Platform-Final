@@ -1375,7 +1375,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                   <p className="text-sm font-semibold text-amber-900">
                     This event was flagged as possibly needing a van.
                   </p>
-                  <p className="text-xs text-amber-800 mt-1">
+                  <p className="text-sm text-amber-800 mt-1">
                     Do you have an answer yet? You can leave it unresolved if you're still figuring it out.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">

@@ -83,7 +83,7 @@ export function EventsOnDayBadge({ date, currentEventId, className = '', onViewC
         <TooltipTrigger asChild>
           <Badge
             variant={getBadgeVariant()}
-            className={`text-xs flex items-center gap-1 ${onViewCalendar ? 'cursor-pointer hover:opacity-80' : 'cursor-help'} ${getBadgeClasses()} ${className}`}
+            className={`text-sm flex items-center gap-1 ${onViewCalendar ? 'cursor-pointer hover:opacity-80' : 'cursor-help'} ${getBadgeClasses()} ${className}`}
             onClick={handleClick}
           >
             {hasVanConflicts ? (
@@ -100,22 +100,22 @@ export function EventsOnDayBadge({ date, currentEventId, className = '', onViewC
               {count} event{count !== 1 ? 's' : ''} on {formatDate(dateStr)}
             </p>
             {hasVanConflicts && (
-              <p className="text-red-600 text-xs">
+              <p className="text-red-600 text-sm">
                 Van already booked - check availability
               </p>
             )}
             {isHighVolume && !hasVanConflicts && (
-              <p className="text-amber-600 text-xs">
+              <p className="text-amber-600 text-sm">
                 High volume day - coordinate scheduling
               </p>
             )}
             {count > 0 && count < 3 && !hasVanConflicts && (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 Other events scheduled - review for conflicts
               </p>
             )}
             {onViewCalendar && (
-              <p className="text-xs text-blue-600 mt-1 font-medium">
+              <p className="text-sm text-blue-600 mt-1 font-medium">
                 Click to view calendar
               </p>
             )}

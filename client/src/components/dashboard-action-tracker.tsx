@@ -193,12 +193,12 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
                   {item.organizationName || item.title}
                 </p>
                 {item.dueDate && (
-                  <p className="text-xs text-gray-600 truncate mt-0.5">
+                  <p className="text-sm text-gray-600 truncate mt-0.5">
                     {formatDate(item.dueDate)}
                   </p>
                 )}
                 {item.assignmentType && item.assignmentType.length > 0 && (
-                  <p className="text-xs text-purple-700 truncate mt-0.5">
+                  <p className="text-sm text-purple-700 truncate mt-0.5">
                     {item.assignmentType.join(', ')}
                   </p>
                 )}
@@ -255,7 +255,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
               {item.title}
             </p>
             {item.organizationName && (
-              <p className="text-xs text-gray-600 truncate" title={item.organizationName}>
+              <p className="text-sm text-gray-600 truncate" title={item.organizationName}>
                 {item.organizationName}
               </p>
             )}
@@ -264,7 +264,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
         {item.dueDate && (
           <div className="flex items-center gap-1 mt-1">
             <Clock className="w-3 h-3 text-gray-400" />
-            <span className="text-xs text-gray-500">
+            <span className="text-sm text-gray-500">
               Due {formatDate(item.dueDate)}
             </span>
           </div>

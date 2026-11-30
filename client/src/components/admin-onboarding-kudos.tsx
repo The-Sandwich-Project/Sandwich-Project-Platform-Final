@@ -322,14 +322,14 @@ export default function AdminOnboardingKudos() {
                                   {user.totalPoints}
                                 </p>
                               </div>
-                              <p className="text-xs text-gray-500">points</p>
+                              <p className="text-sm text-gray-500">points</p>
                             </div>
 
                             <div className="text-center">
                               <p className="text-2xl font-bold text-[#007E8C]">
                                 {user.completedChallenges}
                               </p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-sm text-gray-500">
                                 completed
                               </p>
                             </div>
@@ -396,7 +396,7 @@ export default function AdminOnboardingKudos() {
                                         +{completion.points} pts
                                       </Badge>
                                     </div>
-                                    <div className="flex items-center gap-1 text-xs text-gray-500 ml-6">
+                                    <div className="flex items-center gap-1 text-sm text-gray-500 ml-6">
                                       <Calendar className="h-3 w-3" />
                                       <span>
                                         Completed{' '}

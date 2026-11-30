@@ -81,18 +81,18 @@ function RowLine({ row, checked, status, onToggle, onStatusChange }: RowLineProp
       <span className="text-sm flex-1 min-w-[10rem]">
         {row.groupName}
         {row.matchedEvent && (
-          <span className="block text-xs text-amber-700">
+          <span className="block text-sm text-amber-700">
             Similar in app: "{row.matchedEvent.organizationName}" ({row.matchedEvent.status})
           </span>
         )}
       </span>
-      <span className="text-xs text-gray-500 w-24 flex-shrink-0">
+      <span className="text-sm text-gray-500 w-24 flex-shrink-0">
         {row.finalSandwiches || row.estimateSandwiches
           ? `${row.finalSandwiches || row.estimateSandwiches} sandwiches`
           : ''}
       </span>
       <Select value={status} onValueChange={onStatusChange}>
-        <SelectTrigger className="w-32 h-8 text-xs" data-testid={`select-status-row-${row.rowIndex}`}>
+        <SelectTrigger className="w-32 h-8 text-sm" data-testid={`select-status-row-${row.rowIndex}`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -253,7 +253,7 @@ export function PlanningSheetImportDialog({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-xs"
+                        className="h-7 text-sm"
                         onClick={() =>
                           setChecked((prev) => {
                             const next = { ...prev };
@@ -267,7 +267,7 @@ export function PlanningSheetImportDialog({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-xs"
+                        className="h-7 text-sm"
                         onClick={() =>
                           setChecked((prev) => {
                             const next = { ...prev };
@@ -305,7 +305,7 @@ export function PlanningSheetImportDialog({
                     <AlertTriangle className="w-4 h-4 text-amber-600" />
                     Possible matches — check only if these are truly different events
                   </h4>
-                  <p className="text-xs text-gray-500 mb-1">
+                  <p className="text-sm text-gray-500 mb-1">
                     Each of these sheet rows looks similar to an event already in
                     the app on the same date. Left unchecked, nothing happens.
                   </p>

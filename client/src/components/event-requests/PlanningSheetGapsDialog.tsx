@@ -154,7 +154,7 @@ export function PlanningSheetGapsDialog({
                 </p>
               ) : (
                 <div className="border rounded-md">
-                  <div className="flex items-center gap-2 py-2 px-2 border-b bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  <div className="flex items-center gap-2 py-2 px-2 border-b bg-gray-50 text-sm font-semibold text-gray-500 uppercase tracking-wide">
                     <span className="w-28 flex-shrink-0">Date</span>
                     <span className="flex-1 min-w-[10rem]">Group</span>
                     <span className="w-24 flex-shrink-0 text-right">Sandwiches</span>
@@ -171,12 +171,12 @@ export function PlanningSheetGapsDialog({
                       <span className="text-sm flex-1 min-w-[10rem]">
                         {row.groupName}
                         {(row.contactName || row.address) && (
-                          <span className="block text-xs text-gray-500">
+                          <span className="block text-sm text-gray-500">
                             {[row.contactName, row.address].filter(Boolean).join(' · ')}
                           </span>
                         )}
                       </span>
-                      <span className="text-xs text-gray-500 w-24 flex-shrink-0 text-right">
+                      <span className="text-sm text-gray-500 w-24 flex-shrink-0 text-right">
                         {row.finalSandwiches || row.estimateSandwiches || ''}
                       </span>
                     </div>
@@ -189,7 +189,7 @@ export function PlanningSheetGapsDialog({
                   <h4 className="text-sm font-semibold text-amber-700 mb-1">
                     Possible matches — not counted as gaps
                   </h4>
-                  <p className="text-xs text-gray-500 mb-1">
+                  <p className="text-sm text-gray-500 mb-1">
                     These sheet rows look like a close (name + same-date) match to
                     an event already in the app, so they&apos;re excluded from the
                     gap list above. The match is a heuristic — check any where the
@@ -209,7 +209,7 @@ export function PlanningSheetGapsDialog({
                         <span className="text-sm flex-1 min-w-[10rem]">
                           {row.groupName}
                           {row.matchedEvent && (
-                            <span className="block text-xs text-amber-700">
+                            <span className="block text-sm text-amber-700">
                               matched to &quot;{row.matchedEvent.organizationName}&quot; ({row.matchedEvent.status})
                             </span>
                           )}

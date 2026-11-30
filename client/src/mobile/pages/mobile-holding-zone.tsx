@@ -244,7 +244,7 @@ export function MobileHoldingZone() {
                           </div>
 
                           {/* Category and due date */}
-                          <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400">
                             {item.category && (
                               <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded">
                                 {item.category}
@@ -280,7 +280,7 @@ export function MobileHoldingZone() {
                               </span>
                             )}
                             {item.assignedTo && item.assignedTo.length > 0 && (
-                              <span className="text-xs">
+                              <span className="text-sm">
                                 {item.assignedTo.map(a => a.name.split(' ')[0]).join(', ')}
                               </span>
                             )}

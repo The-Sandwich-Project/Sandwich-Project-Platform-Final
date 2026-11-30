@@ -205,7 +205,7 @@ function ChatWindowTab({
       />
       <span className={cn('min-w-0 flex-1 truncate', unread > 0 && 'font-semibold')}>{name}</span>
       {unread > 0 && (
-        <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">{unread}</span>
+        <span className="rounded-full bg-red-500 px-1.5 text-sm font-semibold text-white">{unread}</span>
       )}
       <button
         type="button"
@@ -413,11 +413,11 @@ function ChatWindowPanel({
         />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{name}</div>
-          <div className="truncate text-[11px] text-white/80">
+          <div className="truncate text-sm text-white/80">
             {presenceText(!!other?.online, other?.last_active as string | undefined)}
           </div>
           {chip && headerContextLabel && (
-            <div className="truncate text-[11px] font-medium text-amber-100">Re: {headerContextLabel}</div>
+            <div className="truncate text-sm font-medium text-amber-100">Re: {headerContextLabel}</div>
           )}
         </div>
         {!fullscreen && <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -469,7 +469,7 @@ function ChatWindowPanel({
               type="button"
               onClick={loadOlder}
               disabled={loadingOlder}
-              className="text-xs text-[#236383] hover:underline disabled:opacity-50"
+              className="text-sm text-[#236383] hover:underline disabled:opacity-50"
             >
               {loadingOlder ? 'Loading…' : 'Load earlier messages'}
             </button>
@@ -504,7 +504,7 @@ function ChatWindowPanel({
                       href={url}
                       target="_blank"
                       rel="noreferrer"
-                      className={cn('block truncate text-xs underline', mine ? 'text-white/90' : 'text-[#236383]')}
+                      className={cn('block truncate text-sm underline', mine ? 'text-white/90' : 'text-[#236383]')}
                     >
                       📎 {a.title || a.fallback || 'Attachment'}
                     </a>
@@ -515,7 +515,7 @@ function ChatWindowPanel({
           );
         })}
         {receipt && (
-          <div className="pr-1 text-right text-[11px] text-gray-500" aria-live="polite">
+          <div className="pr-1 text-right text-sm text-gray-500" aria-live="polite">
             {receipt}
           </div>
         )}

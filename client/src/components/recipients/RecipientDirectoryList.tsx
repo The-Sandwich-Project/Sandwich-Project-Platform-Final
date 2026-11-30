@@ -87,10 +87,10 @@ export function RecipientDirectoryList({
                   <div className="font-medium text-slate-900 break-words">
                     {recipient.name}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
                     {region && region !== 'Not geocoded' && <span>{region}</span>}
                     {isInactive && (
-                      <Badge variant="outline" className="text-[10px] py-0">
+                      <Badge variant="outline" className="text-sm py-0">
                         Inactive
                       </Badge>
                     )}

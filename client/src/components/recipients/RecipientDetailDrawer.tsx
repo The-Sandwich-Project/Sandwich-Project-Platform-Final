@@ -82,7 +82,7 @@ export function RecipientDetailDrawer({
             <SheetDescription className="text-white/80 flex flex-wrap items-center gap-2">
               <Badge
                 variant={recipient.status === 'active' ? 'default' : 'secondary'}
-                className="text-xs"
+                className="text-sm"
               >
                 {recipient.status}
               </Badge>
@@ -90,7 +90,7 @@ export function RecipientDetailDrawer({
                 <Badge
                   key={area}
                   variant="outline"
-                  className="text-xs border-white/40 text-white bg-white/10"
+                  className="text-sm border-white/40 text-white bg-white/10"
                 >
                   {area}
                 </Badge>
@@ -139,12 +139,12 @@ export function RecipientDetailDrawer({
           <section className="rounded-lg border border-[#007E8C]/20 bg-[#E0F2F1]/40 p-4 space-y-3">
             <h3 className="text-sm font-semibold text-[#236383]">Schedules</h3>
             <div>
-              <p className="text-xs font-medium text-[#007E8C] mb-1.5">Collection days</p>
+              <p className="text-sm font-medium text-[#007E8C] mb-1.5">Collection days</p>
               <ScheduleDayChips schedules={collectionSchedules} variant="collection" />
               {collectionSchedules.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {collectionSchedules.map((s, i) => (
-                    <li key={i} className="text-xs text-slate-600">
+                    <li key={i} className="text-sm text-slate-600">
                       {formatScheduleEntry(s)}
                     </li>
                   ))}
@@ -152,12 +152,12 @@ export function RecipientDetailDrawer({
               )}
             </div>
             <div>
-              <p className="text-xs font-medium text-[#B8860B] mb-1.5">Feeding days</p>
+              <p className="text-sm font-medium text-[#B8860B] mb-1.5">Feeding days</p>
               <ScheduleDayChips schedules={feedingSchedules} variant="feeding" />
               {feedingSchedules.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {feedingSchedules.map((s, i) => (
-                    <li key={i} className="text-xs text-slate-600">
+                    <li key={i} className="text-sm text-slate-600">
                       {formatScheduleEntry(s)}
                     </li>
                   ))}
@@ -172,7 +172,7 @@ export function RecipientDetailDrawer({
             <div className="grid grid-cols-2 gap-3 text-sm">
               {recipient.reportingGroup && (
                 <div>
-                  <span className="text-slate-500 text-xs block">Reporting Group</span>
+                  <span className="text-slate-500 text-sm block">Reporting Group</span>
                   {recipient.reportingGroup}
                 </div>
               )}
@@ -182,7 +182,7 @@ export function RecipientDetailDrawer({
                   const total = sumBreakdownRange(breakdown);
                   return (
                     <div className="col-span-2">
-                      <span className="text-slate-500 text-xs block">Planned breakdown by type</span>
+                      <span className="text-slate-500 text-sm block">Planned breakdown by type</span>
                       <div className="mt-1 space-y-0.5 text-sm">
                         {breakdown.map((row, i) => (
                           <div key={i} className="flex items-baseline gap-2">
@@ -194,7 +194,7 @@ export function RecipientDetailDrawer({
                         ))}
                         {total && (
                           <div className="pt-1 mt-1 border-t border-slate-200 text-sm">
-                            <span className="text-slate-500 text-xs">Total: </span>
+                            <span className="text-slate-500 text-sm">Total: </span>
                             <span className="font-semibold tabular-nums text-slate-800">
                               {formatRange(total.min, total.max)}
                             </span>
@@ -208,7 +208,7 @@ export function RecipientDetailDrawer({
                 if (range) {
                   return (
                     <div>
-                      <span className="text-slate-500 text-xs block">Est. Sandwiches / week</span>
+                      <span className="text-slate-500 text-sm block">Est. Sandwiches / week</span>
                       <span className="font-semibold tabular-nums">
                         {formatRange(range.min, range.max)}
                       </span>
@@ -225,34 +225,34 @@ export function RecipientDetailDrawer({
                 if (!cadenceMeta && !note) return null;
                 return (
                   <div className="col-span-2">
-                    <span className="text-slate-500 text-xs block">Delivery cadence</span>
+                    <span className="text-slate-500 text-sm block">Delivery cadence</span>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       {cadenceMeta && (
-                        <Badge className={`text-xs ${cadenceMeta.badgeClass}`}>
+                        <Badge className={`text-sm ${cadenceMeta.badgeClass}`}>
                           {cadenceMeta.label}
                         </Badge>
                       )}
-                      {note && <span className="text-xs text-slate-600 italic">{note}</span>}
+                      {note && <span className="text-sm text-slate-600 italic">{note}</span>}
                     </div>
                   </div>
                 );
               })()}
               {recipient.sandwichType && (
                 <div>
-                  <span className="text-slate-500 text-xs block">Sandwich Type</span>
+                  <span className="text-slate-500 text-sm block">Sandwich Type</span>
                   {recipient.sandwichType}
                 </div>
               )}
               <div>
-                <span className="text-slate-500 text-xs block">Contract</span>
+                <span className="text-slate-500 text-sm block">Contract</span>
                 {contractStatus === 'signed' ? (
-                  <Badge className="bg-green-100 text-green-800 text-xs mt-0.5">
+                  <Badge className="bg-green-100 text-green-800 text-sm mt-0.5">
                     Signed
                     {recipient.contractSignedDate &&
                       ` (${new Date(recipient.contractSignedDate).toLocaleDateString()})`}
                   </Badge>
                 ) : contractStatus === 'pending' ? (
-                  <Badge variant="secondary" className="text-xs mt-0.5">
+                  <Badge variant="secondary" className="text-sm mt-0.5">
                     Pending
                   </Badge>
                 ) : (
@@ -324,7 +324,7 @@ export function RecipientDetailDrawer({
                         href={mapUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block text-xs text-[#007E8C] hover:underline mt-1"
+                        className="block text-sm text-[#007E8C] hover:underline mt-1"
                       >
                         Open in Google Maps
                       </a>
@@ -345,7 +345,7 @@ export function RecipientDetailDrawer({
                         <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
                         <div>
                           {extra.label && (
-                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <div className="text-sm font-semibold uppercase tracking-wide text-slate-500">
                               {extra.label}
                             </div>
                           )}
@@ -354,7 +354,7 @@ export function RecipientDetailDrawer({
                             href={extraMapUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block text-xs text-[#007E8C] hover:underline mt-1"
+                            className="block text-sm text-[#007E8C] hover:underline mt-1"
                           >
                             Open in Google Maps
                           </a>
@@ -383,7 +383,7 @@ export function RecipientDetailDrawer({
                 <div className="text-sm flex items-center gap-2">
                   {recipient.contactPersonName}
                   {recipient.contactPersonRole && (
-                    <Badge variant="outline" className="text-xs">
+                    <Badge variant="outline" className="text-sm">
                       {recipient.contactPersonRole}
                     </Badge>
                   )}
@@ -418,14 +418,14 @@ export function RecipientDetailDrawer({
               <h3 className="text-sm font-semibold text-slate-800">Engagement</h3>
               <div className="flex flex-wrap gap-2">
                 {(recipient as Recipient & { surveySubmitted?: boolean }).surveySubmitted && (
-                  <Badge className="text-xs bg-[#47B3CB]/15 text-[#236383] border border-[#47B3CB]/40">
+                  <Badge className="text-sm bg-[#47B3CB]/15 text-[#236383] border border-[#47B3CB]/40">
                     Survey submitted
                     {(recipient as Recipient & { surveySubmittedDate?: string }).surveySubmittedDate &&
                       ` (${new Date((recipient as Recipient & { surveySubmittedDate?: string }).surveySubmittedDate!).toLocaleDateString()})`}
                   </Badge>
                 )}
                 {(recipient as Recipient & { hasSharedPost?: boolean }).hasSharedPost && (
-                  <Badge className="text-xs bg-purple-100 text-purple-800">
+                  <Badge className="text-sm bg-purple-100 text-purple-800">
                     Shared post
                   </Badge>
                 )}

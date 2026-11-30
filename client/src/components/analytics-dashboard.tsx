@@ -491,7 +491,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '3months' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('3months')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           3 Months
         </Button>
@@ -499,7 +499,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '6months' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('6months')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           6 Months
         </Button>
@@ -507,7 +507,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '1year' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('1year')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           1 Year
         </Button>
@@ -515,7 +515,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === 'all' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('all')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           All Time
         </Button>
@@ -523,7 +523,7 @@ export default function AnalyticsDashboard() {
           variant="outline"
           size="sm"
           onClick={handleExportCsv}
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           <Download className="w-4 h-4 mr-1.5" />
           Export CSV
@@ -760,7 +760,7 @@ export default function AnalyticsDashboard() {
             <p className="text-[#646464] mt-1">
               Monthly collection performance - Timeline & August data corrected
             </p>
-            <p className="text-xs text-brand-primary-muted mt-1">
+            <p className="text-sm text-brand-primary-muted mt-1">
               Debug: {debugKey} | Data points: {analyticsData?.trendData?.length || 0}
             </p>
           </div>
@@ -777,7 +777,7 @@ export default function AnalyticsDashboard() {
                     dataKey="month" 
                     stroke="var(--color-brand-primary)" 
                     fontSize={10}
-                    className="text-xs"
+                    className="text-sm"
                     angle={-45}
                     textAnchor="end"
                     height={60}

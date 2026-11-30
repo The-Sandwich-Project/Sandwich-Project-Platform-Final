@@ -19,6 +19,12 @@ export default {
   theme: {
     screens: TAILWIND_SCREENS,
     extend: {
+      // Nothing in this app is smaller than 14px. `text-xs` is pinned to the
+      // same size as `text-sm` so a stray use can't render 12px text;
+      // scripts/check-min-font-size.mjs (CI) rejects new uses outright.
+      fontSize: {
+        xs: ['0.875rem', { lineHeight: '1.25rem' }],
+      },
       fontFamily: {
         sans: ['Roboto', 'sans-serif'],
         'main-heading': ['Roboto', 'sans-serif'],

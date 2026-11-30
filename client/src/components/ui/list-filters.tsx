@@ -203,7 +203,7 @@ export function ActiveFilterTags({
           variant="ghost"
           size="sm"
           onClick={onClearAll}
-          className="h-7 px-2 text-xs"
+          className="h-7 px-2 text-sm"
         >
           Clear all
         </Button>

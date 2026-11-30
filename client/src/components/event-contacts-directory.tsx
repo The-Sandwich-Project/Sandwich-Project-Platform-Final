@@ -66,7 +66,7 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
               <Badge
                 key={role}
                 variant="outline"
-                className={`text-[10px] px-1.5 py-0 capitalize ${roleColors[role] || ''}`}
+                className={`text-sm px-1.5 py-0 capitalize ${roleColors[role] || ''}`}
               >
                 {role === 'tsp' ? 'TSP' : role.charAt(0).toUpperCase()}
               </Badge>
@@ -75,7 +75,7 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
         </div>
 
         {/* Contact info and org on one line */}
-        <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+        <div className="flex items-center gap-3 text-sm text-slate-500 mt-0.5">
           {contact.email && (
             <span className="flex items-center gap-1 truncate max-w-[140px]">
               <Mail className="w-3 h-3 flex-shrink-0" />
@@ -102,12 +102,12 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
 
       {/* Event count and status */}
       <div className="flex items-center gap-2 flex-shrink-0">
-        <div className="flex items-center gap-1 text-xs text-slate-600">
+        <div className="flex items-center gap-1 text-sm text-slate-600">
           <Calendar className="w-3 h-3" />
           <span className="font-medium">{contact.totalEvents}</span>
         </div>
         {contact.hasOnlyIncompleteEvents && (
-          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] px-1.5 py-0">
+          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-sm px-1.5 py-0">
             Active
           </Badge>
         )}
@@ -281,7 +281,7 @@ export default function EventContactsDirectory() {
                 <Filter className="w-4 h-4" />
                 Filters
                 {activeFilterCount > 0 && (
-                  <Badge variant="secondary" className="ml-1 text-xs">
+                  <Badge variant="secondary" className="ml-1 text-sm">
                     {activeFilterCount}
                   </Badge>
                 )}
@@ -294,7 +294,7 @@ export default function EventContactsDirectory() {
                 <div className="flex flex-wrap gap-3">
                   {/* Category Filter */}
                   <div className="flex flex-col space-y-1">
-                    <Label htmlFor="filter-category" className="text-xs font-medium text-slate-600">
+                    <Label htmlFor="filter-category" className="text-sm font-medium text-slate-600">
                       Category
                     </Label>
                     <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -314,7 +314,7 @@ export default function EventContactsDirectory() {
 
                   {/* Role Filter */}
                   <div className="flex flex-col space-y-1">
-                    <Label htmlFor="filter-role" className="text-xs font-medium text-slate-600">
+                    <Label htmlFor="filter-role" className="text-sm font-medium text-slate-600">
                       Contact Role
                     </Label>
                     <Select value={roleFilter} onValueChange={setRoleFilter}>
@@ -331,7 +331,7 @@ export default function EventContactsDirectory() {
 
                   {/* Status Filter */}
                   <div className="flex flex-col space-y-1">
-                    <Label htmlFor="filter-status" className="text-xs font-medium text-slate-600">
+                    <Label htmlFor="filter-status" className="text-sm font-medium text-slate-600">
                       Event Status
                     </Label>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -348,7 +348,7 @@ export default function EventContactsDirectory() {
 
                   {/* Organization Filter */}
                   <div className="flex flex-col space-y-1">
-                    <Label htmlFor="filter-organization" className="text-xs font-medium text-slate-600">
+                    <Label htmlFor="filter-organization" className="text-sm font-medium text-slate-600">
                       Organization
                     </Label>
                     <Select value={organizationFilter} onValueChange={setOrganizationFilter}>

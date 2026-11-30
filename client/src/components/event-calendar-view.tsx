@@ -607,7 +607,7 @@ export function EventCalendarView({
                   <Filter className="w-3.5 h-3.5 sm:w-4 sm:h-4 sm:mr-2" />
                   <span className="hidden sm:inline">Filter Status</span>
                   {statusFilters.length < ALL_STATUSES.length && (
-                    <Badge variant="secondary" className="ml-1 sm:ml-2 text-[10px] sm:text-xs">
+                    <Badge variant="secondary" className="ml-1 sm:ml-2 text-sm sm:text-sm">
                       {statusFilters.filter(s => s !== 'rescheduled').length}
                     </Badge>
                   )}
@@ -671,7 +671,7 @@ export function EventCalendarView({
                 </DropdownMenuCheckboxItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" size="sm" onClick={goToToday} className="px-2 sm:px-4 py-1 sm:py-2 text-xs sm:text-sm">
+            <Button variant="outline" size="sm" onClick={goToToday} className="px-2 sm:px-4 py-1 sm:py-2 text-sm sm:text-sm">
               Today
             </Button>
             <Button variant="outline" size="icon" onClick={goToPreviousMonth} className="w-8 h-8 sm:w-10 sm:h-10" aria-label="Go to previous month">
@@ -693,19 +693,19 @@ export function EventCalendarView({
           {/* Status Legend */}
           <div className="flex flex-wrap gap-3 items-center">
             <span className="text-sm font-semibold text-gray-800">Status:</span>
-            <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary-border-strong text-xs px-2 py-1">
+            <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary-border-strong text-sm px-2 py-1">
               New
             </Badge>
-            <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 text-xs px-2 py-1">
+            <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 text-sm px-2 py-1">
               In Process
             </Badge>
-            <Badge className="bg-green-100 text-green-800 border-green-300 text-xs px-2 py-1">
+            <Badge className="bg-green-100 text-green-800 border-green-300 text-sm px-2 py-1">
               Scheduled
             </Badge>
-            <Badge className="bg-navy-100 text-navy-800 border-navy-300 text-xs px-2 py-1">
+            <Badge className="bg-navy-100 text-navy-800 border-navy-300 text-sm px-2 py-1">
               Completed
             </Badge>
-            <Badge className="bg-red-100 text-red-800 border-red-300 text-xs px-2 py-1">
+            <Badge className="bg-red-100 text-red-800 border-red-300 text-sm px-2 py-1">
               Cancelled
             </Badge>
           </div>
@@ -715,15 +715,15 @@ export function EventCalendarView({
             <span className="text-sm font-semibold text-gray-800">
               Unfilled Needs:
             </span>
-            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-white" style={{ backgroundColor: '#1e40af' }}>
+            <span className="inline-block px-1.5 py-0.5 rounded text-sm font-bold uppercase text-white" style={{ backgroundColor: '#1e40af' }}>
               Need Driver
             </span>
-            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-white" style={{ backgroundColor: '#15803d' }}>
+            <span className="inline-block px-1.5 py-0.5 rounded text-sm font-bold uppercase text-white" style={{ backgroundColor: '#15803d' }}>
               Need Volunteer
             </span>
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#ef4444' }} />
-              <span className="text-xs text-gray-700">Day has unfilled needs</span>
+              <span className="text-sm text-gray-700">Day has unfilled needs</span>
             </div>
           </div>
 
@@ -734,7 +734,7 @@ export function EventCalendarView({
             </span>
             <div className="flex items-center gap-1.5">
               <Sandwich className="w-4 h-4 text-[#fbad3f]" />
-              <span className="text-xs text-gray-700">Count & Types</span>
+              <span className="text-sm text-gray-700">Count & Types</span>
             </div>
           </div>
 
@@ -745,15 +745,15 @@ export function EventCalendarView({
             </span>
             <div className="flex items-center gap-1.5">
               <Truck className="w-4 h-4 text-red-600" />
-              <span className="text-xs text-gray-700">Van Conflict</span>
+              <span className="text-sm text-gray-700">Van Conflict</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Users className="w-4 h-4 text-red-600" />
-              <span className="text-xs text-gray-700">Driver Conflict</span>
+              <span className="text-sm text-gray-700">Driver Conflict</span>
             </div>
             <div className="flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-yellow-600" />
-              <span className="text-xs text-gray-700">Busy Day (3+ events)</span>
+              <span className="text-sm text-gray-700">Busy Day (3+ events)</span>
             </div>
           </div>
         </div>
@@ -771,13 +771,13 @@ export function EventCalendarView({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 px-4 pb-3">
             {weeklySandwichSummary.weeks.map((week, idx) => (
               <div key={idx} className="rounded-md px-3 py-2" style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}>
-                <div className="text-white/70 text-[11px] font-medium">
+                <div className="text-white/70 text-sm font-medium">
                   Week {idx + 1}: {MONTH_NAMES[currentDate.getMonth()].slice(0, 3)} {week.start}-{week.end}
                 </div>
                 <div className="text-2xl font-extrabold" style={{ color: '#fbad3f' }}>
                   {week.sandwiches > 0 ? `${week.sandwiches.toLocaleString()}` : '0'}
                 </div>
-                <div className="text-white/50 text-[10px]">{week.events} events</div>
+                <div className="text-white/50 text-sm">{week.events} events</div>
               </div>
             ))}
           </div>
@@ -789,7 +789,7 @@ export function EventCalendarView({
           {DAYS_OF_WEEK.map((day) => (
             <div
               key={day}
-              className="p-1 sm:p-2 text-center font-semibold text-[10px] sm:text-sm text-gray-700 bg-gray-100 rounded"
+              className="p-1 sm:p-2 text-center font-semibold text-sm sm:text-sm text-gray-700 bg-gray-100 rounded"
             >
               <span className="sm:hidden">{day.charAt(0)}</span>
               <span className="hidden sm:inline">{day}</span>
@@ -856,7 +856,7 @@ export function EventCalendarView({
                         'text-sm font-semibold',
                         isCurrentMonthDay ? 'text-gray-900' : 'text-gray-400',
                         isTodayDay &&
-                          'bg-brand-primary-lighter text-white rounded-full w-6 h-6 flex items-center justify-center text-xs'
+                          'bg-brand-primary-lighter text-white rounded-full w-6 h-6 flex items-center justify-center text-sm'
                       )}
                     >
                       {date.getDate()}
@@ -880,7 +880,7 @@ export function EventCalendarView({
                           </span>
                         </TooltipTrigger>
                         <TooltipContent side="top" className="max-w-xs">
-                          <div className="space-y-1 text-xs">
+                          <div className="space-y-1 text-sm">
                             <div className="font-semibold">{wcMatch.label}</div>
                             <div>{wcMatch.detail}</div>
                             <div className="opacity-80">Kickoff: {wcMatch.kickoffEt}</div>
@@ -914,7 +914,7 @@ export function EventCalendarView({
                         </div>
                       </TooltipTrigger>
                       <TooltipContent side="top" className="max-w-[250px]">
-                        <div className="space-y-1 text-xs">
+                        <div className="space-y-1 text-sm">
                           <div className="font-semibold text-sm">Scheduling Alerts</div>
                           {dayConflicts.vanConflicts > 0 && (
                             <div className="flex items-center gap-1.5 text-red-600">
@@ -958,7 +958,7 @@ export function EventCalendarView({
                         key={event.id}
                         onClick={() => onEventClick?.(event)}
                         className={cn(
-                          'w-full text-left text-[10px] sm:text-xs p-1 sm:p-1.5 rounded border hover:shadow-md transition-shadow',
+                          'w-full text-left text-sm sm:text-sm p-1 sm:p-1.5 rounded border hover:shadow-md transition-shadow',
                           getStatusColor(event.status),
                           event.status === 'cancelled' && 'opacity-50',
                           event.status === 'completed' && 'opacity-70',
@@ -973,12 +973,12 @@ export function EventCalendarView({
                         title={`${event.organizationName} - ${event.status}`}
                       >
                         {event.status === 'cancelled' && (
-                          <div className="font-bold text-[9px] sm:text-[11px] uppercase tracking-wide text-red-900 bg-red-200/80 rounded px-1 py-0.5 mb-0.5 text-center">
+                          <div className="font-bold text-sm sm:text-sm uppercase tracking-wide text-red-900 bg-red-200/80 rounded px-1 py-0.5 mb-0.5 text-center">
                             Cancelled
                           </div>
                         )}
                         <div className={cn(
-                          "font-semibold mb-0.5 sm:mb-1 text-[11px] sm:text-[14px] break-words leading-tight line-clamp-2",
+                          "font-semibold mb-0.5 sm:mb-1 text-sm sm:text-[14px] break-words leading-tight line-clamp-2",
                           event.status === 'cancelled' && 'line-through'
                         )}>
                           {event.organizationName}
@@ -988,12 +988,12 @@ export function EventCalendarView({
                         {(unfilledNeeds.needsVolunteer || unfilledNeeds.needsDriver) && (
                           <div className="flex flex-wrap gap-0.5 sm:gap-1 mt-0.5 sm:mt-1 mb-0.5 sm:mb-1">
                             {unfilledNeeds.needsDriver && (
-                              <span className="inline-block px-1 sm:px-1.5 py-0.5 rounded text-[8px] sm:text-[10px] font-bold uppercase text-white" style={{ backgroundColor: '#1e40af' }}>
+                              <span className="inline-block px-1 sm:px-1.5 py-0.5 rounded text-sm sm:text-sm font-bold uppercase text-white" style={{ backgroundColor: '#1e40af' }}>
                                 Need Driver
                               </span>
                             )}
                             {unfilledNeeds.needsVolunteer && (
-                              <span className="inline-block px-1 sm:px-1.5 py-0.5 rounded text-[8px] sm:text-[10px] font-bold uppercase text-white" style={{ backgroundColor: '#15803d' }}>
+                              <span className="inline-block px-1 sm:px-1.5 py-0.5 rounded text-sm sm:text-sm font-bold uppercase text-white" style={{ backgroundColor: '#15803d' }}>
                                 Need Volunteer
                               </span>
                             )}
@@ -1003,7 +1003,7 @@ export function EventCalendarView({
                         {/* Details pending badge for in-process events missing sandwich data */}
                         {isDetailsPending && (
                           <div
-                            className="mt-0.5 sm:mt-1 inline-block rounded text-[8px] sm:text-[9px] font-bold uppercase"
+                            className="mt-0.5 sm:mt-1 inline-block rounded text-sm sm:text-sm font-bold uppercase"
                             style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px dashed #f59e0b', padding: '1px 4px' }}
                           >
                             Details Pending
@@ -1014,13 +1014,13 @@ export function EventCalendarView({
                         {assignedStaff.length > 0 && (
                           <div className="hidden sm:block mt-1 space-y-0.5">
                             {assignedStaff.slice(0, 3).map((staff, idx) => (
-                              <div key={idx} className="text-[10px] truncate flex items-center gap-1">
+                              <div key={idx} className="text-sm truncate flex items-center gap-1">
                                 <span>{staff.icon}</span>
                                 <span className="font-medium">{staff.name}</span>
                               </div>
                             ))}
                             {assignedStaff.length > 3 && (
-                              <div className="text-[10px] opacity-75">+{assignedStaff.length - 3} more</div>
+                              <div className="text-sm opacity-75">+{assignedStaff.length - 3} more</div>
                             )}
                           </div>
                         )}
@@ -1031,7 +1031,7 @@ export function EventCalendarView({
                             {/* Mobile: just icon + count */}
                             <div className="flex sm:hidden items-center gap-0.5">
                               <Sandwich className="w-3.5 h-3.5 text-[#fbad3f]" />
-                              <span className="text-[10px] font-semibold">
+                              <span className="text-sm font-semibold">
                                 {(sandwichInfo[0] as any).countText || sandwichInfo[0].count || ''}
                               </span>
                             </div>
@@ -1041,7 +1041,7 @@ export function EventCalendarView({
                             {sandwichInfo.some(info => info.showTypes) ? (
                               <div className="flex items-start gap-1">
                                 <Sandwich className="w-5 h-5 text-[#fbad3f] flex-shrink-0" />
-                                <div className="text-xs">
+                                <div className="text-sm">
                                   {sandwichInfo.map((info, idx) => (
                                     info.showTypes && info.types ? (
                                       info.types.slice(0, 2).map((type, typeIdx) => {
@@ -1071,7 +1071,7 @@ export function EventCalendarView({
                                     ) : null
                                   ))}
                                   {sandwichInfo.some(info => info.types && info.types.length > 2) && (
-                                    <div className="text-[10px] opacity-75">+more</div>
+                                    <div className="text-sm opacity-75">+more</div>
                                   )}
                                 </div>
                               </div>
@@ -1093,28 +1093,28 @@ export function EventCalendarView({
                           <div className="flex flex-wrap gap-0.5 sm:gap-1 mt-0.5 sm:mt-1">
                             {event.pickupTime && (
                               <div
-                                className="inline-block rounded font-extrabold text-[9px] sm:text-[12px]"
+                                className="inline-block rounded font-extrabold text-sm sm:text-sm"
                                 style={{ color: '#92400e', backgroundColor: '#fef3c7', border: '1px solid #fbbf24', padding: '1px 4px' }}
                               >
-                                <span className="font-semibold text-[8px] sm:text-[10px] uppercase">Pickup </span>
+                                <span className="font-semibold text-sm sm:text-sm uppercase">Pickup </span>
                                 {formatTimeTo12Hour(event.pickupTime)}
                               </div>
                             )}
                             {event.eventStartTime && (
                               <div
-                                className="inline-block rounded font-extrabold text-[9px] sm:text-[12px]"
+                                className="inline-block rounded font-extrabold text-sm sm:text-sm"
                                 style={{ color: '#1e40af', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', padding: '1px 4px' }}
                               >
-                                <span className="font-semibold text-[8px] sm:text-[10px] uppercase">Start </span>
+                                <span className="font-semibold text-sm sm:text-sm uppercase">Start </span>
                                 {formatTimeTo12Hour(event.eventStartTime)}
                               </div>
                             )}
                             {event.eventEndTime && (
                               <div
-                                className="inline-block rounded font-extrabold text-[9px] sm:text-[12px]"
+                                className="inline-block rounded font-extrabold text-sm sm:text-sm"
                                 style={{ color: '#166534', backgroundColor: '#f0fdf4', border: '1px solid #86efac', padding: '1px 4px' }}
                               >
-                                <span className="font-semibold text-[8px] sm:text-[10px] uppercase">End </span>
+                                <span className="font-semibold text-sm sm:text-sm uppercase">End </span>
                                 {formatTimeTo12Hour(event.eventEndTime)}
                               </div>
                             )}
@@ -1129,7 +1129,7 @@ export function EventCalendarView({
                         e.stopPropagation();
                         toggleDateExpansion(dateKey);
                       }}
-                      className="text-[9px] sm:text-[10px] text-blue-600 hover:text-blue-800 text-center font-semibold mt-0.5 w-full hover:underline"
+                      className="text-sm sm:text-sm text-blue-600 hover:text-blue-800 text-center font-semibold mt-0.5 w-full hover:underline"
                     >
                       {isExpanded
                         ? 'Less'

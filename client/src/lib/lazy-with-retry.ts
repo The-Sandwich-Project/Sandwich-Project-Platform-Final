@@ -143,7 +143,7 @@ function showStaleChunkFallbackUI(): void {
       Your browser is holding on to an old version of the app. A hard reload
       usually fixes it.
     </p>
-    <p style="margin:0 0 20px;font-size:13px;color:#64748b;line-height:1.5;">
+    <p style="margin:0 0 20px;font-size:14px;color:#64748b;line-height:1.5;">
       If the button below doesn't work, close every tspapp.org tab and open
       a fresh one, or clear the site's cached data in your browser settings.
     </p>

@@ -205,7 +205,7 @@ const ToolkitSentDialog = ({
                       />
                     </div>
 
-                    <p className="text-xs text-amber-600">
+                    <p className="text-sm text-amber-600">
                       This will log a contact attempt with method &quot;Phone + Toolkit&quot;
                     </p>
                   </div>

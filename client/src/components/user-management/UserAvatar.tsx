@@ -13,7 +13,7 @@ export function UserAvatar({ firstName, lastName, className = 'h-10 w-10' }: Use
 
   return (
     <Avatar className={className}>
-      <AvatarFallback className={className === 'h-8 w-8' ? 'text-xs' : ''}>
+      <AvatarFallback className={className === 'h-8 w-8' ? 'text-sm' : ''}>
         {getInitials(firstName, lastName)}
       </AvatarFallback>
     </Avatar>

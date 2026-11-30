@@ -350,18 +350,18 @@ export function KudosInbox() {
                       {/* Context info — omit project/task tag when name can't be resolved */}
                       {kudos.contextType !== 'general' &&
                         isDisplayableKudosEntityName(kudos.entityName) && (
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                          <Badge variant="outline" className="text-xs">
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                          <Badge variant="outline" className="text-sm">
                             {kudosContextLabel(kudos.contextType)}
                           </Badge>
                           <span>{kudos.entityName}</span>
                         </div>
                       )}
                       {kudos.contextType === 'general' && (
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
                           <Badge
                             variant="outline"
-                            className="text-xs bg-yellow-50 border-yellow-200"
+                            className="text-sm bg-yellow-50 border-yellow-200"
                           >
                             General Recognition
                           </Badge>
@@ -371,7 +371,7 @@ export function KudosInbox() {
 
                     {/* Timestamp and status */}
                     <div className="flex flex-col items-end gap-1 ml-4">
-                      <div className="flex items-center gap-1 text-xs text-gray-500">
+                      <div className="flex items-center gap-1 text-sm text-gray-500">
                         <Clock className="w-3 h-3" />
                         {formatDistanceToNow(new Date(kudos.createdAt), {
                           addSuffix: true,
@@ -380,7 +380,7 @@ export function KudosInbox() {
                       {!kudos.read && (
                         <div className="flex flex-col items-end gap-1">
                           <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                          <span className="text-[10px] text-yellow-600">
+                          <span className="text-sm text-yellow-600">
                             Click to mark read
                           </span>
                         </div>

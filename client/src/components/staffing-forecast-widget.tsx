@@ -293,7 +293,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="gap-2 text-xs"
+                      className="gap-2 text-sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         setShowCustomPicker(true);
@@ -313,7 +313,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                               key={preset.label}
                               variant={currentPreset.label === preset.label ? 'default' : 'outline'}
                               size="sm"
-                              className="text-xs"
+                              className="text-sm"
                               onClick={() => {
                                 setWeekStartDay(preset.startDay);
                                 setWeekEndDay(preset.endDay);
@@ -329,12 +329,12 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                         <h4 className="font-medium text-sm mb-2">Custom Range</h4>
                         <div className="flex gap-3 items-center">
                           <div className="flex-1">
-                            <label className="text-xs text-gray-500 block mb-1">Start Day</label>
+                            <label className="text-sm text-gray-500 block mb-1">Start Day</label>
                             <Select
                               value={weekStartDay.toString()}
                               onValueChange={(v) => setWeekStartDay(parseInt(v))}
                             >
-                              <SelectTrigger className="h-8 text-xs">
+                              <SelectTrigger className="h-8 text-sm">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -346,12 +346,12 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                           </div>
                           <span className="text-gray-400 mt-5">→</span>
                           <div className="flex-1">
-                            <label className="text-xs text-gray-500 block mb-1">End Day</label>
+                            <label className="text-sm text-gray-500 block mb-1">End Day</label>
                             <Select
                               value={weekEndDay.toString()}
                               onValueChange={(v) => setWeekEndDay(parseInt(v))}
                             >
-                              <SelectTrigger className="h-8 text-xs">
+                              <SelectTrigger className="h-8 text-sm">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -362,7 +362,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                             </Select>
                           </div>
                         </div>
-                        <p className="text-xs text-gray-500 mt-2">
+                        <p className="text-sm text-gray-500 mt-2">
                           {getDaysInRange(weekStartDay, weekEndDay)} days: {DAY_NAMES_SHORT[weekStartDay]} → {DAY_NAMES_SHORT[weekEndDay]}
                         </p>
                       </div>
@@ -389,7 +389,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="gap-1 text-xs text-orange-600 hover:text-orange-800"
+                    className="gap-1 text-sm text-orange-600 hover:text-orange-800"
                     onClick={(e) => {
                       e.stopPropagation();
                       setShowCustomPicker(true);
@@ -409,7 +409,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                             key={preset.label}
                             variant={currentPreset.label === preset.label ? 'default' : 'outline'}
                             size="sm"
-                            className="text-xs"
+                            className="text-sm"
                             onClick={() => {
                               setWeekStartDay(preset.startDay);
                               setWeekEndDay(preset.endDay);
@@ -425,12 +425,12 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                       <h4 className="font-medium text-sm mb-2">Custom Range</h4>
                       <div className="flex gap-3 items-center">
                         <div className="flex-1">
-                          <label className="text-xs text-gray-500 block mb-1">Start Day</label>
+                          <label className="text-sm text-gray-500 block mb-1">Start Day</label>
                           <Select
                             value={weekStartDay.toString()}
                             onValueChange={(v) => setWeekStartDay(parseInt(v))}
                           >
-                            <SelectTrigger className="h-8 text-xs">
+                            <SelectTrigger className="h-8 text-sm">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -442,12 +442,12 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                         </div>
                         <span className="text-gray-400 mt-5">→</span>
                         <div className="flex-1">
-                          <label className="text-xs text-gray-500 block mb-1">End Day</label>
+                          <label className="text-sm text-gray-500 block mb-1">End Day</label>
                           <Select
                             value={weekEndDay.toString()}
                             onValueChange={(v) => setWeekEndDay(parseInt(v))}
                           >
-                            <SelectTrigger className="h-8 text-xs">
+                            <SelectTrigger className="h-8 text-sm">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -458,7 +458,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                           </Select>
                         </div>
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">
+                      <p className="text-sm text-gray-500 mt-2">
                         {getDaysInRange(weekStartDay, weekEndDay)} days: {DAY_NAMES_SHORT[weekStartDay]} → {DAY_NAMES_SHORT[weekEndDay]}
                       </p>
                     </div>

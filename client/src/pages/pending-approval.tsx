@@ -30,7 +30,7 @@ export default function PendingApproval() {
               <p className="text-base sm:text-lg text-slate-700 dark:text-slate-300 font-medium">
                 {user.firstName} {user.lastName}
               </p>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm sm:text-sm text-slate-500 dark:text-slate-400">
                 {user.email}
               </p>
             </div>
@@ -83,10 +83,10 @@ export default function PendingApproval() {
 
           {/* Support */}
           <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-200 dark:border-slate-700 text-center">
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm sm:text-sm text-slate-500 dark:text-slate-400">
               Questions about your application?
             </p>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+            <p className="text-sm sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
               Contact us if you don't hear back within 2 business days.
             </p>
           </div>

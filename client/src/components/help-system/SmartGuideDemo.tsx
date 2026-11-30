@@ -59,7 +59,7 @@ export function SmartGuideDemo() {
                   Collections
                 </h3>
                 <p className="text-sm text-slate-600">Record sandwich data</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Feature Tooltip
                 </Badge>
               </div>
@@ -79,7 +79,7 @@ export function SmartGuideDemo() {
                 <Users className="w-6 h-6 text-brand-primary mb-2" />
                 <h3 className="font-semibold text-slate-900 mb-1">Users</h3>
                 <p className="text-sm text-slate-600">Manage team members</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Info Tooltip
                 </Badge>
               </div>
@@ -99,7 +99,7 @@ export function SmartGuideDemo() {
                 <BarChart3 className="w-6 h-6 text-yellow-600 mb-2" />
                 <h3 className="font-semibold text-slate-900 mb-1">Analytics</h3>
                 <p className="text-sm text-slate-600">Track community impact</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Tip Tooltip
                 </Badge>
               </div>
@@ -119,7 +119,7 @@ export function SmartGuideDemo() {
                 <MessageSquare className="w-6 h-6 text-purple-600 mb-2" />
                 <h3 className="font-semibold text-slate-900 mb-1">Messages</h3>
                 <p className="text-sm text-slate-600">Team communication</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Feature Tooltip
                 </Badge>
               </div>
@@ -136,7 +136,7 @@ export function SmartGuideDemo() {
                 <Settings className="w-6 h-6 text-slate-600 mb-2" />
                 <h3 className="font-semibold text-slate-900 mb-1">Settings</h3>
                 <p className="text-sm text-slate-600">Configure preferences</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Info Tooltip
                 </Badge>
               </div>
@@ -155,7 +155,7 @@ export function SmartGuideDemo() {
                   Smart Help
                 </h3>
                 <p className="text-sm text-slate-600">Contextual guidance</p>
-                <Badge variant="outline" className="mt-2 text-xs">
+                <Badge variant="outline" className="mt-2 text-sm">
                   Tip Tooltip
                 </Badge>
               </div>

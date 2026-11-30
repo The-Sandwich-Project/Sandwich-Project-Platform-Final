@@ -228,7 +228,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                   {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
                 </span>
                 {request.tspContactAssignedDate && (
-                  <span className="ml-2 text-xs text-gray-500">
+                  <span className="ml-2 text-sm text-gray-500">
                     (assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()})
                   </span>
                 )}
@@ -338,7 +338,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
               </p>
             )}
             {(request.declinedNotes || request.cancelledNotes) && (
-              <p className="text-xs text-red-500 mt-1 italic">
+              <p className="text-sm text-red-500 mt-1 italic">
                 {request.declinedNotes || request.cancelledNotes}
               </p>
             )}

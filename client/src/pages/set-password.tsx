@@ -237,7 +237,7 @@ export default function SetPassword() {
                 <CheckCircle className="h-4 w-4" />
                 <AlertDescription className="text-sm">{message}</AlertDescription>
               </Alert>
-              <p className="text-slate-600 text-xs sm:text-sm">
+              <p className="text-slate-600 text-sm sm:text-sm">
                 Redirecting to login in 2 seconds...
               </p>
               <Button
@@ -273,7 +273,7 @@ export default function SetPassword() {
               Your account has been created. Please set a password to complete your setup.
             </CardDescription>
             {userEmail && (
-              <p className="text-xs sm:text-sm text-slate-500 mt-2">
+              <p className="text-sm sm:text-sm text-slate-500 mt-2">
                 Account: {userEmail}
               </p>
             )}
@@ -323,7 +323,7 @@ export default function SetPassword() {
                       hasUppercase: 'One uppercase letter',
                       hasNumber: 'One number',
                     }).map(([key, label]) => (
-                      <div key={key} className="flex items-center gap-2 text-xs">
+                      <div key={key} className="flex items-center gap-2 text-sm">
                         {passwordStrength[
                           key as keyof typeof passwordStrength
                         ] ? (

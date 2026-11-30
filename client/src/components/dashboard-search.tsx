@@ -182,11 +182,11 @@ export function DashboardSearch({ onNavigate }: { onNavigate?: (section: string)
                         <span className="font-medium text-gray-900 truncate">
                           {result.name}
                         </span>
-                        <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${badgeColor}`}>
+                        <Badge variant="secondary" className={`text-sm px-1.5 py-0 ${badgeColor}`}>
                           {result.sourceLabel}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-500">
+                      <div className="flex items-center gap-3 mt-0.5 text-sm text-gray-500">
                         {result.organization && (
                           <span className="flex items-center gap-1 truncate">
                             <Building2 className="w-3 h-3" />
