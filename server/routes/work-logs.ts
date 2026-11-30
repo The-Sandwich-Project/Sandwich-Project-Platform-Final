@@ -447,6 +447,11 @@ router.delete(
 );
 
 // Update a work log (own entries, or any if the user has edit-all)
+// Calendar day in Eastern time. The edit form re-sends the date at noon, so
+// comparing full timestamps would flag an untouched date as changed.
+const easternDay = (date: Date) =>
+  date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
 router.put('/:id', async (req, res) => {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -494,13 +499,23 @@ router.put('/:id', async (req, res) => {
         .json({ error: 'Insufficient permissions to edit this work log' });
     }
 
+    const newWorkDate = new Date(result.data.workDate);
+    // Only stamp editedAt when something actually changed, so opening the
+    // edit dialog and saving without changes doesn't mark the entry edited.
+    const changed =
+      result.data.description !== currentLog.description ||
+      result.data.hours !== currentLog.hours ||
+      result.data.minutes !== currentLog.minutes ||
+      easternDay(newWorkDate) !== easternDay(new Date(currentLog.workDate));
+
     const updated = await db
       .update(workLogs)
       .set({
         description: result.data.description,
         hours: result.data.hours,
         minutes: result.data.minutes,
-        workDate: new Date(result.data.workDate),
+        workDate: newWorkDate,
+        ...(changed ? { editedAt: new Date() } : {}),
       })
       .where(eq(workLogs.id, logId))
       .returning();

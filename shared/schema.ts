@@ -4200,6 +4200,7 @@ export const workLogs = pgTable('work_logs', {
   minutes: integer('minutes').notNull().default(0),
   workDate: timestamp('work_date', { withTimezone: true }).notNull(), // Date when the work was actually performed
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(), // When the log entry was created
+  editedAt: timestamp('edited_at', { withTimezone: true }), // Last edit that changed hours/minutes/date/description; null = never edited
   status: varchar('status', { length: 20 }).default('pending'), // for future approval
   approvedBy: varchar('approved_by'), // for future approval
   approvedAt: timestamp('approved_at', { withTimezone: true }), // for future approval

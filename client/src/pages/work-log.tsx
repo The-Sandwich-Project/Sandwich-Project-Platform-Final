@@ -720,6 +720,12 @@ export default function WorkLogPage() {
                                 {log.createdAt && (
                                   <span>
                                     Logged {formatLoggedAt(log.createdAt)}
+                                    {log.editedAt && (
+                                      <span className="text-gray-500">
+                                        {' '}
+                                        · edited {formatLoggedAt(log.editedAt)}
+                                      </span>
+                                    )}
                                   </span>
                                 )}
                                 {log?.userId !== (user as any)?.id && (
