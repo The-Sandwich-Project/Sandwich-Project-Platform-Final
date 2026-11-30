@@ -1,6 +1,6 @@
 import type { SandwichCollection, Host } from '@shared/schema';
 import { logger } from '@/lib/logger';
-import { isInExcludedWeek, isExcludedCollectionWeek } from '@/lib/excluded-weeks';
+import { isInExcludedWeek } from '@/lib/excluded-weeks';
 import type { HybridStats, CollectionsStats } from '@/hooks/useCollectionsData';
 
 /**
@@ -262,7 +262,7 @@ export function compareRecentWeeks(
         wednesdayStr: iso(wednesday),
       };
     })
-    .filter((w) => w.endStr <= lastCountableDay && !isExcludedCollectionWeek(w.wednesdayStr))
+    .filter((w) => w.endStr <= lastCountableDay && !isInExcludedWeek(w.wednesdayStr).excluded)
     .sort((a, b) => b.endStr.localeCompare(a.endStr));
 
   if (countable.length < n * 2) return null;
