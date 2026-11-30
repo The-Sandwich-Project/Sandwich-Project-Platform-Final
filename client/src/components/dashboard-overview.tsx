@@ -82,6 +82,7 @@ import {
 // was relocated to the sidebar brand block (simple-nav.tsx) so the dashboard
 // can promote actionable content into the top slot.
 import { logger } from '@/lib/logger';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 // Using optimized SVG logos for faster loading
 const tspLogoSvg = '/logo-optimized.svg';
 const sandwichIconSvg = '/sandwich-icon-optimized.svg';
@@ -294,18 +295,7 @@ export default function DashboardOverview({
   }, [dashboardDocumentsData]);
 
   // Fetch all collections for peak calculations
-  const { data: allCollectionsData } = useQuery({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch(
-        '/api/sandwich-collections?page=1&limit=5000',
-        {
-          credentials: 'include',
-        }
-      );
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
+  const { data: allCollectionsData } = useAnalyticsCollections({
     staleTime: 5 * 60 * 1000, // 5 minutes for peak calculations
     enabled: !!statsData, // Only fetch after stats are loaded
   });
@@ -595,18 +585,15 @@ export default function DashboardOverview({
                 <CollectionFormSelector
                   onSuccess={() => {
                     setShowCollectionForm(false);
+                    // Also refreshes the full collections list (useAnalyticsCollections)
+                    // backing the weekly trend chart and the YoY pace pill — otherwise
+                    // the YTD total (from /stats) updates immediately while the
+                    // YoY % stays stale until the next refetch.
                     queryClient.invalidateQueries({
                       queryKey: ['/api/sandwich-collections'],
                     });
                     queryClient.invalidateQueries({
                       queryKey: ['/api/sandwich-collections/stats'],
-                    });
-                    // Also refresh the full collections list backing the
-                    // weekly trend chart and the YoY pace pill — otherwise the
-                    // YTD total (from /stats) updates immediately while the
-                    // YoY % stays stale until the next refetch.
-                    queryClient.invalidateQueries({
-                      queryKey: ['/api/sandwich-collections/all'],
                     });
                   }}
                   onCancel={() => setShowCollectionForm(false)}

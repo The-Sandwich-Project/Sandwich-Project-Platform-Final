@@ -42,12 +42,13 @@ describe('toAnalyticsRow', () => {
       group2Name: null,
       group2Count: null,
       groupCollections: [{ name: 'Scouts', count: 50, deli: 50 }],
+      eventRequestId: 12,
     });
   });
 
-  it('drops who entered the row, audit and event-link fields', () => {
+  it('drops who entered the row and audit fields', () => {
     const row = toAnalyticsRow(full as any) as Record<string, unknown>;
-    for (const key of ['createdBy', 'createdByName', 'submittedAt', 'submissionMethod', 'deletedAt', 'deletedBy', 'eventRequestId']) {
+    for (const key of ['createdBy', 'createdByName', 'submittedAt', 'submissionMethod', 'deletedAt', 'deletedBy']) {
       expect(row).not.toHaveProperty(key);
     }
   });

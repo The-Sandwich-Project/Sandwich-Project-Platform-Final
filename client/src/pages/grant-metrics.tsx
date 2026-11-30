@@ -81,6 +81,7 @@ import { normalizeFocusArea, sortFocusAreaEntries } from '@/lib/focus-area-group
 import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 // =====================================================================
 // EXTERNAL REFERENCE FIGURES — update annually before grant submissions.
@@ -151,19 +152,11 @@ export default function GrantMetrics() {
     );
   }, [trackView]);
 
-  // Fetch collections data - use high limit to ensure we get all records.
-  // staleTime kept short so the hero numbers reflect recent additions without
-  // making users wait through a long cache window. 30s trades a little extra
-  // refetch bandwidth for "looks fresh when you come back to the tab."
-  const { data: collectionsData } = useQuery({
-    queryKey: ['/api/sandwich-collections'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?page=1&limit=10000', {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
+  // Every collection (trimmed to the fields metrics read), shared with
+  // Analytics. staleTime kept short so the hero numbers reflect recent additions
+  // without making users wait through a long cache window. 30s trades a little
+  // extra refetch bandwidth for "looks fresh when you come back to the tab."
+  const { data: collectionsData } = useAnalyticsCollections({
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchOnMount: 'always',

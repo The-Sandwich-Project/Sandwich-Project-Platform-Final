@@ -4,8 +4,9 @@ import type { SandwichCollection } from '@shared/schema';
  * The fields of a sandwich collection that the Analytics tabs read: dates,
  * hosts, individual counts (with the type breakdown) and the group entries
  * (new JSON column plus the legacy group1/group2 columns, which old rows still
- * use). Everything else on the row (who entered it, when, audit and
- * soft-delete fields, the event link) is dropped.
+ * use), and the event link (grant metrics leaves out "Groups" rows that came
+ * from an event request). Everything else on the row (who entered it, when,
+ * audit and soft-delete fields) is dropped.
  */
 export type AnalyticsCollectionRow = Pick<
   SandwichCollection,
@@ -23,6 +24,7 @@ export type AnalyticsCollectionRow = Pick<
   | 'group2Name'
   | 'group2Count'
   | 'groupCollections'
+  | 'eventRequestId'
 >;
 
 export function toAnalyticsRow(c: SandwichCollection): AnalyticsCollectionRow {
@@ -41,5 +43,6 @@ export function toAnalyticsRow(c: SandwichCollection): AnalyticsCollectionRow {
     group2Name: c.group2Name,
     group2Count: c.group2Count,
     groupCollections: c.groupCollections,
+    eventRequestId: c.eventRequestId,
   };
 }

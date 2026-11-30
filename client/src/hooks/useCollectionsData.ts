@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import type { SandwichCollection, Host } from '@shared/schema';
 
 /**
@@ -57,13 +57,18 @@ export interface AnalyticsCollectionsResponse {
  * SandwichCollection but leave out who entered them, timestamps and the event
  * link. Sorted newest collection date first.
  *
- * All Analytics components share this one query, so switching tabs doesn't
+ * Analytics, the dashboard overview and grant metrics share this one query, so switching tabs doesn't
  * download the table again. The key sits under ['/api/sandwich-collections']
  * so the invalidations collection edits already do refresh it.
  */
 export const ANALYTICS_COLLECTIONS_QUERY_KEY = ['/api/sandwich-collections', 'analytics-rows'] as const;
 
-export function useAnalyticsCollections() {
+export function useAnalyticsCollections(
+  options: Pick<
+    UseQueryOptions<AnalyticsCollectionsResponse>,
+    'enabled' | 'staleTime' | 'refetchOnWindowFocus' | 'refetchOnMount'
+  > = {}
+) {
   return useQuery<AnalyticsCollectionsResponse>({
     queryKey: ANALYTICS_COLLECTIONS_QUERY_KEY,
     queryFn: async () => {
@@ -75,6 +80,7 @@ export function useAnalyticsCollections() {
     },
     staleTime: 2 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
+    ...options,
   });
 }
 
