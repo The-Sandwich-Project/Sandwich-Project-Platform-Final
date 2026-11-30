@@ -68,6 +68,25 @@ export interface ReminderCandidate {
 }
 
 /**
+ * Why this user can't get collection reminder texts at all, whatever
+ * location they're a contact for, or null if they can. The admin screen
+ * shows these reasons; selectReminderRecipients uses the same check.
+ */
+export function reminderTextBlocker(user: ReminderCandidate): string | null {
+  if (user.isActive === false) return 'Inactive user';
+  const consent = user.smsConsent;
+  if (!consent?.phoneNumber || !consent.enabled) return 'Not signed up for texts';
+  if (consent.status !== 'confirmed') return 'Text sign-up not confirmed';
+  // campaignTypes is the real list; a user on ['events', 'hosts'] has
+  // campaignType 'events', so the legacy field alone isn't enough.
+  const hostsCampaign = Array.isArray(consent.campaignTypes)
+    ? consent.campaignTypes.includes('hosts')
+    : !consent.campaignType || consent.campaignType === 'hosts';
+  if (!hostsCampaign) return 'Not signed up for Collection Reminders texts';
+  return null;
+}
+
+/**
  * The users a location's collection reminder text goes to: active users who
  * are one of the location's reminder contacts AND have confirmed SMS opt-in
  * for collection reminders ('hosts' campaign, or opted in before campaign
@@ -77,20 +96,9 @@ export function selectReminderRecipients<T extends ReminderCandidate>(
   users: T[],
   contacts: ContactIdentity[]
 ): T[] {
-  return users.filter((user) => {
-    const consent = user.smsConsent;
-    const optedIn =
-      consent?.status === 'confirmed' && !!consent.enabled && !!consent.phoneNumber;
-    // campaignTypes is the real list; a user on ['events', 'hosts'] has
-    // campaignType 'events', so the legacy field alone isn't enough.
-    const hostsCampaign = Array.isArray(consent?.campaignTypes)
-      ? consent!.campaignTypes.includes('hosts')
-      : !consent?.campaignType || consent.campaignType === 'hosts';
-    return (
-      user.isActive !== false &&
-      optedIn &&
-      hostsCampaign &&
-      isReminderContact({ email: user.email, smsPhone: consent?.phoneNumber }, contacts)
-    );
-  });
+  return users.filter(
+    (user) =>
+      reminderTextBlocker(user) === null &&
+      isReminderContact({ email: user.email, smsPhone: user.smsConsent?.phoneNumber }, contacts)
+  );
 }
