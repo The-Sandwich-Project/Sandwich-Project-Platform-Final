@@ -174,7 +174,9 @@ function buildFormDataFromEventRequest(
     deliveryParkingAccess: (eventRequest as any)?.deliveryParkingAccess || '',
     assignedVanDriverId: eventRequest?.assignedVanDriverId || '',
     isDhlVan: (eventRequest as any)?.isDhlVan || false,
-    status: eventRequest?.status || 'new',
+    // A blank stored status stays blank (shown as "No status") so choosing New
+    // is a real change against the save baseline built from this same data.
+    status: eventRequest ? eventRequest.status || '' : 'new',
     toolkitSent: eventRequest?.toolkitSent || false,
     toolkitSentDate: eventRequest?.toolkitSentDate ? formatDateForInput(eventRequest.toolkitSentDate) : '',
     toolkitStatus: eventRequest?.toolkitStatus || 'not_sent',

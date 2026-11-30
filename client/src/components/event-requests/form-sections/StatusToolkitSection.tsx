@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { VALID_STATUS_TRANSITIONS, STATUS_DEFINITIONS } from '../constants';
+import { STATUS_DEFINITIONS } from '../constants';
+import { allowedNextStatuses } from '@shared/event-status-workflow';
 import type { EventStatus } from '@shared/event-status-workflow';
 import type { EventFormData } from './types';
 
@@ -30,7 +31,11 @@ export const StatusToolkitSection: React.FC<StatusToolkitSectionProps> = ({
   eventRequest,
   onStatusChange,
 }) => {
-  const effectiveStatus = formData.status || eventRequest?.status || 'new';
+  // An existing event saved with a blank status (listed under "Needs Review")
+  // shows as "No status" rather than pretending to be New, so New can be picked.
+  const BLANK_STATUS = '__no_status__';
+  const effectiveStatus =
+    formData.status || (eventRequest && !eventRequest.status ? BLANK_STATUS : eventRequest?.status) || 'new';
 
   return (
     <>
@@ -43,9 +48,12 @@ export const StatusToolkitSection: React.FC<StatusToolkitSectionProps> = ({
           </SelectTrigger>
           <SelectContent className="z-[200]" position="popper" sideOffset={5}>
             <SelectItem value={effectiveStatus}>
-              {STATUS_DEFINITIONS[effectiveStatus as EventStatus]?.label || effectiveStatus} (Current)
+              {effectiveStatus === BLANK_STATUS
+                ? 'No status'
+                : STATUS_DEFINITIONS[effectiveStatus as EventStatus]?.label || effectiveStatus}{' '}
+              (Current)
             </SelectItem>
-            {(VALID_STATUS_TRANSITIONS[effectiveStatus as EventStatus] || [])
+            {allowedNextStatuses(effectiveStatus)
               .filter(s => s !== effectiveStatus)
               .map(status => (
                 <SelectItem key={status} value={status}>

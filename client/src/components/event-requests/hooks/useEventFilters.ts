@@ -4,6 +4,7 @@ import type { EventRequest, EventVolunteer } from '@shared/schema';
 import { useEventRequestContext } from '../context/EventRequestContext';
 import { useAuth } from '@/hooks/useAuth';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { needsStatusReview, NEEDS_REVIEW_TAB } from '@shared/event-status-counts';
 import { compareEventsByDateThenTime } from '@/lib/event-sort';
 
 export const useEventFilters = () => {
@@ -487,7 +488,9 @@ export const useEventFilters = () => {
     const source =
       status === 'all' || status === 'my_assignments'
         ? eventRequests
-        : eventRequests.filter((req: EventRequest) => req.status === status || (status === 'scheduled' && req.status === 'rescheduled'));
+        : status === NEEDS_REVIEW_TAB
+          ? eventRequests.filter((req: EventRequest) => needsStatusReview(req.status))
+          : eventRequests.filter((req: EventRequest) => req.status === status || (status === 'scheduled' && req.status === 'rescheduled'));
 
     const sorted = source
       .filter((request: EventRequest) => {
@@ -497,6 +500,8 @@ export const useEventFilters = () => {
           // Special handling for my assignments - check if user is assigned
           // AND filter by selected statuses in myAssignmentsStatusFilter
           matchesStatus = isUserAssignedToEvent(request) && myAssignmentsStatusFilter.includes(request.status);
+        } else if (status === NEEDS_REVIEW_TAB) {
+          matchesStatus = needsStatusReview(request.status);
         } else if (status !== 'all') {
           // Regular status filtering - include rescheduled in scheduled tab
           matchesStatus = request.status === status || (status === 'scheduled' && request.status === 'rescheduled');

@@ -83,6 +83,7 @@ interface EventRequestContextType {
     non_event: number;
     standby: number;
     stalled: number;
+    needs_review: number;
     my_assignments: number;
   };
   statusCountsLoading: boolean;
@@ -156,7 +157,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   const getDefaultTab = () => {
     // The Rescheduled tab was retired; old links land on Scheduled.
     const initial = retiredTabRedirect(initialTab);
-    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview'].includes(initial)) {
+    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview'].includes(initial)) {
       return initial;
     }
     // Default to 'new' for event requests when no tab is specified
@@ -226,6 +227,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     non_event: number;
     standby: number;
     stalled: number;
+    needs_review: number;
     my_assignments: number;
   }>({
     queryKey: ['/api/event-requests/status-counts'],
@@ -253,7 +255,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
 
   // Update activeTab when initialTab prop changes (for navigation)
   useEffect(() => {
-    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview', 'sandwich_overview'];
+    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview', 'sandwich_overview'];
     const tab = retiredTabRedirect(initialTab);
     if (tab && validTabs.includes(tab)) {
       logger.log('[EventRequestContext] Setting activeTab from initialTab:', tab);
@@ -272,7 +274,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     const urlParams = new URLSearchParams(window.location.search);
     const tabFromUrl = retiredTabRedirect(urlParams.get('tab'));
     const sectionFromUrl = urlParams.get('section');
-    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview', 'sandwich_overview'];
+    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview', 'sandwich_overview'];
 
     // Only update if we're on the event-requests section and there's a valid tab in the URL
     if (sectionFromUrl === 'event-requests' && tabFromUrl && validTabs.includes(tabFromUrl)) {
@@ -429,6 +431,8 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     non_event: serverStatusCounts?.non_event ?? 0,
     standby: serverStatusCounts?.standby ?? 0,
     stalled: serverStatusCounts?.stalled ?? 0,
+    // Blank/removed/unrecognized statuses: in All but in no status tab.
+    needs_review: serverStatusCounts?.needs_review ?? 0,
     // my_assignments count is calculated server-side to include TSP contacts, drivers, speakers
     my_assignments: serverStatusCounts?.my_assignments ?? 0,
   };
@@ -638,7 +642,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   // Handle initial event ID - auto-open event details if specified
   useEffect(() => {
     const initial = retiredTabRedirect(initialTab);
-    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview'].includes(initial)) {
+    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview'].includes(initial)) {
       setActiveTab(initial);
     }
 
