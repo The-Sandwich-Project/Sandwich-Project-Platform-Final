@@ -40,7 +40,7 @@ import {
 import sandwichLogo from '@assets/LOGOS/Copy of TSP_transparent.png';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
-import { parseEventDate } from '@/lib/date-utils';
+import { parseEventDate, formatEventDay } from '@/lib/date-utils';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -349,7 +349,7 @@ function EventOperationalDashboardContent() {
           id: e.id,
           organizationName: e.organizationName || 'Unknown',
           eventDate: getEffectiveEventDate(e)
-            ? new Date(getEffectiveEventDate(e)!).toLocaleDateString()
+            ? formatEventDay(getEffectiveEventDate(e))
             : 'TBD',
           missingFields: missing,
         };
@@ -391,7 +391,7 @@ function EventOperationalDashboardContent() {
           id: e.id,
           organizationName: e.organizationName || 'Unknown',
           eventDate: getEffectiveEventDate(e)
-            ? new Date(getEffectiveEventDate(e)!).toLocaleDateString()
+            ? formatEventDay(getEffectiveEventDate(e))
             : 'Unknown',
           missingPostEvent: missing,
         };
