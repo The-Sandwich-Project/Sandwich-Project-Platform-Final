@@ -1,4 +1,5 @@
 import { parseCollectionDate, getWeekStartFriday } from '@/lib/analytics-utils';
+import { parseEventDate } from '@/lib/date-utils';
 
 // Re-export the getWeekStart function from analytics-utils for consistency
 export const getWeekStart = getWeekStartFriday;
@@ -39,10 +40,10 @@ export function calculatePlacementTotals(
   });
 
   events.forEach((event) => {
-    const eventDate = new Date(event.desiredEventDate);
+    const eventDate = parseEventDate(event.desiredEventDate);
     const eventTotal = event.estimatedSandwichCount || 0;
 
-    if (eventDate.getDay() === 3) { // Wednesday
+    if (eventDate?.getDay() === 3) { // Wednesday
       wednesdayTotal += eventTotal;
     } else {
       specialPlacementTotal += eventTotal;

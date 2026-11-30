@@ -35,9 +35,11 @@ import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// EVENT_DATE_ROOT and EVENT_DATE_BASELINE point the check at a fixture project
+// (tests only).
+const ROOT =
+  process.env.EVENT_DATE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'client', 'src');
-// EVENT_DATE_BASELINE overrides the path (tests only).
 const BASELINE =
   process.env.EVENT_DATE_BASELINE || path.join(ROOT, 'scripts', 'event-date-parsing-baseline.json');
 const EXTENSIONS = new Set(['.ts', '.tsx']);

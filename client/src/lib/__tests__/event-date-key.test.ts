@@ -1,7 +1,13 @@
 // jest.config.client.js runs this in America/New_York, where the bug showed.
 
 import { addDays, format } from 'date-fns';
-import { eventDateKey, formatDateForDisplay, formatEventDay, groupByEventDate } from '../date-utils';
+import {
+  eventDateKey,
+  eventDateTime,
+  formatDateForDisplay,
+  formatEventDay,
+  groupByEventDate,
+} from '../date-utils';
 
 /**
  * Team Availability's list view showed scheduled events one day early (Girl
@@ -93,5 +99,14 @@ describe('formatEventDay', () => {
     expect(formatEventDay(null)).toBe('');
     expect(formatEventDay('')).toBe('');
     expect(formatEventDay('not a date')).toBe('');
+  });
+});
+
+describe('eventDateTime', () => {
+  it('sorts by the stored day and puts missing dates at the fallback', () => {
+    const dates = ['2026-12-03T00:00:00.000Z', null, '2026-12-01T00:00:00.000Z', '2026-12-02'];
+    const sorted = [...dates].sort((a, b) => eventDateTime(a) - eventDateTime(b));
+    expect(sorted).toEqual([null, '2026-12-01T00:00:00.000Z', '2026-12-02', '2026-12-03T00:00:00.000Z']);
+    expect(eventDateTime('nope', -1)).toBe(-1);
   });
 });
