@@ -688,7 +688,9 @@ const __dirname = path.dirname(__filename);
           phone: phone ? phone.toString() : null,
           organizationName: organization,
           desiredEventDate: parsedDate,
-          status: 'contact_completed',
+          // Contacted already (contactedAt below), so In Process. This used to
+          // write 'contact_completed', which is not a status and showed in no tab.
+          status: 'in_process',
           contactedAt: new Date(), // Mark as contacted since these are scheduled events
           previouslyHosted: 'i_dont_know',
           message: 'Imported from Excel file',
