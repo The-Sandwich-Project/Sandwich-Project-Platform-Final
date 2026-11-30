@@ -1656,7 +1656,13 @@ export default function WeeklyMonitoringDashboard() {
       {sendSingleSMSMutation.isSuccess && (
         <Alert>
           <CheckCircle className="h-4 w-4" />
-          <AlertDescription>SMS reminder sent successfully!</AlertDescription>
+          <AlertDescription>
+            SMS reminder sent
+            {(sendSingleSMSMutation.data as any)?.details?.sentTo
+              ? ` to ${(sendSingleSMSMutation.data as any).details.sentTo}`
+              : ''}
+            .
+          </AlertDescription>
         </Alert>
       )}
       {/* Per-location missed-weeks export */}
