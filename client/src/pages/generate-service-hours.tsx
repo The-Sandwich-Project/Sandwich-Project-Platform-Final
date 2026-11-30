@@ -13,12 +13,24 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, FileDown, Loader2 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
+import { cn } from '@/lib/utils';
+import {
+  type ServiceEntry,
+  type ServiceEntryField,
+  isCompleteEntry,
+  isIncompleteEntry,
+  missingFields,
+  totalHours as sumHours,
+} from '@/lib/service-hours';
 
-interface ServiceEntry {
-  date: string;
-  hours: string;
-  description: string;
-}
+const FIELD_MESSAGES: Record<ServiceEntryField, (entry: ServiceEntry) => string> = {
+  date: () => 'Add a date',
+  hours: (entry) =>
+    entry.hours.trim() === '' ? 'Add hours' : 'Hours must be 0 or more',
+  description: () => 'Add a description',
+};
+
+const errorInputClass = 'border-destructive focus-visible:ring-destructive';
 
 export default function GenerateServiceHours() {
   const { toast } = useToast();
@@ -29,6 +41,9 @@ export default function GenerateServiceHours() {
   const [serviceEntries, setServiceEntries] = useState<ServiceEntry[]>([
     { date: '', hours: '', description: '' },
   ]);
+  // Errors stay hidden while the form is being filled in, and appear only
+  // after Generate is clicked. From then on they clear as fields are fixed.
+  const [showErrors, setShowErrors] = useState(false);
 
   const addEntry = () => {
     setServiceEntries([
@@ -48,17 +63,44 @@ export default function GenerateServiceHours() {
     field: keyof ServiceEntry,
     value: string
   ) => {
-    const updated = [...serviceEntries];
-    updated[index][field] = value;
-    setServiceEntries(updated);
+    setServiceEntries((prev) =>
+      prev.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry))
+    );
   };
 
-  const calculateTotalHours = (entries: ServiceEntry[] = serviceEntries) => {
-    return entries.reduce((total, entry) => {
-      const hours = parseFloat(entry.hours) || 0;
-      return total + hours;
-    }, 0);
-  };
+  const incompleteIndexes = serviceEntries
+    .map((entry, i) => (isIncompleteEntry(entry) ? i : null))
+    .filter((n): n is number => n !== null);
+  const hasCompleteEntry = serviceEntries.some(isCompleteEntry);
+  // Rows to flag: every started-but-unfinished row; or, if nothing has been
+  // entered at all, the first row, so there's somewhere to start.
+  const rowsNeedingWork =
+    incompleteIndexes.length > 0
+      ? incompleteIndexes
+      : hasCompleteEntry
+        ? []
+        : [0];
+  const nameMissing = !volunteerName.trim();
+
+  const entryErrors = (index: number): ServiceEntryField[] =>
+    showErrors && rowsNeedingWork.includes(index)
+      ? missingFields(serviceEntries[index])
+      : [];
+
+  const problemSummary = (() => {
+    if (!showErrors) return null;
+    const parts: string[] = [];
+    if (nameMissing) parts.push("add the volunteer's name");
+    if (incompleteIndexes.length > 0) {
+      const n = incompleteIndexes.length;
+      parts.push(`finish or remove ${n} ${n === 1 ? 'entry' : 'entries'}`);
+    } else if (!hasCompleteEntry) {
+      parts.push('add at least one entry');
+    }
+    if (parts.length === 0) return null;
+    const text = parts.join(' and ');
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)} to generate.`;
+  })();
 
   const generatePdfMutation = useMutation({
     mutationFn: async (data: {
@@ -91,6 +133,7 @@ export default function GenerateServiceHours() {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
 
+      setShowErrors(false);
       toast({
         title: 'PDF Generated',
         description: 'Community service hours form has been downloaded.',
@@ -105,36 +148,29 @@ export default function GenerateServiceHours() {
     },
   });
 
+  const firstProblemFieldId = (): string | null => {
+    if (nameMissing) return 'volunteerName';
+    for (const index of rowsNeedingWork) {
+      const [field] = missingFields(serviceEntries[index]);
+      if (field) return `${field}-${index}`;
+    }
+    return null;
+  };
+
   const handleGenerate = () => {
-    // Validation
-    if (!volunteerName.trim()) {
-      toast({
-        title: 'Missing Information',
-        description: 'Please enter the volunteer name.',
-        variant: 'destructive',
-      });
+    const problemId = firstProblemFieldId();
+    if (problemId) {
+      setShowErrors(true);
+      const el = document.getElementById(problemId);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
       return;
     }
 
-    const hasValidEntry = serviceEntries.some(
-      (entry) => entry.date && entry.hours && entry.description
-    );
+    // Completely blank rows are skipped; every other row is complete here.
+    const validEntries = serviceEntries.filter(isCompleteEntry);
 
-    if (!hasValidEntry) {
-      toast({
-        title: 'Missing Information',
-        description: 'Please add at least one complete service entry.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Filter out empty entries
-    const validEntries = serviceEntries.filter(
-      (entry) => entry.date && entry.hours && entry.description
-    );
-
-    const totalHours = calculateTotalHours(validEntries);
+    const totalHours = sumHours(validEntries);
 
     generatePdfMutation.mutate({
       volunteerName,
@@ -145,6 +181,24 @@ export default function GenerateServiceHours() {
       totalHours,
     });
   };
+
+  const hasError = (index: number, field: ServiceEntryField) =>
+    entryErrors(index).includes(field);
+
+  const fieldProps = (index: number, field: ServiceEntryField) =>
+    hasError(index, field)
+      ? {
+          'aria-invalid': true,
+          'aria-describedby': `${field}-${index}-error`,
+        }
+      : {};
+
+  const fieldError = (index: number, field: ServiceEntryField) =>
+    hasError(index, field) ? (
+      <p id={`${field}-${index}-error`} className="text-sm text-destructive mt-1">
+        {FIELD_MESSAGES[field](serviceEntries[index])}
+      </p>
+    ) : null;
 
   return (
     <div className="container mx-auto py-8 max-w-4xl">
@@ -169,8 +223,17 @@ export default function GenerateServiceHours() {
                 value={volunteerName}
                 onChange={(e) => setVolunteerName(e.target.value)}
                 placeholder="Enter volunteer's full name"
-                className="mt-1"
+                aria-invalid={showErrors && nameMissing}
+                aria-describedby={
+                  showErrors && nameMissing ? 'volunteerName-error' : undefined
+                }
+                className={cn('mt-1', showErrors && nameMissing && errorInputClass)}
               />
+              {showErrors && nameMissing && (
+                <p id="volunteerName-error" className="text-sm text-destructive mt-1">
+                  Add the volunteer's name
+                </p>
+              )}
             </div>
           </div>
 
@@ -204,8 +267,10 @@ export default function GenerateServiceHours() {
                         onChange={(e) =>
                           updateEntry(index, 'date', e.target.value)
                         }
-                        className="mt-1"
+                        {...fieldProps(index, 'date')}
+                        className={cn('mt-1', hasError(index, 'date') && errorInputClass)}
                       />
+                      {fieldError(index, 'date')}
                     </div>
                     <div className="md:col-span-2">
                       <Label htmlFor={`hours-${index}`} className="text-sm">
@@ -220,9 +285,11 @@ export default function GenerateServiceHours() {
                         onChange={(e) =>
                           updateEntry(index, 'hours', e.target.value)
                         }
+                        {...fieldProps(index, 'hours')}
                         placeholder="3"
-                        className="mt-1"
+                        className={cn('mt-1', hasError(index, 'hours') && errorInputClass)}
                       />
+                      {fieldError(index, 'hours')}
                     </div>
                     <div className="md:col-span-6">
                       <Label
@@ -237,9 +304,14 @@ export default function GenerateServiceHours() {
                         onChange={(e) =>
                           updateEntry(index, 'description', e.target.value)
                         }
+                        {...fieldProps(index, 'description')}
                         placeholder="e.g., Sandwich preparation at Grace Church"
-                        className="mt-1"
+                        className={cn(
+                          'mt-1',
+                          hasError(index, 'description') && errorInputClass
+                        )}
                       />
+                      {fieldError(index, 'description')}
                     </div>
                     <div className="md:col-span-1 flex items-end">
                       <Button
@@ -248,6 +320,7 @@ export default function GenerateServiceHours() {
                         size="icon"
                         onClick={() => removeEntry(index)}
                         disabled={serviceEntries.length === 1}
+                        aria-label={`Remove entry ${index + 1}`}
                         className="text-destructive hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -262,11 +335,7 @@ export default function GenerateServiceHours() {
               <div className="flex justify-between items-center">
                 <span className="font-semibold">Total Hours:</span>
                 <span className="text-2xl font-bold text-primary">
-                  {calculateTotalHours(
-                    serviceEntries.filter(
-                      (entry) => entry.date && entry.hours && entry.description
-                    )
-                  ).toFixed(1)}
+                  {sumHours(serviceEntries).toFixed(1)}
                 </span>
               </div>
             </div>
@@ -334,6 +403,11 @@ export default function GenerateServiceHours() {
               </>
             )}
           </Button>
+          {problemSummary && (
+            <p role="alert" className="text-sm text-destructive text-center -mt-3">
+              {problemSummary}
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
