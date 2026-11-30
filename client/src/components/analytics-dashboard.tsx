@@ -90,10 +90,10 @@ export default function AnalyticsDashboard() {
     ? null
     : recentTrend.pct === null
       ? null
-      : Math.abs(recentTrend.pct) < 3
-        ? `About the same as prior 4 weeks (through ${trendThroughLabel})`
-        : `${recentTrend.pct > 0 ? '↑' : '↓'} ${Math.abs(recentTrend.pct).toFixed(0)}% vs prior 4 weeks (through ${trendThroughLabel})`;
-  const trendClass = !recentTrend || recentTrend.pct === null || Math.abs(recentTrend.pct) < 3
+      : Math.abs(recentTrend.pct) < 0.05
+        ? `Level with prior 4 weeks (through ${trendThroughLabel})`
+        : `${recentTrend.pct > 0 ? '↑' : '↓'} ${Math.abs(recentTrend.pct).toFixed(1)}% vs prior 4 weeks (through ${trendThroughLabel})`;
+  const trendClass = !recentTrend || recentTrend.pct === null || Math.abs(recentTrend.pct) < 0.05
     ? 'text-[#646464]'
     : recentTrend.pct > 0
       ? 'text-green-600'

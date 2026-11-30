@@ -109,12 +109,14 @@ function fmtDelta(curr: number, prev: number): string {
   return `${sign}${fmtNum(Math.abs(diff))} vs last year`;
 }
 
-/** Min |YoY change| (percentage points; pct() returns e.g. 5 for 5%) before showing up/down vs flat. */
-const FLAT_TREND_THRESHOLD_PCT = 3;
-
+/**
+ * Any change that shows up at one decimal place counts as up or down: even a
+ * couple of percent is thousands of sandwiches, so it isn't called "flat".
+ * Only a change that rounds to 0.0% is.
+ */
 function trendTone(pctValue: number | null): 'up' | 'down' | 'flat' | 'unknown' {
   if (pctValue === null || !isFinite(pctValue)) return 'unknown';
-  if (Math.abs(pctValue) < FLAT_TREND_THRESHOLD_PCT) return 'flat';
+  if (Math.abs(pctValue) < 0.05) return 'flat';
   return pctValue > 0 ? 'up' : 'down';
 }
 function toISODate(d: Date): string {
@@ -431,10 +433,10 @@ export default function PaceComparisonAnalytics() {
     yoyPctTotal === null
       ? `Tracking ${fmtNum(curr.total)} sandwiches for ${currentPeriod.label.toLowerCase()}.`
       : yoyTone === 'flat'
-        ? `${fmtNum(curr.total)} sandwiches so far — about the same as this point last year.`
+        ? `${fmtNum(curr.total)} sandwiches so far — level with this point last year.`
         : yoyTone === 'up'
-          ? `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal)} ahead of this point last year.`
-          : `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal)} behind this point last year.`;
+          ? `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal, false)} ahead of this point last year.`
+          : `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(Math.abs(yoyPctTotal), false)} behind this point last year.`;
 
   const currentRangeLabel = fmtDateRange(currentPeriod.start, currentPeriod.end);
   const lyRangeLabel = fmtDateRange(priorYearPeriod.start, priorYearPeriod.end);
@@ -1025,16 +1027,10 @@ function TrendPill({ pct, diff }: { pct: number | null; diff: number }) {
         {/* No icon for a flat trend: a dash next to "+1.8%" reads as a minus sign */}
         <span className="text-xl font-bold">{pct === null ? '—' : fmtPct(pct)}</span>
       </div>
-      {pct !== null && (diff !== 0 || tone === 'flat') && (
+      {pct !== null && diff !== 0 && (
         <p className="mt-1 text-xs opacity-90">
-          {tone === 'flat' && 'About the same'}
-          {tone === 'flat' && diff !== 0 && ' · '}
-          {diff !== 0 && (
-            <>
-              {diff > 0 ? '+' : '−'}
-              {fmtNum(Math.abs(diff))} sandwiches
-            </>
-          )}
+          {diff > 0 ? '+' : '−'}
+          {fmtNum(Math.abs(diff))} sandwiches
         </p>
       )}
     </div>
