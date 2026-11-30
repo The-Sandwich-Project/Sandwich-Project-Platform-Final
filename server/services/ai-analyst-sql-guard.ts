@@ -189,6 +189,8 @@ const NON_FUNCTION_PARENS = new Set([
   'exists',
   'filter',
   'from',
+  // mode() / percentile_cont() ... WITHIN GROUP (ORDER BY ...)
+  'group',
   'in',
   'join',
   'on',

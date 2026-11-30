@@ -140,4 +140,13 @@ describe('AI Analyst SQL guard', () => {
     expect(result).toMatchObject({ ok: false });
     if (!result.ok) expect(result.error).toContain('date_trunc');
   });
+
+  it('allows ordered-set aggregates with WITHIN GROUP', () => {
+    for (const sql of [
+      'SELECT mode() WITHIN GROUP (ORDER BY individual_sandwiches) FROM analyst_collections',
+      'SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY individual_sandwiches) FROM analyst_collections',
+    ]) {
+      expect(guardAnalystSql(sql)).toMatchObject({ ok: true });
+    }
+  });
 });
