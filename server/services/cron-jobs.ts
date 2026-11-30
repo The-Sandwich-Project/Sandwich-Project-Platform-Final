@@ -22,6 +22,7 @@ import { processPredictionAlerts } from './prediction-alert-service';
 import { processCheckInReminders, isCheckInReminderDryRun } from './check-in-reminder-service';
 import { processStandbyFollowups } from './tsp-contact-followup-service';
 import { sendDailyErrorDigest } from './application-error-logger';
+import { sendDailySmsDigest } from './sms-log';
 import { ALERT_TYPES } from '@shared/alert-catalog';
 import { getEffectivePrefs } from './notifications/preferences';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
@@ -1610,6 +1611,37 @@ export function initializeCronJobs() {
     timezone: 'America/New_York',
   });
 
+  // Daily SMS digest — one email to the admin listing every text the app sent
+  // since the last digest (sms_send_log), replacing the old email-per-text.
+  // Nothing is sent on a day with no texts. A failed email leaves the texts
+  // unclaimed, so the next day's digest includes them.
+  // PRODUCTION ONLY, like the other admin digests.
+  const smsDigestJob = cron.schedule('10 7 * * *', async () => {
+    if (!isProduction) {
+      cronLogger.info('Skipping daily SMS digest - not production environment');
+      return;
+    }
+    cronLogger.info('Running daily SMS digest...');
+    try {
+      const result = await sendDailySmsDigest();
+      cronLogger.info('Daily SMS digest completed', { ...result, timestamp: new Date() });
+    } catch (error) {
+      logError(
+        error as Error,
+        'Error running daily SMS digest cron job',
+        undefined,
+        { jobType: 'sms-digest' }
+      );
+    }
+  }, {
+    timezone: 'America/New_York',
+  });
+
+  cronLogger.info('Daily SMS digest job scheduled successfully', {
+    schedule: 'Daily at 7:10 AM',
+    timezone: 'America/New_York',
+  });
+
   // Collective Learning weekly auto-log - runs daily at 6:20 PM
   // Records the standing weekly PBJ count for the current Wed–Tue collection
   // week (dated the Wednesday) unless that week has a "didn't collect" /
@@ -1718,6 +1750,7 @@ export function initializeCronJobs() {
     standbyFollowupJob,
     integrationHealthJob,
     errorDigestJob,
+    smsDigestJob,
     collectiveLearningAutoLogJob,
     volunteerSheetSyncJob,
     dbBackupJob,
@@ -1746,6 +1779,7 @@ export function stopAllCronJobs(jobs: ReturnType<typeof initializeCronJobs>) {
   jobs.standbyFollowupJob.stop();
   jobs.integrationHealthJob.stop();
   jobs.errorDigestJob.stop();
+  jobs.smsDigestJob.stop();
   jobs.collectiveLearningAutoLogJob.stop();
   jobs.volunteerSheetSyncJob.stop();
   jobs.dbBackupJob.stop();

@@ -129,6 +129,7 @@ Thank you for volunteering!`;
         const result = await smsProvider.sendSMS({
           to: phoneNumber,
           body: message,
+          purpose: `Event details - ${organizationName}`,
         });
 
         results.push({
@@ -240,6 +241,7 @@ We apologize for any confusion!`;
         const result = await smsProvider.sendSMS({
           to: phoneNumber,
           body: message,
+          purpose: `Event correction - ${event.organizationName || 'event'}`,
         });
 
         results.push({
