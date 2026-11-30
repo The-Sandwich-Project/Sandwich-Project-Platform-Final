@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   Dialog,
@@ -131,8 +132,8 @@ export function SendEventDetailsSMSDialog({
     
     const organizationName = eventRequest.organizationName || 'Organization';
     const eventDate = eventRequest.scheduledEventDate 
-      ? new Date(eventRequest.scheduledEventDate).toLocaleDateString('en-US', { 
-          month: 'long', day: 'numeric', year: 'numeric' 
+      ? formatEventDay(eventRequest.scheduledEventDate, {
+          month: 'long', day: 'numeric', year: 'numeric'
         })
       : 'TBD';
     const location = eventRequest.eventAddress || 'Location TBD';
