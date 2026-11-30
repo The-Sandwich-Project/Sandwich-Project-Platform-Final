@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
+import { differenceInCalendarDays } from 'date-fns';
+import { parseEventDate } from '@/lib/date-utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -331,9 +333,10 @@ const getDaysSinceLastEvent = (metrics: EngagementMetrics): number | null => {
     return metrics.daysSinceLastEvent;
   }
   if (metrics.lastEventDate) {
-    const last = new Date(metrics.lastEventDate);
-    const now = new Date();
-    const diff = Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
+    // Calendar days, so an event yesterday is 1 day ago all day today.
+    const last = parseEventDate(metrics.lastEventDate);
+    if (!last) return null;
+    const diff = differenceInCalendarDays(new Date(), last);
     return diff >= 0 ? diff : 0;
   }
   return null;

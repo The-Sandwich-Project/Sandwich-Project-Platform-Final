@@ -316,6 +316,15 @@ export function formatEventDay(
   return date ? date.toLocaleDateString('en-US', options) : '';
 }
 
+/**
+ * A sortable number for a date-only event field (ms at noon on its day), or
+ * `fallback` when there's no usable date. For `.sort()` comparators in place
+ * of `new Date(eventDate).getTime()`.
+ */
+export function eventDateTime(value: string | Date | null | undefined, fallback = 0): number {
+  return parseEventDate(value)?.getTime() ?? fallback;
+}
+
 /** Group items by the calendar day of a date-only event field (see `eventDateKey`). */
 export function groupByEventDate<T>(
   items: T[],

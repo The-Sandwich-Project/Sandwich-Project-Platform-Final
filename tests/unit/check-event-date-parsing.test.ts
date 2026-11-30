@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,7 +9,6 @@ import path from 'node:path';
  * in Eastern. Run the script the way CI does.
  */
 const SCRIPT = path.resolve(__dirname, '../../scripts/check-event-date-parsing.mjs');
-const REAL_BASELINE = path.resolve(__dirname, '../../scripts/event-date-parsing-baseline.json');
 
 function find(source: string): { line: number; text: string }[] {
   const code = `import { findEventDateParsing } from ${JSON.stringify(SCRIPT)};
@@ -59,46 +58,70 @@ describe('findEventDateParsing', () => {
   });
 });
 
-describe('the baseline only shrinks', () => {
-  const current = JSON.parse(readFileSync(REAL_BASELINE, 'utf8')) as Record<string, number>;
-  const [someFile, someCount] = Object.entries(current)[0];
+/**
+ * A fixture project with one unsafe call, so these don't depend on how many
+ * the real codebase has left.
+ */
+function fixtureProject(unsafeCalls: number) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'event-dates-root-'));
+  mkdirSync(path.join(root, 'client', 'src'), { recursive: true });
+  const lines = Array.from({ length: unsafeCalls }, (_, i) => `const d${i} = new Date(event.scheduledEventDate);`);
+  writeFileSync(path.join(root, 'client', 'src', 'card.tsx'), lines.join('\n') + '\n');
+  return root;
+}
+const FILE = 'client/src/card.tsx';
 
-  it('passes against the committed baseline', () => {
+describe('the baseline only shrinks', () => {
+  it('the real codebase passes against its committed baseline', () => {
     expect(run([]).status).toBe(0);
   });
 
-  it('--no-growth fails when the baseline has more than the base branch', () => {
-    const base = tempFile('base.json', JSON.stringify({ ...current, [someFile]: someCount - 1 }));
-    const result = run(['--no-growth', base]);
+  it('fails when a file has more unsafe calls than baselined', () => {
+    const root = fixtureProject(2);
+    const baseline = tempFile('baseline.json', JSON.stringify({ [FILE]: 1 }));
+    const result = run([], { EVENT_DATE_ROOT: root, EVENT_DATE_BASELINE: baseline });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(someFile);
+    expect(result.stderr).toContain(`${FILE}  (baselined 1, now 2)`);
   });
 
-  it('--no-growth fails on a file the base branch did not list', () => {
-    const { [someFile]: _dropped, ...rest } = current;
-    const result = run(['--no-growth', tempFile('base.json', JSON.stringify(rest))]);
-    expect(result.status).toBe(1);
+  describe('--no-growth (CI, against the base branch)', () => {
+    const committed = { [FILE]: 2 };
+    const check = (base: object) =>
+      run(['--no-growth', tempFile('base.json', JSON.stringify(base))], {
+        EVENT_DATE_BASELINE: tempFile('baseline.json', JSON.stringify(committed)),
+      });
+
+    it('fails when a count went up', () => {
+      const result = check({ [FILE]: 1 });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(FILE);
+    });
+
+    it('fails on a file the base branch did not list', () => {
+      expect(check({}).status).toBe(1);
+    });
+
+    it('passes when the baseline matches or shrank', () => {
+      expect(check({ [FILE]: 2 }).status).toBe(0);
+      expect(check({ [FILE]: 5 }).status).toBe(0);
+    });
   });
 
-  it('--no-growth passes when the baseline matches or shrank', () => {
-    expect(run(['--no-growth', tempFile('base.json', JSON.stringify(current))]).status).toBe(0);
-    const bigger = { ...current, [someFile]: someCount + 5 };
-    expect(run(['--no-growth', tempFile('base.json', JSON.stringify(bigger))]).status).toBe(0);
-  });
+  describe('--update', () => {
+    it('refuses to raise a count, and leaves the baseline alone', () => {
+      const root = fixtureProject(2);
+      const baseline = tempFile('baseline.json', JSON.stringify({ [FILE]: 1 }));
+      const result = run(['--update'], { EVENT_DATE_ROOT: root, EVENT_DATE_BASELINE: baseline });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/Refusing to update/);
+      expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({ [FILE]: 1 });
+    });
 
-  it('--update refuses to raise a count', () => {
-    const lowered = { ...current, [someFile]: someCount - 1 };
-    const baseline = tempFile('baseline.json', JSON.stringify(lowered));
-    const result = run(['--update'], { EVENT_DATE_BASELINE: baseline });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/Refusing to update/);
-    expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual(lowered);
-  });
-
-  it('--update lowers a count that went down', () => {
-    const raised = { ...current, [someFile]: someCount + 2 };
-    const baseline = tempFile('baseline.json', JSON.stringify(raised));
-    expect(run(['--update'], { EVENT_DATE_BASELINE: baseline }).status).toBe(0);
-    expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual(current);
+    it('lowers a count that went down, and drops files that are clean', () => {
+      const root = fixtureProject(1);
+      const baseline = tempFile('baseline.json', JSON.stringify({ [FILE]: 3, 'client/src/gone.tsx': 2 }));
+      expect(run(['--update'], { EVENT_DATE_ROOT: root, EVENT_DATE_BASELINE: baseline }).status).toBe(0);
+      expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({ [FILE]: 1 });
+    });
   });
 });

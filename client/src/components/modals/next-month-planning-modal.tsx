@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { X, TrendingUp, TrendingDown, Calendar, AlertCircle, CheckCircle, Target, Users, Building2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { parseCollectionDate, calculateTotalSandwiches } from '@/lib/analytics-utils';
+import { parseEventDate } from '@/lib/date-utils';
 import type { SandwichCollection, EventRequest } from '@shared/schema';
 
 interface NextMonthPlanningModalProps {
@@ -114,15 +115,14 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
     // Get historical events for this month
     const historicalEvents = (eventRequests || []).filter((event) => {
       if (event.status !== 'completed') return false;
-      if (!event.desiredEventDate) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate.getMonth() === nextMonthIndex;
     });
 
     // Count events per year-month
     historicalEvents.forEach((event) => {
-      const eventDate = new Date(event.desiredEventDate!);
-      const year = eventDate.getFullYear();
+      const year = parseEventDate(event.desiredEventDate)!.getFullYear(); // filtered above
       const key = `${year}-${nextMonthIndex}`;
       const existing = monthlyData.get(key);
       if (existing) {
@@ -233,12 +233,13 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
 
   // Get events already scheduled for next month
   const scheduledNextMonth = useMemo(() => {
-    const nextMonthEnd = new Date(nextMonthYear, nextMonthIndex + 1, 0);
+    // End of the month's last day: event dates are noon on their day.
+    const nextMonthEnd = new Date(nextMonthYear, nextMonthIndex + 1, 0, 23, 59, 59, 999);
 
     return (eventRequests || []).filter((event) => {
       if (!['in_process', 'scheduled'].includes(event.status)) return false;
-      if (!event.desiredEventDate) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= nextMonth && eventDate <= nextMonthEnd;
     });
   }, [eventRequests, nextMonth, nextMonthYear, nextMonthIndex]);
