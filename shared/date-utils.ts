@@ -499,6 +499,10 @@ const DATE_ONLY_FIELD_NAMES = [
   'originalScheduledDate',
   'stalledOriginalEventDate',
   'standbyExpectedDate',
+  'socialMediaPostRequestedDate',
+  'socialMediaPostCompletedDate',
+  'actualSandwichCountRecordedDate',
+  // (followUpOneDayDate / followUpOneMonthDate are completion instants, not days)
   // collections
   'collectionDate',
   // drivers

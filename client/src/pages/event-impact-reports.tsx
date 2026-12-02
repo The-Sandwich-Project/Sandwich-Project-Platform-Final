@@ -1,3 +1,4 @@
+import { toDateOnlyString } from '@shared/date-utils';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -386,8 +387,11 @@ export default function EventImpactReports() {
         },
         credentials: 'include',
         body: JSON.stringify({
-          startDate: dateRange.start.toISOString(),
-          endDate: dateRange.end.toISOString(),
+          // Calendar days (inclusive), not instants: toISOString() of a local
+          // end-of-day is the next day in UTC, which put "December 6" on a
+          // report that ended Dec 5.
+          startDate: toDateOnlyString(dateRange.start),
+          endDate: toDateOnlyString(dateRange.end),
           reportType: 'custom',
         }),
       });

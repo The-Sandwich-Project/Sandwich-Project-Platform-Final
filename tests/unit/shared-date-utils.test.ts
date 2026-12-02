@@ -56,6 +56,9 @@ describe('toDateOnlyKey / formatDateOnly (date-only values)', () => {
     }
     expect(isDateOnlyField('createdAt')).toBe(false);
     expect(isDateOnlyField('toolkitSentDate')).toBe(false);
+    expect(isDateOnlyField('socialMediaPostCompletedDate')).toBe(true);
+    expect(isDateOnlyField('actualSandwichCountRecordedDate')).toBe(true);
+    expect(isDateOnlyField('followUpOneDayDate')).toBe(false); // completion instant
   });
 });
 
