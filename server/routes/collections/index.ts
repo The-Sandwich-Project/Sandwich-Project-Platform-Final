@@ -1096,8 +1096,9 @@ collectionsRouter.patch(
 );
 
 // Group collections for Event Impact Reports
-// Returns group collections - both linked and unlinked to event requests
-// This ensures we capture all group sandwich data for reporting
+// Returns every group entry in the collections log (linked to an event request
+// or not), one entry per group. Despite the route name, linked entries are
+// included: the report uses them as the event's actual count.
 collectionsRouter.get('/unlinked-groups', async (req, res) => {
   try {
     const collections = await storage.getAllSandwichCollections();
@@ -1122,43 +1123,40 @@ collectionsRouter.get('/unlinked-groups', async (req, res) => {
 
     logger.info(`Group collections found: ${groupCollections.length} total`);
 
-    // Transform to match event request shape for the report
-    const transformedCollections = groupCollections.map((collection) => {
-      // Calculate total group sandwiches
-      let groupSandwichCount = 0;
-      let groupNames: string[] = [];
+    // One entry per group per collection row. A row can hold several groups
+    // (e.g. a "Groups" host with three organizations), and each group is its
+    // own event for the report, with its own name, count and type breakdown.
+    // The client ties each entry to its event request (stored link, or org
+    // name + date) so a group is never counted both as an estimate on the
+    // event and as a separate collection row.
+    const transformedCollections = groupCollections.flatMap((collection) => {
+      const jsonGroups = Array.isArray(collection.groupCollections)
+        ? (collection.groupCollections as any[]).filter((g) => (Number(g?.count) || 0) > 0)
+        : [];
+      const groups = jsonGroups.length > 0
+        ? jsonGroups
+        : [
+            { name: collection.group1Name, count: collection.group1Count },
+            { name: collection.group2Name, count: collection.group2Count },
+          ].filter((g) => (Number(g.count) || 0) > 0);
 
-      if (collection.groupCollections && Array.isArray(collection.groupCollections) && collection.groupCollections.length > 0) {
-        groupSandwichCount = collection.groupCollections.reduce(
-          (sum: number, group: any) => sum + (group.count || 0), 0
-        );
-        groupNames = collection.groupCollections
-          .map((g: any) => g.name)
-          .filter((n: string) => n && n.trim());
-      } else {
-        // Legacy columns
-        groupSandwichCount = (collection.group1Count || 0) + (collection.group2Count || 0);
-        if (collection.group1Name) groupNames.push(collection.group1Name);
-        if (collection.group2Name) groupNames.push(collection.group2Name);
-      }
-
-      return {
-        id: `collection-${collection.id}`, // Prefix to avoid ID collision with events
+      return groups.map((group: any, index: number) => ({
+        id: `collection-${collection.id}-${index}`,
         collectionId: collection.id,
-        eventRequestId: collection.eventRequestId, // Include for deduplication
+        groupIndex: index,
+        groupsInCollection: groups.length,
+        eventRequestId: group.eventRequestId ?? collection.eventRequestId ?? null,
         collectionDate: collection.collectionDate,
-        scheduledEventDate: collection.collectionDate, // Map to expected field
-        organizationName: groupNames.length > 0 ? groupNames[0] : collection.hostName,
-        groupNames: groupNames,
-        actualSandwichCount: groupSandwichCount,
-        estimatedSandwichCount: groupSandwichCount,
-        status: 'completed', // Collections are always completed
-        source: 'collection', // Flag to identify source
+        organizationName: (group.name && String(group.name).trim()) || collection.hostName,
+        department: group.department ?? null,
+        count: Number(group.count) || 0,
+        deli: Number(group.deli) || 0,
+        turkey: Number(group.turkey) || 0,
+        ham: Number(group.ham) || 0,
+        pbj: Number(group.pbj) || 0,
+        generic: Number(group.generic) || 0,
         hostName: collection.hostName,
-        submittedAt: collection.submittedAt,
-        createdBy: collection.createdBy,
-        createdByName: collection.createdByName,
-      };
+      }));
     });
 
     res.json(transformedCollections);

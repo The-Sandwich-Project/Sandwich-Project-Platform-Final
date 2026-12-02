@@ -1,0 +1,234 @@
+import {
+  extractRegion,
+  getImpactDateRange,
+  isPlaceholderOrgName,
+  isRowInRange,
+  mergeEventsWithCollections,
+  orgNamesMatch,
+  type GroupCollectionEntry,
+} from '../impact-report-data';
+
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+describe('getImpactDateRange', () => {
+  const dec2 = new Date(2026, 11, 2, 10, 0); // Wednesday
+
+  it('this week is Sunday to Saturday, not 36 days', () => {
+    const { start, end } = getImpactDateRange('this-week', dec2);
+    expect(ymd(start)).toBe('2026-11-29');
+    expect(ymd(end)).toBe('2026-12-05');
+  });
+
+  it('last week is the 7 days before this week', () => {
+    const { start, end } = getImpactDateRange('last-week', dec2);
+    expect(ymd(start)).toBe('2026-11-22');
+    expect(ymd(end)).toBe('2026-11-28');
+  });
+
+  it('month, quarter and year ranges', () => {
+    expect(ymd(getImpactDateRange('this-month', dec2).start)).toBe('2026-12-01');
+    expect(ymd(getImpactDateRange('this-month', dec2).end)).toBe('2026-12-31');
+    expect(ymd(getImpactDateRange('last-month', dec2).start)).toBe('2026-11-01');
+    expect(ymd(getImpactDateRange('last-month', dec2).end)).toBe('2026-11-30');
+    expect(ymd(getImpactDateRange('this-quarter', dec2).start)).toBe('2026-10-01');
+    expect(ymd(getImpactDateRange('last-quarter', dec2).end)).toBe('2026-09-30');
+  });
+
+  it('handles weeks and quarters that cross a year boundary', () => {
+    const jan2 = new Date(2027, 0, 2); // Saturday
+    expect(ymd(getImpactDateRange('this-week', jan2).start)).toBe('2026-12-27');
+    expect(ymd(getImpactDateRange('last-week', jan2).end)).toBe('2026-12-26');
+    const lq = getImpactDateRange('last-quarter', jan2);
+    expect(ymd(lq.start)).toBe('2026-10-01');
+    expect(ymd(lq.end)).toBe('2026-12-31');
+  });
+});
+
+describe('isRowInRange', () => {
+  it('counts a UTC-midnight event date on its own calendar day (not the evening before)', () => {
+    const nov = getImpactDateRange('last-month', new Date(2026, 11, 2));
+    expect(isRowInRange({ reportDate: '2026-11-01T00:00:00.000Z' }, nov.start, nov.end)).toBe(true);
+    expect(isRowInRange({ reportDate: '2026-12-01T00:00:00.000Z' }, nov.start, nov.end)).toBe(false);
+    expect(isRowInRange({ reportDate: '2026-11-30' }, nov.start, nov.end)).toBe(true);
+  });
+});
+
+describe('orgNamesMatch', () => {
+  it('matches spelling variants of the same org', () => {
+    expect(orgNamesMatch('Bennett Thrasher', 'Bennett Thrasher LLP')).toBe(true);
+    expect(orgNamesMatch('Etz Chaim', 'Congregation Etz Chaim')).toBe(true);
+    expect(orgNamesMatch('Cooper Holdings', 'cooper holdings, inc.')).toBe(true);
+    expect(orgNamesMatch('Workday', 'Workday - Atlanta Office')).toBe(true);
+  });
+
+  it('does not match different orgs', () => {
+    expect(orgNamesMatch('Workday', 'Cooper Holdings')).toBe(false);
+    expect(orgNamesMatch('Emory', 'Emoryville Church')).toBe(false);
+    expect(orgNamesMatch('ABC', 'ABC Company Atlanta')).toBe(false); // too short for a partial match
+  });
+});
+
+const entry = (over: Partial<GroupCollectionEntry>): GroupCollectionEntry => ({
+  id: `collection-${over.collectionId ?? 1}-0`,
+  collectionId: 1,
+  collectionDate: '2026-11-15',
+  organizationName: 'Org',
+  count: 0,
+  ...over,
+});
+
+describe('mergeEventsWithCollections', () => {
+  const bennett = {
+    id: 10,
+    organizationName: 'Bennett Thrasher',
+    organizationCategory: 'corporate',
+    status: 'completed',
+    scheduledEventDate: '2026-11-13T00:00:00.000Z',
+    estimatedSandwichCount: 3000,
+  };
+
+  it('counts an event once, using the collections-log count instead of the estimate', () => {
+    const { rows, matchedByName } = mergeEventsWithCollections(
+      [bennett],
+      [entry({ collectionId: 5, organizationName: 'Bennett Thrasher LLP', count: 4800, collectionDate: '2026-11-15' })],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sandwiches).toBe(4800);
+    expect(rows[0].sandwichSource).toBe('collection');
+    expect(rows[0].estimatedSandwiches).toBe(3000);
+    expect(rows[0].collectionMatch).toBe('matched');
+    expect(matchedByName).toHaveLength(1);
+  });
+
+  it('uses a stored event link even when the names differ', () => {
+    const { rows } = mergeEventsWithCollections(
+      [bennett],
+      [entry({ organizationName: 'BT Atlanta', eventRequestId: 10, groupsInCollection: 1, count: 4700 })],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sandwiches).toBe(4700);
+    expect(rows[0].collectionMatch).toBe('linked');
+  });
+
+  it('adds up several collection entries for the same event', () => {
+    const { rows, multipleEntries } = mergeEventsWithCollections(
+      [bennett],
+      [
+        entry({ collectionId: 5, organizationName: 'Bennett Thrasher', count: 2000, collectionDate: '2026-11-13' }),
+        entry({ collectionId: 6, organizationName: 'Bennett Thrasher', count: 1500, collectionDate: '2026-11-14' }),
+      ],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sandwiches).toBe(3500);
+    expect(multipleEntries).toHaveLength(1);
+  });
+
+  it('keeps an event estimate when nothing was logged, and labels it as an estimate', () => {
+    const { rows } = mergeEventsWithCollections([bennett], []);
+    expect(rows[0].sandwiches).toBe(3000);
+    expect(rows[0].sandwichSource).toBe('estimate');
+  });
+
+  it('keeps a collection as its own row when no event matches by name and date', () => {
+    const olderWorkday = {
+      id: 20,
+      organizationName: 'Workday',
+      organizationCategory: 'corporate',
+      status: 'completed',
+      scheduledEventDate: '2026-03-01T00:00:00.000Z',
+      estimatedSandwichCount: 500,
+    };
+    const { rows } = mergeEventsWithCollections(
+      [olderWorkday],
+      [entry({ collectionId: 7, organizationName: 'Workday', count: 900, collectionDate: '2026-11-20' })],
+    );
+    expect(rows).toHaveLength(2);
+    const standalone = rows.find((r) => r.isFromCollection)!;
+    expect(standalone.sandwiches).toBe(900);
+    // Category is taken from the org's event request
+    expect(standalone.organizationCategory).toBe('corporate');
+    // The March event keeps its own estimate
+    expect(rows.find((r) => r.id === 20)!.sandwiches).toBe(500);
+  });
+
+  it('does not attach a collection to a cancelled event', () => {
+    const cancelled = { ...bennett, status: 'cancelled' };
+    const { rows } = mergeEventsWithCollections(
+      [cancelled],
+      [entry({ organizationName: 'Bennett Thrasher', count: 4800 })],
+    );
+    expect(rows.find((r) => r.isFromCollection)?.sandwiches).toBe(4800);
+    expect(rows.find((r) => r.id === 10)?.sandwichSource).toBe('estimate');
+  });
+
+  it('a multi-group collection row only gives its event link to the group named like the event', () => {
+    const cooper = {
+      id: 30,
+      organizationName: 'Cooper Holdings',
+      status: 'completed',
+      scheduledEventDate: '2026-11-18T00:00:00.000Z',
+      estimatedSandwichCount: 1000,
+    };
+    const etz = {
+      id: 31,
+      organizationName: 'Congregation Etz Chaim',
+      status: 'completed',
+      scheduledEventDate: '2026-11-16T00:00:00.000Z',
+      estimatedSandwichCount: 800,
+    };
+    const { rows } = mergeEventsWithCollections(
+      [cooper, etz],
+      [
+        entry({ collectionId: 9, groupIndex: 0, eventRequestId: 30, groupsInCollection: 2, organizationName: 'Cooper Holdings', count: 1200, collectionDate: '2026-11-19' }),
+        entry({ id: 'collection-9-1', collectionId: 9, groupIndex: 1, eventRequestId: 30, groupsInCollection: 2, organizationName: 'Etz Chaim', count: 950, collectionDate: '2026-11-19' }),
+      ],
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.id === 30)!.sandwiches).toBe(1200);
+    expect(rows.find((r) => r.id === 31)!.sandwiches).toBe(950);
+  });
+
+  it('flags entries linked to a deleted event and still reports them once', () => {
+    const { rows, orphaned } = mergeEventsWithCollections(
+      [],
+      [entry({ eventRequestId: 999, organizationName: 'Gone Org', count: 300 })],
+    );
+    expect(orphaned).toHaveLength(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sandwiches).toBe(300);
+  });
+
+  it('collects sandwich types from collection entries', () => {
+    const { rows } = mergeEventsWithCollections(
+      [bennett],
+      [entry({ organizationName: 'Bennett Thrasher', count: 4800, deli: 3000, pbj: 1800 })],
+    );
+    expect(rows[0].sandwichTypes).toEqual({ deli: 3000, turkey: 0, ham: 0, pbj: 1800, generic: 0 });
+  });
+});
+
+describe('extractRegion', () => {
+  it.each([
+    ['123 Main St, Atlanta, GA 30301', 'Atlanta'],
+    ['123 Main St, Atlanta GA 30301', 'Atlanta'],
+    ['1 Peachtree St NE, Atlanta, Georgia 30303, USA', 'Atlanta'],
+    ['Emory University, 201 Dowman Dr, Atlanta, GA 30322', 'Atlanta'],
+    ['Sandy Springs, GA', 'Sandy Springs'],
+    ['decatur', 'Decatur'],
+    ['123 Peachtree St', 'Unknown'],
+    ['', 'Unknown'],
+    [null, 'Unknown'],
+  ])('%s → %s', (address, region) => {
+    expect(extractRegion(address as any)).toBe(region);
+  });
+});
+
+describe('isPlaceholderOrgName', () => {
+  it.each(['Test', 'test event', 'TEST - Katie', 'asdf', 'TBD', 'Sample', 'Placeholder Org', 'n/a'])('%s is a placeholder', (n) => {
+    expect(isPlaceholderOrgName(n)).toBe(true);
+  });
+  it.each(['Contest Hall', 'Testament Church', 'Bennett Thrasher', 'Etz Chaim', '', null])('%s is real', (n) => {
+    expect(isPlaceholderOrgName(n as any)).toBe(false);
+  });
+});
