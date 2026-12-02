@@ -10,6 +10,14 @@ import OpenAI from 'openai';
 import type { AuthenticatedRequest } from '../types/express';
 import { getReportableSandwichCount } from '../../shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
+import {
+  pairEventsWithCollections,
+  toImpactCollection,
+  sumGroupEntries,
+  eventDayKey,
+  toDayKey,
+  NON_HAPPENING_EVENT_STATUSES,
+} from '../../shared/event-impact-pairing';
 
 export const impactReportsRouter = Router();
 
@@ -1115,26 +1123,6 @@ function getOpenAIClient(): OpenAI {
   });
 }
 
-// Helper to calculate sandwich count from collection (same as ai-impact-reports service)
-function getCollectionSandwichCount(collection: any): number {
-  let total = 0;
-  total += collection.individualSandwiches || 0;
-
-  const hasGroupCollections = collection.groupCollections &&
-    Array.isArray(collection.groupCollections) &&
-    collection.groupCollections.length > 0;
-
-  if (hasGroupCollections) {
-    total += collection.groupCollections.reduce(
-      (sum: number, group: any) => sum + (Number(group.count) || Number(group.sandwichCount) || 0), 0
-    );
-  } else {
-    total += collection.group1Count || 0;
-    total += collection.group2Count || 0;
-  }
-  return total;
-}
-
 // Helper to convert Date to YYYY-MM-DD string for timezone-safe comparison
 function toDateString(date: Date): string {
   const year = date.getFullYear();
@@ -1189,53 +1177,30 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
       return collectionDateStr >= startDateStr && collectionDateStr < endDateStr;
     });
 
-    // Build collection map for merging
-    const collectionsByEventId = new Map<number, any>();
-    const unlinkedCollections: any[] = [];
-    const validEventIds = new Set(events.map(e => e.id));
+    // One event = one count (shared/event-impact-pairing.ts), the same rule
+    // as the Event Impact Reports page: an event request paired with a
+    // collection (by link, or by exact group name + same day when there is
+    // no link) counts the collection's actual count only; other event
+    // requests count their estimate; unpaired collections are their own events.
+    // Group sandwiches only (individual drop-offs aren't group events).
+    const reportableEvents = events.filter(
+      e => !e.deletedAt && !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status))
+    );
+    const impactCollections = collections
+      .map(c => toImpactCollection(c))
+      .filter(c => sumGroupEntries(c.groups) > 0);
+    const pairing = pairEventsWithCollections(reportableEvents, impactCollections);
 
-    collections.forEach(c => {
-      if (c.eventRequestId) {
-        if (!collectionsByEventId.has(c.eventRequestId)) {
-          collectionsByEventId.set(c.eventRequestId, c);
-        }
-      } else {
-        unlinkedCollections.push(c);
-      }
-    });
-
-    // Calculate comprehensive metrics
     let totalSandwiches = 0;
-    let totalEvents = 0; // Track total events including unlinked collections
+    let totalEvents = 0;
     const categoryStats: Record<string, { events: number; sandwiches: number; counts: number[] }> = {};
     const monthlyStats: Record<string, { events: number; sandwiches: number }> = {};
     const organizationStats: Record<string, { events: number; sandwiches: number; category: string }> = {};
 
-    // Track which event weeks have events (for deduplication of unlinked collections)
-    // Key: "orgName-weekStart" to check for duplicates
-    const eventWeekKeys = new Set<string>();
-
-    events.forEach(e => {
+    const addRow = (orgName: string, category: string, dayKey: string | null, sandwichCount: number) => {
       totalEvents++;
-      const linkedCollection = collectionsByEventId.get(e.id);
-      const sandwichCount = linkedCollection
-        ? getCollectionSandwichCount(linkedCollection)
-        : getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
-
       totalSandwiches += sandwichCount;
 
-      // Track this event's week for deduplication
-      const eventDateRaw = getEffectiveEventDate(e);
-      if (eventDateRaw) {
-        const eventDate = eventDateRaw instanceof Date ? eventDateRaw : new Date(eventDateRaw);
-        const weekStart = new Date(eventDate);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Sunday of that week
-        const weekKey = `${(e.organizationName || '').toLowerCase().trim()}-${toDateString(weekStart)}`;
-        eventWeekKeys.add(weekKey);
-      }
-
-      // Category stats
-      const category = e.organizationCategory || 'other';
       if (!categoryStats[category]) {
         categoryStats[category] = { events: 0, sandwiches: 0, counts: [] };
       }
@@ -1243,12 +1208,8 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
       categoryStats[category].sandwiches += sandwichCount;
       if (sandwichCount > 0) categoryStats[category].counts.push(sandwichCount);
 
-      // Monthly stats
-      const eventDateRaw2 = getEffectiveEventDate(e);
-      if (eventDateRaw2) {
-        // Handle both Date objects and string dates
-        const eventDateObj = eventDateRaw2 instanceof Date ? eventDateRaw2 : new Date(eventDateRaw2);
-        const monthKey = `${eventDateObj.getFullYear()}-${String(eventDateObj.getMonth() + 1).padStart(2, '0')}`;
+      if (dayKey) {
+        const monthKey = dayKey.slice(0, 7);
         if (!monthlyStats[monthKey]) {
           monthlyStats[monthKey] = { events: 0, sandwiches: 0 };
         }
@@ -1256,146 +1217,44 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
         monthlyStats[monthKey].sandwiches += sandwichCount;
       }
 
-      // Organization stats
-      const orgName = e.organizationName || 'Unknown';
       if (!organizationStats[orgName]) {
         organizationStats[orgName] = { events: 0, sandwiches: 0, category };
       }
       organizationStats[orgName].events++;
       organizationStats[orgName].sandwiches += sandwichCount;
+    };
+
+    reportableEvents.forEach(e => {
+      const match = pairing.matchesByEventId.get(e.id);
+      const sandwichCount = match
+        ? match.actualCount
+        : getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
+      addRow(
+        e.organizationName || 'Unknown',
+        e.organizationCategory || 'other',
+        eventDayKey(e),
+        sandwichCount
+      );
     });
 
-    // Process unlinked collections - count as separate events if >200 sandwiches and not a duplicate
-    // of an event request in the same week
     const unlinkedEventsFromCollections: Array<{
       groupName: string;
       sandwichCount: number;
       collectionDate: string;
       isCountedAsEvent: boolean;
     }> = [];
-
-    unlinkedCollections.forEach(c => {
-      const collectionTotal = getCollectionSandwichCount(c);
-      totalSandwiches += collectionTotal;
-
-      // Check each group in the collection for >200 sandwiches
-      const hasGroupCollections = c.groupCollections &&
-        Array.isArray(c.groupCollections) &&
-        c.groupCollections.length > 0;
-
-      if (hasGroupCollections) {
-        c.groupCollections.forEach((group: any) => {
-          const groupCount = Number(group.count) || Number(group.sandwichCount) || 0;
-          const groupName = group.name || group.groupName || 'Unknown Group';
-
-          if (groupCount >= 200) {
-            // Check if this is a duplicate of an event request in the same week
-            const collectionDate = new Date(c.collectionDate);
-            const weekStart = new Date(collectionDate);
-            weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Sunday of that week
-            const weekKey = `${groupName.toLowerCase().trim()}-${toDateString(weekStart)}`;
-
-            const isDuplicate = eventWeekKeys.has(weekKey);
-
-            if (!isDuplicate) {
-              // Count this as a separate event
-              totalEvents++;
-
-              // Add to monthly stats
-              const monthKey = `${collectionDate.getFullYear()}-${String(collectionDate.getMonth() + 1).padStart(2, '0')}`;
-              if (!monthlyStats[monthKey]) {
-                monthlyStats[monthKey] = { events: 0, sandwiches: 0 };
-              }
-              monthlyStats[monthKey].events++;
-              // Note: sandwiches already counted above in collectionTotal
-
-              // Add to organization stats
-              if (!organizationStats[groupName]) {
-                organizationStats[groupName] = { events: 0, sandwiches: 0, category: 'collection_only' };
-              }
-              organizationStats[groupName].events++;
-              organizationStats[groupName].sandwiches += groupCount;
-
-              // Add to category stats as 'collection_only'
-              if (!categoryStats['collection_only']) {
-                categoryStats['collection_only'] = { events: 0, sandwiches: 0, counts: [] };
-              }
-              categoryStats['collection_only'].events++;
-              categoryStats['collection_only'].sandwiches += groupCount;
-              categoryStats['collection_only'].counts.push(groupCount);
-
-              // Track for AI context
-              unlinkedEventsFromCollections.push({
-                groupName,
-                sandwichCount: groupCount,
-                collectionDate: c.collectionDate,
-                isCountedAsEvent: true,
-              });
-            } else {
-              unlinkedEventsFromCollections.push({
-                groupName,
-                sandwichCount: groupCount,
-                collectionDate: c.collectionDate,
-                isCountedAsEvent: false, // Duplicate of existing event
-              });
-            }
-          }
+    // Each remaining group is its own event, credited with its own count.
+    pairing.standalone.forEach(s => {
+      s.groups.filter(g => g.count > 0).forEach(g => {
+        const groupName = g.name || s.collection.hostName || 'Unknown Group';
+        addRow(groupName, 'collection_only', toDayKey(s.collection.collectionDate), g.count);
+        unlinkedEventsFromCollections.push({
+          groupName,
+          sandwichCount: g.count,
+          collectionDate: s.collection.collectionDate || '',
+          isCountedAsEvent: true,
         });
-      } else {
-        // Legacy format - check group1Count and group2Count
-        const group1Count = c.group1Count || 0;
-        const group2Count = c.group2Count || 0;
-        const group1Name = c.group1Name || 'Group 1';
-        const group2Name = c.group2Name || 'Group 2';
-
-        [{ name: group1Name, count: group1Count }, { name: group2Name, count: group2Count }].forEach(({ name, count }) => {
-          if (count >= 200) {
-            const collectionDate = new Date(c.collectionDate);
-            const weekStart = new Date(collectionDate);
-            weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-            const weekKey = `${name.toLowerCase().trim()}-${toDateString(weekStart)}`;
-
-            const isDuplicate = eventWeekKeys.has(weekKey);
-
-            if (!isDuplicate) {
-              totalEvents++;
-
-              const monthKey = `${collectionDate.getFullYear()}-${String(collectionDate.getMonth() + 1).padStart(2, '0')}`;
-              if (!monthlyStats[monthKey]) {
-                monthlyStats[monthKey] = { events: 0, sandwiches: 0 };
-              }
-              monthlyStats[monthKey].events++;
-
-              if (!organizationStats[name]) {
-                organizationStats[name] = { events: 0, sandwiches: 0, category: 'collection_only' };
-              }
-              organizationStats[name].events++;
-              organizationStats[name].sandwiches += count;
-
-              if (!categoryStats['collection_only']) {
-                categoryStats['collection_only'] = { events: 0, sandwiches: 0, counts: [] };
-              }
-              categoryStats['collection_only'].events++;
-              categoryStats['collection_only'].sandwiches += count;
-              categoryStats['collection_only'].counts.push(count);
-
-              unlinkedEventsFromCollections.push({
-                groupName: name,
-                sandwichCount: count,
-                collectionDate: c.collectionDate,
-                isCountedAsEvent: true,
-              });
-            }
-          }
-        });
-      }
-    });
-
-    // Also check orphaned collections (linked to events outside date range)
-    collectionsByEventId.forEach((collection, eventRequestId) => {
-      if (!validEventIds.has(eventRequestId)) {
-        totalSandwiches += getCollectionSandwichCount(collection);
-      }
+      });
     });
 
     // Calculate category statistics (median, std dev, etc.)
@@ -1450,7 +1309,7 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
 ## Current Data Summary (${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()})
 
 ### Overall Metrics
-- Total Events: ${totalEvents} (${events.length} from event requests + ${unlinkedEventCount} from collection logs with 200+ sandwiches)
+- Total Events: ${totalEvents} (${reportableEvents.length} from event requests + ${unlinkedEventCount} from collection logs not paired with an event request; each event counted once: its collection-log count when it has one, otherwise its estimate)
 - Total Sandwiches: ${totalSandwiches.toLocaleString()}
 - Unique Organizations: ${Object.keys(organizationStats).length}
 - Repeat Organizations (2+ events): ${repeatOrgs.length}
@@ -1477,7 +1336,7 @@ ${topOrgs.slice(0, 10).map((org, i) => `${i + 1}. ${org.name}: ${org.sandwiches.
 ### Repeat Organizations (Top 10 by Event Count)
 ${repeatOrgs.slice(0, 10).map((org, i) => `${i + 1}. ${org.name}: ${org.events} events, ${org.sandwiches.toLocaleString()} sandwiches`).join('\n')}
 ${unlinkedEventsFromCollections.filter(e => e.isCountedAsEvent).length > 0 ? `
-### Events from Collection Logs Only (200+ sandwiches, not linked to event requests)
+### Events from Collection Logs Only (not paired with an event request)
 ${unlinkedEventsFromCollections.filter(e => e.isCountedAsEvent).slice(0, 10).map((e, i) => `${i + 1}. ${e.groupName}: ${e.sandwichCount.toLocaleString()} sandwiches on ${e.collectionDate}`).join('\n')}
 ` : ''}
 `;
@@ -1550,7 +1409,7 @@ ${dataSummary}`;
       chart: chartData,
       dataContext: {
         totalEvents,
-        eventsFromRequests: events.length,
+        eventsFromRequests: reportableEvents.length,
         eventsFromCollectionsOnly: unlinkedEventCount,
         totalSandwiches,
         dateRange: { start: startDate.toISOString(), end: endDate.toISOString() },
