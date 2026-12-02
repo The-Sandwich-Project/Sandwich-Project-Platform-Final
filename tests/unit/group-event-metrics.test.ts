@@ -76,4 +76,13 @@ describe('computeGroupEventMetrics', () => {
     );
     expect(m).toMatchObject({ totalEvents: 2, totalSandwiches: 270 });
   });
+
+  it('keeps a collection linked to a cancelled request as its own event', () => {
+    const m = computeGroupEventMetrics(
+      [ev(1, 'Called off', '2026-11-03', { status: 'cancelled', estimatedSandwichCount: 400 })],
+      [col(10, '2026-11-03', [{ name: 'Called off', count: 250 }], { eventRequestId: 1 })],
+      null,
+    );
+    expect(m).toMatchObject({ totalEvents: 1, totalSandwiches: 250, collectionOnlyEvents: 1, eventRequestEvents: 0 });
+  });
 });

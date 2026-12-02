@@ -70,7 +70,12 @@ export function computeGroupEventMetrics(
   const groupCollections = collections
     .map((c) => toImpactCollection(c))
     .filter((c) => sumGroupEntries(c.groups) > 0);
-  const pairing = pairEventsWithCollections(eventRequests, groupCollections);
+  // Requests that didn't happen are left out before pairing, so a collection
+  // linked to one isn't claimed by it and lost: it stays as its own row.
+  const happeningEvents = eventRequests.filter(
+    (e) => !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status)),
+  );
+  const pairing = pairEventsWithCollections(happeningEvents, groupCollections);
 
   let totalSandwiches = 0;
   let eventRequestEvents = 0;
@@ -78,8 +83,7 @@ export function computeGroupEventMetrics(
   let collectionOnlyEvents = 0;
   const organizations = new Set<string>();
 
-  eventRequests.forEach((e) => {
-    if (e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status)) return;
+  happeningEvents.forEach((e) => {
     if (!inPeriod(eventDayKey(e))) return;
     const match = pairing.matchesByEventId.get(e.id);
     // Completed events, plus any event whose drop-off is in the collections
