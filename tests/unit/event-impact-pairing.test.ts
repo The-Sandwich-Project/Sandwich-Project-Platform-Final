@@ -160,4 +160,10 @@ describe('toImpactCollection', () => {
       toImpactCollection({ id: 2, collectionDate: '2026-11-05', groupCollections: [], group1Name: 'B', group1Count: 7 }).groups,
     ).toEqual([{ name: 'B', count: 7 }]);
   });
+
+  it('parses group_collections stored as a JSON string', () => {
+    expect(
+      toImpactCollection({ id: 3, collectionDate: '2026-11-05', groupCollections: '[{"name":"C","count":9}]' }).groups,
+    ).toEqual([{ name: 'C', count: 9 }]);
+  });
 });

@@ -176,7 +176,7 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   const endDateStr = toDateString(endDate);
 
   // Statuses that should be excluded from statistics (events that didn't/won't happen)
-  const EXCLUDED_STATUSES = ['cancelled', 'declined'];
+  const EXCLUDED_STATUSES = ['cancelled', 'declined', 'non_event'];
 
   // Get all events in the period - use scheduledEventDate OR desiredEventDate (matching component)
   const allEventRequests = await db.query.eventRequests.findMany();
@@ -185,7 +185,8 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   const events = allEventRequests.filter(e => {
     const eventDate = getEffectiveEventDate(e);
     if (!eventDate) return false;
-    // Exclude events that didn't happen (cancelled, declined)
+    if (e.deletedAt) return false; // soft-deleted requests
+    // Exclude events that didn't happen (cancelled, declined, not an event)
     if (e.status && EXCLUDED_STATUSES.includes(e.status)) return false;
     // Convert event date to string for comparison
     const eventDateStr = toDateString(new Date(eventDate));
@@ -252,7 +253,10 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   // Group events that actually happened: event requests with a paired
   // collection, plus group collections not paired with any event request.
   // (Host drop-offs with no groups are not events.)
-  const totalEvents = pairing.matchesByEventId.size + pairing.standalone.length;
+  // Each remaining group in an unpaired collection is its own event.
+  const totalEvents =
+    pairing.matchesByEventId.size +
+    pairing.standalone.reduce((n, sc) => n + sc.groups.filter(g => g.count > 0).length, 0);
 
   const groupEventPercentage = totalSandwiches > 0
     ? (groupEventSandwiches / totalSandwiches) * 100
@@ -271,7 +275,10 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   // names of collections not paired with an event request.
   const uniqueOrganizations = new Set([
     ...events.map(e => e.organizationName).filter(Boolean),
-    ...pairing.standalone.map(sc => sc.groups.find(g => g.name)?.name || sc.collection.hostName).filter(Boolean),
+    ...pairing.standalone.flatMap(sc => {
+      const names = sc.groups.filter(g => g.count > 0 && g.name).map(g => g.name);
+      return names.length > 0 ? names : [sc.collection.hostName];
+    }).filter(Boolean),
   ]);
   const uniqueVolunteers = new Set([
     ...events.flatMap(e => e.assignedVolunteerIds || []),

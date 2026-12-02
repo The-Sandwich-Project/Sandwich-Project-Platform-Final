@@ -102,13 +102,17 @@ function parseLocalDate(dateInput: string | Date | null | undefined): Date | nul
   }
   // If it's not a string at this point, bail
   if (typeof dateInput !== 'string') return null;
-  // If it's just a date (YYYY-MM-DD), parse in local time
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-    const [year, month, day] = dateInput.split('-').map(Number);
-    return new Date(year, month - 1, day);
+  // Every string this page parses is a date-only value: a plain YYYY-MM-DD
+  // (collection dates, date pickers) or an event date stored as a UTC-midnight
+  // timestamp ("2026-11-01T00:00:00.000Z"). Use the calendar day it names, at
+  // local midnight. Converting the timestamp to Eastern would make it the
+  // evening before (Nov 1 -> Oct 31) and drop it from the right month.
+  const dayMatch = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (dayMatch) {
+    return new Date(Number(dayMatch[1]), Number(dayMatch[2]) - 1, Number(dayMatch[3]));
   }
-  // For ISO datetime strings, use parseISO which handles timezone correctly
-  return parseISO(dateInput);
+  const parsed = parseISO(dateInput);
+  return isNaN(parsed.getTime()) ? null : parsed;
 }
 
 // Organization category labels for display

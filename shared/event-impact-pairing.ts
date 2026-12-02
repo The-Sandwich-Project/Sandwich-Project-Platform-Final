@@ -139,7 +139,16 @@ export function getCollectionGroupEntries(collection: {
   group2Name?: string | null;
   group2Count?: number | null;
 }): ImpactGroupEntry[] {
-  const jsonGroups = Array.isArray(collection.groupCollections) ? collection.groupCollections : [];
+  let raw = collection.groupCollections;
+  // Some rows hold the JSONB array as a JSON string.
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = [];
+    }
+  }
+  const jsonGroups = Array.isArray(raw) ? raw : [];
   if (jsonGroups.length > 0) {
     return jsonGroups.map((g: any) => ({
       name: String(g?.name ?? g?.groupName ?? '').trim(),

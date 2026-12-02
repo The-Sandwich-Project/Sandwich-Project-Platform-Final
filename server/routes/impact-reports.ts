@@ -1184,7 +1184,7 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
     // requests count their estimate; unpaired collections are their own events.
     // Group sandwiches only (individual drop-offs aren't group events).
     const reportableEvents = events.filter(
-      e => !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status))
+      e => !e.deletedAt && !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status))
     );
     const impactCollections = collections
       .map(c => toImpactCollection(c))
@@ -1243,14 +1243,17 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
       collectionDate: string;
       isCountedAsEvent: boolean;
     }> = [];
+    // Each remaining group is its own event, credited with its own count.
     pairing.standalone.forEach(s => {
-      const groupName = s.groups.find(g => g.name)?.name || s.collection.hostName || 'Unknown Group';
-      addRow(groupName, 'collection_only', toDayKey(s.collection.collectionDate), s.count);
-      unlinkedEventsFromCollections.push({
-        groupName,
-        sandwichCount: s.count,
-        collectionDate: s.collection.collectionDate || '',
-        isCountedAsEvent: true,
+      s.groups.filter(g => g.count > 0).forEach(g => {
+        const groupName = g.name || s.collection.hostName || 'Unknown Group';
+        addRow(groupName, 'collection_only', toDayKey(s.collection.collectionDate), g.count);
+        unlinkedEventsFromCollections.push({
+          groupName,
+          sandwichCount: g.count,
+          collectionDate: s.collection.collectionDate || '',
+          isCountedAsEvent: true,
+        });
       });
     });
 
