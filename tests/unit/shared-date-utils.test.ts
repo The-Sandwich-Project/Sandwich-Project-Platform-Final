@@ -48,8 +48,17 @@ describe('toDateOnlyKey / formatDateOnly (date-only values)', () => {
     expect(isDateOnlyField('desiredEventDate')).toBe(true);
     expect(isDateOnlyField('desired_event_date')).toBe(true);
     expect(isDateOnlyField('collectionDate')).toBe(true);
+    // Display labels (what the audit log passes) and driver/recipient date pickers
+    expect(isDateOnlyField('Desired Event Date')).toBe(true);
+    expect(isDateOnlyField('Scheduled Event Date')).toBe(true);
+    for (const f of ['unavailableStartDate', 'checkInDate', 'contractSignedDate', 'sharedPostDate', 'surveySubmittedDate', 'partnershipStartDate']) {
+      expect(isDateOnlyField(f)).toBe(true);
+    }
     expect(isDateOnlyField('createdAt')).toBe(false);
     expect(isDateOnlyField('toolkitSentDate')).toBe(false);
+    expect(isDateOnlyField('socialMediaPostCompletedDate')).toBe(true);
+    expect(isDateOnlyField('actualSandwichCountRecordedDate')).toBe(true);
+    expect(isDateOnlyField('followUpOneDayDate')).toBe(false); // completion instant
   });
 });
 

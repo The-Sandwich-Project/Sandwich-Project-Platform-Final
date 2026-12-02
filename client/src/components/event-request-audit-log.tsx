@@ -397,7 +397,8 @@ export function EventRequestAuditLog({
   };
   
   // Helper function to format values based on type and content
-  const formatValue = (value: any, fieldName?: string): string => {
+  // fieldKey: the raw field name (desiredEventDate); fieldName may be a display label.
+  const formatValue = (value: any, fieldName?: string, fieldKey?: string): string => {
     if (value === null || value === undefined) {
       return '(not set)';
     }
@@ -463,7 +464,7 @@ export function EventRequestAuditLog({
     // Date-only fields (event date, desired date…) are a calendar day stored
     // at midnight UTC. Show the day as stored; formatting the instant in
     // Eastern turned "2027-02-17T00:00:00Z" into "February 16, 2027 at 7:00 PM".
-    if (isDateOnlyField(fieldName)) {
+    if (isDateOnlyField(fieldKey) || isDateOnlyField(fieldName)) {
       const day = formatDateOnly(stringValue, { month: 'long', day: 'numeric', year: 'numeric' });
       if (day) return day;
     }
@@ -611,11 +612,12 @@ export function EventRequestAuditLog({
               <div className="max-h-64 overflow-y-auto space-y-2 pr-2">
               {metadataChanges.map((change: any, index: number) => {
                 // Get human-readable field name
-                const fieldName = change.fieldDisplayName || getHumanReadableFieldName(change.field || change.fieldName || 'Unknown Field');
+                const fieldKey = change.field || change.fieldName;
+                const fieldName = change.fieldDisplayName || getHumanReadableFieldName(fieldKey || 'Unknown Field');
                 
-                // Format old and new values
-                const oldValueFormatted = formatValue(change.oldValue, fieldName);
-                const newValueFormatted = formatValue(change.newValue, fieldName);
+                // Format old and new values (the raw key decides date-only handling)
+                const oldValueFormatted = formatValue(change.oldValue, fieldName, fieldKey);
+                const newValueFormatted = formatValue(change.newValue, fieldName, fieldKey);
                 
                 // For cleaner display, check if this is a CREATE operation (no old value or old value is "Not set")
                 const isCreate = change.oldValue === null ||

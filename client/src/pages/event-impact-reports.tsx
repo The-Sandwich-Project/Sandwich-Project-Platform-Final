@@ -1,3 +1,4 @@
+import { toDateOnlyString } from '@shared/date-utils';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -386,8 +387,11 @@ export default function EventImpactReports() {
         },
         credentials: 'include',
         body: JSON.stringify({
-          startDate: dateRange.start.toISOString(),
-          endDate: dateRange.end.toISOString(),
+          // Calendar days (inclusive), not instants: toISOString() of a local
+          // end-of-day is the next day in UTC, which put "December 6" on a
+          // report that ended Dec 5.
+          startDate: toDateOnlyString(dateRange.start),
+          endDate: toDateOnlyString(dateRange.end),
           reportType: 'custom',
         }),
       });
@@ -613,8 +617,11 @@ export default function EventImpactReports() {
 
     // One event = one row = one count (shared/event-impact-pairing.ts).
     // A collection pairs with its event request through the real link
-    // (eventRequestId); a collection with no link pairs only on an exact
-    // group-name + same-day match with a single event request. A paired event
+    // (eventRequestId); a collection with no link pairs on an exact group
+    // name with a single event request on the same day, or else the closest
+    // one within a week. Pairing runs on all dates before the period filter
+    // below, so a drop-off logged after the period ends still counts for its
+    // event (the server reports do the same). A paired event
     // shows the collection's actual count and nothing else; unpaired
     // collections stay as their own rows.
     const collectionRows: any[] = Array.isArray(unlinkedCollections) ? unlinkedCollections : [];
@@ -1240,7 +1247,7 @@ export default function EventImpactReports() {
         e.isFromCollection
           ? 'Collection log only'
           : e.hasCollectionData
-            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : 'Collection log (linked)')
+            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : e.collectionMatchedBy === 'name_near_date' ? 'Collection log (matched by name, nearby date)' : 'Collection log (linked)')
             : (e.actualSandwichCount ? 'Event request (actual)' : 'Event request (estimate)'),
         e.eventStartTime || '',
         e.eventAddress || '',
@@ -1954,7 +1961,7 @@ export default function EventImpactReports() {
                                     <span
                                       className="font-bold text-green-600"
                                       title={event.hasCollectionData
-                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
+                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : event.collectionMatchedBy === 'name_near_date' ? ' (matched by group name, logged within a week of the event)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
                                         : undefined}
                                     >
                                       {event.actualSandwichCount.toLocaleString()}
@@ -3439,7 +3446,7 @@ export default function EventImpactReports() {
                   <div key={`${dup.matchedBy}-${dup.eventRequestId}`} className="text-sm bg-white p-2 rounded border border-red-200">
                     <span className="font-medium text-red-900">Event Request #{dup.eventRequestId}</span>
                     <span className="text-red-700 ml-2">
-                      — {dup.collections.length} collections {dup.matchedBy === 'name_date' ? 'matched by group name and date' : 'linked'}
+                      — {dup.collections.length} collections {dup.matchedBy === 'link' ? 'linked' : dup.matchedBy === 'name_near_date' ? 'matched by group name and nearby date' : 'matched by group name and date'}
                       (IDs: {dup.collections.map((c: any) => c.collectionId).join(', ')})
                     </span>
                   </div>
