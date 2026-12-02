@@ -83,6 +83,7 @@ import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 import { parseEventDate } from '@/lib/date-utils';
+import { computeGroupEventMetrics, yearPeriod } from '@shared/group-event-metrics';
 
 // =====================================================================
 // EXTERNAL REFERENCE FIGURES — update annually before grant submissions.
@@ -273,112 +274,18 @@ export default function GrantMetrics() {
     };
   };
 
-  // Calculate REAL event participation metrics from event requests
-  const calculateEventMetrics = () => {
-    // Filter for events within selected time period if applicable
-    let eventsToAnalyze = completedEvents;
-
-    if (selectedFiscalYear !== 'all') {
-      const selectedYear = parseInt(selectedFiscalYear);
-      eventsToAnalyze = eventsToAnalyze.filter((e: any) => {
-        if (!e.scheduledEventDate && !e.desiredEventDate) return false;
-        const eventDate = parseEventDate(getEffectiveEventDate(e));
-        if (!eventDate) return false;
-
-        const year = eventDate.getFullYear();
-        const month = eventDate.getMonth();
-
-        if (yearType === 'fiscal') {
-          // Fiscal year logic: July-June
-          if (month >= 6) { // July-December
-            return year === selectedYear;
-          } else { // January-June
-            return year === selectedYear + 1;
-          }
-        } else {
-          // Calendar year logic: January-December
-          return year === selectedYear;
-        }
-      });
-    }
-
-    const totalEvents = eventsToAnalyze.length;
-    const eventRequestSandwiches = eventsToAnalyze.reduce(
-      (sum: number, e: any) => sum + (e.actualSandwichCount || e.estimatedSandwichCount || 0),
-      0
+  // Group-event metrics, one event = one count (shared/group-event-metrics.ts):
+  // an event request paired with its collection-log entry counts the
+  // collection's actual count only; groups in the log that match no event
+  // request count as their own events. Same pairing as Event Impact Reports.
+  const calculateEventMetrics = () =>
+    computeGroupEventMetrics(
+      eventRequests,
+      collections as any[],
+      selectedFiscalYear === 'all'
+        ? null
+        : yearPeriod(parseInt(selectedFiscalYear), yearType),
     );
-
-    // Include historical "Groups" location data NOT linked to event requests
-    // These are from when group collections were classified as a "location" rather than events
-    let historicalGroupsToAnalyze = collections.filter((c: any) => 
-      c.hostName === 'Groups' && !c.eventRequestId
-    );
-
-    // Apply same year filtering to historical collections
-    if (selectedFiscalYear !== 'all') {
-      const selectedYear = parseInt(selectedFiscalYear);
-      historicalGroupsToAnalyze = historicalGroupsToAnalyze.filter((c: any) => {
-        if (!c.collectionDate) return false;
-        const date = parseCollectionDate(c.collectionDate);
-        if (Number.isNaN(date.getTime())) return false;
-        const year = date.getFullYear();
-        const month = date.getMonth();
-
-        if (yearType === 'fiscal') {
-          if (month >= 6) return year === selectedYear;
-          else return year === selectedYear + 1;
-        } else {
-          return year === selectedYear;
-        }
-      });
-    }
-
-    const historicalGroupSandwiches = historicalGroupsToAnalyze.reduce(
-      (sum: number, c: any) => sum + calculateGroupSandwiches(c),
-      0
-    );
-
-    // Total includes both event_requests and historical "Groups" location collections
-    const totalActualSandwiches = eventRequestSandwiches + historicalGroupSandwiches;
-
-    logger.log('=== HISTORICAL GROUPS DEBUG ===');
-    logger.log('Historical Groups collections (not linked):', historicalGroupsToAnalyze.length);
-    logger.log('Historical Groups sandwiches:', historicalGroupSandwiches);
-    logger.log('Event request sandwiches:', eventRequestSandwiches);
-    logger.log('Combined total:', totalActualSandwiches);
-
-    // Debug logging
-    logger.log('=== EVENT METRICS DEBUG ===');
-    logger.log('Total completed events:', completedEvents.length);
-    logger.log('Events to analyze (after filtering):', eventsToAnalyze.length);
-    logger.log('Total sandwiches calculated:', totalActualSandwiches);
-    logger.log('Sample events:', eventsToAnalyze.slice(0, 5).map((e: any) => ({
-      id: e.id,
-      org: e.organizationName,
-      actual: e.actualSandwichCount,
-      estimated: e.estimatedSandwichCount,
-      used: e.actualSandwichCount || e.estimatedSandwichCount || 0
-    })));
-
-    // Get unique organizations
-    const uniqueOrgs = new Set(
-      eventsToAnalyze.map((e: any) => e.organizationName).filter(Boolean)
-    );
-
-    // DEBUG: Log unique org count
-    logger.log('=== UNIQUE ORGS DEBUG ===');
-    logger.log('Completed events total:', completedEvents.length);
-    logger.log('Events to analyze:', eventsToAnalyze.length);
-    logger.log('Unique organizations count:', uniqueOrgs.size);
-    logger.log('First 10 orgs:', Array.from(uniqueOrgs).slice(0, 10));
-
-    return {
-      totalEvents,
-      totalActualSandwiches,
-      uniqueOrganizations: uniqueOrgs.size,
-      avgSandwichesPerEvent: totalEvents > 0 ? Math.round(totalActualSandwiches / totalEvents) : 0,
-    };
-  };
 
   const recipientMetrics = calculateRecipientMetrics();
   const eventMetrics = calculateEventMetrics();
@@ -2102,13 +2009,13 @@ export default function GrantMetrics() {
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="text-4xl font-black text-[#236383]">
-                        {eventMetrics.totalActualSandwiches.toLocaleString()}
+                        {eventMetrics.totalSandwiches.toLocaleString()}
                       </div>
                       <p className="text-sm text-gray-600 mt-1">
                         Sandwiches made at group events
                       </p>
                       <p className="text-sm text-gray-500 mt-2">
-                        From completed event requests plus historical group collections
+                        Each event counted once: its collection-log count when it has one ({eventMetrics.eventsWithCollectionCount} events), otherwise its event request count, plus {eventMetrics.collectionOnlyEvents} logged groups with no event request
                       </p>
                     </div>
                     <Award className="w-16 h-16 text-[#236383]/20" />
