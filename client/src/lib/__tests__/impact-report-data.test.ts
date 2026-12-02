@@ -253,6 +253,19 @@ describe('mergeEventsWithCollections', () => {
     expect(rows.find((r) => r.isFromCollection)!.sandwiches).toBe(400);
   });
 
+  it('stored links are applied before name matching, whatever order entries arrive in', () => {
+    const first = { ...bennett, id: 70, organizationName: 'Workday', estimatedSandwichCount: 400 };
+    const second = { ...bennett, id: 71, organizationName: 'Workday', estimatedSandwichCount: 500 };
+    const unlinked = entry({ collectionId: 5, organizationName: 'Workday', count: 700 });
+    const linked = entry({ collectionId: 6, organizationName: 'Workday', eventRequestId: 70, groupsInCollection: 1, count: 900 });
+    for (const order of [[unlinked, linked], [linked, unlinked]]) {
+      const { rows } = mergeEventsWithCollections([first, second], order);
+      expect(rows.find((r) => r.id === 70)!.sandwiches).toBe(900);
+      expect(rows.find((r) => r.id === 71)!.sandwiches).toBe(700);
+      expect(rows.reduce((sum, r) => sum + r.sandwiches, 0)).toBe(1600);
+    }
+  });
+
   it("keeps the event's own types when the collection entry has a count only", () => {
     const withTypes = { ...bennett, actualSandwichTypes: [{ type: 'turkey', quantity: 4800 }] };
     const { rows } = mergeEventsWithCollections(

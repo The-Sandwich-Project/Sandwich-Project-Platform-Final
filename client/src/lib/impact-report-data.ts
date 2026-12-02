@@ -296,6 +296,10 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
   const orphaned: GroupCollectionEntry[] = [];
   const matchedByName: MergeResult['matchedByName'] = [];
 
+  // Pass 1: placeholders and stored event links. Done for every entry before
+  // any name/date matching, so events that already have their own linked
+  // entry are known to be taken when automatic matches are ranked.
+  const toMatch: GroupCollectionEntry[] = [];
   (Array.isArray(entries) ? entries : []).forEach((entry) => {
     if (!entry || !(Number(entry.count) > 0)) return;
 
@@ -323,7 +327,11 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
         return;
       }
     }
+    toMatch.push(entry);
+  });
 
+  // Pass 2: entries without a usable link, matched by org name + date.
+  toMatch.forEach((entry) => {
     const entryDay = dayNumber(entry.collectionDate);
     // Best candidate: closest date, then same department named on both, then
     // an event with no collection attached yet, then completed over not.
