@@ -1,4 +1,4 @@
-import { db } from '../../db';
+import { db, executeRawSql } from '../../db';
 import { sql } from 'drizzle-orm';
 import { storage } from '../../storage-wrapper';
 import { logger } from '../../utils/production-safe-logger';
@@ -66,7 +66,11 @@ function sumGroupSandwiches(
  * rows are incomplete for the year the cutoff falls in (currently 2025).
  */
 export async function getHybridYearlyStats(): Promise<HybridStats> {
-  const authoritativeRows = await db.execute(sql`
+  const authoritativeRows = await executeRawSql<{
+    year: number | string;
+    total_sandwiches: number | string;
+    record_count: number | string;
+  }>(sql`
     SELECT
       year,
       SUM(sandwiches)::bigint AS total_sandwiches,
@@ -77,7 +81,11 @@ export async function getHybridYearlyStats(): Promise<HybridStats> {
     ORDER BY year
   `);
 
-  const postCutoffRows = await db.execute(sql`
+  const postCutoffRows = await executeRawSql<{
+    year: number | string;
+    individual: number | string | null;
+    record_count: number | string;
+  }>(sql`
     SELECT
       SUBSTRING(collection_date, 1, 4)::integer AS year,
       SUM(individual_sandwiches)::bigint AS individual,
@@ -97,11 +105,7 @@ export async function getHybridYearlyStats(): Promise<HybridStats> {
 
   const byYear: Record<number, YearlyTotal> = {};
 
-  for (const row of authoritativeRows.rows as Array<{
-    year: number | string;
-    total_sandwiches: number | string;
-    record_count: number | string;
-  }>) {
+  for (const row of authoritativeRows) {
     const year = Number(row.year);
     byYear[year] = {
       year,
@@ -111,11 +115,7 @@ export async function getHybridYearlyStats(): Promise<HybridStats> {
     };
   }
 
-  for (const row of postCutoffRows.rows as Array<{
-    year: number | string;
-    individual: number | string | null;
-    record_count: number | string;
-  }>) {
+  for (const row of postCutoffRows) {
     const year = Number(row.year);
     const individual = Number(row.individual ?? 0);
     const yearCollections = postCutoffCollections.filter(

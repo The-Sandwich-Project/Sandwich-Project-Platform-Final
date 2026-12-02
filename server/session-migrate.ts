@@ -1,4 +1,4 @@
-import { db } from './db';
+import { executeRawSql } from './db';
 import { sql } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
 
@@ -8,7 +8,7 @@ export async function ensureSessionsTable() {
 
     // Create sessions table if it doesn't exist
     // This matches the schema expected by connect-pg-simple
-    await db.execute(sql`
+    await executeRawSql(sql`
       CREATE TABLE IF NOT EXISTS sessions (
         sid varchar NOT NULL COLLATE "default",
         sess json NOT NULL,
@@ -18,7 +18,7 @@ export async function ensureSessionsTable() {
     `);
 
     // Create index on expire column for efficient cleanup
-    await db.execute(sql`
+    await executeRawSql(sql`
       CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON sessions (expire);
     `);
 

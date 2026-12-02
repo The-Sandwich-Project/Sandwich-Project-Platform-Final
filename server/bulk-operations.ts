@@ -1,4 +1,4 @@
-import { db } from './db';
+import { db, executeRawSql } from './db';
 import {
   sandwichCollections,
   hosts,
@@ -290,7 +290,7 @@ export class BulkOperationsManager {
 
     try {
       // Check for collections with missing hosts
-      const [orphanedCollections] = await db.execute(sql`
+      const [orphanedCollections] = await executeRawSql<{ count: string | number }>(sql`
         SELECT COUNT(*) as count
         FROM sandwich_collections sc
         WHERE NOT EXISTS (
@@ -307,7 +307,7 @@ export class BulkOperationsManager {
       }
 
       // Check for duplicate host names
-      const [duplicateHosts] = await db.execute(sql`
+      const [duplicateHosts] = await executeRawSql<{ count: string | number }>(sql`
         SELECT COUNT(*) - COUNT(DISTINCT LOWER(TRIM(name))) as count
         FROM hosts
       `);
@@ -321,7 +321,7 @@ export class BulkOperationsManager {
       }
 
       // Check for invalid dates
-      const [invalidDates] = await db.execute(sql`
+      const [invalidDates] = await executeRawSql<{ count: string | number }>(sql`
         SELECT COUNT(*) as count
         FROM sandwich_collections
         WHERE collection_date IS NULL OR collection_date = ''
@@ -336,7 +336,7 @@ export class BulkOperationsManager {
       }
 
       // Check for invalid sandwich counts
-      const [invalidCounts] = await db.execute(sql`
+      const [invalidCounts] = await executeRawSql<{ count: string | number }>(sql`
         SELECT COUNT(*) as count
         FROM sandwich_collections
         WHERE sandwich_count IS NULL OR sandwich_count <= 0

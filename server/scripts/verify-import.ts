@@ -1,8 +1,8 @@
-import { db } from '../db';
+import { executeRawSql } from '../db';
 import { sql } from 'drizzle-orm';
 
 async function verify() {
-  const result = await db.execute(sql`
+  const result = await executeRawSql(sql`
     SELECT year, COUNT(*)::int as records, SUM(sandwiches)::int as total
     FROM authoritative_weekly_collections 
     GROUP BY year 

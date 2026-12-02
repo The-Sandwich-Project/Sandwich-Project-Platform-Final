@@ -59,12 +59,12 @@ export async function updateActiveUsersCount(_storage: IStorage): Promise<void> 
  */
 async function countActiveUsers(since: Date): Promise<number> {
   try {
-    const { db } = await import('../db');
+    const { executeRawSql } = await import('../db');
     const { sql } = await import('drizzle-orm');
-    const result = await db.execute(
+    const rows = await executeRawSql<{ count: string | number }>(
       sql`SELECT COUNT(DISTINCT user_id) as count FROM user_activity_logs WHERE created_at >= ${since}`
     );
-    const rawCount = result.rows?.[0]?.count;
+    const rawCount = rows[0]?.count;
     const parsedCount = Number.parseInt(String(rawCount ?? 0), 10);
     return Number.isFinite(parsedCount) ? parsedCount : 0;
   } catch (error) {
@@ -151,18 +151,14 @@ export function trackAuthAttempt(method: 'local' | 'openid' | 'api_key', status:
 export async function updateActiveSessionsCount(_sessionStore?: Store): Promise<void> {
   try {
     // Import db here to avoid circular dependency issues
-    const { db } = await import('../db');
+    const { executeRawSql } = await import('../db');
     const { sql } = await import('drizzle-orm');
-    
-    // Query the sessions table directly using Drizzle
+
     // Count only unexpired sessions (active sessions)
-    const result = await db.execute(
+    const rows = await executeRawSql<{ count: string | number }>(
       sql`SELECT COUNT(*) as count FROM sessions WHERE expire > NOW()`
     );
-    
-    // Handle both array and object response formats (Neon returns array directly)
-    const rows = Array.isArray(result) ? result : (result.rows || []);
-    const count = rows.length > 0 ? parseInt((rows[0] as any).count, 10) || 0 : 0;
+    const count = rows.length > 0 ? parseInt(String(rows[0].count), 10) || 0 : 0;
     activeSessions.set(count);
     logger.debug('Updated active sessions count', { count });
   } catch (error: any) {

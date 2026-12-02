@@ -5,7 +5,7 @@
  */
 
 import type { Request, Response } from 'express';
-import { db } from '../db';
+import { executeRawSql } from '../db';
 import logger from '../utils/logger';
 import { systemHealth } from './metrics';
 import { sql } from 'drizzle-orm';
@@ -39,13 +39,26 @@ export interface ComponentHealth {
 }
 
 /**
+ * Run a trivial query and check the answer, so a query the driver silently
+ * drops (returns no rows) counts as a failure instead of a pass.
+ */
+async function pingDatabase(): Promise<void> {
+  const rows = await executeRawSql<{ health: number | string }>(
+    sql`SELECT 1 AS health`
+  );
+  if (Number(rows[0]?.health) !== 1) {
+    throw new Error('Database health query returned no result');
+  }
+}
+
+/**
  * Check database health
  */
 async function checkDatabaseHealth(): Promise<ComponentHealth> {
   const startTime = process.hrtime.bigint();
   try {
     // Simple query to check database connectivity
-    await db.execute(sql`SELECT 1 as health`);
+    await pingDatabase();
 
     const endTime = process.hrtime.bigint();
     const latency = Number(endTime - startTime) / 1e6; // Convert to milliseconds
@@ -251,7 +264,7 @@ export async function performHealthCheck(io?: any, wss?: any): Promise<HealthChe
 export async function simpleHealthCheck(req: Request, res: Response): Promise<void> {
   try {
     // Quick database check
-    await db.execute(sql`SELECT 1`);
+    await pingDatabase();
     res.status(200).json({ status: 'ok' });
   } catch (error) {
     res.status(503).json({ status: 'error', message: 'Service unavailable' });
@@ -282,7 +295,7 @@ export async function detailedHealthCheck(req: Request, res: Response, io?: any,
 export async function readinessCheck(req: Request, res: Response): Promise<void> {
   try {
     // Check if database is ready
-    await db.execute(sql`SELECT 1`);
+    await pingDatabase();
     res.status(200).json({ status: 'ready' });
   } catch (error) {
     res.status(503).json({ status: 'not_ready' });

@@ -1,4 +1,4 @@
-import { db } from '../db';
+import { executeRawSql } from '../db';
 import { resources } from '../../shared/schema';
 import { sql } from 'drizzle-orm';
 
@@ -6,7 +6,7 @@ async function removeDuplicates() {
   console.log('🔍 Checking for duplicate resources...\n');
   
   // Find duplicates
-  const duplicates = await db.execute(sql`
+  const duplicates = await executeRawSql<{ title: string; count: string | number }>(sql`
     SELECT title, COUNT(*) as count 
     FROM resources 
     WHERE is_active = true
@@ -15,15 +15,15 @@ async function removeDuplicates() {
     ORDER BY count DESC
   `);
   
-  console.log(`Found ${duplicates.rows.length} duplicate titles:\n`);
-  duplicates.rows.forEach((row: any) => {
+  console.log(`Found ${duplicates.length} duplicate titles:\n`);
+  duplicates.forEach((row) => {
     console.log(`  - ${row.title}: ${row.count} copies`);
   });
   
   // Keep only the oldest (lowest ID) of each duplicate and delete the rest
   console.log('\n🗑️  Removing duplicates (keeping oldest entry)...\n');
   
-  const result = await db.execute(sql`
+  const deleted = await executeRawSql<{ id: number }>(sql`
     DELETE FROM resources 
     WHERE id IN (
       SELECT id 
@@ -36,12 +36,16 @@ async function removeDuplicates() {
       ) t
       WHERE rn > 1
     )
+    RETURNING id
   `);
   
-  console.log(`✅ Deleted ${result.rowCount || 0} duplicate resources!\n`);
+  console.log(`✅ Deleted ${deleted.length} duplicate resources!\n`);
   
   // Show final count
-  const final = await db.execute(sql`
+  const [final] = await executeRawSql<{
+    unique_count: string | number;
+    total_count: string | number;
+  }>(sql`
     SELECT COUNT(DISTINCT title) as unique_count,
            COUNT(*) as total_count
     FROM resources 
@@ -49,8 +53,8 @@ async function removeDuplicates() {
   `);
   
   console.log(`📊 Final stats:`);
-  console.log(`  - Unique resources: ${final.rows[0].unique_count}`);
-  console.log(`  - Total resources: ${final.rows[0].total_count}`);
+  console.log(`  - Unique resources: ${final.unique_count}`);
+  console.log(`  - Total resources: ${final.total_count}`);
   
   process.exit(0);
 }

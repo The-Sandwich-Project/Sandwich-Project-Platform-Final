@@ -1,6 +1,6 @@
 import XLSX from 'xlsx';
 import * as path from 'path';
-import { db } from '../db';
+import { executeRawSql } from '../db';
 import { sql } from 'drizzle-orm';
 
 function excelDateToJSDate(excelDate: number): Date {
@@ -29,7 +29,7 @@ async function importScottData() {
     console.log(`Found ${data.length} total records in Excel file`);
 
     console.log('\n🗑️  Clearing existing authoritative data...');
-    await db.execute(
+    await executeRawSql(
       sql`TRUNCATE TABLE authoritative_weekly_collections RESTART IDENTITY`
     );
 
@@ -69,7 +69,7 @@ async function importScottData() {
 
     for (let i = 0; i < records.length; i += batchSize) {
       const batch = records.slice(i, i + batchSize);
-      await db.execute(sql`
+      await executeRawSql(sql`
         INSERT INTO authoritative_weekly_collections 
           (week_date, location, sandwiches, week_of_year, week_of_program, year)
         SELECT * FROM ${sql.raw(
@@ -87,14 +87,14 @@ async function importScottData() {
 
     console.log('\n✅ Import complete!');
 
-    const yearTotals = await db.execute(sql`
+    const rows = await executeRawSql<{
+      year: number;
+      record_count: string | number;
+      total_sandwiches: string | number;
+    }>(sql`
       SELECT year, COUNT(*) as record_count, SUM(sandwiches) as total_sandwiches
       FROM authoritative_weekly_collections GROUP BY year ORDER BY year
     `);
-
-    const rows = Array.isArray(yearTotals)
-      ? yearTotals
-      : (yearTotals as any).rows || [];
     console.log('\nYearly totals:');
     for (const row of rows) {
       console.log(

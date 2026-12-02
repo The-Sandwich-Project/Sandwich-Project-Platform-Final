@@ -1,4 +1,4 @@
-import { db } from '../db';
+import { executeRawSql } from '../db';
 import { emailTemplateSections } from '@shared/schema';
 import { sql } from 'drizzle-orm';
 
@@ -81,7 +81,7 @@ export async function seedEmailTemplateSections() {
   ];
 
   for (const section of sections) {
-    await db.execute(sql`
+    await executeRawSql(sql`
       INSERT INTO email_template_sections 
         (template_type, section_key, section_label, default_content, description, placeholder_hints)
       VALUES 
