@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@shared/date-utils';
 import OpenAI from 'openai';
 import type { EventRequest } from '@shared/schema';
 import { logger } from '../../utils/production-safe-logger';
@@ -388,13 +389,12 @@ function getWeekStart(date: Date): Date {
  * Builds the prompt for OpenAI
  */
 function buildPrompt(eventRequest: EventRequest, dateAnalyses: DateAnalysis[], flexibilityOptions?: FlexibilityOptions): string {
-  const requestedDate = eventRequest.desiredEventDate
-    ? (
-        typeof eventRequest.desiredEventDate === 'string'
-          ? new Date(eventRequest.desiredEventDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/New_York' })
-          : new Date(eventRequest.desiredEventDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/New_York' })
-      )
-    : 'Not specified';
+  // Calendar day as stored (formatting midnight UTC in Eastern gave the day before).
+  const requestedDate = formatDateOnly(
+    eventRequest.desiredEventDate,
+    { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' },
+    'Not specified'
+  );
 
   // Convert desiredEventDate to string for comparison
   const desiredDateString = eventRequest.desiredEventDate

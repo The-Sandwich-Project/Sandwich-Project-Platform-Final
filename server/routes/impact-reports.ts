@@ -1,3 +1,4 @@
+import { toDateOnlyKey } from '../../shared/date-utils';
 import { Router, type Response } from 'express';
 import { db } from '../db';
 import { impactReports, eventRequests, sandwichCollections } from '../../shared/schema';
@@ -585,18 +586,17 @@ impactReportsRouter.post('/backfill-sandwich-types', async (req: AuthenticatedRe
 
         // Find matching event request by date and organization name
         const { eventRequests } = await import('../../shared/schema');
-        const { and, eq, gte, lt, ilike } = await import('drizzle-orm');
+        const { and, ilike, sql } = await import('drizzle-orm');
 
         // Search within a day window
         const dayStart = new Date(eventDate);
         dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(eventDate);
-        dayEnd.setHours(23, 59, 59, 999);
 
         const matchingEvents = await db.query.eventRequests.findMany({
           where: and(
-            gte(eventRequests.scheduledEventDate, dayStart),
-            lt(eventRequests.scheduledEventDate, dayEnd),
+            // Same calendar day. lt(date column, 23:59 on that day) would
+            // compare against the day itself and never match.
+            sql`${eventRequests.scheduledEventDate} = ${toDateOnlyKey(dayStart)}::date`,
             ilike(eventRequests.organizationName, `%${orgName}%`)
           ),
         });
