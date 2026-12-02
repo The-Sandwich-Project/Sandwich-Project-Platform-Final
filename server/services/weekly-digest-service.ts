@@ -470,8 +470,8 @@ export function buildDigestEmailHtml(data: WeeklyDigestData): string {
                         </div>
                       </td>
                       <td style="width: 25%; padding: 8px;">
-                        <div style="background: #F5F3FF; border-radius: 8px; padding: 16px; text-align: center;">
-                          <div style="font-size: 28px; font-weight: 700; color: #7C3AED;">${data.stats.totalCompletedAllTime}</div>
+                        <div style="background: #E9EFF3; border-radius: 8px; padding: 16px; text-align: center;">
+                          <div style="font-size: 28px; font-weight: 700; color: #114154;">${data.stats.totalCompletedAllTime}</div>
                           <div style="font-size: 11px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">All Time</div>
                         </div>
                       </td>

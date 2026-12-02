@@ -143,6 +143,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient, applyPatchResponseToCache } from '@/lib/queryClient';
 import { patchEventRequestVerified } from '@/lib/event-save-verification';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -282,7 +283,7 @@ const statusIcons = {
 const statusColors = {
   new: 'bg-yellow-100 text-yellow-800 border-yellow-300',
   in_process: 'bg-blue-100 text-blue-800 border-blue-300',
-  scheduled: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+  scheduled: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   completed: 'bg-green-100 text-green-800 border-green-300',
   declined: 'bg-gray-100 text-gray-800 border-gray-300',
   cancelled: 'bg-red-100 text-red-800 border-red-300',
@@ -595,7 +596,7 @@ const EnhancedPopupContent = ({ event, navigate }: { event: EventMapData; naviga
         {event.phone && (
           <div className="flex items-center gap-2">
             <Phone className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-gray-700">{event.phone}</span>
+            <span className="text-gray-700">{formatPhoneDisplay(event.phone)}</span>
           </div>
         )}
 
@@ -615,7 +616,7 @@ const EnhancedPopupContent = ({ event, navigate }: { event: EventMapData; naviga
           </div>
         )}
 
-        {event.estimatedSandwichCount && (
+        {!!event.estimatedSandwichCount && (
           <div className="flex items-center gap-2">
             <Package className="w-3 h-3 text-gray-500 flex-shrink-0" />
             <span className="text-base text-gray-800 font-medium">
@@ -1414,7 +1415,7 @@ export default function EventMapView() {
                         <Badge className={`${statusColors[event.status as keyof typeof statusColors]} text-sm`}>
                           {event.status.replace('_', ' ')}
                         </Badge>
-                        {event.estimatedSandwichCount && (
+                        {!!event.estimatedSandwichCount && (
                           <span className="text-sm text-gray-500">
                             {event.estimatedSandwichCount} sandwiches
                           </span>

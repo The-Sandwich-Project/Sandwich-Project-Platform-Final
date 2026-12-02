@@ -1090,8 +1090,8 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
     { light: 'bg-blue-50', dark: 'bg-blue-100' },
     // Week 2: Green shades
     { light: 'bg-emerald-50', dark: 'bg-emerald-100' },
-    // Week 3: Purple shades
-    { light: 'bg-purple-50', dark: 'bg-purple-100' },
+    // Week 3: Pale tint shades
+    { light: 'bg-brand-tint', dark: 'bg-brand-light-blue/20' },
     // Week 4: Amber/Orange shades
     { light: 'bg-amber-50', dark: 'bg-amber-100' },
     // Week 5: Rose/Pink shades
@@ -1173,7 +1173,7 @@ export const ScheduledSpreadsheetView: React.FC<ScheduledSpreadsheetViewProps> =
     '#fbad3f', // orange/gold
     '#a31c41', // burgundy/red
     '#007e8c', // teal
-    '#9333ea', // purple (added for more variety)
+    '#47b3cb', // light teal (added for more variety)
   ];
 
   // Helper to get the date string for an event (for comparing same-day events)

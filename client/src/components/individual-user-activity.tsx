@@ -72,13 +72,13 @@ const getActionColor = (action: string) => {
     case 'Click':
       return 'bg-green-100 text-green-800';
     case 'Submit':
-      return 'bg-purple-100 text-purple-800';
+      return 'bg-brand-tint text-brand-ink';
     case 'Create':
       return 'bg-emerald-100 text-emerald-800';
     case 'Update':
       return 'bg-orange-100 text-orange-800';
     case 'Export':
-      return 'bg-indigo-100 text-indigo-800';
+      return 'bg-brand-tint text-brand-ink';
     default:
       return 'bg-gray-100 text-gray-800';
   }

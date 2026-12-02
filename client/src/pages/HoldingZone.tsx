@@ -58,6 +58,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PermissionDenied } from '@/components/permission-denied';
+import { brandSafeColor, brandSafeTextColor } from '@/lib/brand-safe-color';
 
 // Types
 interface HoldingZoneCategory {
@@ -173,7 +174,7 @@ function CategoryBadges({ categories }: { categories: Array<{ id: number; name: 
         <Badge
           key={category.id}
           className="font-medium text-white border-0"
-          style={{ backgroundColor: category.color }}
+          style={{ backgroundColor: brandSafeColor(category.color), color: brandSafeTextColor(category.color, undefined) }}
           data-testid={`badge-category-${category.id}`}
         >
           {category.name}
@@ -1549,7 +1550,7 @@ export default function HoldingZone() {
                     ? 'bg-blue-50/40 dark:bg-blue-950/20'
                     : ''
               }`}
-              style={!item.isUrgent && item.categories?.length > 0 ? { borderLeftColor: item.categories[0].color } : undefined}
+              style={!item.isUrgent && item.categories?.length > 0 ? { borderLeftColor: brandSafeColor(item.categories[0].color) } : undefined}
               data-testid={`card-item-${item.id}`}
             >
               <CardContent className="p-4">
@@ -2095,7 +2096,7 @@ export default function HoldingZone() {
                           <Label htmlFor={`new-item-cat-${cat.id}`} className="flex items-center gap-2 cursor-pointer text-sm">
                             <span
                               className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: cat.color }}
+                              style={{ backgroundColor: brandSafeColor(cat.color) }}
                             />
                             {cat.name}
                           </Label>
@@ -2677,7 +2678,7 @@ export default function HoldingZone() {
                           <Label htmlFor={`edit-item-cat-${cat.id}`} className="flex items-center gap-2 cursor-pointer text-sm">
                             <span
                               className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: cat.color }}
+                              style={{ backgroundColor: brandSafeColor(cat.color) }}
                             />
                             {cat.name}
                           </Label>
@@ -3350,8 +3351,8 @@ export default function HoldingZone() {
                 {/* Transform into New Task */}
                 <div className="border rounded-lg p-4 space-y-3">
                   <div className="flex items-center gap-3">
-                    <div className="bg-purple-100 dark:bg-purple-900 rounded-full p-2">
-                      <Copy className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                    <div className="bg-brand-tint dark:bg-brand-ink rounded-full p-2">
+                      <Copy className="h-4 w-4 text-brand-primary dark:text-brand-light-blue" />
                     </div>
                     <div className="text-left">
                       <p className="font-medium">Transform into New Task</p>
@@ -3366,7 +3367,7 @@ export default function HoldingZone() {
                   />
                   <Button
                     variant="default"
-                    className="w-full bg-purple-600 hover:bg-purple-700"
+                    className="w-full bg-brand-primary hover:bg-brand-primary-dark"
                     onClick={() => {
                       if (overdueItem && transformContent.trim()) {
                         // Create new task

@@ -332,7 +332,7 @@ export default function ImportantLinks() {
                     {eventToolkitUrl}
                   </code>
                   <p className="text-sm sm:text-sm text-blue-700 mt-2">
-                    Share this link with schools, churches, community groups, and individuals making sandwiches
+                    Share this link with schools, faith communities, community groups, and individuals making sandwiches
                   </p>
                 </div>
 
@@ -545,7 +545,7 @@ export default function ImportantLinks() {
                 </div>
 
                 {/* Feature highlights */}
-                <div className="grid grid-cols-3 gap-2 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-pink-50 to-purple-50 rounded-lg border">
+                <div className="grid grid-cols-3 gap-2 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-pink-50 to-brand-tint rounded-lg border">
                   <div className="text-center">
                     <p className="text-sm sm:text-sm font-semibold text-gray-700 mb-1">👥 Profiles</p>
                     <p className="text-sm sm:text-sm text-gray-600">Donor info & history</p>

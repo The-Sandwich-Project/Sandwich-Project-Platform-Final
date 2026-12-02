@@ -243,7 +243,7 @@ export function EventRequestAuditLog({
         return 'bg-orange-50 text-orange-700 border-orange-200';
       case 'STATUS_CHANGED':
       case 'EVENT_SCHEDULED':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
       case 'FOLLOW_UP_RECORDED':
         return 'bg-cyan-50 text-cyan-700 border-cyan-200';
       case 'MARKED_UNRESPONSIVE':
@@ -251,7 +251,7 @@ export function EventRequestAuditLog({
       case 'DELETE':
         return 'bg-red-50 text-red-700 border-red-200';
       case 'EVENT_REQUEST_SIGNIFICANT_CHANGE':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
       default:
         return 'bg-gray-50 text-gray-700 border-gray-200';
     }
@@ -956,7 +956,7 @@ export function EventRequestAuditLog({
                                   Event #{log.eventId}
                                 </Badge>
                                 {log.statusChange && (
-                                  <Badge variant="outline" className="text-sm text-purple-700 border-purple-300 bg-purple-50">
+                                  <Badge variant="outline" className="text-sm text-brand-ink border-brand-light-blue/50 bg-brand-tint">
                                     {log.statusChange}
                                   </Badge>
                                 )}
@@ -1062,7 +1062,7 @@ export function EventRequestAuditLog({
                                     </div>
                                   )}
                                   {followUpContext.updatedEmail && (
-                                    <div className="flex items-center text-sm text-purple-700">
+                                    <div className="flex items-center text-sm text-brand-ink">
                                       <Mail className="h-4 w-4 mr-2" />
                                       Updated Email: {followUpContext.updatedEmail}
                                     </div>

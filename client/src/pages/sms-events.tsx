@@ -19,6 +19,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { Link } from 'wouter';
 import tspLogo from '@assets/LOGOS/TSP_transparent.png';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface SMSOptInData {
   phoneNumber: string;
@@ -207,7 +208,7 @@ export default function SMSEventsPage() {
                     You're signed up for event SMS notifications!
                     {userSMSStatus?.phoneNumber && (
                       <span className="block mt-1 font-medium">
-                        Phone: {userSMSStatus.phoneNumber}
+                        Phone: {formatPhoneDisplay(userSMSStatus.phoneNumber)}
                       </span>
                     )}
                   </AlertDescription>

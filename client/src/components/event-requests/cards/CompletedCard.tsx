@@ -97,6 +97,7 @@ import {
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 /**
  * Only http(s) links are allowed for the social-media post link. Guards against
@@ -505,7 +506,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {/* Backup Contact */}
@@ -2960,7 +2961,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={onFollowUp1Month}
-                    className="bg-purple-50 hover:bg-purple-100"
+                    className="bg-brand-tint hover:bg-brand-light-blue/20"
                   >
                     <MessageCircle className="w-4 h-4 mr-1" />
                     1-Month Follow-up

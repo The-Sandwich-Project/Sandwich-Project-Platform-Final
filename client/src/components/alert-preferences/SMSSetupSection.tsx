@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 type CampaignType = 'hosts' | 'events';
 
@@ -202,7 +203,7 @@ export function SMSSetupSection({
               <AlertDescription className="text-green-800">
                 <strong>SMS notifications active!</strong>
                 {userSMSStatus?.phoneNumber && (
-                  <span className="block mt-1">Phone: {userSMSStatus.phoneNumber}</span>
+                  <span className="block mt-1">Phone: {formatPhoneDisplay(userSMSStatus.phoneNumber)}</span>
                 )}
                 {userSMSStatus?.confirmedAt && (
                   <span className="block text-sm text-green-600 mt-1">
@@ -235,7 +236,7 @@ export function SMSSetupSection({
                   </Label>
                 </div>
                 <div
-                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-purple-300 bg-purple-50' : ''}`}
+                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-brand-light-blue/50 bg-brand-tint' : ''}`}
                   onClick={() => toggleCampaignType('events')}
                 >
                   <Checkbox
@@ -244,7 +245,7 @@ export function SMSSetupSection({
                     onCheckedChange={() => toggleCampaignType('events')}
                   />
                   <Label htmlFor="campaign-events" className="flex items-center gap-2 cursor-pointer flex-1">
-                    <Calendar className="h-4 w-4 text-purple-600" />
+                    <Calendar className="h-4 w-4 text-brand-primary" />
                     <div>
                       <p className="font-medium">Event Notifications</p>
                       <p className="text-sm text-gray-500">TSP contact assignments, event reminders & updates</p>
@@ -282,7 +283,7 @@ export function SMSSetupSection({
               <AlertDescription className="text-amber-800">
                 <strong>Verification required.</strong>
                 <br />
-                We sent a code to {userSMSStatus?.phoneNumber}. Enter it below or reply
+                We sent a code to {formatPhoneDisplay(userSMSStatus?.phoneNumber)}. Enter it below or reply
                 "YES" to the text.
               </AlertDescription>
             </Alert>

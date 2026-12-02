@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/tooltip';
 import { CardActionRow, ActionRowSpacer } from './card-ui';
 import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface StalledCardProps {
   request: EventRequest;
@@ -115,7 +116,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {(request.tspContact || request.customTspContact) && (
@@ -259,7 +260,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
               <p className="text-sm font-medium mb-1">Contact:</p>
               <p className="text-sm">{request.firstName} {request.lastName}</p>
               <p className="text-sm text-gray-600">{request.email}</p>
-              {request.phone && <p className="text-sm text-gray-600">{request.phone}</p>}
+              {request.phone && <p className="text-sm text-gray-600">{formatPhoneDisplay(request.phone)}</p>}
             </div>
 
             {/* Event Notes if any */}

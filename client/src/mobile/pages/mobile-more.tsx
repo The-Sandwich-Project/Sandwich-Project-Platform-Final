@@ -177,7 +177,7 @@ export function MobileMore() {
         </div>
 
         {/* Switch to Desktop - Prominent placement */}
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
+        <div className="bg-gradient-to-br from-blue-50 to-brand-tint dark:from-blue-900/20 dark:to-brand-ink/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
           <button
             onClick={handleSwitchToDesktop}
             className={cn(

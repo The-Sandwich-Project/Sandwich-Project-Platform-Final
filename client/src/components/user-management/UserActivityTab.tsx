@@ -120,8 +120,8 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-purple-100 rounded-lg flex-shrink-0">
-                <Clock className="h-6 w-6 text-purple-600" />
+              <div className="p-3 bg-brand-tint rounded-lg flex-shrink-0">
+                <Clock className="h-6 w-6 text-brand-primary" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-gray-600">Most Active</p>

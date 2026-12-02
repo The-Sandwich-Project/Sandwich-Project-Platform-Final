@@ -88,6 +88,7 @@ import { EventNotesSection } from './EventNotesSection';
 import { TspShoppingBadge } from '../TspShopping';
 import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface InProcessCardProps {
   request: EventRequest;
@@ -379,7 +380,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                   variant="outline"
                   className={`whitespace-nowrap cursor-help ${
                     returningOrgData.isReturningContact
-                      ? 'bg-purple-50 text-purple-700 border-purple-300'
+                      ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                       : (request.email || request.firstName || request.lastName || request.phone)
                         ? 'bg-amber-50 text-amber-700 border-amber-300'
                         : 'bg-gray-50 text-gray-600 border-gray-300'
@@ -419,7 +420,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     </p>
                   )}
                   {returningOrgData.isReturningContact ? (
-                    <p className="text-sm text-purple-600 font-medium mt-2">
+                    <p className="text-sm text-brand-primary font-medium mt-2">
                       Same contact as a previous event &mdash; personalize your outreach!
                     </p>
                   ) : (request.email || request.firstName || request.lastName || request.phone) ? (
@@ -461,7 +462,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                   className={`whitespace-nowrap cursor-help ${
                     likelySameOrg
                       ? 'bg-orange-50 text-orange-700 border-orange-300'
-                      : 'bg-purple-50 text-purple-700 border-purple-300'
+                      : 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                   }`}
                 >
                   <User className="w-3 h-3 mr-1" />
@@ -485,7 +486,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       The org name is similar to a past submission &mdash; likely the same organization with a slightly different name. Consider updating the org name on one to match.
                     </p>
                   ) : (
-                    <p className="text-sm text-purple-600 font-medium mt-2">
+                    <p className="text-sm text-brand-primary font-medium mt-2">
                       Same person, different organization &mdash; personalize your outreach!
                     </p>
                   )}
@@ -820,7 +821,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
           {request.phone && (
             <div className="flex items-center gap-2 text-sm text-gray-600">
               <Phone className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span className="text-base break-words">{request.phone}</span>
+              <span className="text-base break-words">{formatPhoneDisplay(request.phone)}</span>
             </div>
           )}
         </div>
@@ -1508,7 +1509,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                                     { unknownAmounts: false }
                                   )}
                                 </div>
-                                {request.actualSandwichCount && (
+                                {!!request.actualSandwichCount && (
                                   <div className="text-sm text-amber-700">
                                     Total: {request.actualSandwichCount} sandwiches
                                   </div>
@@ -1629,7 +1630,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
               {request.additionalRequirements && (
                 <div>
                   <p className="text-sm font-medium mb-1">Additional Requirements:</p>
-                  <p className="text-sm text-gray-700 bg-purple-50 p-3 rounded border-l-4 border-purple-400 whitespace-pre-wrap">
+                  <p className="text-sm text-gray-700 bg-brand-tint p-3 rounded border-l-4 border-brand-light-blue whitespace-pre-wrap">
                     {request.additionalRequirements}
                   </p>
                 </div>

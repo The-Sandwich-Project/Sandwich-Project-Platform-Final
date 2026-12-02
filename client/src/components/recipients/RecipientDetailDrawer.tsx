@@ -32,6 +32,7 @@ import {
   formatRange,
 } from './recipient-schedule-utils';
 import { ScheduleDayChips } from './ScheduleDayChips';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface RecipientDetailDrawerProps {
   recipient: Recipient | null;
@@ -273,7 +274,7 @@ export function RecipientDetailDrawer({
             <div className="space-y-2 text-sm text-slate-600">
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 shrink-0" />
-                <span>{recipient.phone}</span>
+                <span>{formatPhoneDisplay(recipient.phone)}</span>
               </div>
               {recipient.email && (
                 <div className="flex items-center gap-2">
@@ -392,7 +393,7 @@ export function RecipientDetailDrawer({
               {recipient.contactPersonPhone && (
                 <div className="flex items-center gap-2 text-sm text-slate-600">
                   <Phone className="w-4 h-4" />
-                  {recipient.contactPersonPhone}
+                  {formatPhoneDisplay(recipient.contactPersonPhone)}
                 </div>
               )}
               {recipient.contactPersonEmail && (
@@ -425,7 +426,7 @@ export function RecipientDetailDrawer({
                   </Badge>
                 )}
                 {(recipient as Recipient & { hasSharedPost?: boolean }).hasSharedPost && (
-                  <Badge className="text-sm bg-purple-100 text-purple-800">
+                  <Badge className="text-sm bg-brand-tint text-brand-ink">
                     Shared post
                   </Badge>
                 )}

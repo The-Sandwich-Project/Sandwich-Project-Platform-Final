@@ -13,6 +13,7 @@ import TSPContactManager from '../tsp-contact-manager';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import { normalizeFocusArea } from '@/lib/focus-area-groups';
 import type { Recipient } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface RecipientCardProps {
   recipient: Recipient;
@@ -138,7 +139,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
       <CardContent className="space-y-2">
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Phone className="w-4 h-4" />
-          <span>{recipient.phone}</span>
+          <span>{formatPhoneDisplay(recipient.phone)}</span>
         </div>
         {recipient.email && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -241,7 +242,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
         {(recipient as any).hasSharedPost && (
           <div className="border-t pt-3 mt-3">
             <div className="text-sm font-medium text-slate-700 mb-2">Social Media Engagement</div>
-            <Badge variant="default" className="text-sm bg-purple-100 text-purple-800">
+            <Badge variant="default" className="text-sm bg-brand-tint text-brand-ink">
               Shared Post
               {(recipient as any).sharedPostDate && ` (${new Date((recipient as any).sharedPostDate).toLocaleDateString()})`}
             </Badge>
@@ -273,7 +274,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
             {recipient.contactPersonPhone && (
               <div className="flex items-center gap-2 text-sm text-slate-600 mt-1">
                 <Phone className="w-4 h-4" />
-                <span>{recipient.contactPersonPhone}</span>
+                <span>{formatPhoneDisplay(recipient.contactPersonPhone)}</span>
               </div>
             )}
             {recipient.contactPersonEmail && (

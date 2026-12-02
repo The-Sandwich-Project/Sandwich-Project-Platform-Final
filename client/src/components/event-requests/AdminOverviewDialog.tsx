@@ -262,7 +262,7 @@ export function AdminOverviewDialog({
                       </Badge>
                     )}
                     {stat.byStatus.scheduled > 0 && (
-                      <Badge variant="outline" className="text-sm bg-purple-50 text-purple-700 border-purple-200">
+                      <Badge variant="outline" className="text-sm bg-brand-tint text-brand-ink border-brand-light-blue/50">
                         Scheduled: {stat.byStatus.scheduled}
                       </Badge>
                     )}

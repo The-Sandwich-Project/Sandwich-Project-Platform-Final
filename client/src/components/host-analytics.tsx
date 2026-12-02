@@ -434,10 +434,10 @@ export default function HostAnalytics({
                 <CardTitle className="text-sm font-medium">
                   Group Partners
                 </CardTitle>
-                <Users className="h-4 w-4 text-purple-600" />
+                <Users className="h-4 w-4 text-brand-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-purple-600">
+                <div className="text-2xl font-bold text-brand-primary">
                   {hostData.uniqueGroups.length}
                 </div>
                 <p className="text-sm text-gray-600 mt-1">

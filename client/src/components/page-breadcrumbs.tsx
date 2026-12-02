@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from 'react';
 import { ChevronRight, Home } from 'lucide-react';
 import { Link } from 'wouter';
 import {
@@ -17,9 +18,30 @@ export interface BreadcrumbSegment {
 interface PageBreadcrumbsProps {
   segments: BreadcrumbSegment[];
   className?: string;
+  /** Set only by DashboardBreadcrumbs, the shell's own trail. */
+  fromShell?: boolean;
 }
 
-export function PageBreadcrumbs({ segments, className = '' }: PageBreadcrumbsProps) {
+/**
+ * True inside the dashboard shell's content area, where DashboardBreadcrumbs
+ * already draws the trail above the page. A page's own <PageBreadcrumbs>
+ * renders nothing there, so the trail never shows twice; the same page opened
+ * on its own route still shows its breadcrumbs.
+ */
+const ShellBreadcrumbsContext = createContext(false);
+
+export function ShellBreadcrumbsProvider({ children }: { children: ReactNode }) {
+  return (
+    <ShellBreadcrumbsContext.Provider value={true}>
+      {children}
+    </ShellBreadcrumbsContext.Provider>
+  );
+}
+
+export function PageBreadcrumbs({ segments, className = '', fromShell = false }: PageBreadcrumbsProps) {
+  const shellDrawsBreadcrumbs = useContext(ShellBreadcrumbsContext);
+  if (shellDrawsBreadcrumbs && !fromShell) return null;
+
   return (
     <Breadcrumb className={`mb-4 ${className}`}>
       <BreadcrumbList>

@@ -71,9 +71,9 @@ export default function ChatMessageComponent({
       'bg-brand-primary',
       'bg-green-500',
       'bg-yellow-500',
-      'bg-purple-500',
+      'bg-brand-primary',
       'bg-pink-500',
-      'bg-indigo-500',
+      'bg-brand-primary',
       'bg-teal-500',
     ];
     const hash = userId.split('').reduce((a, b) => {

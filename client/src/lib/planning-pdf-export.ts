@@ -382,9 +382,9 @@ const generatePDFStyles = () => `
       color: ${COLORS.primary} !important;
     }
 
-    .badge-purple {
-      background-color: #F3E8FF !important;
-      color: #7C3AED !important;
+    .badge-van {
+      background-color: #E9EFF3 !important;
+      color: #114154 !important;
     }
 
     .no-events {
@@ -547,7 +547,7 @@ export function generateStaffingPlanningPDF(weekData: StaffingWeekData): string 
             <div class="badges">
               ${driversNeeded > 0 ? `<span class="badge badge-red">🚗 ${driversNeeded} Driver${driversNeeded > 1 ? 's' : ''} Needed</span>` : ''}
               ${volunteersNeeded > 0 ? `<span class="badge badge-blue">👤 ${volunteersNeeded} Volunteer${volunteersNeeded > 1 ? 's' : ''} Needed</span>` : ''}
-              ${vanDriverNeeded > 0 ? `<span class="badge badge-purple">🚐 Van Driver Needed</span>` : ''}
+              ${vanDriverNeeded > 0 ? `<span class="badge badge-van">🚐 Van Driver Needed</span>` : ''}
             </div>
           </div>
         `;

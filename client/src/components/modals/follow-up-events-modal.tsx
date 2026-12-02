@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import type { EventRequest } from '@shared/schema';
 import { applyPatchResponseToCache } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface FollowUpEventsModalProps {
   open: boolean;
@@ -162,7 +163,7 @@ export default function FollowUpEventsModal({
                                   href={`tel:${event.contactPhone}`}
                                   className="text-blue-600 hover:underline"
                                 >
-                                  {event.contactPhone}
+                                  {formatPhoneDisplay(event.contactPhone)}
                                 </a>
                               </div>
                             )}

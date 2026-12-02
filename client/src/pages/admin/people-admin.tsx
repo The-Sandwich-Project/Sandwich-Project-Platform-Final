@@ -32,6 +32,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 const API = '/api/people-admin';
 const ALLOWED_ROLES = ['super_admin', 'admin'];
@@ -153,8 +154,7 @@ const CONFLICT_KIND_LABELS: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = { name: 'Name', email: 'Email', phone: 'Phone' };
 
-const formatPhone = (v: string | null) =>
-  v && /^\d{10}$/.test(v) ? `(${v.slice(0, 3)}) ${v.slice(3, 6)}-${v.slice(6)}` : v ?? '';
+const formatPhone = formatPhoneDisplay;
 const showValue = (field: string, v: string | null) => (v ? (field === 'phone' ? formatPhone(v) : v) : '(blank)');
 
 const KIND_LABELS: Record<string, string> = {

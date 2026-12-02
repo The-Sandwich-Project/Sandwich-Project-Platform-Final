@@ -812,7 +812,7 @@ const EventRequestsManagementContent: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+                className="bg-brand-primary border-brand-primary text-white hover:bg-brand-primary-dark hover:text-white"
               >
                 <MapPin className="w-4 h-4 mr-1.5" />
                 {!isMobile && 'Driver Planning Map'}

@@ -14,6 +14,7 @@
     "audit:people": "tsx scripts/audit-people-data.ts",
     "check:schema": "tsx scripts/check-schema-integrity.ts",
     "check:font-size": "node scripts/check-min-font-size.mjs",
+    "check:brand-colors": "node scripts/check-brand-colors.mjs",
     "check:event-dates": "node scripts/check-event-date-parsing.mjs",
     "regions:seed": "tsx scripts/seed-regions.ts",
     "people:backfill": "tsx scripts/backfill-people.ts",

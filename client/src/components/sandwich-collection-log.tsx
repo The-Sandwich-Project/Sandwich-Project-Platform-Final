@@ -2758,7 +2758,7 @@ export default function SandwichCollectionLog() {
             <div
               className={`flex justify-center gap-4 sm:gap-8 rounded-xl py-4 px-4 sm:px-6 border shadow-sm ${
                 hasActiveFilters
-                  ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-brand-primary-border'
+                  ? 'bg-gradient-to-r from-blue-50 to-brand-tint border-brand-primary-border'
                   : 'bg-gradient-to-r from-teal-50 to-yellow-50 border-yellow-200'
               }`}
             >
@@ -2781,21 +2781,21 @@ export default function SandwichCollectionLog() {
               <div
                 className={`w-px bg-gradient-to-b ${
                   hasActiveFilters
-                    ? 'from-blue-300 to-indigo-300'
+                    ? 'from-blue-300 to-brand-light-blue'
                     : 'from-teal-300 to-yellow-300'
                 }`}
               ></div>
               <div className="text-center">
                 <div
                   className={`text-lg sm:text-xl font-bold drop-shadow-sm ${
-                    hasActiveFilters ? 'text-indigo-600' : 'text-[#FBAD3F]'
+                    hasActiveFilters ? 'text-brand-primary' : 'text-[#FBAD3F]'
                   }`}
                 >
                   {currentStats.groupSandwiches.toLocaleString()}
                 </div>
                 <div
                   className={`text-base font-semibold uppercase tracking-wide mt-1 ${
-                    hasActiveFilters ? 'text-indigo-600' : 'text-[#FBAD3F]'
+                    hasActiveFilters ? 'text-brand-primary' : 'text-[#FBAD3F]'
                   }`}
                 >
                   Groups

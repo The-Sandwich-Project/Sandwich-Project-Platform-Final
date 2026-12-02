@@ -45,7 +45,7 @@ export function SMSBadge({ smsConsent }: SMSBadgeProps) {
         {hasEvents && (
           <Badge
             variant="outline"
-            className="bg-gray-50 border-gray-200 text-purple-600"
+            className="bg-gray-50 border-gray-200 text-brand-primary"
           >
             <Calendar className="h-3 w-3 mr-1" />
             Events

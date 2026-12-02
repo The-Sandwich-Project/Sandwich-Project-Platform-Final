@@ -113,8 +113,8 @@ const roleIcons = {
 
 const roleColors = {
   [USER_ROLES.ADMIN]: 'bg-red-100 text-red-800',
-  [USER_ROLES.COMMITTEE_MEMBER]: 'bg-purple-100 text-purple-800',
-  [USER_ROLES.CORE_TEAM]: 'bg-purple-100 text-purple-800',
+  [USER_ROLES.COMMITTEE_MEMBER]: 'bg-brand-tint text-brand-ink',
+  [USER_ROLES.CORE_TEAM]: 'bg-brand-tint text-brand-ink',
   [USER_ROLES.HOST]: 'bg-brand-primary-light text-brand-primary-dark',
   [USER_ROLES.DRIVER]: 'bg-green-100 text-green-800',
   [USER_ROLES.VOLUNTEER]: 'bg-orange-100 text-orange-800',
