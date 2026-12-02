@@ -252,7 +252,7 @@ export function SmartSearch() {
       case 'exact':
         return <span className="text-sm px-2 py-0.5 rounded-full bg-green-100 text-green-700">Exact Match</span>;
       case 'semantic':
-        return <span className="text-sm px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1">
+        return <span className="text-sm px-2 py-0.5 rounded-full bg-brand-tint text-brand-ink flex items-center gap-1">
           <Sparkles className="w-3 h-3" /> AI Match
         </span>;
       case 'fuzzy':
@@ -343,7 +343,7 @@ export function SmartSearch() {
 
             {/* AI Badge */}
             {usedAI && (
-              <div className="px-4 py-2 bg-purple-50 border-b border-purple-100 flex items-center gap-2 text-sm text-purple-700">
+              <div className="px-4 py-2 bg-brand-tint border-b border-brand-light-blue/50 flex items-center gap-2 text-sm text-brand-ink">
                 <Sparkles className="w-4 h-4" />
                 AI-powered results
               </div>

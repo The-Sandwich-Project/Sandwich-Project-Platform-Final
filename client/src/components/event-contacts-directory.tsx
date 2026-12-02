@@ -45,7 +45,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 // Role badge colors
 const roleColors: Record<string, string> = {
   primary: 'bg-blue-100 text-blue-700 border-blue-200',
-  backup: 'bg-purple-100 text-purple-700 border-purple-200',
+  backup: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   tsp: 'bg-green-100 text-green-700 border-green-200',
 };
 

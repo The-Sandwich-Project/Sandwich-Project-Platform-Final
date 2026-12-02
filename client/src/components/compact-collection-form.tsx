@@ -899,7 +899,7 @@ export default function CompactCollectionForm({
               <div className="flex flex-wrap justify-center items-center gap-3">
                 {[
                   { key: 'deli' as const, label: 'Deli', color: 'focus:border-green-400' },
-                  { key: 'pbj' as const, label: 'PB&J', color: 'focus:border-purple-400' },
+                  { key: 'pbj' as const, label: 'PB&J', color: 'focus:border-brand-light-blue' },
                   { key: 'other' as const, label: 'Generic', color: 'focus:border-gray-400' }
                 ].map(({ key, label, color }) => (
                   <div key={key} className="flex flex-col items-center">
@@ -1203,7 +1203,7 @@ export default function CompactCollectionForm({
                 <Button
                   onClick={addGroup}
                   disabled={!newGroupName || newGroupCount <= 0 || !!groupBreakdownError}
-                  className="flex-1 h-12 md:h-10 text-lg md:text-base bg-brand-light-blue hover:bg-brand-primary"
+                  className="flex-1 h-12 md:h-10 text-lg md:text-base bg-brand-primary hover:bg-brand-primary-dark"
                   data-testid="button-add-group"
                 >
                   <Plus className="h-4 w-4 mr-2" />

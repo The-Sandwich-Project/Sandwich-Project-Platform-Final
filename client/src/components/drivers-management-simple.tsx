@@ -114,7 +114,7 @@ function getCoolerStatusDisplay(status: string | null | undefined): { label: str
   const statusMap: Record<string, { label: string; color: string }> = {
     'has_tsp_coolers': { label: 'Has TSP Coolers', color: 'bg-green-100 text-green-800 border-green-200' },
     'would_hold_tsp_coolers': { label: 'Would Hold TSP Coolers', color: 'bg-blue-100 text-blue-800 border-blue-200' },
-    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-brand-tint text-brand-ink border-brand-light-blue/50' },
     'has_own_coolers': { label: 'Has Own Coolers', color: 'bg-teal-100 text-teal-800 border-teal-200' },
     'cannot_hold_coolers': { label: 'Cannot Hold Coolers', color: 'bg-gray-100 text-gray-700 border-gray-200' },
   };
@@ -2145,13 +2145,13 @@ export default function DriversManagement() {
                               </Badge>
                             )}
                             {driver.isWeeklyDriver && (
-                              <Badge className={`text-sm ${driver.isActive ? 'bg-purple-100 text-purple-800 border-purple-200' : 'border-purple-200 text-purple-600 bg-purple-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Calendar className="w-3 h-3 mr-1" />
                                 Weekly Driver
                               </Badge>
                             )}
                             {driver.isEventDriver && (
-                              <Badge className={`text-sm ${driver.isActive ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'border-indigo-200 text-indigo-600 bg-indigo-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Truck className="w-3 h-3 mr-1" />
                                 Event Driver
                               </Badge>

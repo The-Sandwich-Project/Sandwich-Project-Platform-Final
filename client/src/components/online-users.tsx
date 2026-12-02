@@ -68,7 +68,7 @@ function getInitials(user: OnlineUser): string {
 
 const AVATAR_COLORS = [
   'bg-blue-500', 'bg-rose-500', 'bg-green-600', 'bg-amber-500',
-  'bg-purple-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-600',
+  'bg-brand-primary', 'bg-pink-500', 'bg-brand-primary', 'bg-teal-600',
   'bg-orange-500', 'bg-cyan-600',
 ];
 

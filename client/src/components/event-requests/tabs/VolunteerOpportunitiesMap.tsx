@@ -17,7 +17,7 @@ import { formatPhoneDisplay } from '@/lib/phone-format';
 // Marker color constants
 const COLORS = {
   volunteer: '#10B981',  // Volunteer needed - green
-  driver: '#8B5CF6',     // Regular driver needed - purple
+  driver: '#236383',     // Regular driver needed - primary teal
   vanDriver: '#F59E0B',  // Van driver needed - amber/orange
 } as const;
 
@@ -188,7 +188,7 @@ function EventMarker({
 }) {
   const { needsVolunteer, needsDriver, needsVanDriver } = getEventNeeds(event);
 
-  // Priority-based marker color: van driver (amber) > driver (purple) > volunteer (green)
+  // Priority-based marker color: van driver (amber) > driver (primary teal) > volunteer (green)
   let markerColor: string;
   let markerLabel: string;
 

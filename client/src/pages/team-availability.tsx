@@ -567,12 +567,12 @@ export default function TeamAvailability() {
                       {dayEvents.map((event) => (
                         <div
                           key={event.id}
-                          className="bg-purple-100 border border-purple-300 rounded p-1.5 mb-1 text-sm"
+                          className="bg-brand-tint border border-brand-light-blue/50 rounded p-1.5 mb-1 text-sm"
                         >
-                          <div className="font-semibold text-purple-900 truncate">
+                          <div className="font-semibold text-brand-ink truncate">
                             {event.organizationName || event.title || 'Event'}
                           </div>
-                          <div className="text-purple-700 flex items-center gap-1">
+                          <div className="text-brand-ink flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             {event.startTime || 'TBD'}
                           </div>
@@ -581,14 +581,14 @@ export default function TeamAvailability() {
                               {event.volunteers.slice(0, 3).map((vol) => (
                                 <span
                                   key={vol.id}
-                                  className="bg-purple-200 text-purple-800 px-1 py-0.5 rounded text-sm"
+                                  className="bg-brand-tint text-brand-ink px-1 py-0.5 rounded text-sm"
                                   title={`${vol.name} (${vol.role})`}
                                 >
                                   {vol.name.split(' ')[0]}
                                 </span>
                               ))}
                               {event.volunteers.length > 3 && (
-                                <span className="text-purple-600 text-sm">
+                                <span className="text-brand-primary text-sm">
                                   +{event.volunteers.length - 3}
                                 </span>
                               )}
@@ -674,7 +674,7 @@ export default function TeamAvailability() {
               <span className="text-gray-600">Available</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-purple-100 border border-purple-300 rounded"></div>
+              <div className="w-4 h-4 bg-brand-tint border border-brand-light-blue/50 rounded"></div>
               <span className="text-gray-600">Scheduled Event</span>
             </div>
           </div>

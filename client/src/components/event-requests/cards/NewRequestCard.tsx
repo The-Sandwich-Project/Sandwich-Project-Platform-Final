@@ -344,7 +344,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     variant="outline"
                     className={`whitespace-nowrap cursor-help ${
                       returningOrgData.isReturningContact
-                        ? 'bg-purple-50 text-purple-700 border-purple-300'
+                        ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                         : (request.email || request.firstName || request.lastName || request.phone)
                           ? 'bg-amber-50 text-amber-700 border-amber-300'
                           : 'bg-gray-50 text-gray-600 border-gray-300'
@@ -395,7 +395,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       </p>
                     )}
                     {returningOrgData.isReturningContact ? (
-                      <p className="text-sm text-purple-600 font-medium mt-2">
+                      <p className="text-sm text-brand-primary font-medium mt-2">
                         Same contact as a previous event &mdash; personalize your outreach!
                       </p>
                     ) : (request.email || request.firstName || request.lastName || request.phone) ? (
@@ -437,7 +437,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     className={`whitespace-nowrap cursor-help ${
                       likelySameOrg
                         ? 'bg-orange-50 text-orange-700 border-orange-300'
-                        : 'bg-purple-50 text-purple-700 border-purple-300'
+                        : 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                     }`}
                   >
                     <User className="w-3 h-3 mr-1" />
@@ -461,7 +461,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         The org name is similar to a past submission &mdash; likely the same organization with a slightly different name. Consider updating the org name on one to match.
                       </p>
                     ) : (
-                      <p className="text-sm text-purple-600 font-medium mt-2">
+                      <p className="text-sm text-brand-primary font-medium mt-2">
                         Same person, different organization &mdash; personalize your outreach!
                       </p>
                     )}

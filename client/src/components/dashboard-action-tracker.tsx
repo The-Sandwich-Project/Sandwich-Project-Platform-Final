@@ -106,7 +106,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
       case 'new':
         return 'bg-gray-100 text-gray-800';
       case 'unread':
-        return 'bg-purple-100 text-purple-800';
+        return 'bg-brand-tint text-brand-ink';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -198,7 +198,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
                   </p>
                 )}
                 {item.assignmentType && item.assignmentType.length > 0 && (
-                  <p className="text-sm text-purple-700 truncate mt-0.5">
+                  <p className="text-sm text-brand-ink truncate mt-0.5">
                     {item.assignmentType.join(', ')}
                   </p>
                 )}
@@ -228,7 +228,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
                 <div className="pt-2">
                   <a
                     href={`/dashboard?section=event-requests&tab=all&eventId=${quickViewEvent.id}`}
-                    className="inline-block bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded transition-colors"
+                    className="inline-block bg-brand-primary hover:bg-brand-primary-dark text-white px-4 py-2 rounded transition-colors"
                   >
                     View Full Event
                   </a>
@@ -403,7 +403,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
         <Card className="hover:shadow-md transition-shadow" data-testid="events-card">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-purple-600" />
+              <Calendar className="w-5 h-5 text-brand-primary" />
               <span className="text-[18px] text-[#236383]">Events</span>
             </CardTitle>
           </CardHeader>
@@ -425,7 +425,7 @@ const DashboardActionTracker = ({ onNavigate }: DashboardActionTrackerProps) => 
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    className="w-full mt-2 text-purple-600 hover:text-purple-800" 
+                    className="w-full mt-2 text-brand-primary hover:text-brand-ink" 
                     onClick={() => onNavigate('event-requests')}
                     data-testid="events-view-all"
                   >

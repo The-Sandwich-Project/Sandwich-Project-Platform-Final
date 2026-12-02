@@ -119,7 +119,7 @@ export function MobileHome() {
               icon={TrendingUp}
               label="Events"
               value={stats?.eventsThisWeek || 0}
-              color="bg-purple-500"
+              color="bg-brand-primary"
             />
           </div>
         </section>

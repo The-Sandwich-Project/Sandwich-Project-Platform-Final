@@ -48,7 +48,7 @@ const notificationColors: Record<string, string> = {
   tasks: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
   message: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
   alert: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-  updates: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400',
+  updates: 'bg-brand-tint dark:bg-brand-ink/30 text-brand-primary dark:text-brand-light-blue',
   system: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400',
   social: 'bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400',
 };

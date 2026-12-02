@@ -68,7 +68,7 @@ export const statusColors: Record<string, string> = {
   non_event:
     'bg-gradient-to-br from-[#78716C] to-[#A8A29E] text-white border-2 border-[#78716C] shadow-md',
   standby:
-    'bg-gradient-to-br from-[#9333EA] to-[#A855F7] text-white border-2 border-[#9333EA] shadow-md',
+    'bg-[#114154] text-white border-2 border-[#114154] shadow-md',
   stalled:
     'bg-gradient-to-br from-[#6B7280] to-[#9CA3AF] text-white border-2 border-[#6B7280] shadow-md',
 };
@@ -83,7 +83,7 @@ export const statusBorderColors: Record<string, string> = {
   declined: '#A31C41', // Vibrant red
   cancelled: '#A31C41', // Vibrant red
   non_event: '#78716C', // Warm gray (stone)
-  standby: '#9333EA', // Purple
+  standby: '#114154', // Navy (kept apart from Scheduled #236383 and Completed #47B3CB)
   stalled: '#6B7280', // Gray
 };
 
@@ -97,7 +97,7 @@ export const statusBgColors: Record<string, string> = {
   declined: 'bg-[#FAE7ED]', // Solid light crimson
   cancelled: 'bg-[#FAE7ED]', // Solid light crimson
   non_event: 'bg-[#F5F5F4]', // Light stone
-  standby: 'bg-[#F3E8FF]', // Light purple
+  standby: 'bg-[#E9EFF3]', // Pale tint
   stalled: 'bg-[#F3F4F6]', // Light gray
 };
 

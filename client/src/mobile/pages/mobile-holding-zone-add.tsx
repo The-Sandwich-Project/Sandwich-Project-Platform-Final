@@ -89,7 +89,7 @@ export function MobileHoldingZoneAdd() {
   const typeOptions = [
     { id: 'task', label: 'Task', icon: ListTodo, color: 'bg-blue-500' },
     { id: 'note', label: 'Note', icon: StickyNote, color: 'bg-amber-500' },
-    { id: 'idea', label: 'Idea', icon: Lightbulb, color: 'bg-purple-500' },
+    { id: 'idea', label: 'Idea', icon: Lightbulb, color: 'bg-brand-primary' },
   ];
 
   return (

@@ -4,10 +4,10 @@
   .gradient-mesh {
     background:
       radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-      radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
+      radial-gradient(circle at 80% 20%, rgba(71, 179, 203, 0.15) 0%, transparent 50%),
       radial-gradient(circle at 40% 80%, rgba(236, 72, 153, 0.15) 0%, transparent 50%),
       radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.15) 0%, transparent 50%),
-      linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(219, 39, 119, 0.1) 100%);
+      linear-gradient(135deg, rgba(35, 99, 131, 0.1) 0%, rgba(219, 39, 119, 0.1) 100%);
     animation: mesh-flow 20s ease-in-out infinite;
   }
 

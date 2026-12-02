@@ -69,7 +69,7 @@ const stepTypeIcons = {
   feature: <Sparkles className="w-4 h-4 text-blue-500" />,
   warning: <AlertTriangle className="w-4 h-4 text-orange-500" />,
   success: <CheckCircle className="w-4 h-4 text-green-500" />,
-  onboarding: <Target className="w-4 h-4 text-purple-500" />,
+  onboarding: <Target className="w-4 h-4 text-brand-primary" />,
 };
 
 const stepTypeStyles = {
@@ -77,7 +77,7 @@ const stepTypeStyles = {
   feature: 'bg-brand-primary-lighter border-brand-primary-border text-brand-primary-darker',
   warning: 'bg-orange-50 border-orange-200 text-orange-900',
   success: 'bg-green-50 border-green-200 text-green-900',
-  onboarding: 'bg-purple-50 border-purple-200 text-purple-900',
+  onboarding: 'bg-brand-tint border-brand-light-blue/50 text-brand-ink',
 };
 
 // Smart contextual guide sequences based on user role and activity
@@ -428,7 +428,7 @@ export function SmartTooltipGuide({
                                 variant="outline"
                                 className={`text-sm ${
                                   sequence.category === 'onboarding'
-                                    ? 'border-purple-200 text-purple-700'
+                                    ? 'border-brand-light-blue/50 text-brand-ink'
                                     : sequence.category === 'feature-discovery'
                                       ? 'border-brand-primary-border text-brand-primary'
                                       : sequence.category === 'productivity'

@@ -30,9 +30,9 @@ function getAvatarColor(userId: string): string {
   const colors = [
     "bg-blue-500",
     "bg-green-500",
-    "bg-purple-500",
+    "bg-brand-primary",
     "bg-pink-500",
-    "bg-indigo-500",
+    "bg-brand-primary",
     "bg-orange-500",
     "bg-teal-500",
     "bg-cyan-500",

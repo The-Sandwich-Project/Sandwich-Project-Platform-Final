@@ -203,7 +203,7 @@ const TIME_PRESETS = [
 // The old version built the end date from today, so "This Week" on Dec 2 ran to Jan 4.
 const getDateRange = (preset: string) => getImpactDateRange(preset);
 
-const COLORS = ['#236383', '#FBAD3F', '#47B3CB', '#007E8C', '#A31C41', '#6B7280', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B'];
+const COLORS = ['#236383', '#FBAD3F', '#47B3CB', '#007E8C', '#A31C41', '#6B7280', '#10B981', '#114154', '#EC4899', '#F59E0B'];
 
 // Helper to create histogram buckets for sandwich distribution
 // Uses fixed buckets optimized for typical event sizes (most under 1000, few over 3000)
@@ -2071,7 +2071,7 @@ export default function EventImpactReports() {
                               { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                               { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                               { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                               { name: 'Other', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                             ].filter(d => d.value > 0)}
                             dataKey="value"
@@ -2085,7 +2085,7 @@ export default function EventImpactReports() {
                               { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                               { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                               { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                               { name: 'Other', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                             ].filter(d => d.value > 0).map((entry, index) => (
                               <Cell key={`type-cell-${index}`} fill={entry.color} />
@@ -2102,7 +2102,7 @@ export default function EventImpactReports() {
                           { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                           { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                           { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                          { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                          { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                           { name: 'Other/Generic', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                         ].map((type) => {
                           const total = Object.values(processedData.sandwichTypeBreakdown).reduce((a, b) => a + b, 0);
@@ -2137,7 +2137,7 @@ export default function EventImpactReports() {
                       <p className="text-sm mt-1">Type data comes from the Collections Log type breakdown, or the "actualSandwichTypes" field on events</p>
                       {isAdmin && (
                         <Button
-                          className="mt-4 bg-purple-600 hover:bg-purple-700"
+                          className="mt-4 bg-brand-primary hover:bg-brand-primary-dark"
                           onClick={() => {
                             setShowBackfillTool(true);
                             fetchMissingTypesMutation.mutate();
@@ -2154,9 +2154,9 @@ export default function EventImpactReports() {
 
               {/* Smart Backfill Tool Card - Admin Only */}
               {isAdmin && (
-                <Card className="lg:col-span-2 border-2 border-purple-200 bg-purple-50/30">
+                <Card className="lg:col-span-2 border-2 border-brand-light-blue/50 bg-brand-tint/30">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-purple-900">
+                    <CardTitle className="flex items-center gap-2 text-brand-ink">
                       <Sparkles className="w-5 h-5" />
                       Smart Sandwich Type Backfill
                     </CardTitle>
@@ -2177,7 +2177,7 @@ export default function EventImpactReports() {
                             fetchMissingTypesMutation.mutate();
                           }}
                           disabled={fetchMissingTypesMutation.isPending}
-                          className="bg-purple-600 hover:bg-purple-700"
+                          className="bg-brand-primary hover:bg-brand-primary-dark"
                         >
                           {fetchMissingTypesMutation.isPending ? (
                             <>
@@ -2196,11 +2196,11 @@ export default function EventImpactReports() {
                       <div className="space-y-4">
                         {/* Step indicator */}
                         <div className="flex items-center gap-2 mb-4">
-                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'select' ? 'bg-purple-600 text-white' : 'bg-gray-200'}`}>
+                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'select' ? 'bg-brand-primary text-white' : 'bg-gray-200'}`}>
                             1. Select Events
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-400" />
-                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'review' ? 'bg-purple-600 text-white' : 'bg-gray-200'}`}>
+                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'review' ? 'bg-brand-primary text-white' : 'bg-gray-200'}`}>
                             2. Review Suggestions
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-400" />

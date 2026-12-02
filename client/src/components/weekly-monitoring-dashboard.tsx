@@ -552,7 +552,7 @@ export default function WeeklyMonitoringDashboard() {
           <Button
             onClick={() => setShowExportDialog(true)}
             variant="outline"
-            className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9 text-purple-700 border-purple-200 hover:bg-purple-50"
+            className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9 text-brand-ink border-brand-light-blue/50 hover:bg-brand-tint"
           >
             <Download className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden lg:inline">Location Export</span>

@@ -151,11 +151,11 @@ export function AiEmailHelper({
   };
 
   return (
-    <div className="rounded-lg border border-purple-200 bg-purple-50/60">
+    <div className="rounded-lg border border-brand-light-blue/50 bg-brand-tint/60">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-purple-800"
+        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-brand-ink"
         data-testid="button-toggle-ai-helper"
       >
         <span className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export function AiEmailHelper({
 
       {open && (
         <div className="px-3 pb-3 space-y-2">
-          <p className="text-sm text-purple-900/80">
+          <p className="text-sm text-brand-ink/80">
             Tell it what to change, e.g. "mention we spoke on the phone Tuesday" or
             "ask if they can do a weekday instead".
             {format === 'html' && ' Only the wording changes; the design stays.'}
@@ -233,7 +233,7 @@ export function AiEmailHelper({
               size="sm"
               onClick={() => run(instruction)}
               disabled={!instruction.trim() || mutation.isPending}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
+              className="bg-brand-primary hover:bg-brand-primary-dark text-white"
               data-testid="button-ai-rewrite"
             >
               {mutation.isPending ? (

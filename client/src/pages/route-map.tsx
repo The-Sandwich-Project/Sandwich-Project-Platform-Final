@@ -47,7 +47,7 @@ const highlightedHostIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
-// Orange marker for highlighted recipients (stands out from purple)
+// Orange marker for highlighted recipients (stands out from the light-teal recipient pins)
 const highlightedRecipientIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
@@ -68,14 +68,19 @@ const hostIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
-// Purple marker for recipients
-const recipientIcon = new L.Icon({
-  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-violet.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+// Light-teal (#47B3CB) pin for recipients. Inline SVG: the stock marker
+// image set has no brand color.
+const recipientIcon = L.divIcon({
+  html: `
+    <svg viewBox="0 0 25 41" width="25" height="41" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));">
+      <path d="M12.5 0C5.6 0 0 5.6 0 12.5 0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="#47B3CB" stroke="#236383" stroke-width="1" />
+      <circle cx="12.5" cy="12.5" r="4.5" fill="white" />
+    </svg>
+  `,
+  className: 'recipient-marker-locations-map',
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
-  shadowSize: [41, 41]
 });
 
 // Green marker for searched address
@@ -103,7 +108,7 @@ const driverIcon = L.divIcon({
   popupAnchor: [0, -16],
 });
 
-// Gold pin marker for volunteers — warm/distinct from hosts (blue) and recipients (violet).
+// Gold pin marker for volunteers — warm/distinct from hosts (blue) and recipients (light teal).
 const volunteerIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-gold.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
@@ -677,7 +682,7 @@ export default function LocationsMapView() {
                   onCheckedChange={(checked) => setShowRecipients(checked === true)}
                 />
                 <Label htmlFor="show-recipients" className="text-sm flex items-center gap-1 cursor-pointer">
-                  <span className="w-3 h-3 rounded-full bg-purple-500"></span>
+                  <span className="w-3 h-3 rounded-full bg-brand-light-blue"></span>
                   Recipients
                 </Label>
               </div>
@@ -856,7 +861,7 @@ export default function LocationsMapView() {
                       <Card
                         key={recipient.id}
                         className={`cursor-pointer hover:shadow-md transition-all ${
-                          selectedId === `recipient-${recipient.id}` ? 'ring-2 ring-purple-500 bg-purple-50' : ''
+                          selectedId === `recipient-${recipient.id}` ? 'ring-2 ring-brand-primary bg-brand-tint' : ''
                         }`}
                         onClick={() => handleRecipientClick(recipient)}
                       >
@@ -1092,7 +1097,7 @@ export default function LocationsMapView() {
               >
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <div className="font-semibold text-purple-600 mb-1">{recipient.name}</div>
+                    <div className="font-semibold text-brand-primary mb-1">{recipient.name}</div>
                     {getRecipientDisplayRegion(recipient) && (
                       <Badge variant="outline" className="mb-2 text-sm">{getRecipientDisplayRegion(recipient)}</Badge>
                     )}
@@ -1108,7 +1113,7 @@ export default function LocationsMapView() {
                     {recipient.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${recipient.phone}`} className="hover:text-purple-600">{formatPhoneDisplay(recipient.phone)}</a>
+                        <a href={`tel:${recipient.phone}`} className="hover:text-brand-primary">{formatPhoneDisplay(recipient.phone)}</a>
                       </div>
                     )}
                     {searchedLocation && (
@@ -1116,7 +1121,7 @@ export default function LocationsMapView() {
                         href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(searchedLocation.address)}&destination=${encodeURIComponent(recipient.address || `${recipient.latitude},${recipient.longitude}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-sm text-purple-600 hover:text-purple-800 font-medium mt-2 pt-2 border-t border-gray-200"
+                        className="flex items-center gap-1 text-sm text-brand-primary hover:text-brand-ink font-medium mt-2 pt-2 border-t border-gray-200"
                       >
                         <Navigation className="w-3 h-3" />
                         Get Directions
@@ -1240,7 +1245,7 @@ export default function LocationsMapView() {
                 <span>Hosts ({hosts.length})</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
-                <span className="w-3 h-3 rounded-full bg-purple-500"></span>
+                <span className="w-3 h-3 rounded-full bg-brand-light-blue"></span>
                 <span>Recipients ({recipientsWithCoords.length})</span>
               </div>
               {canViewDrivers && (

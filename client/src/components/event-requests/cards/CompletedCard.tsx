@@ -2961,7 +2961,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={onFollowUp1Month}
-                    className="bg-purple-50 hover:bg-purple-100"
+                    className="bg-brand-tint hover:bg-brand-light-blue/20"
                   >
                     <MessageCircle className="w-4 h-4 mr-1" />
                     1-Month Follow-up

@@ -107,7 +107,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 </span>
               )}
             </h3>
-            <Badge className="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold bg-gradient-to-br from-purple-100 to-purple-200 text-purple-800 border border-purple-400/50 text-sm whitespace-nowrap">
+            <Badge className="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold bg-gradient-to-br from-brand-tint to-brand-tint text-brand-ink border border-brand-light-blue/50 text-sm whitespace-nowrap">
               <StatusIcon className="w-3 h-3 mr-1" />
               {getStatusLabel(request.status)}
             </Badge>
@@ -172,8 +172,8 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
 
   return (
     <Card
-      className={`transition-all duration-200 hover:shadow-[0_2px_6px_rgba(0,0,0,0.10)] border-l-[4px] bg-purple-50 shadow-[0_1px_4px_rgba(0,0,0,0.08)] border-[#D8DEE2] rounded-xl`}
-      style={{ borderLeftColor: '#9333EA' }}
+      className={`transition-all duration-200 hover:shadow-[0_2px_6px_rgba(0,0,0,0.10)] border-l-[4px] bg-brand-tint shadow-[0_1px_4px_rgba(0,0,0,0.08)] border-[#D8DEE2] rounded-xl`}
+      style={{ borderLeftColor: '#114154' }}
       data-testid={`card-standby-${request.id}`}
     >
       <CardContent className="p-3">
@@ -186,14 +186,14 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
 
         {/* Standby Info - Prominent Display */}
         <div className="space-y-3 mb-3">
-          <div className={`rounded-lg p-4 border-2 ${isExpectedDatePast ? 'bg-red-100 border-red-300' : 'bg-purple-100 border-purple-300'}`}>
+          <div className={`rounded-lg p-4 border-2 ${isExpectedDatePast ? 'bg-red-100 border-red-300' : 'bg-brand-tint border-brand-light-blue/50'}`}>
             <div className="flex items-center gap-2 mb-2">
-              <Hourglass className={`w-5 h-5 ${isExpectedDatePast ? 'text-red-700' : 'text-purple-700'}`} />
-              <span className={`text-base font-semibold ${isExpectedDatePast ? 'text-red-900' : 'text-purple-900'}`}>
+              <Hourglass className={`w-5 h-5 ${isExpectedDatePast ? 'text-red-700' : 'text-brand-ink'}`} />
+              <span className={`text-base font-semibold ${isExpectedDatePast ? 'text-red-900' : 'text-brand-ink'}`}>
                 On Standby - Waiting for Organizer
               </span>
               {request.standbyMarkedAt && (
-                <span className={`text-sm ${isExpectedDatePast ? 'text-red-700' : 'text-purple-700'}`}>
+                <span className={`text-sm ${isExpectedDatePast ? 'text-red-700' : 'text-brand-ink'}`}>
                   since {new Date(request.standbyMarkedAt).toLocaleDateString()}
                 </span>
               )}
@@ -201,8 +201,8 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
 
             {(request.standbyReason || request.standbyNotes) && (
               <div className="mt-3" data-testid="standby-waiting-on">
-                <p className={`text-sm font-medium mb-1 ${isExpectedDatePast ? 'text-red-900' : 'text-purple-900'}`}>Waiting on:</p>
-                <p className={`text-sm ${isExpectedDatePast ? 'text-red-800' : 'text-purple-800'}`}>
+                <p className={`text-sm font-medium mb-1 ${isExpectedDatePast ? 'text-red-900' : 'text-brand-ink'}`}>Waiting on:</p>
+                <p className={`text-sm ${isExpectedDatePast ? 'text-red-800' : 'text-brand-ink'}`}>
                   {request.standbyReason && <span className="font-semibold">{request.standbyReason}</span>}
                   {request.standbyReason && request.standbyNotes && ' — '}
                   {request.standbyNotes}
@@ -212,10 +212,10 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
 
             {request.standbyExpectedDate && (
               <div className={`mt-3 rounded p-2 ${isExpectedDatePast ? 'bg-red-50' : 'bg-white/50'}`}>
-                <p className={`text-sm font-medium mb-1 ${isExpectedDatePast ? 'text-red-900' : 'text-purple-900'}`}>
+                <p className={`text-sm font-medium mb-1 ${isExpectedDatePast ? 'text-red-900' : 'text-brand-ink'}`}>
                   {isExpectedDatePast ? 'Check back (OVERDUE):' : 'Check back on:'}
                 </p>
-                <p className={`text-base font-semibold flex items-center gap-1 ${isExpectedDatePast ? 'text-red-900' : 'text-purple-900'}`}>
+                <p className={`text-base font-semibold flex items-center gap-1 ${isExpectedDatePast ? 'text-red-900' : 'text-brand-ink'}`}>
                   <Clock className="w-4 h-4" />
                   {expectedDateInfo?.text}
                   {isExpectedDatePast && (
@@ -277,7 +277,7 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
                   size="sm"
                   variant="default"
                   onClick={onReactivate}
-                  className="bg-[#9333EA] hover:bg-[#7e22ce] text-white h-8 md:min-h-0 md:h-8"
+                  className="bg-[#236383] hover:bg-brand-primary-dark text-white h-8 md:min-h-0 md:h-8"
                   data-testid="button-reactivate"
                 >
                   <RefreshCw className="w-4 h-4 mr-1" />

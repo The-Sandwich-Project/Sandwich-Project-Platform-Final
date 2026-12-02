@@ -37,7 +37,7 @@ export const getStatusBadgeProps = (status: string) => {
     case 'tabled':
       return {
         variant: 'outline' as const,
-        className: 'bg-purple-50 text-purple-700 border-purple-200',
+        className: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
       };
     case 'on_hold':
       return {

@@ -93,7 +93,7 @@ function getActionIcon(action: string) {
     case 'LOGIN':
       return <LogIn className="h-3.5 w-3.5 text-green-500" />;
     case 'FEATURE_USE':
-      return <MousePointer className="h-3.5 w-3.5 text-purple-500" />;
+      return <MousePointer className="h-3.5 w-3.5 text-brand-primary" />;
     case 'SESSION_START':
       return <Timer className="h-3.5 w-3.5 text-teal-500" />;
     default:
@@ -108,7 +108,7 @@ function getActionColor(action: string): string {
     case 'LOGIN':
       return 'bg-green-100 text-green-800';
     case 'FEATURE_USE':
-      return 'bg-purple-100 text-purple-800';
+      return 'bg-brand-tint text-brand-ink';
     case 'SESSION_START':
       return 'bg-teal-100 text-teal-800';
     case 'SESSION_END':
@@ -294,12 +294,12 @@ export function UserActivityMonitor() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500">Total Actions</p>
-                <p className="text-2xl font-bold text-purple-600">
+                <p className="text-2xl font-bold text-brand-primary">
                   {stats?.totalActions?.toLocaleString() || 0}
                 </p>
               </div>
-              <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
-                <Activity className="h-5 w-5 text-purple-600" />
+              <div className="h-10 w-10 rounded-full bg-brand-tint flex items-center justify-center">
+                <Activity className="h-5 w-5 text-brand-primary" />
               </div>
             </div>
           </CardContent>

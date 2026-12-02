@@ -236,7 +236,7 @@ export function SMSSetupSection({
                   </Label>
                 </div>
                 <div
-                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-purple-300 bg-purple-50' : ''}`}
+                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-brand-light-blue/50 bg-brand-tint' : ''}`}
                   onClick={() => toggleCampaignType('events')}
                 >
                   <Checkbox
@@ -245,7 +245,7 @@ export function SMSSetupSection({
                     onCheckedChange={() => toggleCampaignType('events')}
                   />
                   <Label htmlFor="campaign-events" className="flex items-center gap-2 cursor-pointer flex-1">
-                    <Calendar className="h-4 w-4 text-purple-600" />
+                    <Calendar className="h-4 w-4 text-brand-primary" />
                     <div>
                       <p className="font-medium">Event Notifications</p>
                       <p className="text-sm text-gray-500">TSP contact assignments, event reminders & updates</p>

@@ -49,9 +49,9 @@ export default function TSPNetwork() {
 
   const getSourceColor = (sourceType: string) => {
     switch (sourceType) {
-      case 'user': return 'bg-indigo-100 text-indigo-700';
+      case 'user': return 'bg-brand-tint text-brand-ink';
       case 'driver': return 'bg-green-100 text-green-700';
-      case 'volunteer': return 'bg-purple-100 text-purple-700';
+      case 'volunteer': return 'bg-brand-tint text-brand-ink';
       case 'host': return 'bg-blue-100 text-blue-700';
       case 'hostContact': return 'bg-blue-50 text-blue-600';
       case 'recipient': return 'bg-orange-100 text-orange-700';
@@ -87,10 +87,10 @@ export default function TSPNetwork() {
       title: 'Volunteers',
       description: 'Manage volunteer team members',
       icon: Users,
-      iconBg: 'bg-purple-100',
-      iconColor: 'text-purple-600',
-      borderColor: 'border-purple-200',
-      hoverBg: 'hover:bg-purple-50',
+      iconBg: 'bg-brand-tint',
+      iconColor: 'text-brand-primary',
+      borderColor: 'border-brand-light-blue/50',
+      hoverBg: 'hover:bg-brand-tint',
     },
     {
       id: 'recipients',

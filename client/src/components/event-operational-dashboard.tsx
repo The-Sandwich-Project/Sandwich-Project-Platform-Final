@@ -574,8 +574,8 @@ function EventOperationalDashboardContent() {
           <SummaryCard
             title="Volunteers Needed"
             value={thisWeekMetrics.volunteersNeeded}
-            icon={<Users className="w-6 h-6 text-purple-600" />}
-            color="border-l-4 border-purple-500 bg-white"
+            icon={<Users className="w-6 h-6 text-brand-primary" />}
+            color="border-l-4 border-brand-light-blue bg-white"
             onClick={() => navigateToEventRequests('needs-volunteers')}
             subtitle="Events needing help"
           />

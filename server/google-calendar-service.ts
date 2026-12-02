@@ -200,7 +200,7 @@ export class GoogleCalendarService {
         event: {
           '1': { background: '#a4bdfc', foreground: '#000000' }, // Light blue - dark text
           '2': { background: '#7ae7bf', foreground: '#000000' }, // Light green - dark text
-          '3': { background: '#dbadff', foreground: '#000000' }, // Light purple - dark text
+          '3': { background: '#E9EFF3', foreground: '#114154' }, // Pale tint - navy text (brand; Google's own color 3 is not used)
           '4': { background: '#ff887c', foreground: '#000000' }, // Light red - dark text
           '5': { background: '#fbd75b', foreground: '#000000' }, // Yellow - dark text
           '6': { background: '#ffb878', foreground: '#000000' }, // Orange - dark text

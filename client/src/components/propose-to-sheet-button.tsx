@@ -445,8 +445,8 @@ export function PushToSheetButton({
                                         onClick={() => setDecision(conflict.columnIndex, 'append')}
                                         className={`px-2 py-1 rounded text-sm font-medium transition-colors ${
                                           decision === 'append'
-                                            ? 'bg-purple-600 text-white'
-                                            : 'bg-gray-100 text-gray-600 hover:bg-purple-100 hover:text-purple-700'
+                                            ? 'bg-brand-primary text-white'
+                                            : 'bg-gray-100 text-gray-600 hover:bg-brand-tint hover:text-brand-ink'
                                         }`}
                                       >
                                         Append
@@ -456,7 +456,7 @@ export function PushToSheetButton({
 
                                   {/* Append preview */}
                                   {decision === 'append' && bothHaveValues && (
-                                    <div className="mt-2 p-2 bg-purple-50 border border-purple-200 rounded text-sm text-purple-800">
+                                    <div className="mt-2 p-2 bg-brand-tint border border-brand-light-blue/50 rounded text-sm text-brand-ink">
                                       <span className="font-medium">Result: </span>
                                       {conflict.sheetValue} | {conflict.appValue}
                                     </div>

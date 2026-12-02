@@ -236,7 +236,7 @@ export function VolunteerOpportunitiesSpotlight({ onNavigate }: VolunteerOpportu
                       </Badge>
                     )}
                     {needs.needsDriver && (
-                      <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200">
+                      <Badge className="bg-brand-tint text-brand-ink hover:bg-brand-light-blue/20">
                         {needs.driversNeeded} {needs.driversNeeded === 1 ? 'Driver' : 'Drivers'} Needed
                       </Badge>
                     )}

@@ -332,7 +332,7 @@ function AssignmentEventRow({
               </Badge>
             )}
             {event.isLargeEvent && (
-              <Badge className="text-sm font-semibold border-0 bg-purple-600 text-white shadow-sm">
+              <Badge className="text-sm font-semibold border-0 bg-brand-primary text-white shadow-sm">
                 Large event (500+)
               </Badge>
             )}

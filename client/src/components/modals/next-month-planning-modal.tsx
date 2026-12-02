@@ -301,12 +301,12 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   </div>
                 </div>
 
-                <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                  <div className="text-sm font-medium text-purple-800 mb-1">Already Scheduled</div>
-                  <div className="text-2xl font-bold text-purple-900">
+                <div className="bg-brand-tint border border-brand-light-blue/50 rounded-lg p-4">
+                  <div className="text-sm font-medium text-brand-ink mb-1">Already Scheduled</div>
+                  <div className="text-2xl font-bold text-brand-ink">
                     {scheduledNextMonth.length}
                   </div>
-                  <div className="text-sm text-purple-700 mt-1">
+                  <div className="text-sm text-brand-ink mt-1">
                     events ({scheduledTotal.toLocaleString()} sandwiches)
                   </div>
                 </div>
@@ -499,7 +499,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                     </div>
                   )}
                   <div className="flex items-start gap-3 bg-white rounded-lg p-3">
-                    <div className="w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-sm font-bold">
+                    <div className="w-6 h-6 rounded-full bg-brand-tint text-brand-primary flex items-center justify-center text-sm font-bold">
                       {scheduledTotal < monthPattern.averageTotal * 0.5
                         ? (monthPattern.topOrganizations.length > 0 ? '3' : '2')
                         : (monthPattern.topOrganizations.length > 0 ? '2' : '1')}

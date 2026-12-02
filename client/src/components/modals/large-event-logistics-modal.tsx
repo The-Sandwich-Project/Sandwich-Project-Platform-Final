@@ -118,7 +118,7 @@ export default function LargeEventLogisticsModal({
 
                       {(event.volunteerCount || event.adultCount || event.childrenCount) && (
                         <div className="flex items-start gap-2">
-                          <Users className="h-5 w-5 text-purple-600 mt-0.5 flex-shrink-0" />
+                          <Users className="h-5 w-5 text-brand-primary mt-0.5 flex-shrink-0" />
                           <div>
                             <p className="text-sm font-medium text-gray-700">Expected Attendees</p>
                             <p className="text-sm text-gray-900">
@@ -131,7 +131,7 @@ export default function LargeEventLogisticsModal({
 
                       {event.eventStartTime && (
                         <div className="flex items-start gap-2">
-                          <Clock className="h-5 w-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                          <Clock className="h-5 w-5 text-brand-primary mt-0.5 flex-shrink-0" />
                           <div>
                             <p className="text-sm font-medium text-gray-700">Event Time</p>
                             <p className="text-sm text-gray-900">
@@ -228,11 +228,11 @@ export default function LargeEventLogisticsModal({
                             }
                           }
                           return (
-                            <div className="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
-                              <Truck className="h-5 w-5 text-purple-600 mt-0.5 flex-shrink-0" />
+                            <div className="flex items-start gap-3 p-3 bg-brand-tint rounded-lg">
+                              <Truck className="h-5 w-5 text-brand-primary mt-0.5 flex-shrink-0" />
                               <div className="flex-1">
-                                <p className="font-medium text-purple-900">Van/Driver Likely Needed</p>
-                                <p className="text-sm text-purple-700">
+                                <p className="font-medium text-brand-ink">Van/Driver Likely Needed</p>
+                                <p className="text-sm text-brand-ink">
                                   With {event.estimatedSandwichCount?.toLocaleString()} sandwiches,
                                   transportation will likely be required. Consider adding driver requirement.
                                 </p>

@@ -97,7 +97,7 @@ const CATEGORY_COLORS: Record<string, ColorStyle> = {
   // Tracked calendar categories
   school_breaks: { bg: '#fef6e8', text: '#b8860b', border: '#fbad3f' },   // Golden/amber
   school_markers: { bg: '#e6f7f8', text: '#007e8c', border: '#007e8c' },  // Teal
-  religious_holidays: { bg: '#f3e8ff', text: '#6d28d9', border: '#8b5cf6' }, // Violet
+  religious_holidays: { bg: '#E9EFF3', text: '#114154', border: '#47B3CB' }, // Neutral pale tint
   holiday: { bg: '#f9e8ec', text: '#a31c41', border: '#a31c41' },         // Burgundy
   // TSP calendar item categories
   preparation: { bg: '#e8f4f8', text: '#236383', border: '#236383' },     // Primary blue
@@ -823,9 +823,9 @@ export function MonthlyCalendarGrid({
                                     variant="outline"
                                     className="text-sm"
                                     style={{
-                                      backgroundColor: '#f3e8ff',
-                                      color: '#6d28d9',
-                                      borderColor: '#8b5cf6',
+                                      backgroundColor: '#E9EFF3',
+                                      color: '#114154',
+                                      borderColor: '#47B3CB',
                                     }}
                                   >
                                     {item.tradition}

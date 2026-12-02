@@ -131,18 +131,18 @@ const getCategoryBadgeColor = (category: string | null | undefined): string => {
   if (!category) return 'bg-gray-100 text-gray-700';
   const colors: Record<string, string> = {
     school: 'bg-blue-100 text-blue-700',
-    church_faith: 'bg-purple-100 text-purple-700',
-    religious: 'bg-violet-100 text-violet-700',
+    church_faith: 'bg-brand-tint text-brand-ink',
+    religious: 'bg-brand-tint text-brand-ink',
     nonprofit: 'bg-rose-100 text-rose-700',
     government: 'bg-slate-100 text-slate-700',
     hospital: 'bg-cyan-100 text-cyan-700',
-    political: 'bg-fuchsia-100 text-fuchsia-700',
+    political: 'bg-brand-tint text-brand-ink',
     club: 'bg-green-100 text-green-700',
     neighborhood: 'bg-yellow-100 text-yellow-700',
     greek_life: 'bg-pink-100 text-pink-700',
     cultural: 'bg-amber-100 text-amber-700',
-    corp: 'bg-indigo-100 text-indigo-700',
-    large_corp: 'bg-indigo-100 text-indigo-700',
+    corp: 'bg-brand-tint text-brand-ink',
+    large_corp: 'bg-brand-tint text-brand-ink',
     small_medium_corp: 'bg-teal-100 text-teal-700',
     other: 'bg-gray-100 text-gray-700',
   };
@@ -441,7 +441,7 @@ export default function GroupCatalog({
       case 'in_process':
         return 'bg-brand-primary-light text-brand-primary-dark border-brand-primary-border';
       case 'scheduled':
-        return 'bg-purple-100 text-purple-800 border-purple-200';
+        return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
       case 'completed':
         return 'bg-orange-100 text-orange-800 border-orange-200';
       case 'past':
@@ -898,7 +898,7 @@ export default function GroupCatalog({
         );
       case 'in_process':
         return (
-          <Badge className="bg-gradient-to-r from-blue-100 to-indigo-200 text-brand-primary-dark border border-brand-primary-border-strong shadow-sm">
+          <Badge className="bg-gradient-to-r from-blue-100 to-brand-tint text-brand-primary-dark border border-brand-primary-border-strong shadow-sm">
             In Process
           </Badge>
         );
@@ -1320,17 +1320,17 @@ export default function GroupCatalog({
                       return Array.from(departmentGroups.entries()).map(([deptName, deptEvents], deptIndex) => (
                         <div
                           key={`dept-${deptName}-${deptIndex}`}
-                          className={`mb-3 sm:mb-4 ${deptName !== 'General' ? 'p-2 sm:p-3 bg-purple-50/50 border border-purple-200 sm:border-2 rounded-lg' : ''}`}
+                          className={`mb-3 sm:mb-4 ${deptName !== 'General' ? 'p-2 sm:p-3 bg-brand-tint/50 border border-brand-light-blue/50 sm:border-2 rounded-lg' : ''}`}
                         >
                           {/* Department Header - Only show for non-General departments */}
                           {deptName !== 'General' && (
-                            <div className="mb-2 sm:mb-3 pb-2 border-b border-purple-300">
+                            <div className="mb-2 sm:mb-3 pb-2 border-b border-brand-light-blue/50">
                               <div className="flex items-start sm:items-center gap-1.5 sm:space-x-2 flex-wrap">
-                                <Building className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 flex-shrink-0 mt-0.5 sm:mt-0" />
-                                <h3 className="text-sm sm:text-base font-semibold text-purple-900 break-words flex-1 min-w-0">
+                                <Building className="w-4 h-4 sm:w-5 sm:h-5 text-brand-primary flex-shrink-0 mt-0.5 sm:mt-0" />
+                                <h3 className="text-sm sm:text-base font-semibold text-brand-ink break-words flex-1 min-w-0">
                                   {deptName}
                                 </h3>
-                                <Badge className="bg-purple-200 text-purple-800 text-sm sm:text-sm font-semibold">
+                                <Badge className="bg-brand-tint text-brand-ink text-sm sm:text-sm font-semibold">
                                   {deptEvents.length} event{deptEvents.length !== 1 ? 's' : ''}
                                 </Badge>
                               </div>
@@ -1367,7 +1367,7 @@ export default function GroupCatalog({
                                       <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                                         {org.department && org.department !== 'General' && (
                                           <>
-                                            <Building className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 flex-shrink-0" />
+                                            <Building className="w-4 h-4 sm:w-5 sm:h-5 text-brand-primary flex-shrink-0" />
                                             <h4 className="text-sm sm:text-base font-semibold text-gray-800 break-words truncate">
                                               {org.department}
                                             </h4>
@@ -1409,7 +1409,7 @@ export default function GroupCatalog({
                                     {/* Partner Organization Badge (for entries created from partner data) - hidden on mobile */}
                                     {org.isPartnerEntry && org.primaryOrganization && (
                                       <div className="hidden sm:flex items-center mt-2">
-                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
+                                        <Badge className="bg-brand-tint text-brand-ink text-sm">
                                           {org.partnerRole === 'co-host' ? 'Co-hosted' : org.partnerRole === 'sponsor' ? 'Sponsored' : 'Partner'} with {org.primaryOrganization}
                                         </Badge>
                                       </div>
@@ -1424,7 +1424,7 @@ export default function GroupCatalog({
                                     {/* Co-host Badge (for primary entries that have co-hosts) - hidden on mobile */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
                                       <div className="hidden sm:flex items-center mt-2">
-                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
+                                        <Badge className="bg-brand-tint text-brand-ink text-sm">
                                           Co-hosted with {org.coHostNames.join(', ')}
                                         </Badge>
                                       </div>
@@ -1558,8 +1558,8 @@ export default function GroupCatalog({
 
                                       return tspContactName ? (
                                         <div className="hidden sm:flex items-center space-x-1.5 text-sm mt-2 pt-2 border-t border-orange-300">
-                                          <UserCheck className="w-4 h-4 text-purple-500" />
-                                          <span className="text-purple-700 font-medium truncate">
+                                          <UserCheck className="w-4 h-4 text-brand-primary" />
+                                          <span className="text-brand-ink font-medium truncate">
                                             TSP: {tspContactName}
                                           </span>
                                         </div>
@@ -1772,7 +1772,7 @@ export default function GroupCatalog({
                                     {/* Partner Organization Badge - Compact */}
                                     {org.isPartnerEntry && org.primaryOrganization && (
                                       <div className="mt-1">
-                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
+                                        <Badge className="bg-brand-tint text-brand-ink text-sm">
                                           {org.partnerRole === 'co-host' ? 'Co-host' : org.partnerRole === 'sponsor' ? 'Sponsor' : 'Partner'}: {org.primaryOrganization}
                                         </Badge>
                                       </div>
@@ -1787,7 +1787,7 @@ export default function GroupCatalog({
                                     {/* Co-host Badge - Compact (for primary entries that have co-hosts) */}
                                     {org.isCoHostedEvent && org.coHostNames && org.coHostNames.length > 0 && !org.isPartnerEntry && (
                                       <div className="mt-1">
-                                        <Badge className="bg-purple-100 text-purple-700 text-sm">
+                                        <Badge className="bg-brand-tint text-brand-ink text-sm">
                                           Co-host: {org.coHostNames.join(', ')}
                                         </Badge>
                                       </div>
@@ -1825,8 +1825,8 @@ export default function GroupCatalog({
                                     
                                     return tspContactName ? (
                                       <div className="flex items-center space-x-1 text-sm">
-                                        <UserCheck className="w-3 h-3 text-purple-500" />
-                                        <span className="text-purple-700 font-medium truncate">
+                                        <UserCheck className="w-3 h-3 text-brand-primary" />
+                                        <span className="text-brand-ink font-medium truncate">
                                           TSP: {tspContactName}
                                         </span>
                                       </div>
@@ -2149,7 +2149,7 @@ export default function GroupCatalog({
                   </Card>
                   <Card>
                     <CardContent className="p-4 text-center">
-                      <div className="text-lg font-bold text-purple-600 dark:text-purple-400">
+                      <div className="text-lg font-bold text-brand-primary dark:text-brand-light-blue">
                         {organizationDetails.summary.eventFrequency ||
                           'First Time'}
                       </div>

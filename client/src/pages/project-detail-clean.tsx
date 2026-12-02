@@ -653,7 +653,7 @@ export default function ProjectDetailClean({
       case 'in_progress':
         return 'text-brand-primary bg-brand-primary-lighter border-brand-primary-border';
       case 'tabled':
-        return 'text-purple-600 bg-purple-50 border-purple-200';
+        return 'text-brand-primary bg-brand-tint border-brand-light-blue/50';
       case 'waiting':
       case 'pending':
         // Not-started statuses share the same neutral styling
@@ -872,7 +872,7 @@ export default function ProjectDetailClean({
       {/* Milestone Section - Show if milestone exists or user can edit */}
       {(project.milestone && project.milestone.trim()) ||
       (user && canEditProject(user, project)) ? (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-brand-primary-border p-6">
+        <div className="bg-gradient-to-r from-blue-50 to-brand-tint rounded-lg border border-brand-primary-border p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center shrink-0">

@@ -1096,7 +1096,7 @@ export default function HostsManagementConsolidated() {
                                 </span>
                               )}
                               {contact.role === 'lead' && (
-                                <Crown className="w-3 h-3 text-purple-600 fill-current" />
+                                <Crown className="w-3 h-3 text-brand-primary fill-current" />
                               )}
                               {contact.isPrimary && (
                                 <Star className="w-3 h-3 text-yellow-500 fill-current" />
@@ -1794,7 +1794,7 @@ export default function HostsManagementConsolidated() {
                               </Badge>
                             )}
                             {(contact as any).isVolunteer && (
-                              <Badge className="bg-violet-100 text-violet-800 border-violet-200 text-sm">
+                              <Badge className="bg-brand-tint text-brand-ink border-brand-light-blue/50 text-sm">
                                 Volunteer
                               </Badge>
                             )}
@@ -1807,7 +1807,7 @@ export default function HostsManagementConsolidated() {
                             <Badge
                               className={`text-sm ${
                                 contact.role === 'lead'
-                                  ? 'bg-purple-100 text-purple-800 border-purple-200'
+                                  ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                                   : contact.isPrimary
                                     ? 'bg-brand-primary-light text-brand-primary-dark border-brand-primary-border'
                                     : contact.role === 'primary'
@@ -2605,7 +2605,7 @@ export default function HostsManagementConsolidated() {
                                 <h4 className="font-medium">{contact.name}</h4>
                                 <div className="flex items-center space-x-1">
                                   {contact.role === 'lead' && (
-                                    <Crown className="w-3 h-3 text-purple-600 fill-current" />
+                                    <Crown className="w-3 h-3 text-brand-primary fill-current" />
                                   )}
                                   {contact.isPrimary && (
                                     <Star className="w-3 h-3 text-yellow-500 fill-current" />

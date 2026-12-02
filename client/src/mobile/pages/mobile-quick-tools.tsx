@@ -48,7 +48,7 @@ const QUICK_TOOLS: QuickTool[] = [
     description: 'Generate donation receipts for donors',
     icon: Receipt,
     url: 'https://receipt-gen--katielong2316.replit.app/',
-    color: 'bg-purple-500',
+    color: 'bg-brand-primary',
     category: 'document',
   },
   {

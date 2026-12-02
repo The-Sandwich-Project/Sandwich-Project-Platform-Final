@@ -32,8 +32,9 @@ export default function MeetingMinutesModal({
         return 'border-l-green-500';
       case 'amber':
         return 'border-l-amber-500';
-      case 'purple':
-        return 'border-l-purple-500';
+      case 'light-teal':
+      case 'purple': // color-check-ignore: value saved on older rows
+        return 'border-l-brand-light-blue';
       default:
         return 'border-l-blue-500';
     }
@@ -44,7 +45,7 @@ export default function MeetingMinutesModal({
       <DialogContent className="w-[95vw] max-w-4xl max-h-[85vh] flex flex-col p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center">
-            <ClipboardList className="text-purple-500 mr-2 w-5 h-5" />
+            <ClipboardList className="text-brand-primary mr-2 w-5 h-5" />
             All Meeting Minutes
           </DialogTitle>
         </DialogHeader>

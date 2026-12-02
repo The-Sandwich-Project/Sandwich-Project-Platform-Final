@@ -70,7 +70,7 @@ const STATUS_TAB_COLOR: Record<string, string> = {
   completed: '#47B3CB',
   declined: '#A31C41',
   non_event: '#78716C',
-  standby: '#9333EA',
+  standby: '#114154',
   stalled: '#6B7280',
   needs_review: '#B45309',
   my_assignments: '#236383',

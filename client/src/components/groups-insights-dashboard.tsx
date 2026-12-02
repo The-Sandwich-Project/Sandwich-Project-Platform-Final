@@ -311,7 +311,7 @@ const getFrequencyPatternColor = (pattern: string): string => {
   switch (pattern) {
     case 'monthly': return 'bg-green-100 text-green-700 border-green-200';
     case 'quarterly': return 'bg-blue-100 text-blue-700 border-blue-200';
-    case 'semi-annual': return 'bg-purple-100 text-purple-700 border-purple-200';
+    case 'semi-annual': return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
     case 'annual': return 'bg-amber-100 text-amber-700 border-amber-200';
     case 'irregular': return 'bg-gray-100 text-gray-700 border-gray-200';
     case 'one-time': return 'bg-gray-100 text-gray-600 border-gray-200';
@@ -930,7 +930,7 @@ const ambassadorStatusColors: Record<string, string> = {
   in_discussion: 'bg-amber-100 text-amber-700 border-amber-200',
   confirmed: 'bg-green-100 text-green-700 border-green-200',
   declined: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-purple-100 text-purple-700 border-purple-200',
+  on_hold: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
 };
 
 // Ambassador Candidates Tab Component
@@ -1794,7 +1794,7 @@ export default function GroupsInsightsDashboard() {
                         <Badge variant="outline" className="text-sm bg-blue-100 text-blue-700">Quarterly</Badge>
                       </SelectItem>
                       <SelectItem value="semi-annual">
-                        <Badge variant="outline" className="text-sm bg-purple-100 text-purple-700">Semi-Annual</Badge>
+                        <Badge variant="outline" className="text-sm bg-brand-tint text-brand-ink">Semi-Annual</Badge>
                       </SelectItem>
                       <SelectItem value="annual">
                         <Badge variant="outline" className="text-sm bg-amber-100 text-amber-700">Annual</Badge>

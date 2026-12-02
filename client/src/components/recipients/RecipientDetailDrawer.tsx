@@ -426,7 +426,7 @@ export function RecipientDetailDrawer({
                   </Badge>
                 )}
                 {(recipient as Recipient & { hasSharedPost?: boolean }).hasSharedPost && (
-                  <Badge className="text-sm bg-purple-100 text-purple-800">
+                  <Badge className="text-sm bg-brand-tint text-brand-ink">
                     Shared post
                   </Badge>
                 )}
