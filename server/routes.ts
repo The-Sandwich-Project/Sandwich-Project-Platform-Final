@@ -125,6 +125,11 @@ export async function registerRoutes(app: Express): Promise<Store> {
     // race during the very Neon hiccup we're trying to survive.
     ttl: 30 * 24 * 60 * 60, // 30 days in seconds (matches cookie maxAge)
     tableName: 'sessions',
+    // No built-in pruning timer (by default it deletes expired sessions every
+    // ~15 minutes, which kept the production database from going idle).
+    // Expired sessions are deleted nightly by expiredRowsCleanupJob in
+    // server/services/cron-jobs.ts; the store already ignores them on read.
+    pruneSessionInterval: false,
   });
 
   // CRITICAL: Trust Replit's HTTPS proxy so Express sets secure cookies correctly
