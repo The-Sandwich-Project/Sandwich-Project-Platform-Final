@@ -595,6 +595,10 @@ const skipPaths = [
   '/healthz',
   '/socket.io',
   '/api/heartbeat', // System heartbeat only, not user presence heartbeat
+  // Presence/chat heartbeats: their handlers record activity themselves (in
+  // memory), so the logger doesn't need to run a second UPDATE users.
+  '/api/users/heartbeat',
+  '/api/stream/heartbeat',
 
   // Activity logging itself (prevent recursion)
   '/api/activity-log',

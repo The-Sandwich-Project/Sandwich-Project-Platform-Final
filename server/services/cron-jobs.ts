@@ -7,9 +7,9 @@
 import cron from 'node-cron';
 import { scrapeHostAvailability } from './host-availability-scraper';
 import { createServiceLogger, logError } from '../utils/logger';
-import { db } from '../db';
-import { eventVolunteers, eventRequests, users, drivers } from '@shared/schema';
-import { and, eq, isNull, sql, or, inArray, lte, isNotNull } from 'drizzle-orm';
+import { db, executeRawSql } from '../db';
+import { eventVolunteers, eventRequests, users, drivers, passwordResetTokens } from '@shared/schema';
+import { and, eq, isNull, sql, or, inArray, lte, lt, isNotNull } from 'drizzle-orm';
 import { EmailNotificationService } from './email-notification-service';
 import { sendEventReminderSMS } from '../sms-service';
 import { getEventNotificationPreferences, getUserMetadata, getUserPhoneNumber } from '@shared/types';
@@ -1077,6 +1077,28 @@ export async function transitionDriverAvailabilityStatuses(): Promise<{
 }
 
 /**
+ * Delete expired login sessions (the connect-pg-simple `sessions` table) and
+ * expired password-reset tokens. Run nightly by expiredRowsCleanupJob; the
+ * session store's own pruning timer is turned off in server/routes.ts.
+ */
+export async function runExpiredRowsCleanup(): Promise<{ sessionsDeleted: number; tokensDeleted: number }> {
+  // executeRawSql, not db.execute: on the Neon driver db.execute can't take a
+  // Drizzle sql`` object (it sends an empty query).
+  const deletedSessions = await executeRawSql<{ sid: string }>(
+    sql`DELETE FROM sessions WHERE expire < NOW() RETURNING sid`
+  );
+  const tokensResult: any = await db
+    .delete(passwordResetTokens)
+    .where(lt(passwordResetTokens.expiresAt, new Date()));
+  const result = {
+    sessionsDeleted: deletedSessions.length,
+    tokensDeleted: tokensResult?.rowCount ?? 0,
+  };
+  cronLogger.info('Expired sessions/tokens cleanup completed', result);
+  return result;
+}
+
+/**
  * Initialize all cron jobs
  */
 export function initializeCronJobs() {
@@ -1281,6 +1303,33 @@ export function initializeCronJobs() {
 
   cronLogger.info('Driver availability transition job scheduled successfully', {
     schedule: 'Daily at 12:10 AM',
+    timezone: 'America/New_York',
+  });
+
+  // Nightly cleanup of expired login sessions and password-reset tokens -
+  // daily at 12:07 AM, alongside the other just-after-midnight jobs so they
+  // share one database wake-up. These used to run on their own timers (the
+  // session store pruned every ~15 minutes, token cleanup hourly), which kept
+  // the production database from going idle. Expired rows are never used
+  // (session and token lookups already check expiry), so once a day is enough.
+  const expiredRowsCleanupJob = cron.schedule('7 0 * * *', async () => {
+    cronLogger.info('Running nightly cleanup of expired sessions and reset tokens...');
+    try {
+      await runExpiredRowsCleanup();
+    } catch (error) {
+      logError(
+        error as Error,
+        'Error running expired sessions/tokens cleanup cron job',
+        undefined,
+        { jobType: 'expired-rows-cleanup' }
+      );
+    }
+  }, {
+    timezone: 'America/New_York',
+  });
+
+  cronLogger.info('Expired sessions/tokens cleanup job scheduled successfully', {
+    schedule: 'Daily at 12:07 AM',
     timezone: 'America/New_York',
   });
 
@@ -1740,6 +1789,7 @@ export function initializeCronJobs() {
     pastDateNotificationJob,
     tspFollowupJob,
     driverAvailabilityJob,
+    expiredRowsCleanupJob,
     weeklyDigestJob,
     eventApproachingJob,
     weeklyContactReminderJob,
@@ -1769,6 +1819,7 @@ export function stopAllCronJobs(jobs: ReturnType<typeof initializeCronJobs>) {
   jobs.pastDateNotificationJob.stop();
   jobs.tspFollowupJob.stop();
   jobs.driverAvailabilityJob.stop();
+  jobs.expiredRowsCleanupJob.stop();
   jobs.weeklyDigestJob.stop();
   jobs.eventApproachingJob.stop();
   jobs.weeklyContactReminderJob.stop();

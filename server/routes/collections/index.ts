@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { toImpactGroupEntries } from '../../services/collections/impact-group-entries';
 import { z } from 'zod';
 import { parse } from 'csv-parse/sync';
 import fs from 'fs/promises';
@@ -17,6 +16,7 @@ import { onboardingService } from '../../services/onboarding-service';
 import { getSocketInstance } from '../../socket-chat';
 import { AuditLogger, type AuditContext } from '../../audit-logger';
 import { toAnalyticsRow } from '../../services/collections/analytics-rows';
+import { getCollectionGroupEntries } from '@shared/event-impact-pairing';
 
 // Who made a change, for the audit log (same fields hosts.ts records).
 function auditContext(req: any): AuditContext {
@@ -1097,16 +1097,73 @@ collectionsRouter.patch(
 );
 
 // Group collections for Event Impact Reports
-// Returns every group entry in the collections log (linked to an event request
-// or not), one entry per group. Despite the route name, linked entries are
-// included: the report uses them as the event's actual count.
+// Returns group collections - both linked and unlinked to event requests
+// This ensures we capture all group sandwich data for reporting
 collectionsRouter.get('/unlinked-groups', async (req, res) => {
   try {
     const collections = await storage.getAllSandwichCollections();
 
-    // One entry per group (see impact-group-entries.ts for the rules)
-    const transformedCollections = toImpactGroupEntries(collections);
-    logger.info(`Group collection entries for impact reports: ${transformedCollections.length}`);
+    // Filter for collections with group data (regardless of event linkage)
+    const groupCollections = collections.filter((collection) => {
+      // Skip soft-deleted records
+      if (collection.deletedAt) return false;
+
+      // Check for group data in JSONB column
+      const hasJsonbGroups = collection.groupCollections &&
+        Array.isArray(collection.groupCollections) &&
+        collection.groupCollections.length > 0 &&
+        collection.groupCollections.some((g: any) => (g.count || 0) > 0);
+
+      // Check for legacy group columns
+      const hasLegacyGroups = (collection.group1Count || 0) > 0 ||
+                              (collection.group2Count || 0) > 0;
+
+      return hasJsonbGroups || hasLegacyGroups;
+    });
+
+    logger.info(`Group collections found: ${groupCollections.length} total`);
+
+    // Transform to match event request shape for the report
+    const transformedCollections = groupCollections.map((collection) => {
+      // Calculate total group sandwiches
+      let groupSandwichCount = 0;
+      let groupNames: string[] = [];
+
+      if (collection.groupCollections && Array.isArray(collection.groupCollections) && collection.groupCollections.length > 0) {
+        groupSandwichCount = collection.groupCollections.reduce(
+          (sum: number, group: any) => sum + (group.count || 0), 0
+        );
+        groupNames = collection.groupCollections
+          .map((g: any) => g.name)
+          .filter((n: string) => n && n.trim());
+      } else {
+        // Legacy columns
+        groupSandwichCount = (collection.group1Count || 0) + (collection.group2Count || 0);
+        if (collection.group1Name) groupNames.push(collection.group1Name);
+        if (collection.group2Name) groupNames.push(collection.group2Name);
+      }
+
+      return {
+        id: `collection-${collection.id}`, // Prefix to avoid ID collision with events
+        collectionId: collection.id,
+        eventRequestId: collection.eventRequestId, // Include for deduplication
+        collectionDate: collection.collectionDate,
+        scheduledEventDate: collection.collectionDate, // Map to expected field
+        organizationName: groupNames.length > 0 ? groupNames[0] : collection.hostName,
+        groupNames: groupNames,
+        // Each group's own name + count, so the report can pair a group with
+        // its event request (shared/event-impact-pairing.ts)
+        groups: getCollectionGroupEntries(collection),
+        actualSandwichCount: groupSandwichCount,
+        estimatedSandwichCount: groupSandwichCount,
+        status: 'completed', // Collections are always completed
+        source: 'collection', // Flag to identify source
+        hostName: collection.hostName,
+        submittedAt: collection.submittedAt,
+        createdBy: collection.createdBy,
+        createdByName: collection.createdByName,
+      };
+    });
 
     res.json(transformedCollections);
   } catch (error) {
