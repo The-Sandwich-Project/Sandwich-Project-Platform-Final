@@ -22,10 +22,20 @@ import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { toDateOnlyKey } from './date-utils';
 
-/** "2027-02-17…" → Date at 2027-02-17T00:00Z (stored as that calendar day); '' → null. */
-function dateOnlyStringToUtcDate(str: string): Date | null {
-  const key = toDateOnlyKey(str);
-  return key ? new Date(`${key}T00:00:00.000Z`) : null;
+/**
+ * A date-only string → Date at midnight UTC on that calendar day ('' → null).
+ * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; any other
+ * string JS can parse uses its UTC day. Anything else (e.g. "2027-02-31",
+ * "soon") is a validation error, not a silent null that would clear the date.
+ */
+function dateOnlyStringToUtcDate(str: string, ctx: z.RefinementCtx): Date | null {
+  if (!str || !str.trim()) return null;
+  const key = toDateOnlyKey(str) ?? (/^\d{4}-\d{2}-\d{2}/.test(str.trim()) ? null : toDateOnlyKey(new Date(str)));
+  if (!key) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid date: "${str}"` });
+    return z.NEVER;
+  }
+  return new Date(`${key}T00:00:00.000Z`);
 }
 
 // Session storage table.

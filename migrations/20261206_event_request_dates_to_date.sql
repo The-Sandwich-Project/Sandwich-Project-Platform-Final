@@ -10,28 +10,32 @@
 -- changes day.
 --
 -- Idempotent: each column is converted only while it is still a timestamp.
+-- Both columns change in ONE ALTER TABLE, so event_requests is rewritten and
+-- locked once, not twice.
 -- No views depend on these columns; idx_event_requests_scheduled_date and the
 -- desired-date index are rebuilt automatically by ALTER TYPE.
 
 DO $$
+DECLARE
+  clauses text[] := ARRAY[]::text[];
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = current_schema() AND table_name = 'event_requests'
-      AND column_name = 'desired_event_date'
-      AND data_type LIKE 'timestamp%'
+      AND column_name = 'desired_event_date' AND data_type LIKE 'timestamp%'
   ) THEN
-    ALTER TABLE event_requests
-      ALTER COLUMN desired_event_date TYPE date USING desired_event_date::date;
+    clauses := array_append(clauses, 'ALTER COLUMN desired_event_date TYPE date USING desired_event_date::date');
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = current_schema() AND table_name = 'event_requests'
-      AND column_name = 'scheduled_event_date'
-      AND data_type LIKE 'timestamp%'
+      AND column_name = 'scheduled_event_date' AND data_type LIKE 'timestamp%'
   ) THEN
-    ALTER TABLE event_requests
-      ALTER COLUMN scheduled_event_date TYPE date USING scheduled_event_date::date;
+    clauses := array_append(clauses, 'ALTER COLUMN scheduled_event_date TYPE date USING scheduled_event_date::date');
+  END IF;
+
+  IF array_length(clauses, 1) > 0 THEN
+    EXECUTE 'ALTER TABLE event_requests ' || array_to_string(clauses, ', ');
   END IF;
 END $$;
