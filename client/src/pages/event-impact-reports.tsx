@@ -1,3 +1,4 @@
+import { toDateOnlyString } from '@shared/date-utils';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -91,6 +92,7 @@ import { AIInsightsChat } from '@/components/ai-insights-chat';
 import { getReportableSandwichCount } from '@shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import {
+  NON_HAPPENING_EVENT_STATUSES,
   normalizeOrgNameForMatch,
   pairEventsWithCollections,
   type ImpactCollection,
@@ -386,8 +388,11 @@ export default function EventImpactReports() {
         },
         credentials: 'include',
         body: JSON.stringify({
-          startDate: dateRange.start.toISOString(),
-          endDate: dateRange.end.toISOString(),
+          // Calendar days (inclusive), not instants: toISOString() of a local
+          // end-of-day is the next day in UTC, which put "December 6" on a
+          // report that ended Dec 5.
+          startDate: toDateOnlyString(dateRange.start),
+          endDate: toDateOnlyString(dateRange.end),
           reportType: 'custom',
         }),
       });
@@ -635,7 +640,18 @@ export default function EventImpactReports() {
       };
     });
 
-    const pairing = pairEventsWithCollections(eventRequests as any[], pairingInput);
+    // Requests that didn't happen are left out of pairing, so a collection
+    // linked to one isn't attached to a row the default view hides: it stays
+    // as its own collection row and counts.
+    const pairableEvents = (eventRequests as any[]).filter(
+      (e: any) => !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status)),
+    );
+    const pairing = pairEventsWithCollections(pairableEvents, pairingInput);
+    // "Orphaned" means linked to a request that doesn't exist at all, not one
+    // left out above for its status.
+    const existingEventIds = new Set((eventRequests as any[]).map((e: any) => e.id));
+    const isTrulyOrphaned = (eventRequestId: number | null) =>
+      eventRequestId !== null && !existingEventIds.has(eventRequestId);
 
     const toCollectionDisplay = (c: ImpactCollection) => ({
       ...collectionRowById.get(c.collectionId),
@@ -645,7 +661,9 @@ export default function EventImpactReports() {
       ...dup,
       collections: dup.collections.map(toCollectionDisplay),
     }));
-    const orphanedCollections = pairing.orphanedCollections.map(({ eventRequestId, collection }) => ({
+    const orphanedCollections = pairing.orphanedCollections
+      .filter(({ eventRequestId }) => isTrulyOrphaned(eventRequestId))
+      .map(({ eventRequestId, collection }) => ({
       eventRequestId,
       collection: toCollectionDisplay(collection),
     }));
@@ -695,7 +713,7 @@ export default function EventImpactReports() {
           categoryByOrg.get(normalizeOrgNameForMatch(groupNames[0] || raw.hostName))?.category ?? null,
         status: 'completed',
         isFromCollection: true,
-        isOrphaned: s.orphanedEventRequestId !== null,
+        isOrphaned: isTrulyOrphaned(s.orphanedEventRequestId),
         collectionSandwichTypes: sumGroupTypes(s.groups),
       };
     });

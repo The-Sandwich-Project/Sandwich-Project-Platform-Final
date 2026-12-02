@@ -206,7 +206,7 @@ usersRouter.get('/online', async (req, res, next) => {
         displayName: sql<string | null>`(SELECT display_name FROM users WHERE id = ${userActivityLogs.userId})`,
         email: sql<string | null>`(SELECT email FROM users WHERE id = ${userActivityLogs.userId})`,
         profileImageUrl: sql<string | null>`(SELECT profile_image_url FROM users WHERE id = ${userActivityLogs.userId})`,
-        lastActivity: sql<string>`max(${userActivityLogs.createdAt})::text`,
+        lastActivity: sql<string>`to_char(max(${userActivityLogs.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       })
       .from(userActivityLogs)
       .where(gte(userActivityLogs.createdAt, cutoff))

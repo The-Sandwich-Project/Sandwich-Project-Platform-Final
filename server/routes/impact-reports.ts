@@ -8,6 +8,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import OpenAI from 'openai';
 import type { AuthenticatedRequest } from '../types/express';
+import { parseReportRange } from '../utils/report-range';
 import { getReportableSandwichCount } from '../../shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
 import {
@@ -81,8 +82,7 @@ impactReportsRouter.post('/generate', async (req: AuthenticatedRequest, res: Res
       reportType,
     });
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const { start, end, label: dateRangeStr } = parseReportRange(startDate, endDate);
 
     const report = await generateImpactReport(start, end, reportType || 'custom');
     const reportId = await saveImpactReport(report, start, end, reportType || 'custom', req.user.id);
@@ -121,8 +121,7 @@ impactReportsRouter.post('/generate-pdf', async (req: AuthenticatedRequest, res:
       reportType,
     });
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const { start, end, label: dateRangeStr } = parseReportRange(startDate, endDate);
 
     // Generate the AI report
     const report = await generateImpactReport(start, end, reportType || 'custom');
@@ -146,7 +145,6 @@ impactReportsRouter.post('/generate-pdf', async (req: AuthenticatedRequest, res:
 
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
-    const dateRangeStr = `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
     doc.text(dateRangeStr, 20, 35);
 
     yPosition = 55;
