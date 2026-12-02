@@ -14,6 +14,7 @@ import {
   livenessCheck,
 } from './health-checks';
 import logger from '../utils/logger';
+import { refreshDbGaugesIfStale } from './business-metrics';
 
 /**
  * Create monitoring routes
@@ -28,6 +29,7 @@ export function createMonitoringRoutes(io?: any, wss?: any): Router {
    */
   router.get('/metrics', async (req: Request, res: Response) => {
     try {
+      await refreshDbGaugesIfStale();
       const metrics = await getMetrics();
       res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
       res.send(metrics);
@@ -43,6 +45,7 @@ export function createMonitoringRoutes(io?: any, wss?: any): Router {
    */
   router.get('/metrics/json', async (req: Request, res: Response) => {
     try {
+      await refreshDbGaugesIfStale();
       const metrics = await getMetricsJSON();
       res.json(metrics);
     } catch (error: any) {
@@ -83,6 +86,7 @@ export function createMonitoringRoutes(io?: any, wss?: any): Router {
    */
   router.get('/dashboard', async (req: Request, res: Response) => {
     try {
+      await refreshDbGaugesIfStale();
       const metrics = await getMetricsJSON();
       const html = generateDashboardHTML(metrics);
       res.set('Content-Type', 'text/html');

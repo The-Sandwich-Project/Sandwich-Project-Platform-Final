@@ -111,11 +111,75 @@ export function getDevicesByUserId(ttlMinutes: number = TTL_MINUTES): Map<string
   return result;
 }
 
+/*
+ * Last-active tracking (in memory) and the throttle on writing it to the DB.
+ *
+ * Every heartbeat and every signed-in API request used to run
+ * `UPDATE users SET last_active_at = now()`, which kept the production
+ * database awake whenever anyone had a tab open. Now the exact time lives in
+ * memory, and users.last_active_at is written at most once per
+ * LAST_ACTIVE_PERSIST_INTERVAL_MS per user. That interval is shorter than the
+ * 15-minute "online" window, so someone who stays active never drops out of
+ * the DB-backed online list; the DB value is just up to 10 minutes behind.
+ * Readers that need the precise time (the online list, the "now online"
+ * check in socket-chat) take the later of the DB value and getLastActiveMs().
+ */
+export const LAST_ACTIVE_PERSIST_INTERVAL_MS = 10 * 60 * 1000;
+
+const lastActiveByUser = new Map<string, number>(); // userId -> epoch ms
+const lastPersistedByUser = new Map<string, number>(); // userId -> epoch ms
+
+/** Record that a user did something just now (memory only). */
+export function noteUserActive(userId: string, now: number = Date.now()): void {
+  lastActiveByUser.set(userId, now);
+}
+
+/**
+ * The most recent activity we've seen in this process for a user (any
+ * request or heartbeat, any device), or undefined if none since startup.
+ */
+export function getLastActiveMs(userId: string): number | undefined {
+  let latest = lastActiveByUser.get(userId);
+  for (const device of ['mobile', 'desktop'] as DeviceType[]) {
+    const entry = presence.get(`${userId}:${device}`);
+    if (entry && (latest === undefined || entry.lastSeen > latest)) latest = entry.lastSeen;
+  }
+  return latest;
+}
+
+/**
+ * Claim the right to write last_active_at for this user now. Returns false
+ * when it was written less than LAST_ACTIVE_PERSIST_INTERVAL_MS ago. The
+ * first call after a restart always returns true. If the write then fails,
+ * call releaseLastActivePersist so the next activity retries it.
+ */
+export function claimLastActivePersist(
+  userId: string,
+  now: number = Date.now(),
+  intervalMs: number = LAST_ACTIVE_PERSIST_INTERVAL_MS,
+): boolean {
+  const last = lastPersistedByUser.get(userId);
+  if (last !== undefined && now - last < intervalMs) return false;
+  lastPersistedByUser.set(userId, now);
+  return true;
+}
+
+export function releaseLastActivePersist(userId: string): void {
+  lastPersistedByUser.delete(userId);
+}
+
 /** Drop expired entries to keep the map from growing unbounded. */
 export function sweepExpired(ttlMinutes: number = TTL_MINUTES): void {
   const cutoff = Date.now() - ttlMinutes * 60 * 1000;
   for (const [key, entry] of presence) {
     if (entry.lastSeen < cutoff) presence.delete(key);
+  }
+  for (const [userId, lastSeen] of lastActiveByUser) {
+    if (lastSeen < cutoff) lastActiveByUser.delete(userId);
+  }
+  const persistCutoff = Date.now() - LAST_ACTIVE_PERSIST_INTERVAL_MS;
+  for (const [userId, persistedAt] of lastPersistedByUser) {
+    if (persistedAt < persistCutoff) lastPersistedByUser.delete(userId);
   }
 }
 
