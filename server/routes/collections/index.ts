@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { toImpactGroupEntries } from '../../services/collections/impact-group-entries';
 import { z } from 'zod';
 import { parse } from 'csv-parse/sync';
 import fs from 'fs/promises';
@@ -1103,61 +1104,9 @@ collectionsRouter.get('/unlinked-groups', async (req, res) => {
   try {
     const collections = await storage.getAllSandwichCollections();
 
-    // Filter for collections with group data (regardless of event linkage)
-    const groupCollections = collections.filter((collection) => {
-      // Skip soft-deleted records
-      if (collection.deletedAt) return false;
-
-      // Check for group data in JSONB column
-      const hasJsonbGroups = collection.groupCollections &&
-        Array.isArray(collection.groupCollections) &&
-        collection.groupCollections.length > 0 &&
-        collection.groupCollections.some((g: any) => (g.count || 0) > 0);
-
-      // Check for legacy group columns
-      const hasLegacyGroups = (collection.group1Count || 0) > 0 ||
-                              (collection.group2Count || 0) > 0;
-
-      return hasJsonbGroups || hasLegacyGroups;
-    });
-
-    logger.info(`Group collections found: ${groupCollections.length} total`);
-
-    // One entry per group per collection row. A row can hold several groups
-    // (e.g. a "Groups" host with three organizations), and each group is its
-    // own event for the report, with its own name, count and type breakdown.
-    // The client ties each entry to its event request (stored link, or org
-    // name + date) so a group is never counted both as an estimate on the
-    // event and as a separate collection row.
-    const transformedCollections = groupCollections.flatMap((collection) => {
-      const jsonGroups = Array.isArray(collection.groupCollections)
-        ? (collection.groupCollections as any[]).filter((g) => (Number(g?.count) || 0) > 0)
-        : [];
-      const groups = jsonGroups.length > 0
-        ? jsonGroups
-        : [
-            { name: collection.group1Name, count: collection.group1Count },
-            { name: collection.group2Name, count: collection.group2Count },
-          ].filter((g) => (Number(g.count) || 0) > 0);
-
-      return groups.map((group: any, index: number) => ({
-        id: `collection-${collection.id}-${index}`,
-        collectionId: collection.id,
-        groupIndex: index,
-        groupsInCollection: groups.length,
-        eventRequestId: group.eventRequestId ?? collection.eventRequestId ?? null,
-        collectionDate: collection.collectionDate,
-        organizationName: (group.name && String(group.name).trim()) || collection.hostName,
-        department: group.department ?? null,
-        count: Number(group.count) || 0,
-        deli: Number(group.deli) || 0,
-        turkey: Number(group.turkey) || 0,
-        ham: Number(group.ham) || 0,
-        pbj: Number(group.pbj) || 0,
-        generic: Number(group.generic) || 0,
-        hostName: collection.hostName,
-      }));
-    });
+    // One entry per group (see impact-group-entries.ts for the rules)
+    const transformedCollections = toImpactGroupEntries(collections);
+    logger.info(`Group collection entries for impact reports: ${transformedCollections.length}`);
 
     res.json(transformedCollections);
   } catch (error) {

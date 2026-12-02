@@ -1091,6 +1091,8 @@ export default function EventImpactReports() {
         categories.add(normalizeOrganizationCategory(event.organizationCategory));
       }
     });
+    // Events with no category, and collection-only rows whose org has none
+    categories.add('uncategorized');
     return Array.from(categories).sort((a, b) => getCategoryLabel(a).localeCompare(getCategoryLabel(b)));
   }, [eventRequests]);
 

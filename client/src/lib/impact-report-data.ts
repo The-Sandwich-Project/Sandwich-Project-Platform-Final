@@ -90,8 +90,11 @@ export function normalizeOrgName(name: string | null | undefined): string {
  * "Workday" / "Workday Atlanta Office"). Very short names only match exactly.
  */
 export function orgNamesMatch(a: string | null | undefined, b: string | null | undefined): boolean {
-  const na = normalizeOrgName(a);
-  const nb = normalizeOrgName(b);
+  return normalizedNamesMatch(normalizeOrgName(a), normalizeOrgName(b));
+}
+
+/** orgNamesMatch for names already passed through normalizeOrgName. */
+function normalizedNamesMatch(na: string, nb: string): boolean {
   if (!na || !nb) return false;
   if (na === nb) return true;
   const [short, long] = na.length <= nb.length ? [na, nb] : [nb, na];
@@ -100,9 +103,10 @@ export function orgNamesMatch(a: string | null | undefined, b: string | null | u
 }
 
 /**
- * Test or placeholder rows ("Test", "Test Event", "asdf", "TBD", "Sample Org").
- * Deliberately narrow: whole words only, so "Contest Hall" or
- * "Testament Church" are kept.
+ * Test or placeholder rows ("Test", "Test Event", "asdf", "TBD", "Placeholder Org").
+ * Deliberately narrow: the whole name is a placeholder word, or it starts with
+ * one ("Test Workday"). "Contest Hall", "Testament Church" and
+ * "Any Lab Test Now" are kept.
  */
 export function isPlaceholderOrgName(name: string | null | undefined): boolean {
   if (!name) return false;
@@ -111,7 +115,7 @@ export function isPlaceholderOrgName(name: string | null | undefined): boolean {
   if (/^(test|testing|sample|demo|placeholder|dummy|fake|asdf\w*|qwerty|tbd|tba|n a|na|none|null|undefined|x+|abc|foo|bar)$/.test(n)) {
     return true;
   }
-  return /(^|\s)(test|testing|dummy|placeholder)(\s|$)/.test(n);
+  return /^(test|testing|dummy|placeholder)(\s|$)/.test(n);
 }
 
 // ---------------------------------------------------------------------------
@@ -198,11 +202,13 @@ function dayNumber(value: string | Date | null | undefined): number | null {
 /**
  * Can a collection entry for department `b` belong to an event for department
  * `a`? Yes when either side names no department (most entries don't), or the
- * names match; no when both are named and differ.
+ * complete normalized names are equal. "Sales" and "Sales Operations" differ.
  */
 export function departmentsCompatible(a: string | null | undefined, b: string | null | undefined): boolean {
-  if (!normalizeOrgName(a) || !normalizeOrgName(b)) return true;
-  return orgNamesMatch(a, b);
+  const na = normalizeOrgName(a);
+  const nb = normalizeOrgName(b);
+  if (!na || !nb) return true;
+  return na === nb;
 }
 
 function compareRank(a: number[], b: number[]): number {
@@ -285,12 +291,18 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
     if (how === 'linked' || !matchTypeByEvent.has(eventId)) matchTypeByEvent.set(eventId, how);
   };
 
-  // Candidate events for name matching, with their day number. Placeholder
-  // (test) events are never matched, so a real collection can't vanish into one.
+  // Normalized names and days, computed once per event.
+  const eventInfo = new Map<number, { name: string; day: number | null }>();
+  events.forEach((e) =>
+    eventInfo.set(e.id, { name: normalizeOrgName(e.organizationName), day: dayNumber(getEffectiveEventDate(e)) }),
+  );
+
+  // Candidate events for name matching. Placeholder (test) events are never
+  // matched, so a real collection can't vanish into one.
   const candidates = events
     .filter((e) => !EXCLUDED_REPORT_STATUSES.includes(e.status) && !isPlaceholderOrgName(e.organizationName))
-    .map((e) => ({ event: e, day: dayNumber(getEffectiveEventDate(e)) }))
-    .filter((c) => c.day !== null) as Array<{ event: any; day: number }>;
+    .map((e) => ({ event: e, ...eventInfo.get(e.id)! }))
+    .filter((c) => c.day !== null) as Array<{ event: any; name: string; day: number }>;
 
   const standalone: GroupCollectionEntry[] = [];
   const orphaned: GroupCollectionEntry[] = [];
@@ -315,14 +327,17 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
       if (!linked) {
         orphaned.push(entry);
       } else if (
-        (entry.groupsInCollection ?? 1) <= 1 ||
-        (orgNamesMatch(linked.organizationName, entry.organizationName) &&
-          departmentsCompatible(linked.department, entry.department))
+        // A link to a test event is ignored: the page drops that event, and
+        // the real collection would disappear with it.
+        !isPlaceholderOrgName(linked.organizationName) &&
+        ((entry.groupsInCollection ?? 1) <= 1 ||
+          (orgNamesMatch(linked.organizationName, entry.organizationName) &&
+            departmentsCompatible(linked.department, entry.department)))
       ) {
         // The row's event link covers this group. When a row holds several
-        // groups, only the group named like the linked event (and from a
-        // compatible department) uses the link; the others are matched by
-        // name below like any unlinked entry.
+        // groups, only the group named like the linked event (and from the
+        // same department) uses the link; the others are matched by name
+        // below like any unlinked entry.
         attach(entry.eventRequestId, entry, 'linked');
         return;
       }
@@ -331,42 +346,75 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
   });
 
   // Pass 2: entries without a usable link, matched by org name + date.
-  toMatch.forEach((entry) => {
+  // Every possible (entry, event) pair is ranked together, so the result
+  // doesn't depend on the order entries or events arrive in:
+  //   closest date, then department named on both, then exact name over a
+  //   partial one, then completed over not, then stable ids.
+  // Round A gives each event at most one entry (an event that already has a
+  // linked entry is taken); round B lets the rest join their best event
+  // (a second drop-off for the same event).
+  type Pair = { entry: GroupCollectionEntry; entryIndex: number; event: any; rank: number[] };
+  const pairs: Pair[] = [];
+  toMatch.forEach((entry, entryIndex) => {
     const entryDay = dayNumber(entry.collectionDate);
-    // Best candidate: closest date, then same department named on both, then
-    // an event with no collection attached yet, then completed over not.
-    let best: { event: any; rank: number[] } | null = null;
-    if (entryDay !== null) {
-      for (const c of candidates) {
-        const distance = Math.abs(c.day - entryDay);
-        if (distance > MATCH_WINDOW_DAYS) continue;
-        if (!orgNamesMatch(c.event.organizationName, entry.organizationName)) continue;
-        if (!departmentsCompatible(c.event.department, entry.department)) continue;
-        const rank = [
+    const entryName = normalizeOrgName(entry.organizationName);
+    if (entryDay === null || !entryName) return;
+    for (const c of candidates) {
+      const distance = Math.abs(c.day - entryDay);
+      if (distance > MATCH_WINDOW_DAYS) continue;
+      if (!normalizedNamesMatch(c.name, entryName)) continue;
+      if (!departmentsCompatible(c.event.department, entry.department)) continue;
+      pairs.push({
+        entry,
+        entryIndex,
+        event: c.event,
+        rank: [
           distance,
           c.event.department && entry.department ? 0 : 1,
-          entriesByEvent.has(c.event.id) ? 1 : 0,
+          c.name === entryName ? 0 : 1,
           c.event.status === 'completed' ? 0 : 1,
-        ];
-        if (!best || compareRank(rank, best.rank) < 0) best = { event: c.event, rank };
-      }
-    }
-    if (best) {
-      attach(best.event.id, entry, 'matched');
-      matchedByName.push({ entry, eventId: best.event.id });
-    } else {
-      standalone.push(entry);
+          Number(c.event.id) || 0,
+          Number(entry.collectionId) || 0,
+          Number(entry.groupIndex) || 0,
+        ],
+      });
     }
   });
+  pairs.sort((x, y) => compareRank(x.rank, y.rank));
 
-  // Category lookup for collection-only rows: the most recent event request with the same org.
-  const categoryForName = (name: string): string | null => {
+  const assigned = new Set<number>();
+  const assign = (p: Pair) => {
+    assigned.add(p.entryIndex);
+    attach(p.event.id, p.entry, 'matched');
+    matchedByName.push({ entry: p.entry, eventId: p.event.id });
+  };
+  for (const p of pairs) {
+    if (assigned.has(p.entryIndex) || entriesByEvent.has(p.event.id)) continue;
+    assign(p);
+  }
+  for (const p of pairs) {
+    if (!assigned.has(p.entryIndex)) assign(p);
+  }
+  toMatch.forEach((entry, i) => {
+    if (!assigned.has(i)) standalone.push(entry);
+  });
+
+  // Category lookup for collection-only rows: the most recent event request
+  // with the same org. Cached per normalized name.
+  const categorized = events
+    .filter((e) => e.organizationCategory)
+    .map((e) => ({ category: e.organizationCategory as string, ...eventInfo.get(e.id)! }));
+  const categoryCache = new Map<string, string | null>();
+  const categoryForName = (rawName: string): string | null => {
+    const name = normalizeOrgName(rawName);
+    if (categoryCache.has(name)) return categoryCache.get(name)!;
     let found: { category: string; day: number } | null = null;
-    for (const e of events) {
-      if (!e.organizationCategory || !orgNamesMatch(e.organizationName, name)) continue;
-      const day = dayNumber(getEffectiveEventDate(e)) ?? 0;
-      if (!found || day > found.day) found = { category: e.organizationCategory, day };
+    for (const e of categorized) {
+      if (!normalizedNamesMatch(e.name, name)) continue;
+      const day = e.day ?? 0;
+      if (!found || day > found.day) found = { category: e.category, day };
     }
+    categoryCache.set(name, found?.category ?? null);
     return found?.category ?? null;
   };
 
@@ -401,9 +449,11 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
     } else if (estimated > 0) {
       sandwiches = estimated;
       source = 'estimate';
+      addEventTypes(types, event); // e.g. types saved by the CSV backfill without a count
     } else {
       sandwiches = 0;
       source = 'none';
+      addEventTypes(types, event);
     }
 
     return {

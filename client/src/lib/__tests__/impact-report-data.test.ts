@@ -266,6 +266,75 @@ describe('mergeEventsWithCollections', () => {
     }
   });
 
+  it('ignores a stored link to a test event so the real collection still counts', () => {
+    const testEvent = { ...bennett, id: 80, organizationName: 'Test Workday' };
+    const real = { ...bennett, id: 81, organizationName: 'Workday' };
+    const { rows } = mergeEventsWithCollections(
+      [testEvent, real],
+      [entry({ organizationName: 'Workday', eventRequestId: 80, groupsInCollection: 1, count: 900 })],
+    );
+    expect(rows.find((r) => r.id === 81)!.sandwiches).toBe(900);
+    expect(rows.find((r) => r.id === 80)!.sandwichSource).toBe('estimate');
+  });
+
+  it('matching does not depend on entry order (Nov 13/15 events, Nov 13/14 entries)', () => {
+    const nov13 = { ...bennett, id: 90, organizationName: 'Workday', scheduledEventDate: '2026-11-13T00:00:00.000Z', estimatedSandwichCount: 400 };
+    const nov15 = { ...bennett, id: 91, organizationName: 'Workday', scheduledEventDate: '2026-11-15T00:00:00.000Z', estimatedSandwichCount: 500 };
+    const e14 = entry({ collectionId: 5, organizationName: 'Workday', count: 700, collectionDate: '2026-11-14' });
+    const e13 = entry({ collectionId: 6, organizationName: 'Workday', count: 900, collectionDate: '2026-11-13' });
+    for (const order of [[e14, e13], [e13, e14]]) {
+      for (const evs of [[nov13, nov15], [nov15, nov13]]) {
+        const { rows } = mergeEventsWithCollections(evs, order);
+        expect(rows.find((r) => r.id === 90)!.sandwiches).toBe(900);
+        expect(rows.find((r) => r.id === 91)!.sandwiches).toBe(700);
+      }
+    }
+  });
+
+  it('a department-specific entry gets its department first, whatever the order', () => {
+    const sales = { ...bennett, id: 92, organizationName: 'Workday', department: 'Sales' };
+    const hr = { ...bennett, id: 93, organizationName: 'Workday', department: 'HR' };
+    const loose = entry({ collectionId: 5, organizationName: 'Workday', count: 700 });
+    const forHr = entry({ collectionId: 6, organizationName: 'Workday', department: 'HR', count: 900 });
+    for (const order of [[loose, forHr], [forHr, loose]]) {
+      const { rows } = mergeEventsWithCollections([sales, hr], order);
+      expect(rows.find((r) => r.id === 93)!.sandwiches).toBe(900);
+      expect(rows.find((r) => r.id === 92)!.sandwiches).toBe(700);
+    }
+  });
+
+  it('treats "Sales" and "Sales Operations" as different departments', () => {
+    const sales = { ...bennett, id: 94, organizationName: 'Workday', department: 'Sales' };
+    const ops = { ...bennett, id: 95, organizationName: 'Workday', department: 'Sales Operations', estimatedSandwichCount: 400 };
+    const { rows } = mergeEventsWithCollections(
+      [sales, ops],
+      [
+        entry({ collectionId: 9, eventRequestId: 94, groupsInCollection: 2, organizationName: 'Workday', department: 'Sales', count: 500 }),
+        entry({ id: 'collection-9-1', collectionId: 9, groupIndex: 1, eventRequestId: 94, groupsInCollection: 2, organizationName: 'Workday', department: 'Sales Operations', count: 400 }),
+      ],
+    );
+    expect(rows.find((r) => r.id === 94)!.sandwiches).toBe(500);
+    expect(rows.find((r) => r.id === 95)!.sandwiches).toBe(400);
+    expect(rows.find((r) => r.id === 95)!.sandwichSource).toBe('collection');
+  });
+
+  it('prefers an exact organization name over a partial one, whatever the event order', () => {
+    const emory = { ...bennett, id: 96, organizationName: 'Emory', estimatedSandwichCount: 300 };
+    const hospital = { ...bennett, id: 97, organizationName: 'Emory University Hospital', estimatedSandwichCount: 1000 };
+    for (const evs of [[emory, hospital], [hospital, emory]]) {
+      const { rows } = mergeEventsWithCollections(evs, [entry({ organizationName: 'Emory University Hospital', count: 900 })]);
+      expect(rows.find((r) => r.id === 97)!.sandwiches).toBe(900);
+      expect(rows.reduce((sum, r) => sum + r.sandwiches, 0)).toBe(1200);
+    }
+  });
+
+  it('keeps event sandwich types for events with no logged count', () => {
+    const typed = { ...bennett, actualSandwichTypes: [{ type: 'pbj', quantity: 2000 }] };
+    const { rows } = mergeEventsWithCollections([typed], []);
+    expect(rows[0].sandwichSource).toBe('estimate');
+    expect(rows[0].sandwichTypes.pbj).toBe(2000);
+  });
+
   it("keeps the event's own types when the collection entry has a count only", () => {
     const withTypes = { ...bennett, actualSandwichTypes: [{ type: 'turkey', quantity: 4800 }] };
     const { rows } = mergeEventsWithCollections(
@@ -304,7 +373,7 @@ describe('isPlaceholderOrgName', () => {
   it.each(['Test', 'test event', 'TEST - Katie', 'asdf', 'TBD', 'Sample', 'Placeholder Org', 'n/a'])('%s is a placeholder', (n) => {
     expect(isPlaceholderOrgName(n)).toBe(true);
   });
-  it.each(['Contest Hall', 'Testament Church', 'Bennett Thrasher', 'Etz Chaim', '', null])('%s is real', (n) => {
+  it.each(['Contest Hall', 'Testament Church', 'Any Lab Test Now', 'Bennett Thrasher', 'Etz Chaim', '', null])('%s is real', (n) => {
     expect(isPlaceholderOrgName(n as any)).toBe(false);
   });
 });
