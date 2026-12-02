@@ -487,10 +487,11 @@ export function countDaysInRange(range: { start: string; end: string }): number 
 
 /**
  * Fields that hold a calendar day with no time (even where the column is a
- * `timestamp`). Format these with formatDateOnly, never as a date-time.
- * camelCase and snake_case, since audit payloads carry both.
+ * `timestamp`; date pickers save them at midnight UTC). Format these with
+ * formatDateOnly, never as a date-time in Eastern, which shows the day before.
  */
 const DATE_ONLY_FIELD_NAMES = [
+  // event requests
   'eventDate',
   'desiredEventDate',
   'scheduledEventDate',
@@ -498,13 +499,25 @@ const DATE_ONLY_FIELD_NAMES = [
   'originalScheduledDate',
   'stalledOriginalEventDate',
   'standbyExpectedDate',
+  // collections
   'collectionDate',
+  // drivers
+  'unavailableStartDate',
+  'unavailableEndDate',
+  'checkInDate',
+  // recipients
+  'contractSignedDate',
+  'sharedPostDate',
+  'surveySubmittedDate',
+  'partnershipStartDate',
 ];
-export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
-  ...DATE_ONLY_FIELD_NAMES,
-  ...DATE_ONLY_FIELD_NAMES.map((n) => n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)),
-]);
 
+/** "desiredEventDate", "desired_event_date" and "Desired Event Date" → "desiredeventdate". */
+const normalizeFieldName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set(DATE_ONLY_FIELD_NAMES.map(normalizeFieldName));
+
+/** True for a date-only field, given its camelCase key, snake_case column or display label. */
 export function isDateOnlyField(fieldName: string | null | undefined): boolean {
-  return !!fieldName && DATE_ONLY_FIELDS.has(fieldName);
+  return !!fieldName && DATE_ONLY_FIELDS.has(normalizeFieldName(fieldName));
 }
