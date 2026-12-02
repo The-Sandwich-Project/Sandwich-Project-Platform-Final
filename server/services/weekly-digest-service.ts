@@ -7,6 +7,7 @@
  * - Last 5 completed events for historical context
  */
 
+import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
 import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
@@ -189,8 +190,6 @@ async function getTotalCompletedCount(tspContactId: string): Promise<number> {
  */
 async function getUpcomingContactNeededEvents(tspContactId: string): Promise<DigestEventSummary[]> {
   const now = new Date();
-  const sevenDaysFromNow = new Date(now);
-  sevenDaysFromNow.setDate(now.getDate() + 7);
 
   const events = await db
     .select()
@@ -205,9 +204,11 @@ async function getUpcomingContactNeededEvents(tspContactId: string): Promise<Dig
         ),
         // Include 'rescheduled' — rescheduled events still appear in the digest.
         inArray(eventRequests.status, ['scheduled', 'rescheduled']),
-        // Event is happening within the next 7 days
-        gte(eventRequests.scheduledEventDate, now),
-        lte(eventRequests.scheduledEventDate, sevenDaysFromNow),
+        // Event is happening within the next 7 days (tomorrow through today+7,
+        // Eastern calendar days). Compare day keys: binding the instant `now`
+        // to a date column would compare against today's UTC day instead.
+        sql`${eventRequests.scheduledEventDate} > ${getTodayString(now)}::date`,
+        sql`${eventRequests.scheduledEventDate} <= ${addDaysToDateKey(getTodayString(now), 7)}::date`,
         // Event was put on the calendar at least 14 days before the event date
         // i.e. scheduledEventDate - statusChangedAt > 14 days
         sql`${eventRequests.scheduledEventDate} - ${eventRequests.statusChangedAt} > interval '14 days'`

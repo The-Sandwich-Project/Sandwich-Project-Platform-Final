@@ -20,6 +20,41 @@ import {
 import { sql, relations } from 'drizzle-orm';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { toDateOnlyKey } from './date-utils';
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * A date-only string → Date at midnight UTC on that calendar day ('' → null).
+ * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; other
+ * strings JS can parse ("12/05/2026") use the day as written. Anything else
+ * (e.g. "2027-02-31", "2027-02-17garbage", "soon") is a validation error, not a silent null that would clear the date.
+ */
+
+function dateOnlyStringToUtcDate(str: string, ctx: z.RefinementCtx): Date | null {
+  if (!str || !str.trim()) return null;
+  const s = str.trim();
+  let key: string | null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // Starts with a day: only a bare day or a full ISO date-time is accepted
+    // ("2027-02-17garbage" is rejected, not read as Feb 17).
+    const validTime = ISO_DATETIME_RE.test(s) && !isNaN(Date.parse(s.replace(' ', 'T')));
+    key = DATE_ONLY_RE.test(s) || validTime ? toDateOnlyKey(s) : null;
+  } else {
+    // Non-ISO strings ("12/05/2026") parse as local midnight, so take the
+    // local calendar day (the UTC day can be the day before east of UTC).
+    const d = new Date(s);
+    key = isNaN(d.getTime())
+      ? null
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  if (!key) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid date: "${str}"` });
+    return z.NEVER;
+  }
+  return new Date(`${key}T00:00:00.000Z`);
+}
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -2871,10 +2906,13 @@ export const eventRequests = pgTable(
     categorizedBy: varchar('categorized_by'), // 'ai' or user ID
 
     // Event details
-    desiredEventDate: timestamp('desired_event_date'), // Date originally requested by organizer
+    // Calendar days (Postgres `date`). mode 'date' keeps them as JS Dates at
+    // midnight UTC, so the API still sends "2027-02-17T00:00:00.000Z"; read the
+    // day with toDateOnlyKey / formatDateOnly, never in Eastern time.
+    desiredEventDate: date('desired_event_date', { mode: 'date' }), // Date originally requested by organizer
     backupDates: jsonb('backup_dates').$type<string[]>(), // Array of backup/alternate dates in ISO format
     dateFlexible: boolean('date_flexible'), // Whether the organizer is flexible on the date (null = unknown, false = inflexible, true = flexible)
-    scheduledEventDate: timestamp('scheduled_event_date'), // Actual scheduled date (may differ from requested)
+    scheduledEventDate: date('scheduled_event_date', { mode: 'date' }), // Actual scheduled date (may differ from requested)
     isConfirmed: boolean('is_confirmed').notNull().default(false), // Whether event is confirmed by our team (separate from status workflow)
     addedToOfficialSheet: boolean('added_to_official_sheet')
       .notNull()
@@ -3675,11 +3713,12 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     manualEntrySource: z.string().nullable().optional(),
     previouslyHosted: z.string().optional(),
     status: z.string().optional(),
-    // Allow desiredEventDate to be either a Date object or a string that can be converted to a Date
+    // Date or string. A string keeps the calendar day it was written with
+    // ("2027-02-17", "2027-02-17T00:00:00Z" → Feb 17), never shifted by a timezone.
     desiredEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
@@ -3687,7 +3726,7 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     scheduledEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
