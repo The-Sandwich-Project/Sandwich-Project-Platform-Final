@@ -127,7 +127,7 @@ id, collection_date, host_name, individual_sandwiches, individual_deli, individu
 Query rules:
 - Use standard PostgreSQL SELECT or WITH queries. You can aggregate across the full relation history, use joins, date filtering, grouping, window functions, and follow-up queries.
 - The server permits at most ${MAX_ANALYST_QUERY_ITERATIONS} query calls per answer and caps returned rows. Aggregate in SQL when possible; use LIMIT/OFFSET for record listings.
-- Column types: analyst_collections.collection_date is a DATE (NULL when the stored value was not a valid date). Event date columns (desired_event_date, scheduled_event_date, effective_event_date, created_at, status_changed_at) are timestamps. group_collections is a jsonb array.
+- Column types: analyst_collections.collection_date is a DATE (NULL when the stored value was not a valid date). desired_event_date, scheduled_event_date and effective_event_date are DATEs (calendar days, no time); created_at and status_changed_at are timestamps (UTC). group_collections is a jsonb array.
 - Only common read-only functions are allowed (aggregates, window functions, date_trunc, date_part, EXTRACT, to_char, now, make_date, age, generate_series, coalesce, round, jsonb_array_elements and similar). Use CURRENT_DATE for "today". If a query is rejected, the error names what to change: fix that and retry instead of giving up.
 - Never put a database command, credentials, or SQL text in the final answer. Query execution is server-mediated and read-only.
 - Every number or factual claim in the answer must be based on a query result from this conversation. State when there are no matching records or insufficient data.
