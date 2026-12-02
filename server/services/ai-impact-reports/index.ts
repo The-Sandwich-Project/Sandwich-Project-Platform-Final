@@ -13,6 +13,11 @@ import { logger } from '../../utils/production-safe-logger';
 import { parseJsonStrict } from '../../utils/safe-json';
 import { getReportableSandwichCount } from '../../../shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '../../../shared/event-validation-utils';
+import {
+  pairEventsWithCollections,
+  toImpactCollection,
+  sumGroupEntries,
+} from '../../../shared/event-impact-pairing';
 
 // Lazy-initialize OpenAI client to avoid crashing app if API key is not configured
 let openai: OpenAI | null = null;
@@ -171,7 +176,7 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   const endDateStr = toDateString(endDate);
 
   // Statuses that should be excluded from statistics (events that didn't/won't happen)
-  const EXCLUDED_STATUSES = ['cancelled', 'declined'];
+  const EXCLUDED_STATUSES = ['cancelled', 'declined', 'non_event'];
 
   // Get all events in the period - use scheduledEventDate OR desiredEventDate (matching component)
   const allEventRequests = await db.query.eventRequests.findMany();
@@ -180,7 +185,8 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   const events = allEventRequests.filter(e => {
     const eventDate = getEffectiveEventDate(e);
     if (!eventDate) return false;
-    // Exclude events that didn't happen (cancelled, declined)
+    if (e.deletedAt) return false; // soft-deleted requests
+    // Exclude events that didn't happen (cancelled, declined, not an event)
     if (e.status && EXCLUDED_STATUSES.includes(e.status)) return false;
     // Convert event date to string for comparison
     const eventDateStr = toDateString(new Date(eventDate));
@@ -207,22 +213,21 @@ async function gatherReportData(startDate: Date, endDate: Date) {
     ),
   });
 
-  // Build a map of collections by eventRequestId for merging (matching component logic)
-  const collectionsByEventId = new Map<number, typeof collections[0]>();
-  const unlinkedCollections: typeof collections = [];
-  const validEventIds = new Set(events.map(e => e.id));
-
-  collections.forEach(c => {
-    if (c.eventRequestId) {
-      // Only use first collection per event (same as component)
-      if (!collectionsByEventId.has(c.eventRequestId)) {
-        collectionsByEventId.set(c.eventRequestId, c);
-      }
-    } else {
-      // Truly unlinked collection
-      unlinkedCollections.push(c);
-    }
-  });
+  // One event = one count (shared/event-impact-pairing.ts), same rule as the
+  // Event Impact Reports page: an event request paired with a group
+  // collection (by link, or exact group name + same day when unlinked) counts
+  // once, with the collection's actual count; unpaired group collections are
+  // their own events.
+  const groupCollectionsInPeriod = collections
+    .map(c => toImpactCollection(c))
+    .filter(c => sumGroupEntries(c.groups) > 0);
+  const pairing = pairEventsWithCollections(events, groupCollectionsInPeriod);
+  const eventCountFor = (e: EventRequest): number => {
+    const match = pairing.matchesByEventId.get(e.id);
+    return match
+      ? match.actualCount
+      : getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
+  };
 
   // Two distinct period totals, both computed from actual collection records
   // (consistent with the Group Collections Viewer and the project-wide single
@@ -238,7 +243,6 @@ async function gatherReportData(startDate: Date, endDate: Date) {
   //                           Surfaced so the AI can report group % of total.
   let totalSandwiches = 0;
   let groupEventSandwiches = 0;
-  let eventsWithCollections = 0;
 
   // Headline total: every collection in the period contributes its full count.
   collections.forEach(c => {
@@ -246,19 +250,13 @@ async function gatherReportData(startDate: Date, endDate: Date) {
     groupEventSandwiches += getCollectionSandwichCount(c);
   });
 
-  // Bookkeeping for `totalEvents` (events that actually happened — measured by
-  // having a linked collection record). Mirrors the prior logic so the
-  // eventsCompleted metric does not change.
-  events.forEach(e => {
-    if (collectionsByEventId.has(e.id)) eventsWithCollections++;
-  });
-  let orphanedCollectionCount = 0;
-  collectionsByEventId.forEach((_collection, eventRequestId) => {
-    if (!validEventIds.has(eventRequestId)) orphanedCollectionCount++;
-  });
-
-  // Total events with actual collection data = events with collections + unlinked + orphaned
-  const totalEvents = eventsWithCollections + unlinkedCollections.length + orphanedCollectionCount;
+  // Group events that actually happened: event requests with a paired
+  // collection, plus group collections not paired with any event request.
+  // (Host drop-offs with no groups are not events.)
+  // Each remaining group in an unpaired collection is its own event.
+  const totalEvents =
+    pairing.matchesByEventId.size +
+    pairing.standalone.reduce((n, sc) => n + sc.groups.filter(g => g.count > 0).length, 0);
 
   const groupEventPercentage = totalSandwiches > 0
     ? (groupEventSandwiches / totalSandwiches) * 100
@@ -273,10 +271,14 @@ async function gatherReportData(startDate: Date, endDate: Date) {
     }
   }, 0);
 
-  // Include organizations from both events and unlinked collections
+  // One name per event row: event requests' organizations plus the group
+  // names of collections not paired with an event request.
   const uniqueOrganizations = new Set([
     ...events.map(e => e.organizationName).filter(Boolean),
-    ...unlinkedCollections.map(c => c.hostName).filter(Boolean),
+    ...pairing.standalone.flatMap(sc => {
+      const names = sc.groups.filter(g => g.count > 0 && g.name).map(g => g.name);
+      return names.length > 0 ? names : [sc.collection.hostName];
+    }).filter(Boolean),
   ]);
   const uniqueVolunteers = new Set([
     ...events.flatMap(e => e.assignedVolunteerIds || []),
@@ -338,6 +340,7 @@ async function gatherReportData(startDate: Date, endDate: Date) {
 
   return {
     events,
+    eventSandwichCounts: new Map(events.map(e => [e.id, eventCountFor(e)])),
     collections,
     expenses: expensesList,
     sandwichTypeBreakdown: hasSandwichTypeData ? sandwichTypeBreakdown : null,
@@ -393,15 +396,17 @@ function buildDataContext(data: any): string {
     context.push('');
 
     // Notable events (top 5 by sandwich count)
+    // One count per event: collection-log count when paired, else estimate
+    const countFor = (e: EventRequest): number =>
+      data.eventSandwichCounts?.get(e.id) ??
+      getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
     const topEvents = [...data.events]
-      .sort((a, b) => getReportableSandwichCount(b, { ignoreSuspiciousEstimatedCounts: true }) -
-                       getReportableSandwichCount(a, { ignoreSuspiciousEstimatedCounts: true }))
+      .sort((a, b) => countFor(b) - countFor(a))
       .slice(0, 5);
 
     context.push(`## Notable Events:`);
     topEvents.forEach((e: EventRequest) => {
-      const sandwiches = getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
-      context.push(`- ${e.organizationName || 'Unknown'}: ${sandwiches} sandwiches`);
+      context.push(`- ${e.organizationName || 'Unknown'}: ${countFor(e)} sandwiches`);
     });
     context.push('');
   }

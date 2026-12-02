@@ -70,6 +70,10 @@ export function useOnlinePresenceNotifications() {
 
   const sendHeartbeat = useCallback(async () => {
     if (!currentUser) return;
+    // Only while the tab is visible: a background tab shouldn't keep the user
+    // "online" (or keep the server's database awake). A tab coming back to the
+    // front sends one right away (see the visibilitychange listener below).
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     try {
       await fetch('/api/users/heartbeat', {
         method: 'POST',
@@ -86,7 +90,14 @@ export function useOnlinePresenceNotifications() {
 
     sendHeartbeat();
     const heartbeatInterval = setInterval(sendHeartbeat, 2 * 60 * 1000);
-    return () => clearInterval(heartbeatInterval);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') sendHeartbeat();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(heartbeatInterval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [currentUser, sendHeartbeat]);
 
   useEffect(() => {
