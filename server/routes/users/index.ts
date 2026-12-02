@@ -6,7 +6,7 @@ import { storage } from '../../storage';
 import { db } from '../../db';
 import { userActivityLogs } from '@shared/schema';
 import { sql, gte } from 'drizzle-orm';
-import { recordHeartbeat, getDevicesByUserId } from '../../services/device-presence';
+import { recordHeartbeat, getDevicesByUserId, getLastActiveMs } from '../../services/device-presence';
 
 const usersRouter = Router();
 
@@ -234,6 +234,15 @@ usersRouter.get('/online', async (req, res, next) => {
     const devicesByUser = getDevicesByUserId(sinceMinutes);
     for (const [userId, userObj] of userMap) {
       userObj.devices = devicesByUser.get(userId) || [];
+      // users.last_active_at is only written every 10 minutes per user; the
+      // exact time is in memory. Show whichever is later.
+      const inMemoryMs = getLastActiveMs(userId);
+      if (inMemoryMs !== undefined) {
+        const storedMs = userObj.lastActiveAt ? new Date(userObj.lastActiveAt).getTime() : NaN;
+        if (!(storedMs >= inMemoryMs)) {
+          userObj.lastActiveAt = new Date(inMemoryMs).toISOString();
+        }
+      }
     }
 
     res.json(Array.from(userMap.values()));
@@ -244,6 +253,8 @@ usersRouter.get('/online', async (req, res, next) => {
 
 // Heartbeat endpoint to update user's last active timestamp
 // Called periodically by the client to mark the user as still online.
+// The timestamp is kept in memory; updateUserLastActive only writes it to the
+// database once every 10 minutes per user.
 // Also records device-type (mobile vs desktop, sniffed from User-Agent) into
 // the in-memory device presence map so /online can show both icons when
 // someone has the app open on phone AND laptop simultaneously.

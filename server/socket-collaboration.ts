@@ -455,17 +455,10 @@ export function setupSocketCollaboration(httpServer: HttpServer, io: SocketServe
     cleanupStalePresence();
   }, 30 * 1000);
 
-  // Expired locks cleanup interval (every minute)
-  setInterval(async () => {
-    try {
-      const deletedCount = await storage.cleanupExpiredLocks();
-      if (deletedCount > 0) {
-        logger.log(`Cleaned up ${deletedCount} expired field locks`);
-      }
-    } catch (error) {
-      logger.error('Error cleaning up expired locks:', error);
-    }
-  }, 60 * 1000);
+  // Expired field locks are deleted when someone takes a lock (see
+  // 'acquire-lock' below), not on a timer: a 60-second cleanup query kept the
+  // production database from ever going idle. Lock reads already ignore
+  // expired rows, so leftovers between acquisitions are harmless.
 
   // ==================== Connection Handler ====================
 
@@ -666,6 +659,18 @@ export function setupSocketCollaboration(httpServer: HttpServer, io: SocketServe
           logger.error(`[Collaboration] Permission denied for user ${authenticatedUser.email}: EVENT_REQUESTS_EDIT`);
           if (callback) callback({ success: false, error: errorMsg });
           return;
+        }
+
+        // Clear expired locks first. Reads skip expired rows, but the table's
+        // one-lock-per-field unique constraint doesn't, so a leftover expired
+        // row for this field would make the insert below fail.
+        try {
+          const deletedCount = await storage.cleanupExpiredLocks();
+          if (deletedCount > 0) {
+            logger.log(`Cleaned up ${deletedCount} expired field locks`);
+          }
+        } catch (error) {
+          logger.error('Error cleaning up expired locks:', error);
         }
 
         // Check if field is already locked
