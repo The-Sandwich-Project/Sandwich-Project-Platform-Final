@@ -13,6 +13,7 @@ import TSPContactManager from '../tsp-contact-manager';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import { normalizeFocusArea } from '@/lib/focus-area-groups';
 import type { Recipient } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface RecipientCardProps {
   recipient: Recipient;
@@ -138,7 +139,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
       <CardContent className="space-y-2">
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Phone className="w-4 h-4" />
-          <span>{recipient.phone}</span>
+          <span>{formatPhoneDisplay(recipient.phone)}</span>
         </div>
         {recipient.email && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -273,7 +274,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
             {recipient.contactPersonPhone && (
               <div className="flex items-center gap-2 text-sm text-slate-600 mt-1">
                 <Phone className="w-4 h-4" />
-                <span>{recipient.contactPersonPhone}</span>
+                <span>{formatPhoneDisplay(recipient.contactPersonPhone)}</span>
               </div>
             )}
             {recipient.contactPersonEmail && (

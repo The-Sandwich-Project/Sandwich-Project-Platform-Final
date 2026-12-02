@@ -130,6 +130,21 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
     }
   }, [highlightRecipientId]);
 
+  // Count filters changed from their defaults. Status defaults to 'active',
+  // so it only counts once someone picks something else.
+  const activeFilterCount = [
+    statusFilter !== 'active',
+    contractFilter !== 'all',
+    regionFilter !== 'all',
+    tspContactFilter !== 'all',
+    sandwichTypeFilter !== 'all',
+    focusAreaFilter !== 'all',
+    collectionDayFilter !== 'all',
+    feedingDayFilter !== 'all',
+    cadenceFilter !== 'all',
+    servingFrequencyFilter !== 'all',
+  ].filter(Boolean).length;
+
   // Form state hooks for add and edit modes
   const addForm = useRecipientForm({ initialData: null, mode: 'add' });
   const editForm = useRecipientForm({ initialData: editingRecipient, mode: 'edit' });
@@ -633,9 +648,9 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
             <Button variant="outline" onClick={() => setShowFilters(!showFilters)} className="flex items-center gap-2">
               <Filter className="w-4 h-4" />
               Filters
-              {(statusFilter !== 'all' || contractFilter !== 'all' || regionFilter !== 'all' || tspContactFilter !== 'all' || sandwichTypeFilter !== 'all' || focusAreaFilter !== 'all' || collectionDayFilter !== 'all' || feedingDayFilter !== 'all') && (
+              {activeFilterCount > 0 && (
                 <Badge variant="secondary" className="ml-1">
-                  {[statusFilter !== 'all', contractFilter !== 'all', regionFilter !== 'all', tspContactFilter !== 'all', sandwichTypeFilter !== 'all', focusAreaFilter !== 'all', collectionDayFilter !== 'all', feedingDayFilter !== 'all'].filter(Boolean).length}
+                  {activeFilterCount}
                 </Badge>
               )}
             </Button>

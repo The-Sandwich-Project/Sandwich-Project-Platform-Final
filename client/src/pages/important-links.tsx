@@ -332,7 +332,7 @@ export default function ImportantLinks() {
                     {eventToolkitUrl}
                   </code>
                   <p className="text-sm sm:text-sm text-blue-700 mt-2">
-                    Share this link with schools, churches, community groups, and individuals making sandwiches
+                    Share this link with schools, faith communities, community groups, and individuals making sandwiches
                   </p>
                 </div>
 

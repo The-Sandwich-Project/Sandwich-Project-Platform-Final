@@ -75,6 +75,7 @@ import { EventNotesSection } from './EventNotesSection';
 import { TspShoppingBadge } from '../TspShopping';
 import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface NewRequestCardProps {
   request: EventRequest;
@@ -683,7 +684,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
                 href={`tel:${request.phone}`}
                 className="text-brand-primary-muted hover:text-brand-primary-dark text-base break-words"
               >
-                {request.phone}
+                {formatPhoneDisplay(request.phone)}
               </a>
             </div>
           )}

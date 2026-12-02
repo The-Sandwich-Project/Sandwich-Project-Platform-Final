@@ -12,6 +12,7 @@ import type { EventRequest } from '@shared/schema';
 import { parseCollectionDate } from '@/lib/analytics-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface LargeEventLogisticsModalProps {
   open: boolean;
@@ -351,7 +352,7 @@ export default function LargeEventLogisticsModal({
                             <p><span className="font-medium">Email:</span> {event.email}</p>
                           )}
                           {event.phone && (
-                            <p><span className="font-medium">Phone:</span> {event.phone}</p>
+                            <p><span className="font-medium">Phone:</span> {formatPhoneDisplay(event.phone)}</p>
                           )}
                         </div>
                       </div>

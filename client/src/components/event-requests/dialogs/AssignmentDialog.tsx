@@ -36,6 +36,7 @@ import type { AvailabilitySlot } from '@shared/schema';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { eventDateKey } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ComprehensivePersonSelectorProps {
   selectedPeople: string[];
@@ -447,7 +448,7 @@ function ComprehensivePersonSelector({
                                 <div className="text-sm text-gray-500">{person.email}</div>
                               )}
                               {person.phone && (
-                                <div className="text-sm text-gray-500">{person.phone}</div>
+                                <div className="text-sm text-gray-500">{formatPhoneDisplay(person.phone)}</div>
                               )}
                               {person.hostName && (
                                 <div className="text-sm text-gray-500">Host: {person.hostName}</div>

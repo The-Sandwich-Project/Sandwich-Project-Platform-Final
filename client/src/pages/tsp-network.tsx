@@ -4,6 +4,7 @@ import { useDashboardNavigation } from '@/contexts/dashboard-navigation-context'
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useQuery } from '@tanstack/react-query';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface PersonSearchResult {
   id: number | string;
@@ -172,7 +173,7 @@ export default function TSPNetwork() {
                         {result.phone && (
                           <span className="flex items-center gap-1">
                             <Phone className="w-3.5 h-3.5" />
-                            {result.phone}
+                            {formatPhoneDisplay(result.phone)}
                           </span>
                         )}
                       </div>

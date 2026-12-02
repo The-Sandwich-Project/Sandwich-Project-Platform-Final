@@ -23,6 +23,7 @@ import {
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 type SignupWithEvent = {
   id: number;
@@ -120,7 +121,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               {signup.volunteerPhone && (
                 <span className="flex items-center gap-1">
                   <Phone className="w-3.5 h-3.5" />
-                  {signup.volunteerPhone}
+                  {formatPhoneDisplay(signup.volunteerPhone)}
                 </span>
               )}
             </div>

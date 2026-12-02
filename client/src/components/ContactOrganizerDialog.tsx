@@ -21,6 +21,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { EventRequest } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ContactOrganizerDialogProps {
   isOpen: boolean;
@@ -254,7 +255,7 @@ export default function ContactOrganizerDialog({
                   <div className="flex items-center space-x-3">
                     <Phone className="w-5 h-5 text-[#007E8C]" />
                     <div>
-                      <p className="font-medium text-[#1A2332]">{eventRequest.phone}</p>
+                      <p className="font-medium text-[#1A2332]">{formatPhoneDisplay(eventRequest.phone)}</p>
                       <p className="text-sm text-gray-600">Phone Number</p>
                     </div>
                   </div>

@@ -36,6 +36,7 @@ import {
   Sparkles,
   Sandwich,
 } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // ── Result types ────────────────────────────────────────────────────────
 // Matches the two upstream APIs verbatim so we can reuse their responses.
@@ -699,7 +700,7 @@ export function UnifiedTopSearch() {
                             {r.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
-                                {r.phone}
+                                {formatPhoneDisplay(r.phone)}
                               </span>
                             )}
                           </div>

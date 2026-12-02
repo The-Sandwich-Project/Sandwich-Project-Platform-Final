@@ -14,6 +14,7 @@ import {
 import { MobileShell } from '../components/mobile-shell';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 /**
  * Mobile collection detail screen - view collection details
@@ -143,7 +144,7 @@ export function MobileCollectionDetail() {
                   className="flex items-center gap-2 text-brand-primary ml-6"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>{collection.hostPhone}</span>
+                  <span>{formatPhoneDisplay(collection.hostPhone)}</span>
                 </a>
               )}
             </div>

@@ -62,6 +62,7 @@ import {
 } from '@/components/ui/resizable';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { getDriverCoverage } from '@shared/driver-coverage';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -2722,7 +2723,7 @@ export default function DriverPlanningDashboard() {
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-              <SelectTrigger className="w-28 h-8 text-sm">
+              <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2753,7 +2754,7 @@ export default function DriverPlanningDashboard() {
               </h2>
               {/* Date range filter - moved here for visibility */}
               <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                <SelectTrigger className="w-[120px] h-7 text-sm">
+                <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-7 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3381,7 +3382,7 @@ export default function DriverPlanningDashboard() {
                     {recipient.address && (
                       <p className="text-sm text-gray-600">{recipient.address}</p>
                     )}
-                    {recipient.estimatedSandwiches && (
+                    {!!recipient.estimatedSandwiches && (
                       <p className="text-sm mt-1">Needs ~{recipient.estimatedSandwiches} sandwiches</p>
                     )}
                     <p className="text-sm text-gray-500 mt-1">{recipient.distance.toFixed(1)} miles away</p>
@@ -3528,7 +3529,7 @@ export default function DriverPlanningDashboard() {
                     {volunteer.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {volunteer.phone}
+                        {formatPhoneDisplay(volunteer.phone)}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
@@ -3577,7 +3578,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -4686,7 +4687,7 @@ export default function DriverPlanningDashboard() {
                               </div>
                               <span className="text-purple-700">{recipient.distance.toFixed(1)} mi</span>
                             </div>
-                            {recipient.estimatedSandwiches && (
+                            {!!recipient.estimatedSandwiches && (
                               <div className="mt-1 text-gray-600 pl-5">
                                 Needs ~{recipient.estimatedSandwiches} sandwiches
                               </div>
@@ -4847,7 +4848,7 @@ export default function DriverPlanningDashboard() {
                               {driver.phone && (
                                 <p className="text-sm text-gray-400 flex items-center gap-1 mt-1">
                                   <Phone className="w-3 h-3" />
-                                  {driver.phone}
+                                  {formatPhoneDisplay(driver.phone)}
                                 </p>
                               )}
                             </div>
@@ -4964,7 +4965,7 @@ export default function DriverPlanningDashboard() {
                             {driver.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
-                                {driver.phone}
+                                {formatPhoneDisplay(driver.phone)}
                               </span>
                             )}
                             {driver.vehicleType && (
@@ -5478,7 +5479,7 @@ export default function DriverPlanningDashboard() {
                     {driver.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {driver.phone}
+                        {formatPhoneDisplay(driver.phone)}
                       </p>
                     )}
                     {driver.vanApproved && (
@@ -5515,7 +5516,7 @@ export default function DriverPlanningDashboard() {
                     {volunteer.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {volunteer.phone}
+                        {formatPhoneDisplay(volunteer.phone)}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
@@ -5564,7 +5565,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -5633,7 +5634,7 @@ export default function DriverPlanningDashboard() {
                         <div key={driver.id} className="text-sm p-2 bg-gray-50 border rounded flex items-center justify-between">
                           <div>
                             <div className="font-medium">{driver.name}</div>
-                            <div className="text-gray-500">{driver.phone}</div>
+                            <div className="text-gray-500">{formatPhoneDisplay(driver.phone)}</div>
                           </div>
                           <Button
                             size="sm"
@@ -5895,7 +5896,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -6142,7 +6143,7 @@ export default function DriverPlanningDashboard() {
               <div className="flex items-center gap-2 flex-shrink-0">
                 {!mobileEventsCollapsed && !effectiveSelectedEvent && (
                   <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                    <SelectTrigger className="w-28 h-7 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-7 text-sm" onClick={(e) => e.stopPropagation()}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -6406,7 +6407,7 @@ export default function DriverPlanningDashboard() {
                                 <span className="font-medium break-words">{recipient.name}</span>
                                 <span className="text-purple-700 flex-shrink-0 ml-2">{recipient.distance.toFixed(1)} mi</span>
                               </div>
-                              {recipient.estimatedSandwiches && (
+                              {!!recipient.estimatedSandwiches && (
                                 <div className="text-sm text-gray-600 mt-1">
                                   Needs ~{recipient.estimatedSandwiches} sandwiches
                                 </div>
@@ -6836,7 +6837,7 @@ export default function DriverPlanningDashboard() {
                             <span className="font-medium">{recipient.name}</span>
                             <span className="text-purple-700">{recipient.distance.toFixed(1)} mi</span>
                           </div>
-                          {recipient.estimatedSandwiches && (
+                          {!!recipient.estimatedSandwiches && (
                             <div className="text-sm text-gray-600 mt-1">
                               Needs ~{recipient.estimatedSandwiches} sandwiches
                             </div>
@@ -6900,7 +6901,7 @@ export default function DriverPlanningDashboard() {
                               {driver.phone && (
                                 <div className="flex items-center gap-1 text-sm text-gray-600">
                                   <Phone className="w-3 h-3" />
-                                  {driver.phone}
+                                  {formatPhoneDisplay(driver.phone)}
                                 </div>
                               )}
                             </div>
@@ -6981,7 +6982,7 @@ export default function DriverPlanningDashboard() {
                                 {driver.phone && (
                                   <span className="flex items-center gap-1">
                                     <Phone className="w-3 h-3" />
-                                    {driver.phone}
+                                    {formatPhoneDisplay(driver.phone)}
                                   </span>
                                 )}
                                 {driver.vehicleType && (

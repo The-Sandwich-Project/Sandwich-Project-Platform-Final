@@ -18,6 +18,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { Link } from 'wouter';
 import { ResponsivePageLayout } from '@/components/layout/responsive-page-layout';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface SMSOptInData {
   phoneNumber: string;
@@ -212,7 +213,7 @@ export default function SMSOptInPage() {
                       You're signed up for SMS notifications!
                       {userSMSStatus?.phoneNumber && (
                         <span className="block mt-1 font-medium">
-                          Phone: {userSMSStatus.phoneNumber}
+                          Phone: {formatPhoneDisplay(userSMSStatus.phoneNumber)}
                         </span>
                       )}
                     </AlertDescription>

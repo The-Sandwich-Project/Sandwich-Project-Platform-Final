@@ -34,6 +34,7 @@ import {
   Server,
 } from 'lucide-react';
 import { format, parseISO, formatDistanceToNow } from 'date-fns';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ApplicationErrorLogEntry {
   id: number;
@@ -250,7 +251,7 @@ export function ApplicationErrorLog() {
                               {error.phoneNumber && (
                                 <span className="flex items-center gap-1">
                                   <Phone className="w-3 h-3" />
-                                  {error.phoneNumber}
+                                  {formatPhoneDisplay(error.phoneNumber)}
                                 </span>
                               )}
                             </div>

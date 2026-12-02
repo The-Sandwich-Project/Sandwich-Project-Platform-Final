@@ -103,6 +103,7 @@ import {
   buildIcs,
   downloadIcs,
 } from '@/lib/calendar-links';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -3009,7 +3010,7 @@ export default function VolunteerEventHub({
                                       iconClassName="w-4 h-4 text-[#007E8C] shrink-0 mt-0.5"
                                     />
                                   )}
-                                  {event.estimatedSandwichCount && (
+                                  {!!event.estimatedSandwichCount && (
                                     <div className="flex items-center gap-2">
                                       <Sandwich className="w-4 h-4 text-[#B45309] shrink-0" />
                                       <span>{event.estimatedSandwichCount.toLocaleString()} sandwiches</span>
@@ -3582,7 +3583,7 @@ export default function VolunteerEventHub({
                               {signup.volunteerPhone && (
                                 <span className="flex items-center gap-1">
                                   <Clock className="w-3.5 h-3.5" />
-                                  {signup.volunteerPhone}
+                                  {formatPhoneDisplay(signup.volunteerPhone)}
                                 </span>
                               )}
                             </div>
@@ -3706,7 +3707,7 @@ export default function VolunteerEventHub({
                                 </div>
                                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-gray-500">
                                   {signup.volunteerEmail && <span>{signup.volunteerEmail}</span>}
-                                  {signup.volunteerPhone && <span>{signup.volunteerPhone}</span>}
+                                  {signup.volunteerPhone && <span>{formatPhoneDisplay(signup.volunteerPhone)}</span>}
                                 </div>
                               </div>
                               {isApproved && (
@@ -3880,7 +3881,7 @@ export default function VolunteerEventHub({
                                       </div>
                                       <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-gray-500">
                                         {signup.volunteerEmail && <span>{signup.volunteerEmail}</span>}
-                                        {signup.volunteerPhone && <span>{signup.volunteerPhone}</span>}
+                                        {signup.volunteerPhone && <span>{formatPhoneDisplay(signup.volunteerPhone)}</span>}
                                       </div>
                                       {signup.notes && <p className="mt-1 text-sm text-gray-600 italic">"{signup.notes}"</p>}
                                     </div>
@@ -3923,7 +3924,7 @@ export default function VolunteerEventHub({
                                       </div>
                                       <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-gray-500">
                                         {unavailable.volunteerEmail && <span>{unavailable.volunteerEmail}</span>}
-                                        {unavailable.volunteerPhone && <span>{unavailable.volunteerPhone}</span>}
+                                        {unavailable.volunteerPhone && <span>{formatPhoneDisplay(unavailable.volunteerPhone)}</span>}
                                       </div>
                                       {unavailable.notes && <p className="mt-1 text-sm text-gray-600 italic">"{unavailable.notes}"</p>}
                                     </div>

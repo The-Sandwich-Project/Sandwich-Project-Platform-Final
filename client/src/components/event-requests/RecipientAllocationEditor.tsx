@@ -192,7 +192,7 @@ export function RecipientAllocationEditor({
           <DialogTitle>Edit Recipient Allocations</DialogTitle>
           <DialogDescription>
             Assign sandwiches to recipients for: {eventName}
-            {estimatedSandwichCount && (
+            {!!estimatedSandwichCount && (
               <span className="ml-2 font-medium">
                 (Total estimated: {estimatedSandwichCount})
               </span>
@@ -205,7 +205,7 @@ export function RecipientAllocationEditor({
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span className="text-sm font-medium">
               Total allocated: <span className="text-lg">{totalAllocated}</span>
-              {estimatedSandwichCount && (
+              {!!estimatedSandwichCount && (
                 <span className={totalAllocated !== estimatedSandwichCount ? 'text-amber-600 ml-2' : 'text-green-600 ml-2'}>
                   / {estimatedSandwichCount}
                 </span>

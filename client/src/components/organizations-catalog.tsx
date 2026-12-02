@@ -51,6 +51,7 @@ import { hasPermission } from '@shared/unified-auth-utils';
 import type { UserForPermissions } from '@shared/types';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface OrganizationContact {
   organizationName: string;
@@ -2190,7 +2191,7 @@ export default function GroupCatalog({
                                   {contact.phone && (
                                     <div className="flex items-center gap-1 mt-1">
                                       <Phone className="w-3 h-3" />
-                                      {contact.phone}
+                                      {formatPhoneDisplay(contact.phone)}
                                     </div>
                                   )}
                                   {contact.department && (
@@ -2399,7 +2400,7 @@ export default function GroupCatalog({
                         className="font-medium text-teal-700 hover:text-teal-900 hover:underline"
                         data-testid={`link-modal-phone-${selectedContact.phone}`}
                       >
-                        {selectedContact.phone}
+                        {formatPhoneDisplay(selectedContact.phone)}
                       </a>
                     </div>
                   </div>
@@ -2458,7 +2459,7 @@ export default function GroupCatalog({
                   <div className="border-t pt-3 mt-3">
                     <p className="text-sm text-gray-600 mb-2">Event History</p>
                     <div className="grid grid-cols-2 gap-4">
-                      {selectedContact.actualEventCount && selectedContact.actualEventCount > 0 && (
+                      {!!selectedContact.actualEventCount && selectedContact.actualEventCount > 0 && (
                         <div>
                           <p className="text-2xl font-bold text-brand-primary">
                             {selectedContact.actualEventCount}

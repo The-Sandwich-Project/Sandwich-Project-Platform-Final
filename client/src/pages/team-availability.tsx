@@ -189,7 +189,7 @@ export default function TeamAvailability() {
     // Sort by user name
     return filtered.sort((a, b) => {
       const nameA = a.user.displayName || `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() || a.user.email;
-      const nameB = b.user.displayName || `${b.user.displayName || ''} ${b.user.lastName || ''}`.trim() || b.user.email;
+      const nameB = b.user.displayName || `${b.user.firstName || ''} ${b.user.lastName || ''}`.trim() || b.user.email;
       return nameA.localeCompare(nameB);
     });
   }, [userAvailability, searchQuery]);
@@ -197,12 +197,16 @@ export default function TeamAvailability() {
   // Calculate summary stats
   const stats = useMemo(() => {
     const totalMembers = users.length;
-    const availableMembers = new Set(
-      slots.filter(slot => slot.status === 'available').map(slot => slot.userId)
-    ).size;
+    // Only count time off for people on the team list, so the numbers add up.
+    const teamIds = new Set(users.map(u => u.id));
     const unavailableMembers = new Set(
-      slots.filter(slot => slot.status === 'unavailable').map(slot => slot.userId)
+      slots
+        .filter(slot => slot.status === 'unavailable' && slot.userId != null && teamIds.has(slot.userId))
+        .map(slot => slot.userId)
     ).size;
+    // Available = everyone not on time off in this range. Few people log
+    // "available" slots, so counting those showed 0.
+    const availableMembers = Math.max(0, totalMembers - unavailableMembers);
 
     return {
       totalMembers,

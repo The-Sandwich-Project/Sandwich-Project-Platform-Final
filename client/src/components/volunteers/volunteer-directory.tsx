@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 const OldVolunteerList = lazy(() => import('@/components/volunteer-management'));
 
@@ -52,8 +53,7 @@ const STATUS_STYLES: Record<Availability, string> = {
   inactive: 'bg-slate-200 text-slate-700',
 };
 
-const formatPhone = (v: string | null) =>
-  v && /^\d{10}$/.test(v) ? `(${v.slice(0, 3)}) ${v.slice(3, 6)}-${v.slice(6)}` : v ?? '';
+const formatPhone = formatPhoneDisplay;
 
 /**
  * Someone whose volunteer role is off (on the People page, or Inactive on the

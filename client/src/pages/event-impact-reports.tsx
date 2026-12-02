@@ -2010,17 +2010,17 @@ export default function EventImpactReports() {
                                     <div>
                                       <div className="text-sm font-medium text-gray-500 mb-1">Sandwich Details</div>
                                       <div className="text-sm">
-                                        {event.estimatedSandwichCount && (
+                                        {!!event.estimatedSandwichCount && (
                                           <div>Estimated: {event.estimatedSandwichCount.toLocaleString()}</div>
                                         )}
-                                        {event.actualSandwichCount && (
+                                        {!!event.actualSandwichCount && (
                                           <div className="text-green-600 font-medium">
                                             Actual: {event.actualSandwichCount.toLocaleString()}
                                           </div>
                                         )}
                                       </div>
                                     </div>
-                                    {event.volunteerCount && (
+                                    {!!event.volunteerCount && (
                                       <div>
                                         <div className="text-sm font-medium text-gray-500 mb-1">Volunteers</div>
                                         <div className="text-sm">{event.volunteerCount} expected</div>

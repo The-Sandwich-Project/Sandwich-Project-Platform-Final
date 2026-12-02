@@ -46,6 +46,7 @@ import {
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { CardActionRow, ActionRowSpacer } from './card-ui';
 import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface StandbyCardProps {
   request: EventRequest;
@@ -118,7 +119,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {(request.tspContact || request.customTspContact) && (
@@ -240,7 +241,7 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
                   <TrafficConflictBadge dates={[request.desiredEventDate]} compact />
                 </p>
               </div>
-              {request.estimatedSandwichCount && (
+              {!!request.estimatedSandwichCount && (
                 <div>
                   <p className="text-sm text-gray-500">Sandwich Count Requested</p>
                   <p className="font-medium">{request.estimatedSandwichCount}</p>
@@ -253,7 +254,7 @@ export const StandbyCard: React.FC<StandbyCardProps> = ({
               <p className="text-sm font-medium mb-1">Contact:</p>
               <p className="text-sm">{request.firstName} {request.lastName}</p>
               <p className="text-sm text-gray-600">{request.email}</p>
-              {request.phone && <p className="text-sm text-gray-600">{request.phone}</p>}
+              {request.phone && <p className="text-sm text-gray-600">{formatPhoneDisplay(request.phone)}</p>}
             </div>
           </div>
         </div>

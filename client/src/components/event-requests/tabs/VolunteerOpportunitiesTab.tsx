@@ -34,6 +34,7 @@ import { VolunteerOpportunitiesMap } from './VolunteerOpportunitiesMap';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
 import { eventDateTime, eventDayStart } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Brand palette (tokens from tailwind.config.ts → brand.*)
 const BRAND = {
@@ -474,7 +475,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           <span className="break-words">{request.location}</span>
                         </div>
                       )}
-                      {sandwichCount && (
+                      {!!sandwichCount && (
                         <div className="flex items-center gap-1.5 shrink-0">
                           <Sandwich className="w-3.5 h-3.5" style={{ color: BRAND.teal }} />
                           <span className="font-medium">
@@ -585,7 +586,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           style={{ color: BRAND.primary }}
                         >
                           <Phone className="w-3.5 h-3.5" />
-                          <span>{request.phone}</span>
+                          <span>{formatPhoneDisplay(request.phone)}</span>
                         </a>
                       )}
                       {hasAssigned && (

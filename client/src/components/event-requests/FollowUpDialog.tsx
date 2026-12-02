@@ -18,6 +18,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { formatEventDay } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Follow-up Dialog Component
 interface FollowUpDialogProps {
@@ -102,7 +103,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
               {eventRequest?.phone && (
                 <div className="flex items-center space-x-2">
                   <Phone className="w-4 h-4 text-[#007E8C]" aria-hidden="true" />
-                  <span className="text-gray-700">{eventRequest?.phone}</span>
+                  <span className="text-gray-700">{formatPhoneDisplay(eventRequest?.phone)}</span>
                   <Button
                     type="button"
                     size="sm"

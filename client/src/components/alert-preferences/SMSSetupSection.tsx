@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 type CampaignType = 'hosts' | 'events';
 
@@ -202,7 +203,7 @@ export function SMSSetupSection({
               <AlertDescription className="text-green-800">
                 <strong>SMS notifications active!</strong>
                 {userSMSStatus?.phoneNumber && (
-                  <span className="block mt-1">Phone: {userSMSStatus.phoneNumber}</span>
+                  <span className="block mt-1">Phone: {formatPhoneDisplay(userSMSStatus.phoneNumber)}</span>
                 )}
                 {userSMSStatus?.confirmedAt && (
                   <span className="block text-sm text-green-600 mt-1">
@@ -282,7 +283,7 @@ export function SMSSetupSection({
               <AlertDescription className="text-amber-800">
                 <strong>Verification required.</strong>
                 <br />
-                We sent a code to {userSMSStatus?.phoneNumber}. Enter it below or reply
+                We sent a code to {formatPhoneDisplay(userSMSStatus?.phoneNumber)}. Enter it below or reply
                 "YES" to the text.
               </AlertDescription>
             </Alert>

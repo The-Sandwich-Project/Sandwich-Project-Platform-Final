@@ -78,7 +78,8 @@ import { TextIdeaAnnouncementModal } from '@/components/text-idea-announcement-m
 import { MultiViewProvider, useMultiView } from '@/contexts/multi-view-context';
 import { MultiViewContainer, MultiViewToolbar, FloatingViewsContainer } from '@/components/multi-view';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
-import { DashboardBreadcrumbs } from '@/components/dashboard-breadcrumbs';
+import { DashboardBreadcrumbs, shellShowsBreadcrumbs } from '@/components/dashboard-breadcrumbs';
+import { ShellBreadcrumbsProvider } from '@/components/page-breadcrumbs';
 import { WhatsNewModal } from '@/components/whats-new-modal';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { ReviewerBanner } from '@/components/reviewer-banner';
@@ -1471,7 +1472,11 @@ export default function Dashboard({
                     <div className="h-full overflow-y-auto overflow-x-hidden w-full max-w-full">
                       <div className="w-full pb-[calc(5rem+var(--chat-window-space,0px))] min-h-full px-4 sm:px-6 pt-6">
                         <DashboardBreadcrumbs activeSection={section} />
-                        {renderContent(section)}
+                        {shellShowsBreadcrumbs(section) ? (
+                          <ShellBreadcrumbsProvider>{renderContent(section)}</ShellBreadcrumbsProvider>
+                        ) : (
+                          renderContent(section)
+                        )}
                       </div>
                     </div>
                   );

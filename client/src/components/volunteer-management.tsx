@@ -45,6 +45,7 @@ import { apiRequest } from '@/lib/queryClient';
 import { ButtonTooltip } from '@/components/ui/button-tooltip';
 import { useResourcePermissions } from '@/hooks/useResourcePermissions';
 import { PermissionDenied } from '@/components/permission-denied';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 export default function VolunteerManagement() {
   const { user } = useAuth();
@@ -557,7 +558,7 @@ export default function VolunteerManagement() {
                             href={`tel:${volunteer.phone}`}
                             className="text-brand-primary hover:underline"
                           >
-                            {volunteer.phone}
+                            {formatPhoneDisplay(volunteer.phone)}
                           </a>
                         </div>
                       )}

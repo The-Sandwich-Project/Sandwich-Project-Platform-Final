@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { BaseMapTiles } from '@/components/maps/BaseMapTiles';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Marker color constants
 const COLORS = {
@@ -139,7 +140,7 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
         {event.phone && (
           <div className="flex items-center gap-2">
             <Phone className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-gray-700">{event.phone}</span>
+            <span className="text-gray-700">{formatPhoneDisplay(event.phone)}</span>
           </div>
         )}
 
@@ -148,7 +149,7 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
           <span className="text-base text-gray-800 font-medium">{getEventDate(event)}</span>
         </div>
 
-        {event.estimatedSandwichCount && (
+        {!!event.estimatedSandwichCount && (
           <div className="flex items-center gap-2">
             <Package className="w-3 h-3 text-gray-500 flex-shrink-0" />
             <span className="text-base text-gray-800 font-medium">

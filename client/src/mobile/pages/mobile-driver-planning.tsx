@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { format, addWeeks, isWithinInterval, startOfToday, endOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 /**
  * Parse a date string as a local date to avoid timezone shift issues.
@@ -465,7 +466,7 @@ export function MobileDriverPlanning() {
                                 className="text-sm text-brand-primary flex items-center gap-1 mt-1"
                               >
                                 <Phone className="w-3.5 h-3.5" />
-                                {event.hostPhone}
+                                {formatPhoneDisplay(event.hostPhone)}
                               </button>
                             )}
                           </div>

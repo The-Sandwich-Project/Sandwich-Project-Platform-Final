@@ -119,6 +119,7 @@ import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
 import { eventDayStart } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ScheduledCardEnhancedProps {
   request: EventRequest;
@@ -1017,7 +1018,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     >
                       <History className="w-3 h-3 mr-1" />
                       Rescheduled
-                      {request.postponementCount && request.postponementCount > 1 && ` (${request.postponementCount}x)`}
+                      {!!request.postponementCount && request.postponementCount > 1 && ` (${request.postponementCount}x)`}
                     </Badge>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-xs">
@@ -2406,7 +2407,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 shrink-0" />
                     <a href={`tel:${request.phone}`} className="hover:underline">
-                      {request.phone}
+                      {formatPhoneDisplay(request.phone)}
                     </a>
                   </div>
                 )}

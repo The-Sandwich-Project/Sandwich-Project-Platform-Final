@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/tooltip';
 import { HelpCircle } from 'lucide-react';
 import type { EventContact } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Category labels for display
 const CATEGORY_LABELS: Record<string, string> = {
@@ -85,7 +86,7 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
           {contact.phone && (
             <span className="flex items-center gap-1 flex-shrink-0">
               <Phone className="w-3 h-3" />
-              {contact.phone}
+              {formatPhoneDisplay(contact.phone)}
             </span>
           )}
           {contact.organizations.length > 0 && (

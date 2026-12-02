@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PermissionDenied } from '@/components/permission-denied';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import type { Recipient } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue in bundled apps
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -876,7 +877,7 @@ export default function LocationsMapView() {
                           {recipient.address && (
                             <div className="text-sm text-gray-500 mt-1 truncate">📍 {recipient.address}</div>
                           )}
-                          {recipient.estimatedWeeklySandwiches && (
+                          {!!recipient.estimatedWeeklySandwiches && (
                             <div className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                               <Package className="w-3 h-3" />
                               ~{recipient.estimatedWeeklySandwiches} sandwiches/week
@@ -1047,7 +1048,7 @@ export default function LocationsMapView() {
                       {contact.phone && (
                         <div className="flex items-center gap-1 text-sm text-gray-600">
                           <Phone className="w-3 h-3" />
-                          <a href={`tel:${contact.phone}`} className="hover:text-blue-600">{contact.phone}</a>
+                          <a href={`tel:${contact.phone}`} className="hover:text-blue-600">{formatPhoneDisplay(contact.phone)}</a>
                         </div>
                       )}
                       {contact.email && (
@@ -1098,7 +1099,7 @@ export default function LocationsMapView() {
                     {recipient.address && (
                       <div className="text-sm text-gray-600 mb-2">{recipient.address}</div>
                     )}
-                    {recipient.estimatedWeeklySandwiches && (
+                    {!!recipient.estimatedWeeklySandwiches && (
                       <div className="text-sm text-gray-600 mb-2">
                         <Package className="inline w-3 h-3 mr-1" />
                         ~{recipient.estimatedWeeklySandwiches} sandwiches/week
@@ -1107,7 +1108,7 @@ export default function LocationsMapView() {
                     {recipient.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${recipient.phone}`} className="hover:text-purple-600">{recipient.phone}</a>
+                        <a href={`tel:${recipient.phone}`} className="hover:text-purple-600">{formatPhoneDisplay(recipient.phone)}</a>
                       </div>
                     )}
                     {searchedLocation && (
@@ -1157,7 +1158,7 @@ export default function LocationsMapView() {
                     {driver.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${driver.phone}`} className="hover:text-yellow-700">{driver.phone}</a>
+                        <a href={`tel:${driver.phone}`} className="hover:text-yellow-700">{formatPhoneDisplay(driver.phone)}</a>
                       </div>
                     )}
                     {driver.email && (
@@ -1200,7 +1201,7 @@ export default function LocationsMapView() {
                     {volunteer.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${volunteer.phone}`} className="hover:text-amber-700">{volunteer.phone}</a>
+                        <a href={`tel:${volunteer.phone}`} className="hover:text-amber-700">{formatPhoneDisplay(volunteer.phone)}</a>
                       </div>
                     )}
                     {volunteer.email && (

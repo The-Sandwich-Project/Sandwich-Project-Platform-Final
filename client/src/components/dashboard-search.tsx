@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Search, X, User, Building2, Truck, Heart, Users, Phone, Mail, ExternalLink } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface SearchResult {
   id: number | string;
@@ -202,7 +203,7 @@ export function DashboardSearch({ onNavigate }: { onNavigate?: (section: string)
                         {result.phone && (
                           <span className="flex items-center gap-1">
                             <Phone className="w-3 h-3" />
-                            {result.phone}
+                            {formatPhoneDisplay(result.phone)}
                           </span>
                         )}
                       </div>

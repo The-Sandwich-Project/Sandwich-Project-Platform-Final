@@ -73,6 +73,7 @@ import type {
   Recipient,
 } from '@shared/schema';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface HostWithContacts extends Host {
   contacts: HostContact[];
@@ -1113,7 +1114,7 @@ export default function HostsManagementConsolidated() {
                           )}
                           <div className="flex items-center text-sm text-slate-600">
                             <Phone className="w-3 h-3 mr-1" />
-                            {contact.phone}
+                            {formatPhoneDisplay(contact.phone)}
                           </div>
                           {contact.email && (
                             <div className="flex items-center text-sm text-slate-600">
@@ -1840,7 +1841,7 @@ export default function HostsManagementConsolidated() {
                             href={`tel:${contact.phone}`}
                             className="text-brand-primary hover:underline truncate"
                           >
-                            {contact.phone}
+                            {formatPhoneDisplay(contact.phone)}
                           </a>
                         </div>
 
@@ -2618,7 +2619,7 @@ export default function HostsManagementConsolidated() {
                               )}
                               <div className="flex items-center text-sm text-slate-600">
                                 <Phone className="w-4 h-4 mr-2" />
-                                {contact.phone}
+                                {formatPhoneDisplay(contact.phone)}
                               </div>
                               {contact.email && (
                                 <div className="flex items-center text-sm text-slate-600">

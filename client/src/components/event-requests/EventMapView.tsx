@@ -24,6 +24,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue in bundled apps
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -679,7 +680,7 @@ function EntityPopup({
         <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.status && <p>Status: <span className="font-medium capitalize">{metadata.status}</span></p>}
           {metadata.date && <p>Date: {new Date(metadata.date).toLocaleDateString()}</p>}
-          {metadata.sandwichCount && <p>Sandwiches: {metadata.sandwichCount}</p>}
+          {!!metadata.sandwichCount && <p>Sandwiches: {metadata.sandwichCount}</p>}
         </div>
       )}
 
@@ -687,7 +688,7 @@ function EntityPopup({
         <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.hostLocation && <p>{metadata.hostLocation}</p>}
           {metadata.role && <p>Role: {metadata.role}</p>}
-          {metadata.phone && <p>{metadata.phone}</p>}
+          {metadata.phone && <p>{formatPhoneDisplay(metadata.phone)}</p>}
         </div>
       )}
 
@@ -695,14 +696,14 @@ function EntityPopup({
         <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.region && <p>Region: {metadata.region}</p>}
           {metadata.contact && <p>Contact: {metadata.contact}</p>}
-          {metadata.sandwiches && <p>Est. sandwiches: {metadata.sandwiches}</p>}
+          {!!metadata.sandwiches && <p>Est. sandwiches: {metadata.sandwiches}</p>}
         </div>
       )}
 
       {(type === 'driver' || type === 'volunteer') && (
         <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.area && <p>Area: {metadata.area}</p>}
-          {metadata.phone && <p>{metadata.phone}</p>}
+          {metadata.phone && <p>{formatPhoneDisplay(metadata.phone)}</p>}
           {metadata.email && <p>{metadata.email}</p>}
         </div>
       )}

@@ -39,6 +39,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
 import type { EventContactDetail } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 export default function EventContactDetailPage() {
   const [location, setLocation] = useLocation();
@@ -272,7 +273,7 @@ export default function EventContactDetailPage() {
               <div className="flex items-center gap-3 text-slate-700">
                 <Phone className="w-5 h-5 text-slate-400" />
                 <a href={`tel:${contact.phone}`} className="hover:text-blue-600">
-                  {contact.phone}
+                  {formatPhoneDisplay(contact.phone)}
                 </a>
               </div>
             )}

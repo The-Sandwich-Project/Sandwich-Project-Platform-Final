@@ -1327,7 +1327,7 @@ export default function ProjectDetailClean({
                           {new Date(task.dueDate).toLocaleDateString()}
                         </div>
                       )}
-                      {task.estimatedHours && (
+                      {!!task.estimatedHours && (
                         <div className="flex items-center gap-1">
                           <Clock className="h-4 w-4" />
                           {task.estimatedHours}h estimated

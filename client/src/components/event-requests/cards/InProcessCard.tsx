@@ -88,6 +88,7 @@ import { EventNotesSection } from './EventNotesSection';
 import { TspShoppingBadge } from '../TspShopping';
 import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface InProcessCardProps {
   request: EventRequest;
@@ -820,7 +821,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
           {request.phone && (
             <div className="flex items-center gap-2 text-sm text-gray-600">
               <Phone className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span className="text-base break-words">{request.phone}</span>
+              <span className="text-base break-words">{formatPhoneDisplay(request.phone)}</span>
             </div>
           )}
         </div>
@@ -1508,7 +1509,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                                     { unknownAmounts: false }
                                   )}
                                 </div>
-                                {request.actualSandwichCount && (
+                                {!!request.actualSandwichCount && (
                                   <div className="text-sm text-amber-700">
                                     Total: {request.actualSandwichCount} sandwiches
                                   </div>

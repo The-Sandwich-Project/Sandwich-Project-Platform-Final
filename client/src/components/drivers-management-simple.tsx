@@ -61,6 +61,7 @@ import { usePageSession } from '@/hooks/usePageSession';
 import type { Driver, Host, DriverVehicle } from '@shared/schema';
 import { Textarea } from '@/components/ui/textarea';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 function getDriverLocationValue(driver: Driver): string {
   // Prefer the most specific address fields if present.
@@ -2309,7 +2310,7 @@ export default function DriversManagement() {
                                 <div className="min-w-0">
                                   <div className={`text-sm font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Phone</div>
                                   <a href={`tel:${driver.phone}`} className={`text-sm font-semibold ${driver.isActive ? 'text-gray-900 hover:text-[#007E8C]' : 'text-slate-700 hover:text-gray-900'}`}>
-                                    {driver.phone}
+                                    {formatPhoneDisplay(driver.phone)}
                                   </a>
                                 </div>
                               </div>
