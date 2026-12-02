@@ -1179,7 +1179,7 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
 
     // One event = one count (shared/event-impact-pairing.ts), the same rule
     // as the Event Impact Reports page: an event request paired with a
-    // collection (by link, or by exact group name + same day when there is
+    // collection (by link, or by exact group name within a week when there is
     // no link) counts the collection's actual count only; other event
     // requests count their estimate; unpaired collections are their own events.
     // Group sandwiches only (individual drop-offs aren't group events).

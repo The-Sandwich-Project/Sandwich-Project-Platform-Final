@@ -215,7 +215,7 @@ async function gatherReportData(startDate: Date, endDate: Date) {
 
   // One event = one count (shared/event-impact-pairing.ts), same rule as the
   // Event Impact Reports page: an event request paired with a group
-  // collection (by link, or exact group name + same day when unlinked) counts
+  // collection (by link, or exact group name within a week when unlinked) counts
   // once, with the collection's actual count; unpaired group collections are
   // their own events.
   const groupCollectionsInPeriod = collections

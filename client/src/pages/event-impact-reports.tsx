@@ -1240,7 +1240,7 @@ export default function EventImpactReports() {
         e.isFromCollection
           ? 'Collection log only'
           : e.hasCollectionData
-            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : 'Collection log (linked)')
+            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : e.collectionMatchedBy === 'name_near_date' ? 'Collection log (matched by name, nearby date)' : 'Collection log (linked)')
             : (e.actualSandwichCount ? 'Event request (actual)' : 'Event request (estimate)'),
         e.eventStartTime || '',
         e.eventAddress || '',
@@ -1954,7 +1954,7 @@ export default function EventImpactReports() {
                                     <span
                                       className="font-bold text-green-600"
                                       title={event.hasCollectionData
-                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
+                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : event.collectionMatchedBy === 'name_near_date' ? ' (matched by group name, logged within a week of the event)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
                                         : undefined}
                                     >
                                       {event.actualSandwichCount.toLocaleString()}
@@ -3439,7 +3439,7 @@ export default function EventImpactReports() {
                   <div key={`${dup.matchedBy}-${dup.eventRequestId}`} className="text-sm bg-white p-2 rounded border border-red-200">
                     <span className="font-medium text-red-900">Event Request #{dup.eventRequestId}</span>
                     <span className="text-red-700 ml-2">
-                      — {dup.collections.length} collections {dup.matchedBy === 'name_date' ? 'matched by group name and date' : 'linked'}
+                      — {dup.collections.length} collections {dup.matchedBy === 'link' ? 'linked' : 'matched by group name and date'}
                       (IDs: {dup.collections.map((c: any) => c.collectionId).join(', ')})
                     </span>
                   </div>

@@ -1,4 +1,5 @@
 import {
+  NAME_DATE_WINDOW_DAYS,
   normalizeOrgNameForMatch,
   pairEventsWithCollections,
   toDayKey,
@@ -94,7 +95,7 @@ describe('pairEventsWithCollections', () => {
   it('keeps collections that match nothing as their own rows', () => {
     const events = [ev(1, 'Acme', '2026-11-05')];
     const result = pairEventsWithCollections(events, [
-      col(1, '2026-11-06', [{ name: 'Acme', count: 300 }]), // different day
+      col(1, '2026-11-13', [{ name: 'Acme', count: 300 }]), // 8 days later: outside the window
       col(2, '2026-11-05', [{ name: 'Acme Foundation', count: 200 }]), // different name
     ]);
     expect(result.matchesByEventId.size).toBe(0);
@@ -158,6 +159,115 @@ describe('pairEventsWithCollections', () => {
       result.standalone.reduce((sum, s) => sum + s.count, 0);
     expect(total).toBe(4800 + 500 + 200);
     expect(events.length + result.standalone.length).toBe(3);
+  });
+});
+
+describe('pairEventsWithCollections: date window', () => {
+  it('pairs a drop-off logged a few days after the event', () => {
+    const events = [ev(1, 'Etz Chaim', '2026-11-08', { estimatedSandwichCount: 1000 })];
+    const result = pairEventsWithCollections(events, [col(20, '2026-11-11', [{ name: 'Etz Chaim', count: 1200 }])]);
+    expect(result.matchesByEventId.get(1)).toEqual({
+      eventRequestId: 1,
+      matchedBy: 'name_near_date',
+      actualCount: 1200,
+      collectionIds: [20],
+      groups: [{ name: 'Etz Chaim', count: 1200 }],
+    });
+    expect(result.standalone).toHaveLength(0);
+  });
+
+  it(`pairs up to ${NAME_DATE_WINDOW_DAYS} days either side, not beyond`, () => {
+    const events = [ev(1, 'Acme', '2026-11-10'), ev(2, 'Beta', '2026-11-10'), ev(3, 'Gamma', '2026-11-10')];
+    const result = pairEventsWithCollections(events, [
+      col(1, '2026-11-17', [{ name: 'Acme', count: 100 }]), // +7
+      col(2, '2026-11-03', [{ name: 'Beta', count: 200 }]), // -7
+      col(3, '2026-11-18', [{ name: 'Gamma', count: 300 }]), // +8
+    ]);
+    expect(result.matchesByEventId.get(1)?.matchedBy).toBe('name_near_date');
+    expect(result.matchesByEventId.get(2)?.matchedBy).toBe('name_near_date');
+    expect(result.matchesByEventId.has(3)).toBe(false);
+    expect(result.standalone.map((s) => s.collection.collectionId)).toEqual([3]);
+  });
+
+  it('counts day differences by calendar day across month and year ends', () => {
+    const events = [ev(1, 'Acme', '2026-12-30')];
+    const result = pairEventsWithCollections(events, [col(1, '2027-01-04', [{ name: 'Acme', count: 100 }])]);
+    expect(result.matchesByEventId.get(1)?.matchedBy).toBe('name_near_date');
+  });
+
+  it('goes to the closest event with that name', () => {
+    const events = [ev(1, 'Acme', '2026-11-02'), ev(2, 'Acme', '2026-11-09')];
+    const result = pairEventsWithCollections(events, [col(1, '2026-11-08', [{ name: 'Acme', count: 100 }])]);
+    expect([...result.matchesByEventId.keys()]).toEqual([2]);
+  });
+
+  it('leaves it unpaired when two events are equally close', () => {
+    const events = [ev(1, 'Acme', '2026-11-02'), ev(2, 'Acme', '2026-11-08')];
+    const result = pairEventsWithCollections(events, [col(1, '2026-11-05', [{ name: 'Acme', count: 100 }])]);
+    expect(result.matchesByEventId.size).toBe(0);
+    expect(result.standalone).toHaveLength(1);
+  });
+
+  it('a same-day match wins; the event then takes no nearby collection', () => {
+    const events = [ev(1, 'Acme', '2026-11-05')];
+    const result = pairEventsWithCollections(events, [
+      col(1, '2026-11-07', [{ name: 'Acme', count: 100 }]),
+      col(2, '2026-11-05', [{ name: 'Acme', count: 300 }]),
+    ]);
+    expect(result.matchesByEventId.get(1)).toMatchObject({ matchedBy: 'name_date', actualCount: 300, collectionIds: [2] });
+    expect(result.standalone.map((s) => s.collection.collectionId)).toEqual([1]);
+  });
+
+  it('never window-pairs into an event with a linked collection or a cancelled event', () => {
+    const events = [ev(1, 'Acme', '2026-11-05'), ev(2, 'Beta', '2026-11-05', { status: 'declined' })];
+    const result = pairEventsWithCollections(events, [
+      col(1, '2026-11-05', [{ name: 'Acme', count: 300 }], 1),
+      col(2, '2026-11-07', [{ name: 'Acme', count: 100 }]),
+      col(3, '2026-11-07', [{ name: 'Beta', count: 100 }]),
+    ]);
+    expect(result.matchesByEventId.get(1)).toMatchObject({ matchedBy: 'link', actualCount: 300 });
+    expect(result.matchesByEventId.has(2)).toBe(false);
+    expect(result.standalone.map((s) => s.collection.collectionId)).toEqual([2, 3]);
+  });
+
+  it('an event takes only its closest nearby collection; a tie leaves both unpaired', () => {
+    const one = pairEventsWithCollections([ev(1, 'Acme', '2026-11-05')], [
+      col(1, '2026-11-09', [{ name: 'Acme', count: 100 }]),
+      col(2, '2026-11-06', [{ name: 'Acme', count: 200 }]),
+    ]);
+    expect(one.matchesByEventId.get(1)).toMatchObject({ actualCount: 200, collectionIds: [2] });
+    expect(one.standalone.map((s) => s.collection.collectionId)).toEqual([1]);
+
+    const tie = pairEventsWithCollections([ev(1, 'Acme', '2026-11-05')], [
+      col(1, '2026-11-03', [{ name: 'Acme', count: 100 }]),
+      col(2, '2026-11-07', [{ name: 'Acme', count: 200 }]),
+    ]);
+    expect(tie.matchesByEventId.size).toBe(0);
+    expect(tie.standalone).toHaveLength(2);
+  });
+
+  it('peels the window-matched group off a multi-group collection', () => {
+    const result = pairEventsWithCollections([ev(1, 'Acme', '2026-11-05')], [
+      col(7, '2026-11-08', [{ name: 'Scout Troop 12', count: 150 }, { name: 'Acme', count: 600 }]),
+    ]);
+    expect(result.matchesByEventId.get(1)).toMatchObject({ matchedBy: 'name_near_date', actualCount: 600 });
+    expect(result.standalone[0]).toMatchObject({ count: 150, groups: [{ name: 'Scout Troop 12', count: 150 }] });
+  });
+
+  it('gives the same result whatever order events and collections arrive in', () => {
+    const events = [ev(1, 'Acme', '2026-11-02'), ev(2, 'Acme', '2026-11-12'), ev(3, 'Beta', '2026-11-04')];
+    const collections = [
+      col(1, '2026-11-04', [{ name: 'Acme', count: 100 }]),
+      col(2, '2026-11-03', [{ name: 'Acme', count: 200 }]),
+      col(3, '2026-11-14', [{ name: 'Acme', count: 300 }]),
+      col(4, '2026-11-06', [{ name: 'Beta', count: 400 }]),
+    ];
+    const summary = (r: ReturnType<typeof pairEventsWithCollections>) =>
+      [...r.matchesByEventId.values()].map((m) => `${m.eventRequestId}:${m.collectionIds}`).sort();
+    const forward = summary(pairEventsWithCollections(events, collections));
+    const reversed = summary(pairEventsWithCollections([...events].reverse(), [...collections].reverse()));
+    expect(forward).toEqual(['1:2', '2:3', '3:4']);
+    expect(reversed).toEqual(forward);
   });
 });
 
