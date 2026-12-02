@@ -90,6 +90,7 @@ import {
 import { AIInsightsChat } from '@/components/ai-insights-chat';
 import { getReportableSandwichCount } from '@shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { pairEventsWithCollections, type ImpactCollection } from '@shared/event-impact-pairing';
 
 // Helper to parse date strings in local timezone (avoids UTC midnight timezone shift)
 function parseLocalDate(dateInput: string | Date | null | undefined): Date | null {
@@ -679,83 +680,80 @@ export default function EventImpactReports() {
   const processedData = useMemo(() => {
     if (!Array.isArray(eventRequests)) return null;
 
-    // Build a map of eventRequestId -> collection data for linked collections
-    // Track duplicates and orphans as data quality issues to surface to the user
-    const linkedCollectionsByEventId = new Map<number, any>();
-    const duplicateCollections: { eventRequestId: number; collections: any[] }[] = [];
-    const collectionsByEventId = new Map<number, any[]>(); // Temporary for duplicate detection
-    const trulyUnlinkedCollections: any[] = [];
-
-    // Build a set of valid event request IDs for orphan detection
-    const validEventIds = new Set(eventRequests.map((e: any) => e.id));
-
-    if (Array.isArray(unlinkedCollections)) {
-      // First pass: group collections by eventRequestId to detect duplicates
-      unlinkedCollections.forEach((c: any) => {
-        if (c.eventRequestId) {
-          const existing = collectionsByEventId.get(c.eventRequestId) || [];
-          existing.push(c);
-          collectionsByEventId.set(c.eventRequestId, existing);
-        } else {
-          // This collection has no linked event request - it's truly unlinked
-          trulyUnlinkedCollections.push({
-            ...c,
-            scheduledEventDate: c.scheduledEventDate || c.collectionDate,
-            desiredEventDate: c.collectionDate,
-            // organizationCategory is unknown for collections
-            organizationCategory: 'other',
-            status: 'completed',
-            isFromCollection: true, // Flag to identify collection-originated entries
-          });
-        }
-      });
-
-      // Second pass: identify duplicates, orphans, and keep first collection per event
-      collectionsByEventId.forEach((collections, eventRequestId) => {
-        linkedCollectionsByEventId.set(eventRequestId, collections[0]);
-        if (collections.length > 1) {
-          duplicateCollections.push({ eventRequestId, collections });
-        }
-      });
-    }
-
-    // Identify orphaned collections (eventRequestId points to non-existent event)
-    const orphanedCollections: { eventRequestId: number; collection: any }[] = [];
-    linkedCollectionsByEventId.forEach((collection, eventRequestId) => {
-      if (!validEventIds.has(eventRequestId)) {
-        orphanedCollections.push({ eventRequestId, collection });
-      }
+    // One event = one row = one count (shared/event-impact-pairing.ts).
+    // A collection pairs with its event request through the real link
+    // (eventRequestId); a collection with no link pairs only on an exact
+    // group-name + same-day match with a single event request. A paired event
+    // shows the collection's actual count and nothing else; unpaired
+    // collections stay as their own rows.
+    const collectionRows: any[] = Array.isArray(unlinkedCollections) ? unlinkedCollections : [];
+    const collectionRowById = new Map<number, any>();
+    const pairingInput: ImpactCollection[] = collectionRows.map((c: any) => {
+      collectionRowById.set(c.collectionId, c);
+      return {
+        collectionId: c.collectionId,
+        collectionDate: c.collectionDate ?? null,
+        eventRequestId: c.eventRequestId ?? null,
+        hostName: c.hostName ?? null,
+        groups: Array.isArray(c.groups)
+          ? c.groups
+          : [{ name: c.organizationName || '', count: c.actualSandwichCount || 0 }],
+      };
     });
 
-    // Convert orphaned collections to standalone entries (so data isn't lost)
-    const orphanedAsStandalone = orphanedCollections.map(({ collection }) => ({
-      ...collection,
-      scheduledEventDate: collection.scheduledEventDate || collection.collectionDate,
-      desiredEventDate: collection.collectionDate,
-      organizationCategory: 'other',
-      status: 'completed',
-      isOrphaned: true, // Flag for display
-      isFromCollection: true, // Flag to identify collection-originated entries
+    const pairing = pairEventsWithCollections(eventRequests as any[], pairingInput);
+
+    const toCollectionDisplay = (c: ImpactCollection) => ({
+      ...collectionRowById.get(c.collectionId),
+      groupLabel: c.groups.map((g) => g.name).filter(Boolean).join(', '),
+    });
+    const duplicateCollections = pairing.duplicateCollections.map((dup) => ({
+      ...dup,
+      collections: dup.collections.map(toCollectionDisplay),
+    }));
+    const orphanedCollections = pairing.orphanedCollections.map(({ eventRequestId, collection }) => ({
+      eventRequestId,
+      collection: toCollectionDisplay(collection),
     }));
 
-    // Merge event requests with their linked collections (if any)
-    // IMPORTANT: Preserve event request metadata (status, category) but use collection's actual sandwich count
     const mergedEventRequests = eventRequests.map((event: any) => {
-      const linkedCollection = linkedCollectionsByEventId.get(event.id);
-      if (linkedCollection) {
-        return {
-          ...event,
-          // Use collection's actual sandwich count when available
-          actualSandwichCount: linkedCollection.actualSandwichCount || event.actualSandwichCount,
-          // Mark that this event has collection data
-          hasCollectionData: true,
-        };
-      }
-      return event;
+      const match = pairing.matchesByEventId.get(event.id);
+      if (!match) return event;
+      return {
+        ...event,
+        // The collection's count is the final count; the estimate is kept
+        // only for display (tooltip / CSV), never added to totals.
+        actualSandwichCount: match.actualCount,
+        estimatedCountBeforeCollection: getReportableSandwichCount({
+          estimatedSandwichCount: event.estimatedSandwichCount,
+          estimatedSandwichCountMin: event.estimatedSandwichCountMin,
+          estimatedSandwichCountMax: event.estimatedSandwichCountMax,
+        }, { ignoreSuspiciousEstimatedCounts: true }),
+        hasCollectionData: true,
+        collectionMatchedBy: match.matchedBy,
+        pairedCollectionIds: match.collectionIds,
+      };
     });
 
-    // Combine: merged event requests + truly unlinked collections + orphaned collections
-    const allEvents = [...mergedEventRequests, ...trulyUnlinkedCollections, ...orphanedAsStandalone];
+    const standaloneCollectionRows = pairing.standalone.map((s) => {
+      const raw = collectionRowById.get(s.collection.collectionId) || {};
+      const groupNames = s.groups.map((g) => g.name).filter(Boolean);
+      return {
+        ...raw,
+        organizationName: groupNames[0] || raw.hostName || raw.organizationName,
+        groupNames,
+        actualSandwichCount: s.count,
+        estimatedSandwichCount: s.count,
+        scheduledEventDate: raw.collectionDate,
+        desiredEventDate: raw.collectionDate,
+        organizationCategory: 'other',
+        status: 'completed',
+        isFromCollection: true,
+        isOrphaned: s.orphanedEventRequestId !== null,
+      };
+    });
+
+    const allEvents = [...mergedEventRequests, ...standaloneCollectionRows];
 
     // Statuses that should be excluded from statistics (events that didn't/won't happen)
     const EXCLUDED_STATUSES = ['cancelled', 'declined', 'non_event'];
@@ -1244,14 +1242,20 @@ export default function EventImpactReports() {
       ...processedData.topOrganizations.map(o => [o.name, o.count, o.sandwiches, getCategoryLabel(o.category)]),
       [''],
       ['EVENT DETAILS'],
-      ['Date', 'Organization', 'Category', 'Status', 'Sandwiches (Est)', 'Sandwiches (Actual)', 'Event Time', 'Address'],
+      ['Date', 'Organization', 'Category', 'Status', 'Sandwiches Counted', 'Sandwiches (Est)', 'Sandwiches (Actual)', 'Count Source', 'Event Time', 'Address'],
       ...processedData.filteredEvents.map((e: any) => [
         (parseLocalDate(getEffectiveEventDate(e)) || new Date()).toLocaleDateString(),
         e.organizationName || 'N/A',
         getCategoryLabel(e.organizationCategory),
         e.status || 'N/A',
-        e.estimatedSandwichCount || '',
+        getEventSandwichCount(e),
+        e.isFromCollection ? '' : (e.hasCollectionData ? e.estimatedCountBeforeCollection || '' : e.estimatedSandwichCount || ''),
         e.actualSandwichCount || '',
+        e.isFromCollection
+          ? 'Collection log only'
+          : e.hasCollectionData
+            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : 'Collection log (linked)')
+            : (e.actualSandwichCount ? 'Event request (actual)' : 'Event request (estimate)'),
         e.eventStartTime || '',
         e.eventAddress || '',
       ]),
@@ -1942,7 +1946,12 @@ export default function EventImpactReports() {
                               <TableCell className="text-right">
                                 <div>
                                   {event.actualSandwichCount ? (
-                                    <span className="font-bold text-green-600">
+                                    <span
+                                      className="font-bold text-green-600"
+                                      title={event.hasCollectionData
+                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
+                                        : undefined}
+                                    >
                                       {event.actualSandwichCount.toLocaleString()}
                                     </span>
                                   ) : event.estimatedSandwichCount ? (
@@ -1951,6 +1960,11 @@ export default function EventImpactReports() {
                                     </span>
                                   ) : (
                                     <span className="text-gray-400">-</span>
+                                  )}
+                                  {event.hasCollectionData && event.estimatedCountBeforeCollection > 0 && (
+                                    <div className="text-sm text-gray-500">
+                                      est. ~{event.estimatedCountBeforeCollection.toLocaleString()}
+                                    </div>
                                   )}
                                 </div>
                               </TableCell>
@@ -3413,14 +3427,14 @@ export default function EventImpactReports() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-red-700 mb-3">
-                The following event requests have multiple collections linked to them. This indicates a data issue that should be resolved in the Collections Log.
+                The following event requests have more than one collection log entry. The report adds them together as the event's final count; if one is a duplicate entry, fix it in the Collections Log.
               </p>
               <div className="space-y-2 max-h-48 overflow-y-auto">
                 {processedData.duplicateCollections.map((dup: any) => (
-                  <div key={dup.eventRequestId} className="text-sm bg-white p-2 rounded border border-red-200">
+                  <div key={`${dup.matchedBy}-${dup.eventRequestId}`} className="text-sm bg-white p-2 rounded border border-red-200">
                     <span className="font-medium text-red-900">Event Request #{dup.eventRequestId}</span>
                     <span className="text-red-700 ml-2">
-                      — {dup.collections.length} collections linked
+                      — {dup.collections.length} collections {dup.matchedBy === 'name_date' ? 'matched by group name and date' : 'linked'}
                       (IDs: {dup.collections.map((c: any) => c.collectionId).join(', ')})
                     </span>
                   </div>
