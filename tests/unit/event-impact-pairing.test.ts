@@ -54,8 +54,18 @@ describe('pairEventsWithCollections', () => {
       matchedBy: 'name_date',
       actualCount: 4800,
       collectionIds: [10],
+      groups: [{ name: 'Bennett Thrasher', count: 4800 }],
     });
     expect(result.standalone).toHaveLength(0);
+  });
+
+  it('reports the paired groups, with their sandwich types, on the match', () => {
+    const events = [ev(1, 'Workday', '2026-11-12')];
+    const raw = { id: 11, collectionDate: '2026-11-12', eventRequestId: null, hostName: 'Groups',
+      groupCollections: [{ name: 'Workday', count: 900, deli: 600, pbj: 300 }, { name: 'Other Org', count: 100 }] };
+    const result = pairEventsWithCollections(events, [toImpactCollection(raw)]);
+    expect(result.matchesByEventId.get(1)?.groups).toEqual([{ name: 'Workday', count: 900, deli: 600, pbj: 300 }]);
+    expect(result.standalone[0].groups).toEqual([{ name: 'Other Org', count: 100 }]);
   });
 
   it('uses the link first and sums several linked collections (with a duplicate warning)', () => {

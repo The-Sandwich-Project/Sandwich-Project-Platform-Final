@@ -90,7 +90,13 @@ import {
 import { AIInsightsChat } from '@/components/ai-insights-chat';
 import { getReportableSandwichCount } from '@shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
-import { pairEventsWithCollections, type ImpactCollection } from '@shared/event-impact-pairing';
+import {
+  normalizeOrgNameForMatch,
+  pairEventsWithCollections,
+  type ImpactCollection,
+  type ImpactGroupEntry,
+} from '@shared/event-impact-pairing';
+import { extractRegion, getImpactDateRange, isPlaceholderOrgName } from '@/lib/impact-report-data';
 
 // Helper to parse date strings in local timezone (avoids UTC midnight timezone shift)
 function parseLocalDate(dateInput: string | Date | null | undefined): Date | null {
@@ -130,6 +136,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   cultural: 'Cultural Organization',
   government: 'Government',
   other: 'Other',
+  uncategorized: 'Uncategorized',
 };
 
 const CORPORATE_CATEGORY_VALUES = new Set([
@@ -149,7 +156,7 @@ const CORPORATE_CATEGORY_VALUES = new Set([
 ]);
 
 function normalizeOrganizationCategory(category?: string | null): string {
-  if (!category) return 'other';
+  if (!category || !category.trim()) return 'uncategorized';
 
   const normalized = category
     .trim()
@@ -192,85 +199,9 @@ const TIME_PRESETS = [
   { value: 'custom', label: 'Custom Range' },
 ];
 
-// Helper to calculate date ranges
-function getDateRange(preset: string): { start: Date; end: Date } {
-  const now = new Date();
-  const start = new Date();
-  const end = new Date();
-
-  switch (preset) {
-    case 'this-week': {
-      const day = now.getDay();
-      start.setDate(now.getDate() - day);
-      start.setHours(0, 0, 0, 0);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'last-week': {
-      const day = now.getDay();
-      start.setDate(now.getDate() - day - 7);
-      start.setHours(0, 0, 0, 0);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'this-month':
-      start.setDate(1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(now.getMonth() + 1, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'last-month':
-      start.setMonth(now.getMonth() - 1, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(now.getMonth(), 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'this-quarter': {
-      const quarter = Math.floor(now.getMonth() / 3);
-      start.setMonth(quarter * 3, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(quarter * 3 + 3, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'last-quarter': {
-      const currentQuarter = Math.floor(now.getMonth() / 3);
-      const lastQuarter = currentQuarter === 0 ? 3 : currentQuarter - 1;
-      const year = currentQuarter === 0 ? now.getFullYear() - 1 : now.getFullYear();
-      start.setFullYear(year, lastQuarter * 3, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(year, lastQuarter * 3 + 3, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'this-year':
-      start.setMonth(0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'last-year':
-      start.setFullYear(now.getFullYear() - 1, 0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(now.getFullYear() - 1, 11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'all-time':
-      start.setFullYear(2000, 0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(2100, 11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    default:
-      start.setMonth(now.getMonth() - 1);
-      start.setHours(0, 0, 0, 0);
-      end.setHours(23, 59, 59, 999);
-  }
-
-  return { start, end };
-}
+// Date ranges come from getImpactDateRange (client/src/lib/impact-report-data.ts).
+// The old version built the end date from today, so "This Week" on Dec 2 ran to Jan 4.
+const getDateRange = (preset: string) => getImpactDateRange(preset);
 
 const COLORS = ['#236383', '#FBAD3F', '#47B3CB', '#007E8C', '#A31C41', '#6B7280', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B'];
 
@@ -313,23 +244,19 @@ function createSandwichBuckets(events: any[]): { range: string; count: number; m
   return bucketCounts.filter(b => b.count > 0);
 }
 
-// Helper to extract region from address (simplified - uses city or first part)
-function extractRegion(address: string | null | undefined): string {
-  if (!address) return 'Unknown';
+type SandwichTypeTotals = { deli: number; turkey: number; ham: number; pbj: number; generic: number };
 
-  // Try to extract city from address
-  // Common formats: "123 Main St, Atlanta, GA 30301" or "Atlanta, GA"
-  const parts = address.split(',').map(p => p.trim());
-
-  if (parts.length >= 2) {
-    // Usually city is second to last (before state/zip)
-    const cityPart = parts[parts.length - 2] || parts[0];
-    // Remove numbers (zip codes that might be in wrong position)
-    const city = cityPart.replace(/\d+/g, '').trim();
-    if (city && city.length > 1) return city;
-  }
-
-  return parts[0] || 'Unknown';
+/** Sum the type breakdown of collection-log group entries (zeros when none was logged). */
+function sumGroupTypes(groups: ImpactGroupEntry[]): SandwichTypeTotals {
+  const totals = { deli: 0, turkey: 0, ham: 0, pbj: 0, generic: 0 };
+  groups.forEach((g) => {
+    totals.deli += g.deli || 0;
+    totals.turkey += g.turkey || 0;
+    totals.ham += g.ham || 0;
+    totals.pbj += g.pbj || 0;
+    totals.generic += g.generic || 0;
+  });
+  return totals;
 }
 
 // Status badge colors
@@ -736,7 +663,18 @@ export default function EventImpactReports() {
         hasCollectionData: true,
         collectionMatchedBy: match.matchedBy,
         pairedCollectionIds: match.collectionIds,
+        collectionSandwichTypes: sumGroupTypes(match.groups || []),
       };
+    });
+
+    // Category for collection-only rows: the org's most recent categorized event request
+    const categoryByOrg = new Map<string, { category: string; date: string }>();
+    (eventRequests as any[]).forEach((e: any) => {
+      const key = normalizeOrgNameForMatch(e.organizationName);
+      if (!key || !e.organizationCategory) return;
+      const date = String(getEffectiveEventDate(e) ?? '');
+      const existing = categoryByOrg.get(key);
+      if (!existing || date > existing.date) categoryByOrg.set(key, { category: e.organizationCategory, date });
     });
 
     const standaloneCollectionRows = pairing.standalone.map((s) => {
@@ -750,10 +688,12 @@ export default function EventImpactReports() {
         estimatedSandwichCount: s.count,
         scheduledEventDate: raw.collectionDate,
         desiredEventDate: raw.collectionDate,
-        organizationCategory: 'other',
+        organizationCategory:
+          categoryByOrg.get(normalizeOrgNameForMatch(groupNames[0] || raw.hostName))?.category ?? null,
         status: 'completed',
         isFromCollection: true,
         isOrphaned: s.orphanedEventRequestId !== null,
+        collectionSandwichTypes: sumGroupTypes(s.groups),
       };
     });
 
@@ -761,6 +701,8 @@ export default function EventImpactReports() {
 
     // Statuses that should be excluded from statistics (events that didn't/won't happen)
     const EXCLUDED_STATUSES = ['cancelled', 'declined', 'non_event'];
+
+    const hiddenPlaceholderRows: any[] = [];
 
     // Filter events in the date range
     let filteredEvents = allEvents.filter((event: any) => {
@@ -787,7 +729,14 @@ export default function EventImpactReports() {
       const eventCategory = normalizeOrganizationCategory(event.organizationCategory);
       const matchesCategory = categoryFilter === 'all' || eventCategory === categoryFilter;
 
-      return inRange && matchesStatus && matchesCategory;
+      if (!inRange || !matchesStatus || !matchesCategory) return false;
+
+      // Test / placeholder rows are left out of every number (listed under Data Quality)
+      if (isPlaceholderOrgName(event.organizationName)) {
+        hiddenPlaceholderRows.push(event);
+        return false;
+      }
+      return true;
     });
 
     // Sort events
@@ -820,11 +769,20 @@ export default function EventImpactReports() {
 
     const completedEvents = filteredEvents.filter((e: any) => e.status === 'completed');
     const scheduledEvents = filteredEvents.filter((e: any) => isScheduledStatus(e.status));
+    // Everything else in the range (in process, new, standby, stalled, blank status)
+    const otherStatusCounts: Record<string, number> = {};
+    filteredEvents.forEach((e: any) => {
+      if (e.status === 'completed' || isScheduledStatus(e.status)) return;
+      const key = e.status || 'no status';
+      otherStatusCounts[key] = (otherStatusCounts[key] || 0) + 1;
+    });
+    const totalOtherStatus = Object.values(otherStatusCounts).reduce((a, b) => a + b, 0);
 
     // Calculate totals
     let totalSandwiches = 0;
-    let totalEstimatedSandwiches = 0;
-    let totalActualSandwiches = 0;
+    let totalEstimatedSandwiches = 0; // events with no count logged yet: their estimate
+    let totalActualSandwiches = 0; // counted (collections log, or the event's own actual count)
+    let estimatedOnlyEventCount = 0;
     let totalVolunteers = 0;
     let totalAdults = 0;
     let totalChildren = 0;
@@ -863,10 +821,21 @@ export default function EventImpactReports() {
 
       totalSandwiches += sandwichCount;
       totalActualSandwiches += actualSandwiches;
-      totalEstimatedSandwiches += estimatedSandwiches;
+      if (!actualSandwiches && estimatedSandwiches > 0) {
+        totalEstimatedSandwiches += estimatedSandwiches;
+        estimatedOnlyEventCount += 1;
+      }
 
-      // Aggregate sandwich types from actualSandwichTypes JSONB
-      if (event.actualSandwichTypes && Array.isArray(event.actualSandwichTypes)) {
+      // Sandwich types: from the collections log when it has a breakdown,
+      // otherwise from the event's actualSandwichTypes
+      const logged: SandwichTypeTotals | undefined = event.collectionSandwichTypes;
+      if (logged && Object.values(logged).some((v) => v > 0)) {
+        sandwichTypeBreakdown.deli += logged.deli;
+        sandwichTypeBreakdown.turkey += logged.turkey;
+        sandwichTypeBreakdown.ham += logged.ham;
+        sandwichTypeBreakdown.pbj += logged.pbj;
+        sandwichTypeBreakdown.generic += logged.generic;
+      } else if (event.actualSandwichTypes && Array.isArray(event.actualSandwichTypes)) {
         event.actualSandwichTypes.forEach((st: { type: string; quantity: number }) => {
           const type = (st.type || '').toLowerCase();
           const qty = st.quantity || 0;
@@ -895,8 +864,9 @@ export default function EventImpactReports() {
       totalVolunteers += event.volunteerCount || 0;
 
       // Organizations
+      // Organizations (same org spelled differently counts once)
       if (event.organizationName) {
-        organizations.add(event.organizationName);
+        organizations.add(normalizeOrgNameForMatch(event.organizationName) || event.organizationName);
       }
 
       // Category breakdown
@@ -979,7 +949,6 @@ export default function EventImpactReports() {
     });
 
     const avgSandwichesByCategory = Array.from(categoryStats.entries())
-      .filter(([category]) => category !== 'other') // Exclude "other" category
       .map(([category, stats]) => ({
         category: getCategoryLabel(category),
         rawCategory: category,
@@ -1057,6 +1026,7 @@ export default function EventImpactReports() {
 
     // NEW: Top organizations with more details (for enhanced leaderboard)
     const orgEventCounts = new Map<string, {
+      name: string;
       count: number;
       sandwiches: number;
       category: string;
@@ -1066,26 +1036,31 @@ export default function EventImpactReports() {
     filteredEvents.forEach((event: any) => {
       if (event.organizationName) {
         const eventDate = parseLocalDate(getEffectiveEventDate(event)) || new Date();
-        const existing = orgEventCounts.get(event.organizationName) || {
+        const orgKey = normalizeOrgNameForMatch(event.organizationName) || event.organizationName;
+        const existing = orgEventCounts.get(orgKey) || {
+          name: event.organizationName,
           count: 0,
           sandwiches: 0,
           category: normalizeOrganizationCategory(event.organizationCategory),
           lastEventDate: null,
           firstEventDate: null,
         };
-        orgEventCounts.set(event.organizationName, {
+        orgEventCounts.set(orgKey, {
+          name: existing.name,
           count: existing.count + 1,
           sandwiches: existing.sandwiches + getEventSandwichCount(event),
-          category: normalizeOrganizationCategory(event.organizationCategory),
+          // Keep a known category when this row has none (e.g. a collection-only row)
+          category: event.organizationCategory
+            ? normalizeOrganizationCategory(event.organizationCategory)
+            : existing.category,
           lastEventDate: !existing.lastEventDate || eventDate > existing.lastEventDate ? eventDate : existing.lastEventDate,
           firstEventDate: !existing.firstEventDate || eventDate < existing.firstEventDate ? eventDate : existing.firstEventDate,
         });
       }
     });
 
-    const topOrganizations = Array.from(orgEventCounts.entries())
-      .map(([name, data]) => ({
-        name,
+    const topOrganizations = Array.from(orgEventCounts.values())
+      .map((data) => ({
         ...data,
         avgPerEvent: data.count > 0 ? Math.round(data.sandwiches / data.count) : 0,
       }))
@@ -1121,7 +1096,6 @@ export default function EventImpactReports() {
 
     // Calculate averages and format for display
     const categoryRetentionData = Array.from(categoryRetentionMap.entries())
-      .filter(([category]) => category !== 'other') // Exclude "other" category
       .map(([category, data]) => ({
         category,
         categoryLabel: getCategoryLabel(category),
@@ -1132,14 +1106,13 @@ export default function EventImpactReports() {
         totalEvents: data.totalEvents,
         totalSandwiches: data.totalSandwiches,
       }))
-      .filter(d => d.totalOrgs >= 2) // Only show categories with at least 2 organizations
       .sort((a, b) => b.avgEventsPerOrg - a.avgEventsPerOrg); // Sort by avg events per org
 
     // Also get list of repeat organizations for display
     const repeatOrganizations = Array.from(orgEventCounts.entries())
       .filter(([_, data]) => data.count > 1)
-      .map(([name, data]) => ({
-        name,
+      .map(([_, data]) => ({
+        name: data.name,
         eventCount: data.count,
         sandwiches: data.sandwiches,
         category: data.category,
@@ -1176,6 +1149,10 @@ export default function EventImpactReports() {
       totalEvents: filteredEvents.length,
       totalCompleted: completedEvents.length,
       totalScheduled: scheduledEvents.length,
+      totalOtherStatus,
+      otherStatusCounts,
+      estimatedOnlyEventCount,
+      hiddenPlaceholderRows,
       totalSandwiches,
       totalActualSandwiches,
       totalEstimatedSandwiches,
@@ -1215,6 +1192,8 @@ export default function EventImpactReports() {
         categories.add(normalizeOrganizationCategory(event.organizationCategory));
       }
     });
+    // Events with no category, and collection-only rows whose org has none
+    categories.add('uncategorized');
     return Array.from(categories).sort((a, b) => getCategoryLabel(a).localeCompare(getCategoryLabel(b)));
   }, [eventRequests]);
 
@@ -1232,7 +1211,10 @@ export default function EventImpactReports() {
       ['Total Events', processedData.totalEvents],
       ['Completed Events', processedData.totalCompleted],
       ['Scheduled Events', processedData.totalScheduled],
+      ['Other Status Events', processedData.totalOtherStatus],
       ['Total Sandwiches', processedData.totalSandwiches],
+      ['  Counted (collections log or event actual)', processedData.totalActualSandwiches],
+      ['  Estimated (no count logged yet)', processedData.totalEstimatedSandwiches],
       ['Average Sandwiches per Event', processedData.avgSandwichesPerEvent],
       ['Unique Organizations', processedData.uniqueOrganizations],
       ['Total Volunteers', processedData.totalVolunteers],
@@ -1616,7 +1598,7 @@ export default function EventImpactReports() {
                     </p>
                   </div>
                   <Badge variant="secondary" className="text-lg px-3 py-1">
-                    {processedData?.categoryChartData?.find(c => c.rawCategory === 'other')?.events || 0} events
+                    {processedData?.categoryChartData?.filter(c => c.rawCategory === 'other' || c.rawCategory === 'uncategorized').reduce((sum, c) => sum + c.events, 0) || 0} events
                   </Badge>
                 </div>
               </div>
@@ -1755,7 +1737,19 @@ export default function EventImpactReports() {
                 <span className="bg-blue-500/30 px-2 py-0.5 rounded text-sm">
                   {processedData?.totalScheduled || 0} scheduled
                 </span>
+                {(processedData?.totalOtherStatus || 0) > 0 && (
+                  <span className="bg-white/20 px-2 py-0.5 rounded text-sm">
+                    {processedData?.totalOtherStatus} other
+                  </span>
+                )}
               </div>
+              {(processedData?.totalOtherStatus || 0) > 0 && (
+                <p className="text-white/85 text-sm mt-2">
+                  Other: {Object.entries(processedData?.otherStatusCounts || {})
+                    .map(([status, count]) => `${count} ${status.replace(/_/g, ' ')}`)
+                    .join(', ')}
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -1773,6 +1767,13 @@ export default function EventImpactReports() {
               <p className="text-white/85 text-base mt-1">
                 ~{processedData?.avgSandwichesPerEvent || 0} avg per event
               </p>
+              {(processedData?.totalEstimatedSandwiches || 0) > 0 && (
+                <p className="text-white/85 text-sm mt-1">
+                  {processedData?.totalActualSandwiches?.toLocaleString()} counted +{' '}
+                  {processedData?.totalEstimatedSandwiches?.toLocaleString()} estimated
+                  ({processedData?.estimatedOnlyEventCount} events with no count logged yet)
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -2130,7 +2131,7 @@ export default function EventImpactReports() {
                     <div className="h-[300px] flex flex-col items-center justify-center text-gray-500">
                       <Sandwich className="w-12 h-12 mb-4 opacity-30" />
                       <p className="font-medium">No sandwich type data available</p>
-                      <p className="text-sm mt-1">Type data comes from the "actualSandwichTypes" field on completed events</p>
+                      <p className="text-sm mt-1">Type data comes from the Collections Log type breakdown, or the "actualSandwichTypes" field on events</p>
                       {isAdmin && (
                         <Button
                           className="mt-4 bg-purple-600 hover:bg-purple-700"
@@ -3469,6 +3470,31 @@ export default function EventImpactReports() {
                       — references deleted Event Request #{orphan.eventRequestId}
                       {orphan.collection.organizationName && ` (${orphan.collection.organizationName})`}
                     </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Test / placeholder rows left out of the numbers */}
+        {processedData?.hiddenPlaceholderRows && processedData.hiddenPlaceholderRows.length > 0 && (
+          <Card className="mt-4 border-gray-300 bg-gray-50 print:hidden">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-800 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                {processedData.hiddenPlaceholderRows.length} test or placeholder row(s) left out of this report
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-gray-700 mb-3">
+                These look like test data, so none of the numbers above include them. If one is real, rename the organization; to remove one, cancel it or mark it as not an event.
+              </p>
+              <div className="space-y-1 max-h-48 overflow-y-auto text-sm">
+                {processedData.hiddenPlaceholderRows.map((row: any) => (
+                  <div key={String(row.id)}>
+                    {formatEventDateSimple(getEffectiveEventDate(row))} — {row.organizationName}
+                    {row.isFromCollection ? ` (collection #${row.collectionId})` : ` (event request #${row.id})`}
                   </div>
                 ))}
               </div>

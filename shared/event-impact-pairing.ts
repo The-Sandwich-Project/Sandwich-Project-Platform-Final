@@ -29,6 +29,12 @@
 export interface ImpactGroupEntry {
   name: string;
   count: number;
+  /** Optional type breakdown from the collection log (not used for pairing). */
+  deli?: number;
+  turkey?: number;
+  ham?: number;
+  pbj?: number;
+  generic?: number;
 }
 
 export interface ImpactCollection {
@@ -56,6 +62,8 @@ export interface EventCollectionMatch {
   /** Sum of the paired group entries: the event's final count. */
   actualCount: number;
   collectionIds: number[];
+  /** The group entries counted for this event (for type breakdowns). */
+  groups: ImpactGroupEntry[];
 }
 
 export interface StandaloneCollection {
@@ -150,10 +158,17 @@ export function getCollectionGroupEntries(collection: {
   }
   const jsonGroups = Array.isArray(raw) ? raw : [];
   if (jsonGroups.length > 0) {
-    return jsonGroups.map((g: any) => ({
-      name: String(g?.name ?? g?.groupName ?? '').trim(),
-      count: toCount(g?.count) || toCount(g?.sandwichCount),
-    }));
+    return jsonGroups.map((g: any) => {
+      const entry: ImpactGroupEntry = {
+        name: String(g?.name ?? g?.groupName ?? '').trim(),
+        count: toCount(g?.count) || toCount(g?.sandwichCount),
+      };
+      for (const type of ['deli', 'turkey', 'ham', 'pbj', 'generic'] as const) {
+        const qty = toCount(g?.[type]);
+        if (qty) entry[type] = qty;
+      }
+      return entry;
+    });
   }
   const legacy: ImpactGroupEntry[] = [];
   if (collection.group1Name || toCount(collection.group1Count)) {
@@ -242,6 +257,7 @@ export function pairEventsWithCollections(
       matchedBy: 'link',
       actualCount: list.reduce((sum, c) => sum + sumGroupEntries(c.groups), 0),
       collectionIds: list.map((c) => c.collectionId),
+      groups: list.flatMap((c) => c.groups),
     });
   });
 
@@ -260,7 +276,7 @@ export function pairEventsWithCollections(
     candidatesByKey.set(key, list);
   });
 
-  const nameMatched = new Map<number, { count: number; collections: ImpactCollection[] }>();
+  const nameMatched = new Map<number, { count: number; collections: ImpactCollection[]; groups: ImpactGroupEntry[] }>();
   unlinked.forEach((collection) => {
     const day = toDayKey(collection.collectionDate);
     const remaining: ImpactGroupEntry[] = [];
@@ -269,9 +285,10 @@ export function pairEventsWithCollections(
       const candidates = day && name && group.count > 0 ? candidatesByKey.get(`${day}|${name}`) : undefined;
       if (candidates && candidates.length === 1) {
         const eventId = candidates[0];
-        const entry = nameMatched.get(eventId) || { count: 0, collections: [] };
+        const entry = nameMatched.get(eventId) || { count: 0, collections: [], groups: [] };
         entry.count += group.count;
         entry.collections.push(collection);
+        entry.groups.push(group);
         nameMatched.set(eventId, entry);
       } else {
         remaining.push(group);
@@ -283,7 +300,7 @@ export function pairEventsWithCollections(
     }
   });
 
-  nameMatched.forEach(({ count, collections: matched }, eventRequestId) => {
+  nameMatched.forEach(({ count, collections: matched, groups }, eventRequestId) => {
     if (matched.length > 1) {
       duplicateCollections.push({ eventRequestId, matchedBy: 'name_date', collections: matched });
     }
@@ -292,6 +309,7 @@ export function pairEventsWithCollections(
       matchedBy: 'name_date',
       actualCount: count,
       collectionIds: Array.from(new Set(matched.map((c) => c.collectionId))),
+      groups,
     });
   });
 
