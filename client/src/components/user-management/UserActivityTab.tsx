@@ -1,8 +1,8 @@
+import { formatRelativeTime } from '@shared/date-utils';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Activity, Calendar, Clock, TrendingUp } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
 
 interface UserActivityTabProps {
   userId: string;
@@ -349,9 +349,7 @@ export function UserActivityTab({ userId, userName, lastLoginAt }: UserActivityT
                     )}
                   </div>
                   <span className="text-sm text-gray-500 whitespace-nowrap">
-                    {formatDistanceToNow(new Date(log.createdAt), {
-                      addSuffix: true,
-                    })}
+                    {formatRelativeTime(log.createdAt)}
                   </span>
                 </div>
               );
