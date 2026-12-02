@@ -198,8 +198,7 @@ export function formatMonthDay(date: Date | string | null | undefined): string {
 /**
  * Get today's date as a YYYY-MM-DD string in Eastern Time.
  */
-export function getTodayString(): string {
-  const now = new Date();
+export function getTodayString(now: Date = new Date()): string {
   // Use Intl to get today's date in Eastern Time
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: APP_TIMEZONE,
@@ -254,4 +253,258 @@ export function isDateInFuture(date: Date | string | null | undefined): boolean 
   const dateStr = toDateOnlyString(date);
   const todayStr = getTodayString();
   return dateStr > todayStr;
+}
+
+// ============================================================================
+// Shared helpers for the four kinds of date handling the app does.
+// Use these instead of ad hoc new Date()/parseISO()/toLocaleString() calls.
+//
+//   1. Date-only values (event date, desired date, collection date):
+//      toDateOnlyKey / formatDateOnly / addDaysToDateKey
+//   2. Real instants (created_at, last activity) shown in Eastern:
+//      parseTimestamp / formatDateTimeInAppTz
+//   3. "x minutes ago": formatRelativeTime
+//   4. Week / month / quarter ranges: getPresetDateRange
+// ============================================================================
+
+/**
+ * The app's calendar week starts on Sunday (Sun–Sat), the US convention used
+ * by Meetings, Weekly Monitoring and the Event Impact Reports quick select.
+ * Reporting weeks that deliberately follow the collection cycle (the Weekly
+ * Collections Report's Wed–Tue week) are separate and pass their own value.
+ */
+export const APP_WEEK_STARTS_ON = 0 as const;
+
+export type DateInput = Date | string | null | undefined;
+
+const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/**
+ * The calendar day (YYYY-MM-DD) of a date-only value, with no timezone shift.
+ *
+ * Date-only event fields are stored in `timestamp` columns at midnight UTC and
+ * arrive as "2027-02-17T00:00:00.000Z" (or "2027-02-17 00:00:00" from raw
+ * SQL). The day is the leading YYYY-MM-DD, never what that instant is in
+ * Eastern (which is the evening before). For a Date object, the UTC calendar
+ * day is used, because that's how these values are stored.
+ */
+export function toDateOnlyKey(value: DateInput): string | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) return null;
+    const y = value.getUTCFullYear();
+    const m = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(value.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const match = DATE_KEY_RE.exec(String(value).trim());
+  if (!match) return null;
+  const [, y, m, d] = match;
+  const check = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (check.getUTCMonth() !== Number(m) - 1 || check.getUTCDate() !== Number(d)) return null;
+  return `${y}-${m}-${d}`;
+}
+
+/** A YYYY-MM-DD key as a Date at noon UTC (safe to format with timeZone 'UTC'). */
+function dateKeyToUtcNoon(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12));
+}
+
+function utcDateToKey(date: Date): string {
+  return toDateOnlyKey(date) as string;
+}
+
+/** Add (or subtract) whole calendar days to a YYYY-MM-DD key. */
+export function addDaysToDateKey(key: string, days: number): string {
+  const date = dateKeyToUtcNoon(key);
+  date.setUTCDate(date.getUTCDate() + days);
+  return utcDateToKey(date);
+}
+
+/**
+ * Format a date-only value for display, never shifted by a day.
+ * Default: "Feb 17, 2027". Pass any Intl options (no time parts).
+ */
+export function formatDateOnly(
+  value: DateInput,
+  options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' },
+  fallback = ''
+): string {
+  const key = toDateOnlyKey(value);
+  if (!key) return fallback;
+  return dateKeyToUtcNoon(key).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
+}
+
+/**
+ * A local-time Date for a YYYY-MM-DD key (start or end of that day), for
+ * code that compares against local Date objects (date pickers, charts).
+ */
+export function dateKeyToLocalDate(key: string, endOfDay = false): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+const NAIVE_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Parse a real instant (created_at, last activity, sent at).
+ *
+ * Our `timestamp` columns have no zone and hold UTC. Drizzle adds the zone
+ * for normal selects, but raw SQL (`::text`, `max(...)`) returns
+ * "2026-12-02 19:30:00" with none, which `new Date()` / `parseISO()` read as
+ * *local* time — 5 hours in the future in Eastern. A zoneless value is
+ * treated as UTC here.
+ */
+export function parseTimestamp(value: DateInput | number): Date | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const s = String(value).trim();
+  const iso = NAIVE_TIMESTAMP_RE.test(s) ? `${s.replace(' ', 'T')}Z` : s;
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Format an instant in Eastern time. Default: "Dec 2, 2026, 2:30 PM". */
+export function formatDateTimeInAppTz(
+  value: DateInput | number,
+  options: Intl.DateTimeFormatOptions = {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  },
+  fallback = ''
+): string {
+  const d = parseTimestamp(value);
+  if (!d) return fallback;
+  return d.toLocaleString('en-US', { ...options, timeZone: APP_TIMEZONE });
+}
+
+/**
+ * "just now", "a few minutes ago", "3 hours ago", "2 days ago", then the date.
+ *
+ * For past events (last active, logged at). A future value can only be clock
+ * skew or a mis-parsed timestamp, so it reads "just now" instead of
+ * "in 5 hours" unless `allowFuture` is set.
+ */
+export function formatRelativeTime(
+  value: DateInput | number,
+  now: Date = new Date(),
+  { allowFuture = false }: { allowFuture?: boolean } = {}
+): string {
+  const d = parseTimestamp(value);
+  if (!d) return '';
+  let diffMs = now.getTime() - d.getTime();
+  const future = diffMs < 0;
+  if (future && !allowFuture) diffMs = 0;
+  const abs = Math.abs(diffMs);
+  const minutes = Math.floor(abs / 60_000);
+  const hours = Math.floor(abs / 3_600_000);
+  const days = Math.floor(abs / 86_400_000);
+  const wrap = (s: string) => (future && allowFuture ? `in ${s}` : `${s} ago`);
+
+  if (minutes < 1) return 'just now';
+  if (minutes < 5) return future && allowFuture ? 'in a few minutes' : 'a few minutes ago';
+  if (minutes < 60) return wrap(`${minutes} minutes`);
+  if (hours < 24) return wrap(hours === 1 ? '1 hour' : `${hours} hours`);
+  if (days < 7) return wrap(days === 1 ? '1 day' : `${days} days`);
+  return formatDateTimeInAppTz(d, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export type DateRangePreset =
+  | 'today'
+  | 'this-week'
+  | 'last-week'
+  | 'this-month'
+  | 'last-month'
+  | 'this-quarter'
+  | 'last-quarter'
+  | 'this-year'
+  | 'last-year'
+  | 'last-30-days'
+  | 'all-time';
+
+/**
+ * Calendar range for a preset, as inclusive YYYY-MM-DD keys.
+ *
+ * Pure calendar math on the Eastern "today" (default: today in New York), so
+ * the answer doesn't depend on the browser's or server's timezone. Weeks are
+ * always 7 days: start = today minus days since `weekStartsOn`, end = start + 6.
+ */
+export function getPresetDateRange(
+  preset: DateRangePreset | string,
+  today: string = getTodayString(),
+  weekStartsOn: number = APP_WEEK_STARTS_ON
+): { start: string; end: string } | null {
+  const key = toDateOnlyKey(today);
+  if (!key) return null;
+  const [y, m] = key.split('-').map(Number); // m is 1-based
+  const ymd = (year: number, month0: number, day: number) =>
+    utcDateToKey(new Date(Date.UTC(year, month0, day, 12)));
+
+  switch (preset) {
+    case 'today':
+      return { start: key, end: key };
+    case 'this-week':
+    case 'last-week': {
+      const dow = dateKeyToUtcNoon(key).getUTCDay();
+      const back = (dow - weekStartsOn + 7) % 7;
+      const start = addDaysToDateKey(key, -back - (preset === 'last-week' ? 7 : 0));
+      return { start, end: addDaysToDateKey(start, 6) };
+    }
+    case 'this-month':
+      return { start: ymd(y, m - 1, 1), end: ymd(y, m, 0) };
+    case 'last-month':
+      return { start: ymd(y, m - 2, 1), end: ymd(y, m - 1, 0) };
+    case 'this-quarter':
+    case 'last-quarter': {
+      const q = Math.floor((m - 1) / 3) * 3 - (preset === 'last-quarter' ? 3 : 0);
+      return { start: ymd(y, q, 1), end: ymd(y, q + 3, 0) };
+    }
+    case 'this-year':
+      return { start: `${y}-01-01`, end: `${y}-12-31` };
+    case 'last-year':
+      return { start: `${y - 1}-01-01`, end: `${y - 1}-12-31` };
+    case 'last-30-days':
+      return { start: addDaysToDateKey(key, -29), end: key };
+    case 'all-time':
+      return { start: '2000-01-01', end: '2100-12-31' };
+    default:
+      return null;
+  }
+}
+
+/** Inclusive day count of a YYYY-MM-DD range. */
+export function countDaysInRange(range: { start: string; end: string }): number {
+  return Math.round((dateKeyToUtcNoon(range.end).getTime() - dateKeyToUtcNoon(range.start).getTime()) / 86_400_000) + 1;
+}
+
+/**
+ * Fields that hold a calendar day with no time (even where the column is a
+ * `timestamp`). Format these with formatDateOnly, never as a date-time.
+ * camelCase and snake_case, since audit payloads carry both.
+ */
+const DATE_ONLY_FIELD_NAMES = [
+  'eventDate',
+  'desiredEventDate',
+  'scheduledEventDate',
+  'tentativeNewDate',
+  'originalScheduledDate',
+  'stalledOriginalEventDate',
+  'standbyExpectedDate',
+  'collectionDate',
+];
+export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
+  ...DATE_ONLY_FIELD_NAMES,
+  ...DATE_ONLY_FIELD_NAMES.map((n) => n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)),
+]);
+
+export function isDateOnlyField(fieldName: string | null | undefined): boolean {
+  return !!fieldName && DATE_ONLY_FIELDS.has(fieldName);
 }

@@ -2,6 +2,7 @@ import { db } from './db';
 import { auditLogs, type InsertAuditLog } from '@shared/schema';
 import { sql, desc, eq, and } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
+import { formatDateOnly, formatDateTimeInAppTz, isDateOnlyField } from '@shared/date-utils';
 
 export interface AuditContext {
   userId?: string;
@@ -217,24 +218,24 @@ export class AuditLogger {
       return 'Not set';
     }
 
-    // Handle dates
+    // Date-only fields: the stored calendar day, independent of server timezone.
+    if (isDateOnlyField(fieldName)) {
+      const day = formatDateOnly(value);
+      if (day) return day;
+    }
+
+    // Other dates: the instant, in Eastern.
     if (value instanceof Date || (typeof value === 'string' && fieldName.toLowerCase().includes('date'))) {
-      try {
-        const date = new Date(value);
-        if (!isNaN(date.getTime())) {
-          return date.toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            ...(fieldName.toLowerCase().includes('time') && {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          });
-        }
-      } catch (error) {
-        // Fall through to default handling
-      }
+      const formatted = formatDateTimeInAppTz(value, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        ...(fieldName.toLowerCase().includes('time') && {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      });
+      if (formatted) return formatted;
     }
 
     // Handle booleans
@@ -568,7 +569,7 @@ export class AuditLogger {
           ? `${newData.firstName} ${newData.lastName}`
           : newData?.email || 'Unknown Contact';
         const desiredDate = newData?.desiredEventDate
-          ? ` for ${new Date(newData.desiredEventDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+          ? ` for ${formatDateOnly(newData.desiredEventDate, { month: 'long', day: 'numeric', year: 'numeric' })}`
           : '';
         summary = `Event request submitted by ${contactName} from ${orgName}${desiredDate}`;
       }

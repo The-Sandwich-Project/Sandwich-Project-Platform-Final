@@ -1,3 +1,8 @@
+import {
+  describeCollectionDateRange,
+  getCollectionQuickRange,
+  isCollectionDateInRange,
+} from '@/lib/collection-date-range';
 import React, {
   useState,
   useRef,
@@ -532,9 +537,9 @@ export default function SandwichCollectionLog() {
         }
 
         if (debouncedSearchFilters.collectionDateFrom) {
-          const fromDate = new Date(debouncedSearchFilters.collectionDateFrom);
+          const from = debouncedSearchFilters.collectionDateFrom;
           filteredCollections = filteredCollections.filter(
-            (c: SandwichCollection) => new Date(c.collectionDate) >= fromDate
+            (c: SandwichCollection) => isCollectionDateInRange(c.collectionDate, from, null)
           );
           logger.log(
             `Date from filter '${debouncedSearchFilters.collectionDateFrom}' applied: ${filteredCollections.length} results`
@@ -542,11 +547,11 @@ export default function SandwichCollectionLog() {
         }
 
         if (debouncedSearchFilters.collectionDateTo) {
-          const toDate = new Date(debouncedSearchFilters.collectionDateTo);
-          // Add 23:59:59 to include the entire day
-          toDate.setHours(23, 59, 59, 999);
+          // Calendar-day comparison: "To Nov 30" used to include Dec 1 rows,
+          // because Dec 1 parsed as UTC midnight is still Nov 30 in Eastern.
+          const to = debouncedSearchFilters.collectionDateTo;
           filteredCollections = filteredCollections.filter(
-            (c: SandwichCollection) => new Date(c.collectionDate) <= toDate
+            (c: SandwichCollection) => isCollectionDateInRange(c.collectionDate, null, to)
           );
         }
 
@@ -688,37 +693,11 @@ export default function SandwichCollectionLog() {
             filteredCollections = filteredCollections.filter(
               (c: SandwichCollection) => getGroupCollections(c).length > 0
             );
-          } else if (quickFilter === 'thisMonth') {
-            // collectionDate within the current calendar month, in user's local time.
-            const now = new Date();
-            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-            filteredCollections = filteredCollections.filter(
-              (c: SandwichCollection) => {
-                if (!c.collectionDate) return false;
-                const dateStr = c.collectionDate;
-                const date = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-                  ? new Date(dateStr + 'T12:00:00')
-                  : new Date(dateStr);
-                if (isNaN(date.getTime())) return false;
-                return date >= monthStart && date <= monthEnd;
-              }
-            );
-          } else if (quickFilter === 'last30Days') {
-            // collectionDate within the past 30 days.
-            const cutoff = new Date();
-            cutoff.setDate(cutoff.getDate() - 30);
-            cutoff.setHours(0, 0, 0, 0);
-            filteredCollections = filteredCollections.filter(
-              (c: SandwichCollection) => {
-                if (!c.collectionDate) return false;
-                const dateStr = c.collectionDate;
-                const date = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-                  ? new Date(dateStr + 'T12:00:00')
-                  : new Date(dateStr);
-                if (isNaN(date.getTime())) return false;
-                return date >= cutoff;
-              }
+          } else if (quickFilter === 'thisMonth' || quickFilter === 'last30Days') {
+            // Calendar month / last 30 days (incl. today) in Eastern.
+            const { start, end } = getCollectionQuickRange(quickFilter);
+            filteredCollections = filteredCollections.filter((c: SandwichCollection) =>
+              isCollectionDateInRange(c.collectionDate, start, end)
             );
           } else if (quickFilter === 'mine') {
             // Records the current user submitted. Requires a logged-in user.
@@ -793,23 +772,12 @@ export default function SandwichCollectionLog() {
           }
         });
 
-        let dateRange = null;
+        // Span of the matching entries' dates (YYYY-MM-DD strings, compared as
+        // text). new Date('2026-11-01') is Oct 31 in Eastern, so don't parse them.
+        let dateRange: { earliest: string; latest: string } | null = null;
         if (dates.length > 0) {
           dates.sort();
-          const earliestDate = new Date(dates[0]);
-          const latestDate = new Date(dates[dates.length - 1]);
-          dateRange = {
-            earliest: earliestDate.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            latest: latestDate.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-          };
+          dateRange = { earliest: dates[0], latest: dates[dates.length - 1] };
         }
 
         const filteredStats = {
@@ -983,23 +951,12 @@ export default function SandwichCollectionLog() {
     });
 
     // Calculate date range
-    let dateRange = null;
+    // Span of the matching entries' dates (YYYY-MM-DD strings, compared as
+    // text). new Date('2026-11-01') is Oct 31 in Eastern, so don't parse them.
+    let dateRange: { earliest: string; latest: string } | null = null;
     if (dates.length > 0) {
       dates.sort();
-      const earliestDate = new Date(dates[0]);
-      const latestDate = new Date(dates[dates.length - 1]);
-      dateRange = {
-        earliest: earliestDate.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-        latest: latestDate.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-      };
+      dateRange = { earliest: dates[0], latest: dates[dates.length - 1] };
     }
 
     return {
@@ -1070,6 +1027,18 @@ export default function SandwichCollectionLog() {
       dateRange: null,
     };
   })();
+
+  // Label the range the user selected (date filters / This Month / Last 30
+  // Days), not just the span of the matching data.
+  const dateRangeLabel = describeCollectionDateRange({
+    from: debouncedSearchFilters.collectionDateFrom,
+    to: debouncedSearchFilters.collectionDateTo,
+    quickRange:
+      quickFilter === 'thisMonth' || quickFilter === 'last30Days' ? quickFilter : null,
+    dataDates: currentStats.dateRange
+      ? [currentStats.dateRange.earliest, currentStats.dateRange.latest]
+      : [],
+  });
 
   // When needsAllData is true, filtering and pagination are already handled in the queryFn
   // When needsAllData is false, server-side pagination and sorting are used
@@ -2755,11 +2724,8 @@ export default function SandwichCollectionLog() {
                         : 'Filtered Statistics'}
                   </span>
                 </div>
-                {currentStats.dateRange && (
-                  <div className="text-brand-primary mt-1 text-sm">
-                    Date range: {currentStats.dateRange.earliest} -{' '}
-                    {currentStats.dateRange.latest}
-                  </div>
+                {dateRangeLabel && (
+                  <div className="text-brand-primary mt-1 text-sm">{dateRangeLabel}</div>
                 )}
               </div>
             )}

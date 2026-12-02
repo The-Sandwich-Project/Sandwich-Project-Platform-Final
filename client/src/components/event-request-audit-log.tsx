@@ -42,7 +42,7 @@ import {
   Calendar,
   Activity,
 } from 'lucide-react';
-import { format, parseISO, isValid } from 'date-fns';
+import { formatDateOnly, formatDateTimeInAppTz, isDateOnlyField } from '@shared/date-utils';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
 import { usePageSession } from '@/hooks/usePageSession';
 import { useAuth } from '@/hooks/useAuth';
@@ -460,29 +460,29 @@ export function EventRequestAuditLog({
       return 'No';
     }
     
-    // Handle dates and times (but NOT numeric counter fields like "Contact Attempts")
+    // Date-only fields (event date, desired date…) are a calendar day stored
+    // at midnight UTC. Show the day as stored; formatting the instant in
+    // Eastern turned "2027-02-17T00:00:00Z" into "February 16, 2027 at 7:00 PM".
+    if (isDateOnlyField(fieldName)) {
+      const day = formatDateOnly(stringValue, { month: 'long', day: 'numeric', year: 'numeric' });
+      if (day) return day;
+    }
+
+    // Other dates and times (but NOT numeric counter fields like "Contact Attempts")
     if (!isNumericCounter && fieldName && (fieldName.includes('Time') || fieldName.includes('Date') || fieldName.includes('At'))) {
-      try {
-        // Try parsing as ISO date first
-        if (stringValue.includes('T') || stringValue.includes('-')) {
-          const date = parseISO(stringValue);
-          if (isValid(date)) {
-            return format(date, 'MMMM d, yyyy \'at\' h:mm a');
-          }
-        }
-        
-        // Try parsing as regular date (but only if it looks like a date string, not a number)
-        if (!/^\d+$/.test(stringValue)) {
-          const date = new Date(stringValue);
-          if (isValid(date) && !isNaN(date.getTime())) {
-            return format(date, 'MMMM d, yyyy \'at\' h:mm a');
-          }
-        }
-      } catch (error) {
-        // If date parsing fails, fall through to other formatting
+      // Only real date strings; a bare number or a time like "10:00" falls through.
+      if (/^\d{4}-\d{2}-\d{2}/.test(stringValue)) {
+        const formatted = formatDateTimeInAppTz(stringValue, {
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        if (formatted) return formatted;
       }
     }
-    
+
     // Handle phone numbers (basic formatting)
     if (fieldName && fieldName.toLowerCase().includes('phone')) {
       const cleaned = stringValue.replace(/\D/g, '');
@@ -969,7 +969,7 @@ export function EventRequestAuditLog({
                             <div className="flex items-center">
                               <Calendar className="h-4 w-4 mr-1" />
                               <span>
-                                {format(new Date(log.timestamp), 'MMM d, yyyy h:mm a')}
+                                {formatDateTimeInAppTz(log.timestamp)}
                               </span>
                             </div>
                           </div>
