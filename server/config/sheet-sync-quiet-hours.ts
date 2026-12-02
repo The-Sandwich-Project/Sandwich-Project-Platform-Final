@@ -24,6 +24,11 @@ export interface QuietHoursWindow {
   timeZone: string;
 }
 
+/** Length of the quiet-hours window in milliseconds. */
+export function quietHoursDurationMs(window: QuietHoursWindow = SHEET_SYNC_QUIET_HOURS): number {
+  return (((window.endHour - window.startHour) % 24 + 24) % 24) * 60 * 60 * 1000;
+}
+
 /** True when `date` falls inside the quiet-hours window. */
 export function isInSheetSyncQuietHours(
   date: Date = new Date(),

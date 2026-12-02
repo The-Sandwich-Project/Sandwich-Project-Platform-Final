@@ -7,7 +7,7 @@
 import cron from 'node-cron';
 import { scrapeHostAvailability } from './host-availability-scraper';
 import { createServiceLogger, logError } from '../utils/logger';
-import { db } from '../db';
+import { db, executeRawSql } from '../db';
 import { eventVolunteers, eventRequests, users, drivers, passwordResetTokens } from '@shared/schema';
 import { and, eq, isNull, sql, or, inArray, lte, lt, isNotNull } from 'drizzle-orm';
 import { EmailNotificationService } from './email-notification-service';
@@ -1082,12 +1082,16 @@ export async function transitionDriverAvailabilityStatuses(): Promise<{
  * session store's own pruning timer is turned off in server/routes.ts.
  */
 export async function runExpiredRowsCleanup(): Promise<{ sessionsDeleted: number; tokensDeleted: number }> {
-  const sessionsResult: any = await db.execute(sql`DELETE FROM sessions WHERE expire < NOW()`);
+  // executeRawSql, not db.execute: on the Neon driver db.execute can't take a
+  // Drizzle sql`` object (it sends an empty query).
+  const deletedSessions = await executeRawSql<{ sid: string }>(
+    sql`DELETE FROM sessions WHERE expire < NOW() RETURNING sid`
+  );
   const tokensResult: any = await db
     .delete(passwordResetTokens)
     .where(lt(passwordResetTokens.expiresAt, new Date()));
   const result = {
-    sessionsDeleted: sessionsResult?.rowCount ?? 0,
+    sessionsDeleted: deletedSessions.length,
     tokensDeleted: tokensResult?.rowCount ?? 0,
   };
   cronLogger.info('Expired sessions/tokens cleanup completed', result);

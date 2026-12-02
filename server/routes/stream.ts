@@ -476,6 +476,15 @@ streamRoutes.post('/heartbeat', async (req, res) => {
   const user = req.user || req.session?.user;
   if (user?.id) {
     userLastSeen.set(`user_${user.id}`, Date.now());
+    // Mobile pages send this heartbeat but not /api/users/heartbeat, so it
+    // also counts as general activity. updateUserLastActive keeps the time in
+    // memory and writes users.last_active_at at most every 10 minutes. (The
+    // activity logger skips this path, so this is the only place it's done.)
+    try {
+      await storage.updateUserLastActive(String(user.id));
+    } catch (error) {
+      logger.warn('Failed to record activity from stream heartbeat', error);
+    }
   }
   res.json({ success: true });
 });

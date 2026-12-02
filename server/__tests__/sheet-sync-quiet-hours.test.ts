@@ -1,4 +1,8 @@
-import { isInSheetSyncQuietHours, SHEET_SYNC_QUIET_HOURS } from '../config/sheet-sync-quiet-hours';
+import {
+  isInSheetSyncQuietHours,
+  quietHoursDurationMs,
+  SHEET_SYNC_QUIET_HOURS,
+} from '../config/sheet-sync-quiet-hours';
 
 // Times are given in UTC; comments show the Eastern wall-clock time.
 describe('isInSheetSyncQuietHours (11pm–6am America/New_York)', () => {
@@ -42,5 +46,14 @@ describe('isInSheetSyncQuietHours (11pm–6am America/New_York)', () => {
     expect(isInSheetSyncQuietHours(new Date('2026-01-15T20:00:00Z'), daytime)).toBe(false); // 3:00 PM EST
     const none = { ...SHEET_SYNC_QUIET_HOURS, startHour: 5, endHour: 5 };
     expect(isInSheetSyncQuietHours(new Date('2026-01-15T10:30:00Z'), none)).toBe(false);
+  });
+});
+
+describe('quietHoursDurationMs', () => {
+  it('measures windows that cross midnight and ones that do not', () => {
+    const hour = 60 * 60 * 1000;
+    expect(quietHoursDurationMs()).toBe(7 * hour); // 11pm-6am
+    expect(quietHoursDurationMs({ ...SHEET_SYNC_QUIET_HOURS, startHour: 13, endHour: 15 })).toBe(2 * hour);
+    expect(quietHoursDurationMs({ ...SHEET_SYNC_QUIET_HOURS, startHour: 5, endHour: 5 })).toBe(0);
   });
 });

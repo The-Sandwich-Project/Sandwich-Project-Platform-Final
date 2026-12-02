@@ -6,7 +6,12 @@ import { storage } from '../../storage';
 import { db } from '../../db';
 import { userActivityLogs } from '@shared/schema';
 import { sql, gte } from 'drizzle-orm';
-import { recordHeartbeat, getDevicesByUserId, getLastActiveMs } from '../../services/device-presence';
+import {
+  recordHeartbeat,
+  getDevicesByUserId,
+  getLastActiveMs,
+  LAST_ACTIVE_PERSIST_INTERVAL_MS,
+} from '../../services/device-presence';
 
 const usersRouter = Router();
 
@@ -185,8 +190,11 @@ usersRouter.get('/online', async (req, res, next) => {
   try {
     const sinceMinutes = parseInt(req.query.minutes as string) || 15;
 
-    // Source 1: In-memory heartbeat map (populated by POST /heartbeat)
-    const heartbeatUsers = await storage.getOnlineUsers(sinceMinutes);
+    // Source 1: users.last_active_at (populated by POST /heartbeat). That column
+    // is written at most every 10 minutes per user, so look back that much
+    // further and apply the real cutoff below using the exact in-memory time.
+    const persistLagMinutes = Math.ceil(LAST_ACTIVE_PERSIST_INTERVAL_MS / 60000);
+    const heartbeatUsers = await storage.getOnlineUsers(sinceMinutes + persistLagMinutes);
 
     // Source 2: Persistent database activity logs
     const cutoff = new Date(Date.now() - sinceMinutes * 60 * 1000);
@@ -220,8 +228,16 @@ usersRouter.get('/online', async (req, res, next) => {
       });
     }
 
-    // Heartbeat users override (fresher data)
+    // Heartbeat users override (fresher data), if they're inside the window
+    // once the in-memory last-active time is taken into account.
+    const cutoffMs = cutoff.getTime();
     for (const hbUser of heartbeatUsers) {
+      const storedMs = hbUser.lastActiveAt ? new Date(hbUser.lastActiveAt).getTime() : NaN;
+      const effectiveMs = Math.max(
+        Number.isFinite(storedMs) ? storedMs : -Infinity,
+        getLastActiveMs(hbUser.id) ?? -Infinity,
+      );
+      if (effectiveMs < cutoffMs && !userMap.has(hbUser.id)) continue;
       userMap.set(hbUser.id, hbUser);
     }
 

@@ -8,7 +8,7 @@ import { createServiceLogger } from './utils/logger.js';
 import { logger } from './utils/production-safe-logger';
 import { ADMIN_EMAIL } from './config/organization';
 import { logApplicationError } from './services/application-error-logger';
-import { isInSheetSyncQuietHours } from './config/sheet-sync-quiet-hours';
+import { isInSheetSyncQuietHours, quietHoursDurationMs } from './config/sheet-sync-quiet-hours';
 
 const syncLogger = createServiceLogger('background-sync');
 
@@ -746,13 +746,20 @@ This alert will not be sent again for ${this.ALERT_COOLDOWN_MINUTES} minutes unl
 
   /**
    * True during quiet hours and for one sync interval (plus 5 minutes) after
-   * they end, i.e. until the first post-quiet-hours scheduled sync has run.
+   * they end, i.e. until the first post-quiet-hours scheduled sync has run,
+   * AND only if the last success was still fresh when the pause began. A sync
+   * that was already stale before 11pm stays stale overnight.
    */
   private withinQuietHoursGrace(now: number = Date.now()): boolean {
-    return (
+    const graceAfterMs = SYNC_INTERVAL_MS + 5 * 60 * 1000;
+    const inWindow =
       isInSheetSyncQuietHours(new Date(now)) ||
-      isInSheetSyncQuietHours(new Date(now - SYNC_INTERVAL_MS - 5 * 60 * 1000))
-    );
+      isInSheetSyncQuietHours(new Date(now - graceAfterMs));
+    if (!inWindow || !this.lastSuccessfulSync) return false;
+    // Longest legitimate gap: stale threshold + the whole pause + the grace after it.
+    const maxGapMs =
+      this.STALE_SYNC_THRESHOLD_MINUTES * 60 * 1000 + quietHoursDurationMs() + graceAfterMs;
+    return now - this.lastSuccessfulSync.getTime() < maxGapMs;
   }
 
   /**
