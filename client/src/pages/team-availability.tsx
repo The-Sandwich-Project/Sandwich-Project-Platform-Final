@@ -361,7 +361,13 @@ export default function TeamAvailability() {
               <Button
                 variant={viewMode === 'calendar' ? 'default' : 'ghost'}
                 size="sm"
-                onClick={() => setViewMode('calendar')}
+                onClick={() => {
+                  // The list's date pickers share the fetch range; bring it
+                  // back to the week the calendar shows.
+                  setStartDate(calendarWeekStart);
+                  setEndDate(endOfWeek(calendarWeekStart, { weekStartsOn: 0 }));
+                  setViewMode('calendar');
+                }}
                 className="gap-2"
               >
                 <CalendarDays className="h-4 w-4" />
