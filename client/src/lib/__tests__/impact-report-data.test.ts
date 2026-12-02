@@ -199,6 +199,69 @@ describe('mergeEventsWithCollections', () => {
     expect(rows[0].sandwiches).toBe(300);
   });
 
+  it('never matches a test entry onto a real event, or a real entry onto a test event', () => {
+    const testEvent = { ...bennett, id: 11, organizationName: 'Test Bennett Thrasher' };
+    const { rows } = mergeEventsWithCollections(
+      [bennett, testEvent],
+      [
+        entry({ collectionId: 5, organizationName: 'Test Bennett Thrasher', count: 99 }),
+        entry({ collectionId: 6, organizationName: 'Bennett Thrasher', count: 4800 }),
+      ],
+    );
+    expect(rows.find((r) => r.id === 10)!.sandwiches).toBe(4800);
+    expect(rows.find((r) => r.id === 11)!.sandwichSource).toBe('estimate');
+    expect(rows.find((r) => r.isFromCollection)!.organizationName).toBe('Test Bennett Thrasher');
+  });
+
+  it('keeps two same-day department events separate', () => {
+    const sales = { ...bennett, id: 40, organizationName: 'Workday', department: 'Sales' };
+    const hr = { ...bennett, id: 41, organizationName: 'Workday', department: 'HR' };
+    const { rows } = mergeEventsWithCollections(
+      [sales, hr],
+      [
+        entry({ collectionId: 5, organizationName: 'Workday', department: 'HR', count: 700 }),
+        entry({ collectionId: 6, organizationName: 'Workday', department: 'Sales', count: 900 }),
+      ],
+    );
+    expect(rows.find((r) => r.id === 40)!.sandwiches).toBe(900);
+    expect(rows.find((r) => r.id === 41)!.sandwiches).toBe(700);
+  });
+
+  it('spreads department-less entries across same-day events instead of piling onto one', () => {
+    const a = { ...bennett, id: 50, organizationName: 'Workday', department: 'Sales' };
+    const b = { ...bennett, id: 51, organizationName: 'Workday', department: 'HR' };
+    const { rows } = mergeEventsWithCollections(
+      [a, b],
+      [
+        entry({ collectionId: 5, organizationName: 'Workday', count: 700 }),
+        entry({ collectionId: 6, organizationName: 'Workday', count: 900 }),
+      ],
+    );
+    expect(rows.filter((r) => r.sandwichSource === 'collection')).toHaveLength(2);
+  });
+
+  it('a multi-group link is not inherited by a different department', () => {
+    const sales = { ...bennett, id: 60, organizationName: 'Workday', department: 'Sales' };
+    const { rows } = mergeEventsWithCollections(
+      [sales],
+      [
+        entry({ collectionId: 9, eventRequestId: 60, groupsInCollection: 2, organizationName: 'Workday', department: 'Sales', count: 500, collectionDate: '2026-11-13' }),
+        entry({ id: 'collection-9-1', collectionId: 9, groupIndex: 1, eventRequestId: 60, groupsInCollection: 2, organizationName: 'Workday', department: 'HR', count: 400, collectionDate: '2026-11-13' }),
+      ],
+    );
+    expect(rows.find((r) => r.id === 60)!.sandwiches).toBe(500);
+    expect(rows.find((r) => r.isFromCollection)!.sandwiches).toBe(400);
+  });
+
+  it("keeps the event's own types when the collection entry has a count only", () => {
+    const withTypes = { ...bennett, actualSandwichTypes: [{ type: 'turkey', quantity: 4800 }] };
+    const { rows } = mergeEventsWithCollections(
+      [withTypes],
+      [entry({ organizationName: 'Bennett Thrasher', count: 4800 })],
+    );
+    expect(rows[0].sandwichTypes.turkey).toBe(4800);
+  });
+
   it('collects sandwich types from collection entries', () => {
     const { rows } = mergeEventsWithCollections(
       [bennett],

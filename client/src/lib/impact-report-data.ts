@@ -195,6 +195,21 @@ function dayNumber(value: string | Date | null | undefined): number | null {
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 }
 
+/**
+ * Can a collection entry for department `b` belong to an event for department
+ * `a`? Yes when either side names no department (most entries don't), or the
+ * names match; no when both are named and differ.
+ */
+export function departmentsCompatible(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!normalizeOrgName(a) || !normalizeOrgName(b)) return true;
+  return orgNamesMatch(a, b);
+}
+
+function compareRank(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+
 function emptyTypes(): SandwichTypeTotals {
   return { deli: 0, turkey: 0, ham: 0, pbj: 0, generic: 0 };
 }
@@ -270,9 +285,10 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
     if (how === 'linked' || !matchTypeByEvent.has(eventId)) matchTypeByEvent.set(eventId, how);
   };
 
-  // Candidate events for name matching, with their day number.
+  // Candidate events for name matching, with their day number. Placeholder
+  // (test) events are never matched, so a real collection can't vanish into one.
   const candidates = events
-    .filter((e) => !EXCLUDED_REPORT_STATUSES.includes(e.status))
+    .filter((e) => !EXCLUDED_REPORT_STATUSES.includes(e.status) && !isPlaceholderOrgName(e.organizationName))
     .map((e) => ({ event: e, day: dayNumber(getEffectiveEventDate(e)) }))
     .filter((c) => c.day !== null) as Array<{ event: any; day: number }>;
 
@@ -283,36 +299,48 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
   (Array.isArray(entries) ? entries : []).forEach((entry) => {
     if (!entry || !(Number(entry.count) > 0)) return;
 
+    // A test/placeholder entry ("Test Workday") stays its own row so the page
+    // leaves it out, instead of being matched onto a real event.
+    if (isPlaceholderOrgName(entry.organizationName)) {
+      standalone.push(entry);
+      return;
+    }
+
     if (entry.eventRequestId) {
       const linked = eventsById.get(entry.eventRequestId);
       if (!linked) {
         orphaned.push(entry);
       } else if (
         (entry.groupsInCollection ?? 1) <= 1 ||
-        orgNamesMatch(linked.organizationName, entry.organizationName)
+        (orgNamesMatch(linked.organizationName, entry.organizationName) &&
+          departmentsCompatible(linked.department, entry.department))
       ) {
         // The row's event link covers this group. When a row holds several
-        // groups, only the group named like the linked event uses the link;
-        // the others are matched by name below like any unlinked entry.
+        // groups, only the group named like the linked event (and from a
+        // compatible department) uses the link; the others are matched by
+        // name below like any unlinked entry.
         attach(entry.eventRequestId, entry, 'linked');
         return;
       }
     }
 
     const entryDay = dayNumber(entry.collectionDate);
-    let best: { event: any; distance: number } | null = null;
+    // Best candidate: closest date, then same department named on both, then
+    // an event with no collection attached yet, then completed over not.
+    let best: { event: any; rank: number[] } | null = null;
     if (entryDay !== null) {
       for (const c of candidates) {
         const distance = Math.abs(c.day - entryDay);
         if (distance > MATCH_WINDOW_DAYS) continue;
         if (!orgNamesMatch(c.event.organizationName, entry.organizationName)) continue;
-        if (
-          !best ||
-          distance < best.distance ||
-          (distance === best.distance && c.event.status === 'completed' && best.event.status !== 'completed')
-        ) {
-          best = { event: c.event, distance };
-        }
+        if (!departmentsCompatible(c.event.department, entry.department)) continue;
+        const rank = [
+          distance,
+          c.event.department && entry.department ? 0 : 1,
+          entriesByEvent.has(c.event.id) ? 1 : 0,
+          c.event.status === 'completed' ? 0 : 1,
+        ];
+        if (!best || compareRank(rank, best.rank) < 0) best = { event: c.event, rank };
       }
     }
     if (best) {
@@ -355,6 +383,8 @@ export function mergeEventsWithCollections(eventRequests: any[], entries: GroupC
       sandwiches = attached.reduce((sum, e) => sum + (Number(e.count) || 0), 0);
       source = 'collection';
       attached.forEach((e) => addEntryTypes(types, e));
+      // Entries logged with a count only: keep the event's own type breakdown
+      if (Object.values(types).every((v) => v === 0)) addEventTypes(types, event);
       if (attached.length > 1) multipleEntries.push({ eventId: event.id, entries: attached });
     } else if (eventActual > 0) {
       sandwiches = eventActual;
