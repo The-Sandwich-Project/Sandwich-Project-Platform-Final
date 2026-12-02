@@ -5,7 +5,7 @@
  * Routes notifications through the appropriate channel based on urgency tier.
  */
 
-import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
+import { addDaysToDateKey, countDaysInRange, getTodayString, toDateOnlyKey } from '@shared/date-utils';
 import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
@@ -863,8 +863,14 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
       continue;
     }
 
-    const daysUntil = Math.ceil((new Date(eventDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    if (daysUntil <= 0 || daysUntil > daysThreshold) {
+    // Whole Eastern calendar days from today (1 = tomorrow). Comparing day
+    // keys keeps the result the same at 9am and 8pm; the old instant math
+    // counted tomorrow as 0 days once UTC had rolled over in the evening.
+    const eventKey = toDateOnlyKey(eventDate);
+    const daysUntil = eventKey
+      ? countDaysInRange({ start: getTodayString(now), end: eventKey }) - 1
+      : NaN;
+    if (!(daysUntil > 0) || daysUntil > daysThreshold) {
       results.skipped++;
       continue;
     }

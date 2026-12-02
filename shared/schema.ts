@@ -22,15 +22,33 @@ import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { toDateOnlyKey } from './date-utils';
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
 /**
  * A date-only string → Date at midnight UTC on that calendar day ('' → null).
- * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; any other
- * string JS can parse uses its UTC day. Anything else (e.g. "2027-02-31",
- * "soon") is a validation error, not a silent null that would clear the date.
+ * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; other
+ * strings JS can parse ("12/05/2026") use the day as written. Anything else
+ * (e.g. "2027-02-31", "2027-02-17garbage", "soon") is a validation error, not a silent null that would clear the date.
  */
+
 function dateOnlyStringToUtcDate(str: string, ctx: z.RefinementCtx): Date | null {
   if (!str || !str.trim()) return null;
-  const key = toDateOnlyKey(str) ?? (/^\d{4}-\d{2}-\d{2}/.test(str.trim()) ? null : toDateOnlyKey(new Date(str)));
+  const s = str.trim();
+  let key: string | null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // Starts with a day: only a bare day or a full ISO date-time is accepted
+    // ("2027-02-17garbage" is rejected, not read as Feb 17).
+    const validTime = ISO_DATETIME_RE.test(s) && !isNaN(Date.parse(s.replace(' ', 'T')));
+    key = DATE_ONLY_RE.test(s) || validTime ? toDateOnlyKey(s) : null;
+  } else {
+    // Non-ISO strings ("12/05/2026") parse as local midnight, so take the
+    // local calendar day (the UTC day can be the day before east of UTC).
+    const d = new Date(s);
+    key = isNaN(d.getTime())
+      ? null
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
   if (!key) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid date: "${str}"` });
     return z.NEVER;
