@@ -22,6 +22,8 @@ export function formatPhoneDisplay(value: string | null | undefined): string {
   if (!/^[\d\s().+\-]+$/.test(main)) return raw;
 
   let digits = main.replace(/\D/g, '');
+  // An explicit "+" country code other than +1 is international: leave it.
+  if (main.trim().startsWith('+') && !(digits.length === 11 && digits.startsWith('1'))) return raw;
   if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
   if (digits.length !== 10) return raw;
 

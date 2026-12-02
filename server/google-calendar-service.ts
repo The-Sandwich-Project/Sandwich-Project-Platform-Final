@@ -191,6 +191,10 @@ export class GoogleCalendarService {
     try {
       const response = await this.calendar.colors.get();
       logger.log('✅ Successfully fetched colors from Google Calendar API');
+      // Google's event color 3 is off-brand; show it in brand colors instead.
+      if (response.data?.event?.['3']) {
+        response.data.event['3'] = { background: '#E9EFF3', foreground: '#114154' };
+      }
       return response.data;
     } catch (error: any) {
       logger.error('❌ Failed to fetch colors from Google Calendar API:', error.message);

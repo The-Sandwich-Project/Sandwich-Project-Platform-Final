@@ -64,7 +64,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EventIntakeTrainingGuide } from '@/components/resources/EventIntakeTrainingGuide';
-import { brandSafeColor } from '@/lib/brand-safe-color';
+import { brandSafeColor, brandSafeTextColor } from '@/lib/brand-safe-color';
 
 // Category definitions with icons and colors (using brand color scheme)
 const CATEGORIES = [
@@ -1092,7 +1092,7 @@ export function Resources() {
                 className="inline-flex items-center gap-1 px-2 py-1 text-sm rounded-full bg-gray-100 text-gray-700"
                 style={
                   tag.color
-                    ? { backgroundColor: `${brandSafeColor(tag.color)}20`, color: brandSafeColor(tag.color) }
+                    ? { backgroundColor: `${brandSafeColor(tag.color)}20`, color: brandSafeTextColor(tag.color, tag.color) }
                     : undefined
                 }
               >
@@ -1409,7 +1409,7 @@ export function Resources() {
                               tag.tag.color && !isSelected
                                 ? {
                                     backgroundColor: `${brandSafeColor(tag.tag.color)}20`,
-                                    color: brandSafeColor(tag.tag.color),
+                                    color: brandSafeTextColor(tag.tag.color, tag.tag.color),
                                   }
                                 : undefined
                             }

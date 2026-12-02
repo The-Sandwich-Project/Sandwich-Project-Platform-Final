@@ -6,6 +6,8 @@
  * scripts/check-brand-colors.mjs uses the same hue range for source code.
  */
 export const BRAND_LIGHT_TEAL = '#47B3CB';
+/** Navy text for anything drawn on/with the light-teal replacement (white or teal text on it fails 4.5:1). */
+export const BRAND_INK = '#114154';
 
 export function isOffBrandHue(hex: string): boolean {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
@@ -25,6 +27,14 @@ export function isOffBrandHue(hex: string): boolean {
   else hue = (r - g) / d + 4;
   hue *= 60;
   return hue >= 250 && hue <= 320 && s >= 0.2 && l > 0.08 && l < 0.99;
+}
+
+/**
+ * Text color to pair with a saved color: brand ink when the saved color was
+ * replaced by light teal, otherwise `fallback` (what the page used before).
+ */
+export function brandSafeTextColor<T>(color: string | null | undefined, fallback: T): T | string {
+  return color && isOffBrandHue(color) ? BRAND_INK : fallback;
 }
 
 export function brandSafeColor<T extends string | null | undefined>(color: T): T | string {

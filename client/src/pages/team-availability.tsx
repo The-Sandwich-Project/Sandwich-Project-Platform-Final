@@ -103,6 +103,17 @@ export default function TeamAvailability() {
         endDate: format(endDate, 'yyyy-MM-dd'),
       },
     ],
+    // The default fetcher only uses queryKey[0], so send the range ourselves;
+    // otherwise time off from any date would count against this range.
+    // Full timestamps (start of the first day, end of the last) so time off
+    // on the last day isn't cut off at its midnight.
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        startDate: startOfDay(startDate).toISOString(),
+        endDate: endOfDay(endDate).toISOString(),
+      });
+      return apiRequest('GET', `/api/availability?${params.toString()}`);
+    },
   });
 
   // Fetch scheduled events with volunteer assignments for the range

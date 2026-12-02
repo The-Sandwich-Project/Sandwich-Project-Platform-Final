@@ -58,7 +58,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PermissionDenied } from '@/components/permission-denied';
-import { brandSafeColor } from '@/lib/brand-safe-color';
+import { brandSafeColor, brandSafeTextColor } from '@/lib/brand-safe-color';
 
 // Types
 interface HoldingZoneCategory {
@@ -174,7 +174,7 @@ function CategoryBadges({ categories }: { categories: Array<{ id: number; name: 
         <Badge
           key={category.id}
           className="font-medium text-white border-0"
-          style={{ backgroundColor: brandSafeColor(category.color) }}
+          style={{ backgroundColor: brandSafeColor(category.color), color: brandSafeTextColor(category.color, undefined) }}
           data-testid={`badge-category-${category.id}`}
         >
           {category.name}
