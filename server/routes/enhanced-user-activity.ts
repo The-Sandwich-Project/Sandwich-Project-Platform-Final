@@ -131,7 +131,7 @@ router.get('/detailed-users', async (req, res) => {
           WHERE id = ${userActivityLogs.userId}
         ), ${userActivityLogs.userId})`,
         totalActions: sql<number>`count(*)::int`,
-        lastActivity: sql<string>`max(${userActivityLogs.createdAt})::text`
+        lastActivity: sql<string>`to_char(max(${userActivityLogs.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
       })
       .from(userActivityLogs)
       .where(gte(userActivityLogs.createdAt, dateThreshold))
@@ -258,7 +258,7 @@ router.get('/logs', async (req, res) => {
         page: userActivityLogs.page,
         details: userActivityLogs.details,
         duration: userActivityLogs.duration,
-        createdAt: sql<string>`${userActivityLogs.createdAt}::text`,
+        createdAt: sql<string>`to_char(${userActivityLogs.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
         metadata: userActivityLogs.metadata
       })
       .from(userActivityLogs)

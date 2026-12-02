@@ -1,3 +1,4 @@
+import { parseTimestamp } from '@shared/date-utils';
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -90,11 +91,9 @@ function getDisplayName(user: OnlineUser): string {
 }
 
 function getTimeAgo(lastActiveAt: string | null): string {
-  if (!lastActiveAt) return 'Unknown';
-  const now = new Date();
-  const lastActive = new Date(lastActiveAt);
-  const diffMs = now.getTime() - lastActive.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
+  const lastActive = parseTimestamp(lastActiveAt);
+  if (!lastActive) return 'Unknown';
+  const diffMins = Math.max(0, Math.floor((Date.now() - lastActive.getTime()) / 60000));
 
   if (diffMins < 1) return 'Just now';
   if (diffMins === 1) return '1 min ago';

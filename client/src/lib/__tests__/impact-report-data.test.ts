@@ -37,6 +37,45 @@ describe('getImpactDateRange', () => {
   });
 });
 
+describe('getImpactDateRange with a mocked clock (New York)', () => {
+  afterEach(() => jest.useRealTimers());
+  const at = (iso: string) => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(iso));
+  };
+  const days = (r: { start: Date; end: Date }) =>
+    Math.round((r.end.getTime() - r.start.getTime()) / 86_400_000);
+
+  it('on Dec 2, 2026 this week and last week are 7 days each', () => {
+    at('2026-12-02T15:00:00.000Z');
+    const tw = getImpactDateRange('this-week');
+    const lw = getImpactDateRange('last-week');
+    expect([ymd(tw.start), ymd(tw.end)]).toEqual(['2026-11-29', '2026-12-05']);
+    expect([ymd(lw.start), ymd(lw.end)]).toEqual(['2026-11-22', '2026-11-28']);
+    expect(days(tw)).toBe(7);
+    expect(days(lw)).toBe(7);
+  });
+
+  it('just before and after midnight New York time', () => {
+    at('2026-11-29T04:59:59.000Z'); // Sat Nov 28, 11:59:59 PM
+    expect(ymd(getImpactDateRange('this-week').start)).toBe('2026-11-22');
+    at('2026-11-29T05:00:00.000Z'); // Sun Nov 29, 12:00 AM
+    expect(ymd(getImpactDateRange('this-week').start)).toBe('2026-11-29');
+  });
+
+  it('Nov 1 (DST change) and Dec 31 boundaries', () => {
+    at('2026-11-01T04:00:00.000Z'); // Sun Nov 1, 12:00 AM EDT
+    expect(ymd(getImpactDateRange('this-week').start)).toBe('2026-11-01');
+    expect(ymd(getImpactDateRange('this-week').end)).toBe('2026-11-07');
+    expect(ymd(getImpactDateRange('last-month').end)).toBe('2026-10-31');
+    at('2027-01-01T04:59:59.000Z'); // Dec 31, 11:59:59 PM EST
+    expect(ymd(getImpactDateRange('this-year').end)).toBe('2026-12-31');
+    at('2027-01-01T05:00:00.000Z'); // Jan 1, 12:00 AM EST
+    expect(ymd(getImpactDateRange('this-year').start)).toBe('2027-01-01');
+    expect(ymd(getImpactDateRange('last-quarter').start)).toBe('2026-10-01');
+  });
+});
+
 describe('extractRegion', () => {
   it.each([
     ['123 Main St, Atlanta, GA 30301', 'Atlanta'],
