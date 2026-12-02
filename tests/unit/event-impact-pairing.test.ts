@@ -2,6 +2,7 @@ import {
   NAME_DATE_WINDOW_DAYS,
   normalizeOrgNameForMatch,
   pairEventsWithCollections,
+  restrictPairingToPeriod,
   toDayKey,
   toImpactCollection,
   type ImpactCollection,
@@ -268,6 +269,36 @@ describe('pairEventsWithCollections: date window', () => {
     const reversed = summary(pairEventsWithCollections([...events].reverse(), [...collections].reverse()));
     expect(forward).toEqual(['1:2', '2:3', '3:4']);
     expect(reversed).toEqual(forward);
+  });
+});
+
+describe('restrictPairingToPeriod', () => {
+  // Pair on all dates, then keep November: what the page and server reports do.
+  const forNovember = (events: ReturnType<typeof ev>[], collections: ImpactCollection[]) => {
+    const inPeriod = new Set(events.filter((e) => e.scheduledEventDate.slice(0, 7) === '2026-11').map((e) => e.id));
+    return restrictPairingToPeriod(pairEventsWithCollections(events, collections), inPeriod, '2026-11-01', '2026-12-01');
+  };
+
+  it('an event at the end of the period keeps its drop-off logged after the period', () => {
+    const result = forNovember([ev(1, 'Acme', '2026-11-29')], [col(1, '2026-12-02', [{ name: 'Acme', count: 500 }])]);
+    expect(result.matchesByEventId.get(1)).toMatchObject({ matchedBy: 'name_near_date', actualCount: 500 });
+    expect(result.standalone).toHaveLength(0);
+  });
+
+  it('a drop-off in the period for an event before it is left to that event, not counted again', () => {
+    const result = forNovember([ev(1, 'Acme', '2026-10-30')], [col(1, '2026-11-02', [{ name: 'Acme', count: 500 }])]);
+    expect(result.matchesByEventId.size).toBe(0);
+    expect(result.standalone).toHaveLength(0);
+  });
+
+  it('keeps unpaired collections only when logged in the period', () => {
+    const result = forNovember([], [
+      col(1, '2026-10-31', [{ name: 'A', count: 1 }]),
+      col(2, '2026-11-01', [{ name: 'B', count: 2 }]),
+      col(3, '2026-11-30', [{ name: 'C', count: 3 }]),
+      col(4, '2026-12-01', [{ name: 'D', count: 4 }]),
+    ]);
+    expect(result.standalone.map((s) => s.collection.collectionId)).toEqual([2, 3]);
   });
 });
 

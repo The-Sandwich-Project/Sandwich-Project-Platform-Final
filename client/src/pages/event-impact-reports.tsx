@@ -613,8 +613,11 @@ export default function EventImpactReports() {
 
     // One event = one row = one count (shared/event-impact-pairing.ts).
     // A collection pairs with its event request through the real link
-    // (eventRequestId); a collection with no link pairs only on an exact
-    // group-name + same-day match with a single event request. A paired event
+    // (eventRequestId); a collection with no link pairs on an exact group
+    // name with a single event request on the same day, or else the closest
+    // one within a week. Pairing runs on all dates before the period filter
+    // below, so a drop-off logged after the period ends still counts for its
+    // event (the server reports do the same). A paired event
     // shows the collection's actual count and nothing else; unpaired
     // collections stay as their own rows.
     const collectionRows: any[] = Array.isArray(unlinkedCollections) ? unlinkedCollections : [];
@@ -3439,7 +3442,7 @@ export default function EventImpactReports() {
                   <div key={`${dup.matchedBy}-${dup.eventRequestId}`} className="text-sm bg-white p-2 rounded border border-red-200">
                     <span className="font-medium text-red-900">Event Request #{dup.eventRequestId}</span>
                     <span className="text-red-700 ml-2">
-                      — {dup.collections.length} collections {dup.matchedBy === 'link' ? 'linked' : 'matched by group name and date'}
+                      — {dup.collections.length} collections {dup.matchedBy === 'link' ? 'linked' : dup.matchedBy === 'name_near_date' ? 'matched by group name and nearby date' : 'matched by group name and date'}
                       (IDs: {dup.collections.map((c: any) => c.collectionId).join(', ')})
                     </span>
                   </div>

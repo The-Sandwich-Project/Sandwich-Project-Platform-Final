@@ -398,3 +398,38 @@ export function pairEventsWithCollections(
 
   return { matchesByEventId, standalone, duplicateCollections, orphanedCollections };
 }
+
+/**
+ * Keep only what belongs to a report period, after pairing across all dates.
+ *
+ * Pair first, then filter: a collection logged a few days after the period
+ * ends still pairs with its event inside the period (the event counts the
+ * collection's actual count), and a collection logged inside the period for
+ * an event outside it is counted with that event, not as a separate row here.
+ * This is what the Event Impact Reports page does; the server reports use it
+ * so all three agree at period boundaries.
+ *
+ * An event belongs to the period by its own date (the caller passes the ids);
+ * an unpaired collection belongs by its collection date, `[startDay, endDayExclusive)`.
+ */
+export function restrictPairingToPeriod(
+  result: PairingResult,
+  eventIdsInPeriod: Set<number>,
+  startDay: string,
+  endDayExclusive: string,
+): PairingResult {
+  const collectionInPeriod = (c: ImpactCollection) => {
+    const day = toDayKey(c.collectionDate);
+    return day !== null && day >= startDay && day < endDayExclusive;
+  };
+  const matchesByEventId = new Map<number, EventCollectionMatch>();
+  result.matchesByEventId.forEach((match, id) => {
+    if (eventIdsInPeriod.has(id)) matchesByEventId.set(id, match);
+  });
+  return {
+    matchesByEventId,
+    standalone: result.standalone.filter((s) => collectionInPeriod(s.collection)),
+    duplicateCollections: result.duplicateCollections.filter((d) => eventIdsInPeriod.has(d.eventRequestId)),
+    orphanedCollections: result.orphanedCollections.filter((o) => collectionInPeriod(o.collection)),
+  };
+}
