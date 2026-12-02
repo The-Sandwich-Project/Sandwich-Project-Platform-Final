@@ -17,6 +17,7 @@ import { PullToRefresh } from '../components/pull-to-refresh';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
+import { EventIntakeTrainingGuide } from '@/components/resources/EventIntakeTrainingGuide';
 
 interface Resource {
   id: number;
@@ -177,6 +178,8 @@ export function MobileResources() {
         {/* Resources list */}
         <PullToRefresh onRefresh={async () => { await refetch(); }} className="flex-1 overflow-y-auto">
           <div className="p-4 space-y-3">
+            {/* Same read-only intake guide as desktop Resources (it isn't a saved resource, so /api/resources never lists it). */}
+            <EventIntakeTrainingGuide />
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="bg-white dark:bg-slate-800 rounded-xl p-4 animate-pulse">
