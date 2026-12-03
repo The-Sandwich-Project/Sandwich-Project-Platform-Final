@@ -119,6 +119,23 @@ function toDateInputValue(value: string | Date | null | undefined) {
   return parsed.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
 }
 
+function formatLoggedAt(value: string | Date) {
+  const logged = new Date(value);
+  if (Number.isNaN(logged.getTime())) return '';
+  const day = logged.toLocaleDateString('en-US', {
+    timeZone: APP_TIMEZONE,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const time = logged.toLocaleTimeString('en-US', {
+    timeZone: APP_TIMEZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `${day} at ${time}`;
+}
+
 export default function WorkLogPage() {
   const { user } = useAuth();
   const { trackView, trackUpdate } = useActivityTracker();
@@ -647,11 +664,21 @@ export default function WorkLogPage() {
                     <AccordionTrigger className="gap-3 text-left hover:no-underline">
                       <span className="flex flex-1 flex-wrap items-center justify-between gap-2 pr-2">
                         <span>
-                          {format(parseISO(week.key), 'MMM d, yyyy')} –{' '}
-                          {format(
-                            addDays(parseISO(week.key), 6),
-                            'MMM d, yyyy'
-                          )}
+                          <span className="block">
+                            {format(parseISO(week.key), 'EEE, MMM d')} –{' '}
+                            {format(
+                              addDays(parseISO(week.key), 6),
+                              'EEE, MMM d, yyyy'
+                            )}
+                          </span>
+                          <span className="block text-sm font-normal text-gray-500">
+                            Submitted{' '}
+                            {format(
+                              addDays(parseISO(week.key), 7),
+                              'EEE, MMM d'
+                            )}{' '}
+                            at noon
+                          </span>
                         </span>
                         <span className="text-sm text-brand-orange">
                           {formatWorkMinutes(week.minutes)} · {week.count}{' '}
@@ -667,20 +694,40 @@ export default function WorkLogPage() {
                             key={log?.id || Math.random()}
                             className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3"
                           >
-                            {/* Main work description - emphasized */}
-                            <div className="text-gray-900 font-medium leading-relaxed">
+                            {/* Date worked and time recorded - top of the box */}
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
+                              <span className="font-semibold text-gray-900">
+                                {format(
+                                  parseISO(
+                                    workLogDate(log.workDate || log.createdAt)
+                                  ),
+                                  'EEE, MMM d, yyyy'
+                                )}
+                              </span>
+                              <span className="font-semibold text-brand-orange tabular-nums">
+                                {log.hours}h {log.minutes}m
+                              </span>
+                            </div>
+
+                            {/* Main work description */}
+                            <div className="text-gray-900 leading-relaxed">
                               {log.description}
                             </div>
 
                             {/* Metadata row - secondary information */}
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                                <span className="font-medium text-brand-orange">
-                                  {log.hours}h {log.minutes}m
-                                </span>
-                                <span>
-                                  {workLogDate(log.workDate || log.createdAt)}
-                                </span>
+                                {log.createdAt && (
+                                  <span>
+                                    Logged {formatLoggedAt(log.createdAt)}
+                                    {log.editedAt && (
+                                      <span className="text-gray-500">
+                                        {' '}
+                                        · edited {formatLoggedAt(log.editedAt)}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
                                 {log?.userId !== (user as any)?.id && (
                                   <span className="text-brand-primary text-sm px-2 py-1 bg-brand-primary-lighter rounded-full">
                                     Other user
