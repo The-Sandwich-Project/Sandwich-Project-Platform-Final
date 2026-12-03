@@ -116,10 +116,44 @@ function buildAnalystRelations(
       sc.group2_count,
       sc.group_collections,
       sc.event_request_id,
+      GREATEST(COALESCE(sc.individual_sandwiches, 0), 0)
+        + group_totals.group_sandwiches AS total_sandwiches,
+      group_totals.group_sandwiches,
       sc.submission_method,
       sc.submitted_at,
       sc.deleted_at
     FROM sandwich_collections sc
+    -- Group sandwiches per row, the same rule as the app's totals: the
+    -- group_collections array (count, or sandwichCount on older entries)
+    -- when it has entries, otherwise the legacy group1 + group2 counts. Some
+    -- older rows store the array as a JSON string.
+    CROSS JOIN LATERAL (
+      SELECT CASE
+        WHEN jsonb_typeof(sc.group_collections) = 'array'
+          THEN sc.group_collections
+        WHEN jsonb_typeof(sc.group_collections) = 'string'
+          AND TRIM(sc.group_collections #>> '{}') ~ '^\\[.*\\]$'
+          THEN (sc.group_collections #>> '{}')::jsonb
+        ELSE '[]'::jsonb
+      END AS groups
+    ) AS gc
+    CROSS JOIN LATERAL (
+      SELECT CASE
+        WHEN jsonb_array_length(gc.groups) > 0
+          THEN COALESCE((
+            SELECT SUM(
+              CASE
+                WHEN COALESCE(g->>'count', g->>'sandwichCount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+                  THEN COALESCE(g->>'count', g->>'sandwichCount')::numeric
+                ELSE 0
+              END
+            )
+            FROM jsonb_array_elements(gc.groups) AS g
+          ), 0)
+        ELSE GREATEST(COALESCE(sc.group1_count, 0), 0)
+          + GREATEST(COALESCE(sc.group2_count, 0), 0)
+      END AS group_sandwiches
+    ) AS group_totals
     WHERE sc.deleted_at IS NULL
     )`);
   }

@@ -115,4 +115,122 @@ describe('normalizeAnalystFinalResponse', () => {
     expect(normalizeAnalystFinalResponse(null)).toBeNull();
     expect(normalizeAnalystFinalResponse('{"table":null}')).toBeNull();
   });
+  it('keeps key findings and next steps, cleaning bullet markers', () => {
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Collections dipped in late spring.',
+        keyFindings: [
+          '- May was the lowest month',
+          '',
+          42,
+          'Lead time peaked in June',
+        ],
+        nextSteps: ['1. Recruit summer groups by March'],
+      })
+    );
+    expect(result?.response).toEqual({
+      analysis: 'Collections dipped in late spring.',
+      keyFindings: ['May was the lowest month', 'Lead time peaked in June'],
+      nextSteps: ['Recruit summer groups by March'],
+    });
+  });
+
+  it('caps findings and next steps and drops empty lists', () => {
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Answer',
+        keyFindings: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+        nextSteps: [],
+      })
+    );
+    expect(result?.response.keyFindings).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(result?.response.nextSteps).toBeUndefined();
+  });
+
+  it('keeps a two-series chart', () => {
+    const chart = {
+      type: 'line',
+      title: 'Collected vs planned',
+      data: [
+        { name: 'Jan 2026', value: 57287, value2: 20625 },
+        { name: 'Feb 2026', value: 48484, value2: 19587 },
+      ],
+      valueLabel: 'Collected',
+      value2Label: 'Planned',
+    };
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({ analysis: 'Chart', chart })
+    );
+    expect(result?.response.chart).toEqual(chart);
+  });
+
+  it('regroups a chart that flattened several measures into one series', () => {
+    // The shape that drew a zigzag: one point per month per measure, with
+    // the measure name glued onto the label.
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Chart',
+        chart: {
+          type: 'line',
+          title: '2026 YTD',
+          data: [
+            { name: '2026-01 Collected', value: 57287 },
+            { name: '2026-01 Planned', value: 20625 },
+            { name: '2026-01 LeadTimeDays', value: 29.11 },
+            { name: '2026-02 Collected', value: 48484 },
+            { name: '2026-02 Planned', value: 19587 },
+            { name: '2026-02 LeadTimeDays', value: 32.09 },
+          ],
+        },
+      })
+    );
+    expect(result?.response.chart).toEqual({
+      type: 'line',
+      title: '2026 YTD',
+      data: [
+        { name: '2026-01', value: 57287, value2: 20625 },
+        { name: '2026-02', value: 48484, value2: 19587 },
+      ],
+      valueLabel: 'Collected',
+      value2Label: 'Planned',
+    });
+    expect(result?.notes).toContain(
+      'The chart shows Collected and Planned; LeadTimeDays is in the table or text instead.'
+    );
+  });
+
+  it('leaves ordinary labels with spaces alone', () => {
+    const data = [
+      { name: 'Smith Elementary', value: 400 },
+      { name: 'First Baptist', value: 300 },
+      { name: 'Acme Corp', value: 200 },
+      { name: 'Girl Scouts', value: 100 },
+    ];
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Top groups',
+        chart: { type: 'bar', title: 'Top groups', data },
+      })
+    );
+    expect(result?.response.chart?.data).toEqual(data);
+    expect(result?.response.chart?.value2Label).toBeUndefined();
+  });
+
+  it('drops value2 from a pie chart', () => {
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Pie',
+        chart: {
+          type: 'pie',
+          title: 'Status',
+          data: [{ name: 'Completed', value: 10, value2: 3 }],
+          value2Label: 'Other',
+        },
+      })
+    );
+    expect(result?.response.chart?.data).toEqual([
+      { name: 'Completed', value: 10 },
+    ]);
+    expect(result?.response.chart?.value2Label).toBeUndefined();
+  });
 });
