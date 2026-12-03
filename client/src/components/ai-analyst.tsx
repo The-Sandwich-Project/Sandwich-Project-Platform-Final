@@ -221,7 +221,7 @@ function renderNextSteps(steps: string[]) {
 
 /**
  * What the model sees of an earlier answer on a follow-up question: the
- * bottom line plus its findings and next steps, within the history limit.
+ * bottom line, findings, next steps and table, within the history limit.
  */
 function historyContent(message: AnalystMessage): string {
   if (message.role !== 'assistant') return message.content;
@@ -231,6 +231,14 @@ function historyContent(message: AnalystMessage): string {
   }
   if (message.nextSteps?.length) {
     parts.push(`Next steps:\n- ${message.nextSteps.join('\n- ')}`);
+  }
+  if (message.table) {
+    // The numbers behind the answer, so a follow-up can build on them
+    // (cut off at the history limit for a very large table).
+    const rows = message.table.rows.map((row) => row.join(' | '));
+    parts.push(
+      `Table "${message.table.title}":\n${message.table.columns.join(' | ')}\n${rows.join('\n')}`
+    );
   }
   return parts.join('\n\n').slice(0, MAX_ANALYST_ASSISTANT_HISTORY_LENGTH);
 }

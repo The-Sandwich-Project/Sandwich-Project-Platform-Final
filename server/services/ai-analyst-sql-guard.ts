@@ -183,22 +183,62 @@ const SAFE_FUNCTIONS = new Set([
   'upper',
 ]);
 
+// SQL keywords that are often followed by "(" without being a function call:
+// `a AND (b OR c)`, `THEN (SELECT ...)`, `JOIN LATERAL (...)`, `= ANY(...)`,
+// `USING (id)`, `UNION ALL (SELECT ...)`, `(VALUES (1), (2))`. Postgres
+// doesn't allow these words as unquoted function names, and quoted
+// identifiers are blanked before this check, so skipping them can't let a
+// real function call through.
 const NON_FUNCTION_PARENS = new Set([
+  'all',
+  'and',
+  'any',
+  'array',
   'as',
+  'between',
+  'by',
   'case',
+  'distinct',
+  'else',
+  'except',
   'exists',
   'filter',
   'from',
   // mode() / percentile_cont() ... WITHIN GROUP (ORDER BY ...)
   'group',
   'in',
+  'intersect',
+  'is',
   'join',
+  'lateral',
+  'not',
   'on',
+  'or',
   'over',
   'select',
+  'some',
+  'then',
+  'union',
+  'using',
+  'values',
   'when',
   'where',
   'with',
+]);
+
+// Type names that take a size in parentheses: `x::numeric(10, 2)`,
+// `CAST(x AS varchar(20))`. Only skipped right after `::` or `AS`, where they
+// are a type, not a call.
+const SIZED_TYPE_NAMES = new Set([
+  'numeric',
+  'decimal',
+  'varchar',
+  'char',
+  'character',
+  'timestamp',
+  'timestamptz',
+  'time',
+  'interval',
 ]);
 
 function findUnsafeFunction(skeleton: string): string | null {
@@ -207,6 +247,12 @@ function findUnsafeFunction(skeleton: string): string | null {
   while ((match = functionPattern.exec(skeleton)) !== null) {
     const name = match[1].toLowerCase();
     if (NON_FUNCTION_PARENS.has(name)) continue;
+    if (
+      SIZED_TYPE_NAMES.has(name) &&
+      /(?:::|\bas)\s*$/i.test(skeleton.slice(0, match.index))
+    ) {
+      continue;
+    }
     if (!SAFE_FUNCTIONS.has(name)) return name;
   }
   return null;
