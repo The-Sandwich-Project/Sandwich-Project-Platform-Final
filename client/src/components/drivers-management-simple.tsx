@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -186,6 +186,13 @@ export default function DriversManagement() {
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const directoryTopRef = useRef<HTMLDivElement>(null);
+  // The dashboard scrolls an inner panel, not the window, so scroll this
+  // component's top into view in whatever container holds it.
+  const goToPage = (next: number) => {
+    setPage(next);
+    directoryTopRef.current?.scrollIntoView({ block: 'start' });
+  };
 
   // Back to page 1 whenever the search or a filter changes.
   useEffect(() => {
@@ -658,7 +665,7 @@ export default function DriversManagement() {
   const pagedDrivers = sortedDrivers.slice(pageStart, pageStart + DRIVERS_PER_PAGE);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={directoryTopRef}>
       {/* Header */}
       <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
         <div className="px-4 sm:px-6 py-4 border-b border-slate-200">
@@ -2500,7 +2507,7 @@ export default function DriversManagement() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { setPage(currentPage - 1); window.scrollTo({ top: 0 }); }}
+                onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage <= 1}
                 data-testid="button-drivers-prev-page"
               >
@@ -2513,7 +2520,7 @@ export default function DriversManagement() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { setPage(currentPage + 1); window.scrollTo({ top: 0 }); }}
+                onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage >= pageCount}
                 data-testid="button-drivers-next-page"
               >

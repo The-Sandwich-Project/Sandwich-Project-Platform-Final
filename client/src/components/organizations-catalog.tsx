@@ -594,9 +594,15 @@ export default function GroupCatalog({
     const orgCategory = org.category || null;
     const matchesCategory = filters.category.length === 0 || filters.category.includes(orgCategory || '');
 
-    // For organizations without email/status (from collections only), only apply search and category filter
+    // Relationship filter (one per organization; see shared/organization-relationship.ts).
+    // Applies to every entry, including collection-only ones.
+    const matchesHosted = filters.hostedEvents.length === 0 ||
+      filters.hostedEvents.includes(getRelationship(org));
+
+    // For organizations without email/status (from collections only), skip the
+    // request-based filters (status, event date)
     if (!org.email || org.contactName === 'Historical Organization' || org.contactName === 'Collection Logged Only') {
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesCategory && matchesHosted;
     }
 
     // For organizations with event requests, apply all filters
@@ -606,10 +612,6 @@ export default function GroupCatalog({
     const eventDate = org.eventDate ? new Date(org.eventDate) : null;
     const matchesDateStart = !filters.dateRange.from || !eventDate || eventDate >= filters.dateRange.from;
     const matchesDateEnd = !filters.dateRange.to || !eventDate || eventDate <= filters.dateRange.to;
-
-    // Relationship filter (one per organization; see shared/organization-relationship.ts)
-    const matchesHosted = filters.hostedEvents.length === 0 ||
-      filters.hostedEvents.includes(getRelationship(org));
 
     return matchesSearch && matchesCategory && matchesStatus && matchesDateStart && matchesDateEnd && matchesHosted;
   });
