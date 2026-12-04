@@ -998,7 +998,7 @@ export default function EventMapView() {
   const ALL_ORGANIZATION_CATEGORIES = [
     { value: 'small_medium_corp', label: 'Small/Medium Corporation' },
     { value: 'large_corp', label: 'Large Corporation' },
-    { value: 'church_faith', label: 'Church/Faith Group' },
+    { value: 'church_faith', label: 'Place of Worship' },
     { value: 'school', label: 'School' },
     { value: 'neighborhood', label: 'Neighborhood' },
     { value: 'club', label: 'Club' },

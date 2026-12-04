@@ -348,7 +348,7 @@ const getCategoryLabel = (category: string): string => {
     'small_medium_corp': 'Small/Medium Business',
     'large_corp': 'Large Corporation',
     'school': 'School',
-    'church_faith': 'Church/Faith',
+    'church_faith': 'Place of Worship',
     'religious': 'Religious',
     'nonprofit': 'Nonprofit',
     'government': 'Government',

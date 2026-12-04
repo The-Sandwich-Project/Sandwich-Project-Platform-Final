@@ -560,7 +560,7 @@ export function DataManagementDashboard() {
                       Uses pattern matching first (free), then AI for ambiguous names.
                     </p>
                     <div className="mt-3 text-sm text-gray-500 space-y-1">
-                      <p><strong>Categories:</strong> School, Church/Faith, Club, Neighborhood, Corporate, Nonprofit, Government, Hospital</p>
+                      <p><strong>Categories:</strong> School, Place of Worship, Club, Neighborhood, Corporate, Nonprofit, Government, Hospital</p>
                       <p><strong>Also detects:</strong> School type (public/private/charter), Religious affiliation</p>
                     </div>
                   </CardContent>
