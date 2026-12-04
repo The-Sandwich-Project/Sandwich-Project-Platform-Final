@@ -1188,8 +1188,10 @@ export default function EventMapView() {
             />
           </div>
           {/* Below lg a grid (the global mobile stylesheet forces comboboxes to
-              width:100% at <=768px anyway); from lg up a wrapping row. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:flex lg:flex-wrap lg:items-stretch">
+              width:100% at <=768px anyway) that only adds a column when each
+              column gets 20rem, enough for the longest labels at the 16px
+              mobile text size; from lg up a wrapping row. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3 lg:flex lg:flex-wrap lg:items-stretch">
             <Select value={upcomingFilter} onValueChange={(value) => setUpcomingFilter(value as UpcomingFilterOption)}>
               <SelectTrigger
                 aria-label="Date range"
