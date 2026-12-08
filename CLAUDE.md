@@ -60,7 +60,7 @@ Past schema work skipped these, which is why links between tables live only in a
 - `EMAIL_TOOLKIT_BCC` — Optional extra copy of toolkit/event emails (defaults to the admin address)
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` — SMS only (plus the Replit Twilio connector)
 - `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL` — OpenAI via Replit AI Integrations (most AI features)
-- `OPENAI_API_KEY` — Direct OpenAI key (SMS collection parsing, smart-search embeddings, alert generation)
+- `OPENAI_API_KEY` — Direct OpenAI key (AI analyst, SMS collection parsing, smart-search embeddings, alert generation)
 - `ANTHROPIC_API_KEY` — Claude, used only for sign-in sheet photo parsing
 - `SESSION_SECRET` — Express session signing
 - `NODE_ENV` — `development` or `production`

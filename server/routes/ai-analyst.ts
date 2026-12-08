@@ -77,13 +77,13 @@ const aiAnalystRateLimiter = rateLimit({
 });
 
 function getOpenAIClient(): OpenAI {
-  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  // Uses our own OpenAI account (OPENAI_API_KEY), not the Replit AI Integrations proxy.
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    throw new Error('AI integrations are not configured.');
+    throw new Error('OPENAI_API_KEY is not configured.');
   }
   return new OpenAI({
     apiKey,
-    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     timeout: 45_000,
     maxRetries: 0,
   });
