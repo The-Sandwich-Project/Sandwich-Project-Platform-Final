@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { logger } from '../utils/production-safe-logger';
 import { requireRole } from '../middleware/auth';
 import { z } from 'zod';
+import { PAY_SCHEDULE_SETTING_KEY } from '@shared/work-log-pay';
 
 export function createAppSettingsRouter(_deps: { isAuthenticated: any }) {
   const router = Router();
@@ -36,6 +37,9 @@ export function createAppSettingsRouter(_deps: { isAuthenticated: any }) {
     }
   });
 
+  /** Payroll schedule: PUT /api/work-log-pay/schedule (WORK_LOGS_TIMESHEETS). */
+  const RESERVED_KEYS = new Set([PAY_SCHEDULE_SETTING_KEY]);
+
   const updateSchema = z.object({
     value: z.string().min(1).max(1000),
     description: z.string().max(500).optional(),
@@ -45,6 +49,13 @@ export function createAppSettingsRouter(_deps: { isAuthenticated: any }) {
     '/:key',
     requireRole('admin', 'super_admin', 'admin_coordinator'),
     async (req: Request, res: Response) => {
+      // Keys that have their own endpoint, with its own permission check and
+      // validation, can't be changed through this generic route.
+      if (RESERVED_KEYS.has(req.params.key)) {
+        return res.status(403).json({
+          error: 'This setting is managed on its own page (Work Log > Pay Runs > Schedule).',
+        });
+      }
       try {
         const parsed = updateSchema.safeParse(req.body);
         if (!parsed.success) {

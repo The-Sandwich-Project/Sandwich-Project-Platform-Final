@@ -272,7 +272,6 @@
   "undocumented-table :: ambassador_candidates",
   "undocumented-table :: announcements",
   "undocumented-table :: api_keys",
-  "undocumented-table :: app_settings",
   "undocumented-table :: application_error_logs",
   "undocumented-table :: archived_projects",
   "undocumented-table :: audit_logs",
@@ -372,7 +371,5 @@
   "undocumented-table :: user_resource_favorites",
   "undocumented-table :: weekly_reports",
   "undocumented-table :: wishlist_suggestions",
-  "undocumented-table :: work_log_timers",
-  "undocumented-table :: work_logs",
   "undocumented-table :: yearly_calendar_items"
 ]
