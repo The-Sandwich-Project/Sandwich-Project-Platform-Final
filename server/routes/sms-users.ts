@@ -188,7 +188,7 @@ async function sendPendingOptInCode(
 
   // Generate verification code and send confirmation SMS
   const verificationCode = generateVerificationCode();
-  const confirmationResult = await sendConfirmationSMS(formattedPhone, verificationCode);
+  const confirmationResult = await sendConfirmationSMS(formattedPhone, verificationCode, 0, campaignTypes);
 
   if (!confirmationResult.success) {
     return {
@@ -203,6 +203,8 @@ async function sendPendingOptInCode(
     smsConsent: {
       status: 'pending_confirmation',
       phoneNumber: formattedPhone,
+      // As typed, so Manage SMS can show it again when reopened
+      displayPhone: phoneNumber.trim(),
       verificationCode,
       verificationCodeExpiry: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // 10 minutes
       consentTimestamp: new Date().toISOString(),
@@ -328,7 +330,10 @@ async function confirmPendingOptInCode(
 
   if (!freshSmsConsent.welcomeSmsSentAt) {
     try {
-      const campaignType = freshSmsConsent.campaignType || 'hosts';
+      const campaignType =
+            Array.isArray(freshSmsConsent.campaignTypes) && freshSmsConsent.campaignTypes.length > 0
+              ? freshSmsConsent.campaignTypes
+              : freshSmsConsent.campaignType || 'hosts';
       logger.log(`🔍 Manual confirmation: About to send welcome SMS to ${redactedPhone} for user ID: ${userId} (campaign: ${campaignType})`);
 
       const { sendWelcomeSMS } = await import('../sms-service');
@@ -719,8 +724,12 @@ router.post('/users/sms-resend', isAuthenticated, async (req, res) => {
     // Generate new verification code
     const verificationCode = generateVerificationCode();
 
-    // Send new confirmation SMS
-    const confirmationResult = await sendConfirmationSMS(phoneNumber, verificationCode);
+    // Send new confirmation SMS, describing every campaign they're signing up for
+    const pendingCampaigns =
+      Array.isArray(smsConsent.campaignTypes) && smsConsent.campaignTypes.length > 0
+        ? smsConsent.campaignTypes
+        : smsConsent.campaignType || 'hosts';
+    const confirmationResult = await sendConfirmationSMS(phoneNumber, verificationCode, 0, pendingCampaigns);
 
     if (!confirmationResult.success) {
       return res.status(500).json({
@@ -1129,7 +1138,10 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
 
       if (!hasReceivedWelcome) {
         try {
-          const campaignType = freshSmsConsent.campaignType || 'hosts';
+          const campaignType =
+            Array.isArray(freshSmsConsent.campaignTypes) && freshSmsConsent.campaignTypes.length > 0
+              ? freshSmsConsent.campaignTypes
+              : freshSmsConsent.campaignType || 'hosts';
           const { sendWelcomeSMS } = await import('../sms-service');
           const welcomeResult = await sendWelcomeSMS(freshSmsConsent.phoneNumber, campaignType);
 
@@ -1254,7 +1266,10 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
 
       if (!hasReceivedWelcome) {
         try {
-          const campaignType = freshSmsConsent.campaignType || 'hosts';
+          const campaignType =
+            Array.isArray(freshSmsConsent.campaignTypes) && freshSmsConsent.campaignTypes.length > 0
+              ? freshSmsConsent.campaignTypes
+              : freshSmsConsent.campaignType || 'hosts';
           const { sendWelcomeSMS } = await import('../sms-service');
           const welcomeResult = await sendWelcomeSMS(freshSmsConsent.phoneNumber, campaignType);
 

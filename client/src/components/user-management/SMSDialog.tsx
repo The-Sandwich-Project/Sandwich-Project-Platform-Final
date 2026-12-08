@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
   Dialog,
@@ -46,7 +46,9 @@ export function SMSDialog({
     setVerificationCode('');
     setLocalStatus(null);
     if (user) {
-      setPhoneNumber(user.metadata?.smsConsent?.displayPhone || '');
+      setPhoneNumber(
+        user.metadata?.smsConsent?.displayPhone || user.metadata?.smsConsent?.phoneNumber || ''
+      );
       const existingTypes = user.metadata?.smsConsent?.campaignTypes;
       const existingType = user.metadata?.smsConsent?.campaignType;
       
@@ -82,6 +84,14 @@ export function SMSDialog({
     }
   };
 
+  // The Text Settings panel reads its own query, so refresh it as well
+  const refreshSmsQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+    queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith('/api/collection-reminders'),
+    });
+  };
+
   const handleClose = () => {
     setPhoneNumber('');
     onOpenChange(false);
@@ -96,7 +106,7 @@ export function SMSDialog({
     onSuccess: () => {
       setLocalStatus('pending_confirmation');
       setVerificationCode('');
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      refreshSmsQueries();
       toast({
         title: 'Code sent',
         description: `Texted a verification code to ${phoneNumber}. Ask them to read it back to you (it expires in 10 minutes).`,
@@ -111,19 +121,28 @@ export function SMSDialog({
     },
   });
 
+  // isPending only updates on the next render, so a ref blocks a second
+  // confirm (e.g. Enter pressed twice) before it can be sent.
+  const confirmInFlight = useRef(false);
   const confirmCodeMutation = useMutation({
     mutationFn: () =>
       apiRequest('POST', `/api/users/${user!.id}/sms-confirm-code`, {
         verificationCode: verificationCode.trim(),
       }),
+    onSettled: () => {
+      confirmInFlight.current = false;
+    },
     onSuccess: () => {
       setLocalStatus('confirmed');
       setVerificationCode('');
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      refreshSmsQueries();
       toast({
         title: 'SMS confirmed',
         description: `${user?.firstName || 'They'} will now get texts. A welcome text is on its way.`,
       });
+      // Close so the "Enable SMS" save below (built from the snapshot taken
+      // when the dialog opened) can't overwrite the consent just recorded.
+      onOpenChange(false);
     },
     onError: (error: Error) => {
       toast({
@@ -133,6 +152,12 @@ export function SMSDialog({
       });
     },
   });
+
+  const submitCode = () => {
+    if (confirmInFlight.current || !verificationCode.trim()) return;
+    confirmInFlight.current = true;
+    confirmCodeMutation.mutate();
+  };
 
   const savedStatus = user?.metadata?.smsConsent?.status;
   const effectiveStatus = localStatus || savedStatus;
@@ -315,8 +340,8 @@ export function SMSDialog({
                     value={verificationCode}
                     onChange={(e) => setVerificationCode(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && verificationCode.trim()) {
-                        confirmCodeMutation.mutate();
+                      if (e.key === 'Enter') {
+                        submitCode();
                       }
                     }}
                     placeholder="123456"
@@ -324,7 +349,7 @@ export function SMSDialog({
                     data-testid="input-admin-sms-code"
                   />
                   <Button
-                    onClick={() => confirmCodeMutation.mutate()}
+                    onClick={submitCode}
                     disabled={confirmCodeMutation.isPending || !verificationCode.trim()}
                     data-testid="button-admin-sms-confirm-code"
                   >

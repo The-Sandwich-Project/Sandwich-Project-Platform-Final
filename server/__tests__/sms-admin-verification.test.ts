@@ -114,12 +114,14 @@ describe('admin SMS verification for another user', () => {
 
     expect(res.status).toBe(200);
     expect(JSON.stringify(res.body)).not.toContain('111111');
-    expect(sendConfirmationSMS).toHaveBeenCalledWith('+14045550100', '111111');
+    // The code text names every campaign they're being signed up for
+    expect(sendConfirmationSMS).toHaveBeenCalledWith('+14045550100', '111111', 0, ['events', 'hosts']);
 
     const consent = users.get(TARGET).metadata.smsConsent;
     expect(consent).toMatchObject({
       status: 'pending_confirmation',
       phoneNumber: '+14045550100',
+      displayPhone: '(404) 555-0100',
       verificationCode: '111111',
       campaignType: 'events',
       campaignTypes: ['events', 'hosts'],
@@ -176,7 +178,20 @@ describe('admin SMS verification for another user', () => {
     });
     expect(target.metadata.smsConsent.verificationCode).toBeUndefined();
     expect(target.metadata.smsConsent.welcomeSmsSentAt).toBeDefined();
-    expect(sendWelcomeSMS).toHaveBeenCalledWith('+14045550100', 'hosts');
+    expect(sendWelcomeSMS).toHaveBeenCalledWith('+14045550100', ['hosts']);
+  });
+
+  it('welcomes a user to every campaign they confirmed, not just the first', async () => {
+    await request(app)
+      .post(`/api/users/${TARGET}/sms-send-code`)
+      .set('x-test-user', ADMIN)
+      .send({ phoneNumber: '4045550100', campaignTypes: ['events', 'hosts'] });
+    const res = await request(app)
+      .post(`/api/users/${TARGET}/sms-confirm-code`)
+      .set('x-test-user', ADMIN)
+      .send({ verificationCode: '111111' });
+    expect(res.status).toBe(200);
+    expect(sendWelcomeSMS).toHaveBeenCalledWith('+14045550100', ['events', 'hosts']);
   });
 
   it('rejects an expired code', async () => {
@@ -239,5 +254,24 @@ describe('self-service opt-in still works the same', () => {
       .send({ phoneNumber: '4045550100', consent: false });
     expect(res.status).toBe(400);
     expect(sendConfirmationSMS).not.toHaveBeenCalled();
+  });
+});
+
+describe('pending code is not shown to admins', () => {
+  it('redactSmsVerificationCode drops the code and keeps everything else', () => {
+    const { redactSmsVerificationCode } = require('../utils/redact-sms-verification');
+    const user = {
+      id: 'x',
+      metadata: {
+        other: 1,
+        smsConsent: { status: 'pending_confirmation', verificationCode: '111111', phoneNumber: '+1' },
+      },
+    };
+    const out = redactSmsVerificationCode(user);
+    expect(out.metadata.smsConsent).toEqual({ status: 'pending_confirmation', phoneNumber: '+1' });
+    expect(out.metadata.other).toBe(1);
+    // The stored record is not changed
+    expect(user.metadata.smsConsent.verificationCode).toBe('111111');
+    expect(redactSmsVerificationCode({ id: 'y', metadata: null })).toEqual({ id: 'y', metadata: null });
   });
 });
