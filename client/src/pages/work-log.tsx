@@ -15,7 +15,11 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { canDeleteWorkLog, canEditWorkLog } from '@shared/auth-utils';
+import {
+  canDeleteWorkLog,
+  canEditWorkLog,
+  isWorkLogLocked,
+} from '@shared/auth-utils';
 import type { UserForPermissions } from '@shared/types';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
 import {
@@ -33,9 +37,31 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import { formatWorkMinutes, workLogDate } from '@/lib/work-log-summary';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { PayRunsPanel } from '@/components/work-log/PayRunsPanel';
+import { PayStatusBadge } from '@/components/work-log/pay-status';
+import { logPayStatus, type PayPeriod } from '@shared/work-log-pay';
+
+/**
+ * After any change to work logs: refresh the log list and the Pay Runs tab
+ * (a draft's review and totals must show the hours as they are now).
+ */
+function invalidateWorkLogs() {
+  queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+  queryClient.invalidateQueries({ queryKey: ['/api/work-log-pay'] });
+}
 
 type Report = {
-  totals: { week: number; month: number; all: number };
+  totals: { week: number; month: number; all: number; outstanding: number };
+  anyInPayRuns: boolean;
+  currentPayPeriod?: PayPeriod;
   currentWeek: string;
   groups: { key: string; minutes: number; count: number }[];
   nextWeek: string | null;
@@ -43,24 +69,36 @@ type Report = {
 
 type EntryCursor = { date: string; id: number } | null;
 
+/** A log as the week endpoint returns it: with the day it was paid out on. */
+type WeekLog = WorkLog & {
+  payBatchStatus?: string | null;
+  payday?: string | null;
+  payLineStatus?: string | null;
+  paidOn?: string | null;
+  initiatedOn?: string | null;
+};
+
 function WeekEntries({
   week,
+  personId,
   renderLog,
 }: {
   week: string;
-  renderLog: (log: WorkLog) => ReactNode;
+  personId: string | null;
+  renderLog: (log: WeekLog) => ReactNode;
 }) {
   const query = useInfiniteQuery({
-    queryKey: ['/api/work-logs', 'week', week],
+    queryKey: ['/api/work-logs', 'week', week, personId],
     initialPageParam: null as EntryCursor,
     queryFn: async ({ pageParam }) => {
       const params = new URLSearchParams({ week });
+      if (personId) params.set('userId', personId);
       if (pageParam) {
         params.set('beforeDate', pageParam.date);
         params.set('beforeId', String(pageParam.id));
       }
       return (await apiRequest('GET', `/api/work-logs?${params}`)) as {
-        data: WorkLog[];
+        data: WeekLog[];
         nextCursor: EntryCursor;
       };
     },
@@ -119,6 +157,14 @@ function toDateInputValue(value: string | Date | null | undefined) {
   return parsed.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
 }
 
+const PAGE_PERMISSIONS = [
+  'WORK_LOGS_EDIT_ALL',
+  'WORK_LOGS_DELETE_ALL',
+  'WORK_LOGS_VIEW_ALL',
+  'WORK_LOGS_TIMESHEETS',
+  'WORK_LOGS_CONFIRM_PAYMENTS',
+];
+
 export default function WorkLogPage() {
   const { user } = useAuth();
   const { trackView, trackUpdate } = useActivityTracker();
@@ -140,9 +186,44 @@ export default function WorkLogPage() {
   const {
     WORK_LOGS_EDIT_ALL: canEditAllLogs,
     WORK_LOGS_DELETE_ALL: canDeleteAllLogs,
-  } = usePermissions(['WORK_LOGS_EDIT_ALL', 'WORK_LOGS_DELETE_ALL']);
+    WORK_LOGS_VIEW_ALL: canSeeEveryone,
+    WORK_LOGS_TIMESHEETS: canManageTimesheets,
+    WORK_LOGS_CONFIRM_PAYMENTS: canConfirmPayments,
+  } = usePermissions(PAGE_PERMISSIONS);
+  const showPayRuns =
+    canManageTimesheets || canConfirmPayments || (user as any)?.role === 'super_admin';
+  // Payroll staff can log hours for someone who doesn't use the app
+  const [logForUserId, setLogForUserId] = useState<string | null>(null);
+  const { data: allUsersResponse } = useQuery({
+    queryKey: ['/api/work-logs/people', 'all'],
+    queryFn: async () =>
+      (await apiRequest('GET', '/api/work-logs/people?all=true')) as {
+        people: { userId: string; name: string }[];
+      },
+    enabled: !!user && canManageTimesheets,
+    staleTime: 5 * 60 * 1000,
+  });
+  const isAdminRole =
+    (user as any)?.role === 'admin' || (user as any)?.role === 'super_admin';
+  // Can switch the list to one person's logs (Christine checking someone's hours)
+  const canPickPerson = canSeeEveryone || canManageTimesheets || isAdminRole;
+  const [tab, setTab] = useState<'log' | 'pay'>('log');
+  const [personId, setPersonId] = useState<string | null>(null);
 
-  const canCreateLogs = canAdd;
+  const { data: peopleResponse } = useQuery({
+    queryKey: ['/api/work-logs/people'],
+    queryFn: async () =>
+      (await apiRequest('GET', '/api/work-logs/people')) as {
+        people: { userId: string; name: string }[];
+      },
+    enabled: !!user && canPickPerson,
+    staleTime: 5 * 60 * 1000,
+  });
+  const people = peopleResponse?.people ?? [];
+  const selectedPersonName = people.find((p) => p.userId === personId)?.name;
+
+  // Payroll staff can log hours (for others) even without WORK_LOGS_ADD
+  const canCreateLogs = canAdd || canManageTimesheets;
   const canEditOwnLogs = canAdd; // Automatically included
   const canDeleteOwnLogs = canAdd; // Automatically included
   const canViewAllLogs = canView;
@@ -165,10 +246,11 @@ export default function WorkLogPage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['/api/work-logs', 'summary', todayDateInputValue()],
+    queryKey: ['/api/work-logs', 'summary', todayDateInputValue(), personId],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const params = new URLSearchParams({ summary: 'true' });
+      if (personId) params.set('userId', personId);
       if (pageParam) params.set('beforeWeek', pageParam);
       return (await apiRequest('GET', `/api/work-logs?${params}`)) as Report;
     },
@@ -180,7 +262,14 @@ export default function WorkLogPage() {
 
   const summary = useMemo(
     () => ({
-      totals: logsResponse?.pages[0].totals || { week: 0, month: 0, all: 0 },
+      totals: logsResponse?.pages[0].totals || {
+        week: 0,
+        month: 0,
+        all: 0,
+        outstanding: 0,
+      },
+      anyInPayRuns: logsResponse?.pages[0].anyInPayRuns ?? false,
+      currentPayPeriod: logsResponse?.pages[0].currentPayPeriod,
       currentWeek: logsResponse?.pages[0].currentWeek || '',
       groups: logsResponse?.pages.flatMap((page) => page.groups) || [],
     }),
@@ -190,6 +279,9 @@ export default function WorkLogPage() {
   const createLog = useMutation({
     mutationFn: async () => {
       const data = await apiRequest('POST', '/api/work-logs', {
+        ...(logForUserId && logForUserId !== (user as any)?.id
+          ? { userId: logForUserId }
+          : {}),
         description: description || 'Work logged',
         hours,
         minutes,
@@ -202,7 +294,7 @@ export default function WorkLogPage() {
       setHours(0);
       setMinutes(0);
       setWorkDate(todayDateInputValue());
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch(); // Force refetch to update the list immediately
     },
   });
@@ -226,7 +318,7 @@ export default function WorkLogPage() {
       setEditHours(0);
       setEditMinutes(0);
       setEditWorkDate(todayDateInputValue());
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch();
       toast({
         title: 'Work log updated',
@@ -272,8 +364,15 @@ export default function WorkLogPage() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch(); // Force refetch to update the list immediately
+    },
+    onError: (err: any) => {
+      toast({
+        title: 'Could not remove work log',
+        description: err?.message || 'Please try again.',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -281,7 +380,8 @@ export default function WorkLogPage() {
   const { data: timerResponse } = useQuery({
     queryKey: ['/api/work-logs/timer'],
     queryFn: async () => apiRequest('GET', '/api/work-logs/timer'),
-    enabled: !!user && !!canCreateLogs,
+    // The timer routes need WORK_LOGS_ADD; payroll-only staff log by hand.
+    enabled: !!user && !!canAdd,
     // The timer lives on the server so it survives reloads and follows the user
     // between devices; refetch on focus so a stale tab doesn't show a dead timer.
     refetchOnWindowFocus: true,
@@ -340,7 +440,7 @@ export default function WorkLogPage() {
     onSuccess: (result: any) => {
       setTimerDescription('');
       invalidateTimer();
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch();
       const log = result?.log;
       toast({
@@ -390,13 +490,64 @@ export default function WorkLogPage() {
         segments={[{ label: 'Operations' }, { label: 'Work Log' }]}
       />
 
+      {showPayRuns && (
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as 'log' | 'pay')}
+        >
+          <TabsList>
+            <TabsTrigger value="log">Work Log</TabsTrigger>
+            <TabsTrigger value="pay">Pay Runs</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+
+      {tab === 'pay' && showPayRuns ? (
+        <PayRunsPanel />
+      ) : (
+      <>
+      {canPickPerson && people.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="work-log-person"
+            className="text-sm font-medium text-gray-700"
+          >
+            Viewing
+          </label>
+          <Select
+            value={personId ?? 'all'}
+            onValueChange={(value) =>
+              setPersonId(value === 'all' ? null : value)
+            }
+          >
+            <SelectTrigger id="work-log-person" className="w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Everyone</SelectItem>
+              {people.map((person) => (
+                <SelectItem key={person.userId} value={person.userId}>
+                  {person.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       <div
-        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        className={`grid grid-cols-1 gap-4 ${
+          summary.anyInPayRuns || personId ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+        }`}
         aria-label="Work log totals"
       >
         {[
           ['This Week', summary.totals.week],
           ['This Month', summary.totals.month],
+          // Only meaningful once hours have been paid on a timesheet
+          ...(summary.anyInPayRuns || personId
+            ? [['Outstanding', summary.totals.outstanding]]
+            : []),
           ['All Time', summary.totals.all],
         ].map(([label, total]) => (
           <Card key={label} className="shadow-sm">
@@ -414,7 +565,7 @@ export default function WorkLogPage() {
         ))}
       </div>
 
-      {canCreateLogs && (
+      {canAdd && (
         <Card className="shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-semibold text-gray-900">
@@ -516,6 +667,40 @@ export default function WorkLogPage() {
               }}
               className="space-y-4"
             >
+              {canManageTimesheets && (allUsersResponse?.people.length ?? 0) > 0 && (
+                <div>
+                  <label
+                    htmlFor="work-log-for"
+                    className="block text-sm font-medium text-gray-700 mb-1.5"
+                  >
+                    Logging hours for
+                  </label>
+                  <Select
+                    value={logForUserId ?? (user as any)?.id ?? ''}
+                    onValueChange={setLogForUserId}
+                  >
+                    <SelectTrigger id="work-log-for" className="w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allUsersResponse!.people.map((person) => (
+                        <SelectItem key={person.userId} value={person.userId}>
+                          {person.userId === (user as any)?.id
+                            ? `${person.name} (me)`
+                            : person.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {logForUserId && logForUserId !== (user as any)?.id && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      For someone who sends hours by text or spreadsheet. The
+                      entry records that you typed it in.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Date field - compact styling */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -604,7 +789,11 @@ export default function WorkLogPage() {
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg font-semibold text-gray-900">
-              {canViewAllLogs ? 'All Work Logs' : 'My Work Logs'}
+              {selectedPersonName
+                ? `${selectedPersonName}'s Work Logs`
+                : canViewAllLogs
+                  ? 'All Work Logs'
+                  : 'My Work Logs'}
             </CardTitle>
             <Button
               onClick={() =>
@@ -662,10 +851,17 @@ export default function WorkLogPage() {
                     <AccordionContent className="space-y-4">
                       <WeekEntries
                         week={week.key}
+                        personId={personId}
                         renderLog={(log: any) => (
                           <div
                             key={log?.id || Math.random()}
-                            className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3"
+                            className={`border rounded-lg p-4 space-y-3 ${
+                              // Paid entries are subdued: history, not to-dos
+                              log.payLineStatus === 'paid' ||
+                              log.payBatchStatus === 'paid'
+                                ? 'bg-gray-100 border-gray-200 opacity-70'
+                                : 'bg-gray-50 border-gray-200'
+                            }`}
                           >
                             {/* Main work description - emphasized */}
                             <div className="text-gray-900 font-medium leading-relaxed">
@@ -681,15 +877,44 @@ export default function WorkLogPage() {
                                 <span>
                                   {workLogDate(log.workDate || log.createdAt)}
                                 </span>
-                                {log?.userId !== (user as any)?.id && (
+                                {log?.userId !== (user as any)?.id &&
+                                  !personId && (
                                   <span className="text-brand-primary text-sm px-2 py-1 bg-brand-primary-lighter rounded-full">
                                     Other user
                                   </span>
                                 )}
+                                {(summary.anyInPayRuns ||
+                                  log.payBatchId != null ||
+                                  log.payHoldNote) && (
+                                  <PayStatusBadge
+                                    status={logPayStatus({
+                                      payBatchId: log.payBatchId,
+                                      payHoldNote: log.payHoldNote,
+                                      batchStatus: log.payBatchStatus,
+                                      lineStatus: log.payLineStatus,
+                                    })}
+                                    earlierPeriod={
+                                      !!summary.currentPayPeriod &&
+                                      workLogDate(log.workDate) <
+                                        summary.currentPayPeriod.start
+                                    }
+                                    payday={log.payday}
+                                    paidOn={log.paidOn}
+                                    initiatedOn={log.initiatedOn}
+                                    holdNote={log.payHoldNote}
+                                  />
+                                )}
+                                {log.enteredById &&
+                                  log.enteredById !== log.userId && (
+                                    <span className="text-sm text-gray-600">
+                                      Entered for them
+                                    </span>
+                                  )}
                               </div>
 
                               <div className="flex items-center gap-1">
-                                {(canEditWorkLog(permissionUser, log) ||
+                                {!isWorkLogLocked(log) &&
+                                  (canEditWorkLog(permissionUser, log) ||
                                   (canEditOwnLogs &&
                                     log?.userId === (user as any)?.id) ||
                                   canEditAllLogs) && (
@@ -703,7 +928,8 @@ export default function WorkLogPage() {
                                     Edit
                                   </Button>
                                 )}
-                                {(canDeleteWorkLog(permissionUser, log) ||
+                                {!isWorkLogLocked(log) &&
+                                  (canDeleteWorkLog(permissionUser, log) ||
                                   (canDeleteOwnLogs &&
                                     log?.userId === (user as any)?.id) ||
                                   canDeleteAllLogs) && (
@@ -740,6 +966,9 @@ export default function WorkLogPage() {
           )}
         </CardContent>
       </Card>
+
+      </>
+      )}
 
       <Dialog
         open={!!editingLog}

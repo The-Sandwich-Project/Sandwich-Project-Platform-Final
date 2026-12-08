@@ -7,7 +7,10 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import express from 'express';
 import request from 'supertest';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { workLogs, workLogTimers } from '../../shared/schema';
+
+const mockDialect = new PgDialect();
 
 const mockTimerRows: any[] = [];
 const mockWorkLogRows: any[] = [];
@@ -34,6 +37,7 @@ const mockDb = {
       const settle = () => Promise.resolve(mockRowsFor(table).slice());
     const chain: any = {
       where: () => chain,
+      leftJoin: () => chain, // pay-run status joins
       orderBy: () => chain,
       limit: () => chain,
       offset: () => chain,
@@ -86,6 +90,18 @@ const mockDb = {
 };
 
 const executeRawSql = (query: any) => {
+    // PUT /:id edits in one statement (locks the entry's draft pay run, if
+    // any). Params: logId (lock), description, hours, minutes, workDate x2, logId.
+    const { sql: text, params } = mockDialect.sqlToQuery(query);
+    if (text.includes('UPDATE work_logs l')) {
+      const [, description, hours, minutes, workDate] = params as any[];
+      const id = params[params.length - 1];
+      const row = mockWorkLogRows.find((r) => r.id === id && !r.payBatchId);
+      if (!row) return Promise.resolve(null);
+      Object.assign(row, { description, hours, minutes, workDate: new Date(workDate) });
+      return Promise.resolve({ id });
+    }
+
     if (failTimerStop) {
       return Promise.reject(new Error('Unable to write work log'));
     }

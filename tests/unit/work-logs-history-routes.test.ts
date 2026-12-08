@@ -15,9 +15,14 @@ const mockOrderBy = jest.fn();
 const mockLimit = jest.fn();
 const mockSelect = jest.fn(() => ({
   from: () => ({
+    // Pay-run status joins on the week query
+    leftJoin() {
+      return this;
+    },
     where: (condition: unknown) => {
       mockWhere(condition);
-      return {
+      // Awaited directly: the pay schedule lookup (none saved: the default)
+      return Object.assign(Promise.resolve([]), {
         orderBy: (...order: unknown[]) => {
           mockOrderBy(...order);
           return {
@@ -27,13 +32,13 @@ const mockSelect = jest.fn(() => ({
             },
           };
         },
-      };
+      });
     },
   }),
 }));
 const mockReport = {
   totals: { week: 60060, month: 60060, all: 60060 },
-  currentWeek: '2026-10-05',
+  currentWeek: '2026-10-04',
   groups: Array.from({ length: 51 }, (_, index) => ({
     key: `week-${index}`,
     minutes: 60,
@@ -77,28 +82,32 @@ it('returns full-history totals with at most 50 headings from a single aggregate
   expect(response.body.groups).toHaveLength(50);
   expect(response.body.nextWeek).toBe('week-49');
   expect(mockExecute).toHaveBeenCalledTimes(1);
-  expect(mockSelect).not.toHaveBeenCalled();
+  // The only other read is the pay schedule (for the current pay period)
+  expect(mockSelect).toHaveBeenCalledTimes(1);
+  expect(response.body.currentPayPeriod).toBeDefined();
   const query = dialect.sqlToQuery(mockExecute.mock.calls[0][0] as any);
   expect(query.params).toContain('user-1');
   expect(query.sql).toContain('LIMIT 51');
   expect(query.sql).toContain("AT TIME ZONE 'America/New_York'");
-  expect(query.sql).toContain("date_trunc('week', today)::date AS week");
-  expect(query.sql).toContain("SELECT date_trunc('week', day)::date AS week");
+  // Weeks run Sunday–Saturday
+  expect(query.sql).toContain('today - EXTRACT(DOW FROM today)::int AS week');
+  expect(query.sql).toContain('SELECT day - EXTRACT(DOW FROM day)::int AS week');
+  expect(query.sql).not.toContain("date_trunc('week'");
   expect(query.sql).not.toContain("interval '2 days'");
 });
 
 it('uses a week cursor without narrowing the all-time aggregate', async () => {
   await request(appFor(ownUser)).get(
-    '/api/work-logs?summary=true&beforeWeek=2026-09-28'
+    '/api/work-logs?summary=true&beforeWeek=2026-09-27'
   );
   const query = dialect.sqlToQuery(mockExecute.mock.calls[0][0] as any);
-  expect(query.params).toEqual(['user-1', '2026-09-28']);
+  expect(query.params).toEqual(['user-1', '2026-09-27']);
   expect(query.sql).toMatch(/SELECT \* FROM weeks\s+WHERE week </);
 });
 
 it('bounds week entries and returns a stable timestamp/ID cursor', async () => {
   const response = await request(appFor(ownUser)).get(
-    '/api/work-logs?week=2026-10-05'
+    '/api/work-logs?week=2026-10-04'
   );
   expect(response.status).toBe(200);
   expect(response.body.data).toHaveLength(100);
@@ -121,7 +130,7 @@ it('bounds week entries and returns a stable timestamp/ID cursor', async () => {
 
 it('filters tied timestamps by ID on the next entry page', async () => {
   const response = await request(appFor(ownUser)).get(
-    '/api/work-logs?week=2026-10-05&beforeDate=2026-10-06T12:00:00Z&beforeId=902'
+    '/api/work-logs?week=2026-10-04&beforeDate=2026-10-06T12:00:00Z&beforeId=902'
   );
   expect(response.status).toBe(200);
   const query = dialect.sqlToQuery(mockWhere.mock.calls[0][0]);
@@ -142,8 +151,8 @@ it('allows view-all summaries without imposing an owner filter', async () => {
 it('rejects malformed cursors and dates before querying', async () => {
   for (const params of [
     'summary=true&beforeWeek=bad',
-    'week=2026-10-06',
-    'week=2026-10-05&beforeDate=bad&beforeId=1',
+    'week=2026-10-05', // a Monday: weeks start on Sunday
+    'week=2026-10-04&beforeDate=bad&beforeId=1',
   ]) {
     expect(
       (await request(appFor(ownUser)).get(`/api/work-logs?${params}`)).status

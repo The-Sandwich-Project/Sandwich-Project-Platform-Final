@@ -21,6 +21,16 @@ export interface ProjectResource extends ResourceWithOwner {
 
 export interface WorkLogResource extends ResourceWithOwner {
   userId?: string | null;
+  /** The pay run the entry is in, and that run's status. */
+  payBatchId?: number | null;
+  payBatchStatus?: string | null;
+}
+
+/** Entries in an approved (or later) pay run can't be edited or deleted by
+ * anyone until the run is reopened, so payroll records can't drift. Entries
+ * in a draft run stay editable. Unknown run status counts as locked. */
+export function isWorkLogLocked(workLog: WorkLogResource | null | undefined): boolean {
+  return workLog?.payBatchId != null && workLog.payBatchStatus !== 'draft';
 }
 
 export interface SuggestionResource extends ResourceWithOwner {
@@ -159,6 +169,8 @@ export const PERMISSIONS = {
   WORK_LOGS_EDIT_ALL: 'WORK_LOGS_EDIT_ALL', // Edit any work logs
   WORK_LOGS_DELETE_OWN: 'WORK_LOGS_DELETE_OWN', // Delete own work logs
   WORK_LOGS_DELETE_ALL: 'WORK_LOGS_DELETE_ALL', // Delete any work logs
+  WORK_LOGS_TIMESHEETS: 'WORK_LOGS_TIMESHEETS', // Payroll prep: see everyone's hours, build/approve pay runs, send them, log hours for others
+  WORK_LOGS_CONFIRM_PAYMENTS: 'WORK_LOGS_CONFIRM_PAYMENTS', // See approved pay runs and confirm each person paid (e.g. Noel)
 
   // SUGGESTIONS - Suggestion system
   SUGGESTIONS_VIEW: 'SUGGESTIONS_VIEW',
@@ -1282,6 +1294,7 @@ export function canEditWorkLog(
   workLog: WorkLogResource | null | undefined
 ): boolean {
   if (!user) return false;
+  if (isWorkLogLocked(workLog)) return false;
   const userPermissions = getPermissionList(user);
 
   // Super admins and users with EDIT_ALL can edit all work logs
@@ -1316,6 +1329,7 @@ export function canDeleteWorkLog(
   workLog: WorkLogResource | null | undefined
 ): boolean {
   if (!user) return false;
+  if (isWorkLogLocked(workLog)) return false;
   const userPermissions = getPermissionList(user);
 
   // Super admins and users with DELETE_ALL can delete all work logs
