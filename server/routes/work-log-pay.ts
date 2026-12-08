@@ -85,7 +85,7 @@ function canConfirm(req: Request) {
 router.use((req, res, next) => {
   if (!(req as any).user) return res.status(401).json({ error: 'Authentication required' });
   if (!canPrepare(req) && !canConfirm(req)) {
-    return res.status(403).json({ error: 'Insufficient permissions for pay runs' });
+    return res.status(403).json({ error: 'Insufficient permissions for payroll' });
   }
   next();
 });
@@ -158,7 +158,7 @@ function lockDraft(batchId: number): SQL {
   return sql`lk AS (
     UPDATE work_log_pay_batches SET status = status
     WHERE id = ${batchId} AND status = 'draft'
-    RETURNING id, period_end
+    RETURNING id, period_end, user_id
   )`;
 }
 
@@ -191,23 +191,67 @@ async function loadSchedule(): Promise<PaySchedule> {
   return parsePaySchedule(row?.value);
 }
 
-router.get('/overview', async (_req, res) => {
+/** `?userId=` from a query string, or null. */
+function personParam(req: Request): string | null {
+  const v = req.query.userId;
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
+}
+
+// Payroll runs per person: ?userId= gives that person's suggested period,
+// open draft and outstanding entries. Always includes `people`: everyone with
+// outstanding hours or an open draft, for the "Everyone" view.
+router.get('/overview', async (req, res) => {
   try {
     const schedule = await loadSchedule();
     const today = getTodayString();
-    const [latest] = await db
-      .select({ periodEnd: workLogPayBatches.periodEnd })
-      .from(workLogPayBatches)
-      .where(eq(workLogPayBatches.isHistorical, false))
-      .orderBy(desc(workLogPayBatches.periodEnd))
-      .limit(1);
-    const [draft] = await db
-      .select({ id: workLogPayBatches.id })
-      .from(workLogPayBatches)
-      .where(eq(workLogPayBatches.status, 'draft'));
+    const userId = personParam(req);
+    const [latest] = userId
+      ? await executeRawSql<{ periodEnd: string }>(sql`
+          SELECT to_char(period_end, 'YYYY-MM-DD') AS "periodEnd" FROM work_log_pay_batches
+          WHERE NOT is_historical AND status <> 'draft' AND (user_id = ${userId} OR user_id IS NULL)
+          ORDER BY period_end DESC LIMIT 1
+        `)
+      : [];
+    const [draft] = userId
+      ? await executeRawSql<{ id: number }>(sql`
+          SELECT id FROM work_log_pay_batches WHERE status = 'draft' AND user_id = ${userId} LIMIT 1
+        `)
+      : [];
     const [{ outstanding }] = await executeRawSql<{ outstanding: number }>(sql`
-      SELECT count(*)::int AS outstanding FROM work_logs WHERE pay_batch_id IS NULL
+      SELECT count(*)::int AS outstanding FROM work_logs
+      WHERE pay_batch_id IS NULL AND (${userId}::varchar IS NULL OR user_id = ${userId})
     `);
+    const people = canPrepare(req)
+      ? await executeRawSql<{
+          userId: string;
+          name: string;
+          outstandingMinutes: number;
+          outstandingEntries: number;
+          onHold: number;
+          draftId: number | null;
+          lastPaidThrough: string | null;
+        }>(sql`
+          SELECT u.id AS "userId",
+                 COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
+                          NULLIF(BTRIM(u.display_name), ''), u.email, u.id) AS name,
+                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (
+                   WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL), 0)::int AS "outstandingMinutes",
+                 count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL)::int
+                   AS "outstandingEntries",
+                 count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NOT NULL)::int
+                   AS "onHold",
+                 (SELECT b.id FROM work_log_pay_batches b
+                  WHERE b.user_id = u.id AND b.status = 'draft' LIMIT 1) AS "draftId",
+                 (SELECT to_char(max(b.period_end), 'YYYY-MM-DD') FROM work_log_pay_batches b
+                  WHERE b.user_id = u.id AND b.status <> 'draft') AS "lastPaidThrough"
+          FROM users u
+          JOIN work_logs l ON l.user_id = u.id
+          GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
+          HAVING count(l.id) FILTER (WHERE l.pay_batch_id IS NULL) > 0
+              OR EXISTS (SELECT 1 FROM work_log_pay_batches b WHERE b.user_id = u.id AND b.status = 'draft')
+          ORDER BY 2
+        `)
+      : [];
     res.json({
       today,
       schedule,
@@ -215,12 +259,13 @@ router.get('/overview', async (_req, res) => {
       suggestedPeriod: suggestedRunPeriod(today, latest?.periodEnd ?? null, schedule),
       draftId: draft?.id ?? null,
       outstandingEntries: outstanding,
-      canPrepare: canPrepare(_req),
-      canConfirm: canConfirm(_req),
+      people,
+      canPrepare: canPrepare(req),
+      canConfirm: canConfirm(req),
     });
   } catch (error) {
     logger.error('Error loading pay overview:', error);
-    res.status(500).json({ error: 'Failed to load pay runs' });
+    res.status(500).json({ error: 'Failed to load payroll' });
   }
 });
 
@@ -354,18 +399,28 @@ function latestApprovalId(batchId: SQL | number): SQL {
                        WHERE a.batch_id = ${batchId} AND a.action = 'approved'), 0)`;
 }
 
-/** Entries a draft may hold: what's in it, plus outstanding entries up to its period end. */
-function draftCandidatesWhere(batchId: number, periodEnd: string): SQL {
+/** Entries a draft may hold: what's in it, plus the run's person's
+ * outstanding entries up to its period end (everyone's, for a run made
+ * before payroll went per person). */
+function draftCandidatesWhere(batchId: number, periodEnd: string, userId: string | null): SQL {
   return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL
+    AND (${userId}::varchar IS NULL OR l.user_id = ${userId})
     AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${periodEnd}::date))`;
 }
+
+/** SQL: a user's display name (u = users). */
+const PERSON_NAME = sql`COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
+  NULLIF(BTRIM(u.display_name), ''), u.email, u.id)`;
 
 router.get('/runs', async (_req, res) => {
   // Drafts (unapproved hours and notes) are for payroll staff only.
   const draftsVisible = canPrepare(_req);
+  const userId = personParam(_req);
   try {
     const runs = await executeRawSql<Record<string, unknown>>(sql`
       SELECT b.id,
+             b.user_id AS "userId",
+             (SELECT ${PERSON_NAME} FROM users u WHERE u.id = b.user_id) AS "personName",
              to_char(b.period_start, 'YYYY-MM-DD') AS "periodStart",
              to_char(b.period_end, 'YYYY-MM-DD') AS "periodEnd",
              to_char(b.payday, 'YYYY-MM-DD') AS payday,
@@ -383,28 +438,32 @@ router.get('/runs', async (_req, res) => {
              -- Recipients still missing the current report, so a failure stands out
              ${undeliveredSql(sql`b.id`)} AS undelivered
       FROM work_log_pay_batches b
-      WHERE ${draftsVisible}::boolean OR b.status <> 'draft'
+      WHERE (${draftsVisible}::boolean OR b.status <> 'draft')
+        -- One person's runs (plus older runs that covered everyone they're in)
+        AND (${userId}::varchar IS NULL OR b.user_id = ${userId}
+             OR (b.user_id IS NULL AND EXISTS (SELECT 1 FROM work_logs l
+                                               WHERE l.pay_batch_id = b.id AND l.user_id = ${userId})))
       ORDER BY (b.status = 'draft') DESC, b.period_end DESC, b.id DESC
       LIMIT 200
     `);
     res.json({ runs });
   } catch (error) {
     logger.error('Error listing pay runs:', error);
-    res.status(500).json({ error: 'Failed to load pay runs' });
+    res.status(500).json({ error: 'Failed to load payroll' });
   }
 });
 
 router.get('/runs/:id', async (req, res) => {
   const id = parseId(req.params.id);
-  if (!id) return res.status(400).json({ error: 'Invalid pay run id' });
+  if (!id) return res.status(400).json({ error: 'Invalid payroll id' });
   try {
     const batch = await getBatch(id);
-    if (!batch) return res.status(404).json({ error: 'Pay run not found' });
+    if (!batch) return res.status(404).json({ error: 'Payroll not found' });
     // A draft lists everyone's outstanding and held hours: payroll staff only.
     if (batch.status === 'draft' && !requirePrepare(req, res)) return;
     const where =
       batch.status === 'draft'
-        ? draftCandidatesWhere(id, batch.periodEnd)
+        ? draftCandidatesWhere(id, batch.periodEnd, batch.userId ?? null)
         : sql`l.pay_batch_id = ${id}`;
     const people = toPeople(await loadLogs(where));
     const lines = await db
@@ -427,7 +486,11 @@ router.get('/runs/:id', async (req, res) => {
       undelivered: typeof undelivered === 'string' ? JSON.parse(undelivered) : undelivered ?? [],
       // Draft only: people who logged nothing eligible still appear, at zero
       everyone:
-        batch.status === 'draft'
+        batch.status === 'draft' && batch.userId
+          ? await executeRawSql<{ userId: string; name: string }>(sql`
+              SELECT u.id AS "userId", ${PERSON_NAME} AS name FROM users u WHERE u.id = ${batch.userId}
+            `)
+          : batch.status === 'draft'
           ? await executeRawSql<{ userId: string; name: string }>(sql`
               SELECT DISTINCT l.user_id AS "userId",
                      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
@@ -439,7 +502,7 @@ router.get('/runs/:id', async (req, res) => {
     });
   } catch (error) {
     logger.error('Error loading pay run:', error);
-    res.status(500).json({ error: 'Failed to load pay run' });
+    res.status(500).json({ error: 'Failed to load payroll' });
   }
 });
 
@@ -447,12 +510,18 @@ router.get('/runs/:id', async (req, res) => {
 // Drafts
 
 const createSchema = z.discriminatedUnion('kind', [
-  // A regular run for one pay period; starts with every eligible entry selected.
-  z.object({ kind: z.literal('regular'), periodEnd: z.string().refine(isDayKey) }),
+  // A regular run for one person and one pay period; starts with every
+  // eligible entry of theirs selected.
+  z.object({
+    kind: z.literal('regular'),
+    userId: z.string().min(1),
+    periodEnd: z.string().refine(isDayKey),
+  }),
   // One-time catch-up for pay made before the app tracked it: entries up to
   // `through` that were already paid on `paidOn`. Starts with nothing selected.
   z.object({
     kind: z.literal('catch_up'),
+    userId: z.string().min(1),
     through: z.string().refine(isDayKey),
     paidOn: z.string().refine(isDayKey),
   }),
@@ -461,10 +530,12 @@ const createSchema = z.discriminatedUnion('kind', [
 router.post('/runs', async (req, res) => {
   if (!requirePrepare(req, res)) return;
   const parsed = createSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Invalid pay run' });
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid payroll request' });
   try {
     const schedule = await loadSchedule();
     const who = await actor(req);
+    const person = await storage.getUser(parsed.data.userId);
+    if (!person) return res.status(400).json({ error: 'That person was not found' });
     let values: typeof workLogPayBatches.$inferInsert;
     if (parsed.data.kind === 'regular') {
       if (!isPeriodEnd(parsed.data.periodEnd, schedule)) {
@@ -480,6 +551,7 @@ router.post('/runs', async (req, res) => {
         fundsExpectedOn: period.arrives,
         status: 'draft',
         isHistorical: false,
+        userId: parsed.data.userId,
       };
     } else {
       const { through, paidOn } = parsed.data;
@@ -490,7 +562,8 @@ router.post('/runs', async (req, res) => {
         fundsExpectedOn: paidOn,
         status: 'draft',
         isHistorical: true,
-        note: 'Catch-up: hours already paid before pay runs were tracked in the app',
+        userId: parsed.data.userId,
+        note: 'Hours already paid before payroll was tracked in the app',
       };
     }
     let batchId: number;
@@ -504,7 +577,7 @@ router.post('/runs', async (req, res) => {
       if (isDuplicateDraft(error)) {
         return res
           .status(409)
-          .json({ error: 'There is already a draft pay run. Finish or discard it first.' });
+          .json({ error: 'This person already has payroll in progress. Finish or discard it first.' });
       }
       throw error;
     }
@@ -521,6 +594,7 @@ router.post('/runs', async (req, res) => {
         WITH ${lockDraft(batchId)}
         UPDATE work_logs l SET pay_batch_id = ${batchId}
         WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
+          AND l.user_id = ${parsed.data.userId}
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${values.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
           AND EXISTS (SELECT 1 FROM lk)
@@ -534,7 +608,7 @@ router.post('/runs', async (req, res) => {
     res.status(201).json({ id: batchId, selected });
   } catch (error) {
     logger.error('Error starting pay run:', error);
-    res.status(500).json({ error: 'Failed to start the pay run' });
+    res.status(500).json({ error: 'Failed to start payroll' });
   }
 });
 
@@ -557,9 +631,9 @@ router.patch('/runs/:id/entries', async (req, res) => {
   if (!id || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
   try {
     const batch = await getBatch(id);
-    if (!batch) return res.status(404).json({ error: 'Pay run not found' });
+    if (!batch) return res.status(404).json({ error: 'Payroll not found' });
     if (batch.status !== 'draft') {
-      return res.status(409).json({ error: 'Only a draft pay run can be changed. Reopen it first.' });
+      return res.status(409).json({ error: 'This payroll is already approved. Reopen it to make changes.' });
     }
     const { add, remove } = parsed.data;
     if (!add.length && !remove.length) return res.json({ added: 0, removed: 0 });
@@ -573,7 +647,7 @@ router.patch('/runs/:id/entries', async (req, res) => {
           AND l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${batch.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
-          AND EXISTS (SELECT 1 FROM lk)
+          AND EXISTS (SELECT 1 FROM lk WHERE lk.user_id IS NULL OR lk.user_id = l.user_id)
         RETURNING l.id
       ), removed AS (
         UPDATE work_logs l SET pay_batch_id = NULL
@@ -587,21 +661,21 @@ router.patch('/runs/:id/entries', async (req, res) => {
              EXISTS (SELECT 1 FROM lk) AS locked
     `);
     if (!result?.locked) {
-      return res.status(409).json({ error: 'Only a draft pay run can be changed. Reopen it first.' });
+      return res.status(409).json({ error: 'This payroll is already approved. Reopen it to make changes.' });
     }
     const added = Number(result.added) || 0;
     const removed = Number(result.removed) || 0;
     res.json({ added, removed });
   } catch (error) {
     logger.error('Error changing pay run entries:', error);
-    res.status(500).json({ error: 'Failed to update the pay run' });
+    res.status(500).json({ error: 'Failed to update payroll' });
   }
 });
 
 router.delete('/runs/:id', async (req, res) => {
   if (!requirePrepare(req, res)) return;
   const id = parseId(req.params.id);
-  if (!id) return res.status(400).json({ error: 'Invalid pay run id' });
+  if (!id) return res.status(400).json({ error: 'Invalid payroll id' });
   try {
     // A reopened run has approval and delivery history; discarding it would
     // delete that, so only never-approved drafts can be discarded.
@@ -617,15 +691,15 @@ router.delete('/runs/:id', async (req, res) => {
       return res.status(409).json({
         error:
           batch?.status === 'draft'
-            ? 'This pay run was approved before, so its history is kept and it can\'t be discarded. Change its entries and approve it again.'
-            : 'Only a draft pay run can be discarded',
+            ? 'This was approved before, so its history is kept and it can\'t be thrown away. Change the hours and approve it again.'
+            : 'Approved payroll can\'t be thrown away',
       });
     }
     logger.log(`[PAY RUNS] #${id} draft discarded by ${(req as any).user?.id}`);
     res.status(204).send();
   } catch (error) {
     logger.error('Error discarding pay run:', error);
-    res.status(500).json({ error: 'Failed to discard the pay run' });
+    res.status(500).json({ error: 'Failed to start over' });
   }
 });
 
@@ -653,7 +727,7 @@ router.post('/entries/:logId/hold', async (req, res) => {
       RETURNING l.id
     `);
     if (!rows.length) {
-      return res.status(409).json({ error: 'That entry is in an approved pay run and is locked' });
+      return res.status(409).json({ error: 'That entry is in approved payroll and is locked' });
     }
     res.json({ success: true });
   } catch (error) {
@@ -703,12 +777,12 @@ router.post('/runs/:id/approve', async (req, res) => {
     `);
     if (!flipped) {
       const batch = await getBatch(id);
-      if (!batch) return res.status(404).json({ error: 'Pay run not found' });
+      if (!batch) return res.status(404).json({ error: 'Payroll not found' });
       const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
       return res.status(409).json({
         error: ready?.ok
-          ? 'This pay run was already approved'
-          : 'This pay run is being approved right now. Reload in a minute.',
+          ? 'These hours were already approved'
+          : 'These hours are being approved right now. Reload in a minute.',
       });
     }
     const isHistorical = flipped.isHistorical === true || flipped.isHistorical === 't';
@@ -796,7 +870,7 @@ router.post('/runs/:id/approve', async (req, res) => {
       return res.status(409).json({
         error: undone
           ? 'Select at least one entry before approving'
-          : 'Someone else changed this pay run while it was being approved. Reload to see it.',
+          : 'Someone else changed this payroll while it was being approved. Reload to see it.',
       });
     }
     logger.log(`[PAY RUNS] #${id} approved by ${who.id}: ${lineCount} people`);
@@ -813,14 +887,14 @@ router.post('/runs/:id/approve', async (req, res) => {
     res.json({ success: true, lines: lineCount, sent });
   } catch (error) {
     logger.error('Error approving pay run:', error);
-    res.status(500).json({ error: 'Failed to approve the pay run' });
+    res.status(500).json({ error: 'Failed to approve' });
   }
 });
 
 router.post('/runs/:id/reopen', async (req, res) => {
   if (!requirePrepare(req, res)) return;
   const id = parseId(req.params.id);
-  if (!id) return res.status(400).json({ error: 'Invalid pay run id' });
+  if (!id) return res.status(400).json({ error: 'Invalid payroll id' });
   try {
     const who = await actor(req);
     // payment_recorded_at and send_claimed_at are on the run's own row, so a
@@ -853,7 +927,7 @@ router.post('/runs/:id/reopen', async (req, res) => {
     if (!result || Number(result.reopened) === 0) {
       return res.status(409).json({
         error:
-          "Only an approved pay run with no payment ever recorded can be reopened (and not while its report is being sent, or while there's another draft).",
+          "Only approved hours with no payment recorded can be reopened (and not while the email is being sent, or while this person has other payroll in progress).",
       });
     }
     logger.log(`[PAY RUNS] #${id} reopened by ${who.id}`);
@@ -862,10 +936,10 @@ router.post('/runs/:id/reopen', async (req, res) => {
     if (isDuplicateDraft(error)) {
       return res
         .status(409)
-        .json({ error: 'There is already a draft pay run. Finish or discard it first.' });
+        .json({ error: 'This person already has payroll in progress. Finish or discard it first.' });
     }
     logger.error('Error reopening pay run:', error);
-    res.status(500).json({ error: 'Failed to reopen the pay run' });
+    res.status(500).json({ error: 'Failed to reopen' });
   }
 });
 
@@ -895,7 +969,7 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
   if (!claim) {
     const batch = await getBatch(id);
     if (!batch || batch.status === 'draft') {
-      return { success: false, status: 409, error: 'Approve the pay run before sending it' };
+      return { success: false, status: 409, error: 'Approve the hours before emailing them' };
     }
     if (batch.isHistorical) {
       return { success: false, status: 409, error: 'Catch-up runs have no report to send' };
@@ -1057,7 +1131,7 @@ router.post('/runs/:id/send', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     logger.error('Error sending pay run:', error);
-    res.status(500).json({ error: 'Failed to send the pay run' });
+    res.status(500).json({ error: 'Failed to send the email' });
   }
 });
 
@@ -1167,7 +1241,7 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
     if (!rows.length) {
       const batch = await getBatch(id);
       if (!batch || batch.status === 'draft' || batch.isHistorical) {
-        return res.status(409).json({ error: 'Payments can only be recorded on an approved pay run' });
+        return res.status(409).json({ error: 'Payments can only be recorded once the hours are approved' });
       }
       return res.status(404).json({ error: 'Not found' });
     }
@@ -1232,7 +1306,7 @@ router.post('/runs/:id/confirm-all', async (req, res) => {
     if (!rows.length) {
       const batch = await getBatch(id);
       if (!batch || batch.status === 'draft' || batch.isHistorical) {
-        return res.status(409).json({ error: 'Payments can only be recorded on an approved pay run' });
+        return res.status(409).json({ error: 'Payments can only be recorded once the hours are approved' });
       }
       const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
       if (!ready?.ok) {

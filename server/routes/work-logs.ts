@@ -31,7 +31,7 @@ const MAX_LIMIT = 5000;
 const router = Router();
 
 const LOCKED_MESSAGE =
-  "This entry is in an approved pay run and is locked. Ask whoever runs payroll to reopen that pay run if it needs changing.";
+  "These hours are approved for payroll and locked. Ask whoever runs payroll to reopen it if they need changing.";
 
 /**
  * CTE `lk`: locks the draft pay run this entry is in (if it's in one and the
