@@ -186,8 +186,7 @@ documentsRouter.get(
         return res.status(400).json({ error: 'Invalid document ID' });
       }
 
-      const documents = await storage.getAllDocuments();
-      const document = documents.find((doc) => doc.id === documentId);
+      const document = await storage.getDocument(documentId);
 
       if (!document) {
         return res.status(404).json({ error: 'Document not found' });
@@ -217,6 +216,11 @@ documentsRouter.get(
               res.status(500).json({ error: 'Error streaming file' });
             }
           });
+          res.on('close', () => {
+            if (!res.writableEnded) {
+              stream.destroy();
+            }
+          });
           stream.pipe(res);
           return;
         } catch (error) {
@@ -244,6 +248,11 @@ documentsRouter.get(
         logger.error('Stream error during preview:', err);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Error streaming file' });
+        }
+      });
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          fileStream.destroy();
         }
       });
       fileStream.pipe(res);
