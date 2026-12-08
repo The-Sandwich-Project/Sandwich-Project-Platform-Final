@@ -52,7 +52,32 @@ import type { UserForPermissions } from '@shared/types';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
 import { formatPhoneDisplay } from '@/lib/phone-format';
+import {
+  ORGANIZATION_RELATIONSHIPS,
+  getRelationshipsByOrganization,
+  type OrganizationRelationship,
+} from '@shared/organization-relationship';
 
+const relationshipLabel = (value: OrganizationRelationship): string =>
+  ORGANIZATION_RELATIONSHIPS.find((r) => r.value === value)?.label ?? 'Other';
+
+// Why an organization is in the catalog (hosted, scheduled, declined…).
+function RelationshipBadge({ value }: { value: OrganizationRelationship }) {
+  const info = ORGANIZATION_RELATIONSHIPS.find((r) => r.value === value);
+  return (
+    <Badge
+      variant="outline"
+      className={`text-sm ${value === 'hosted' ? 'border-teal-300 text-teal-800' : 'border-gray-300 text-gray-700'}`}
+      title={info?.description}
+      data-testid={`badge-relationship-${value}`}
+    >
+      {info?.label ?? 'Other'}
+    </Badge>
+  );
+}
+
+
+import { usePageSession } from '@/hooks/usePageSession';
 interface OrganizationContact {
   organizationName: string;
   contactName: string;
@@ -76,6 +101,7 @@ interface OrganizationContact {
     | 'contact_completed'
     | 'in_process';
   hasHostedEvent: boolean;
+  requestStatuses?: string[];
   eventDate?: string | null;
   totalSandwiches?: number;
   actualSandwichTotal?: number;
@@ -108,7 +134,7 @@ const getCategoryLabel = (category: string | null | undefined): string => {
   if (!category) return 'Uncategorized';
   const labels: Record<string, string> = {
     school: 'School',
-    church_faith: 'Church/Faith',
+    church_faith: 'Place of Worship',
     religious: 'Religious Organization',
     nonprofit: 'Nonprofit',
     government: 'Government',
@@ -163,6 +189,12 @@ function isFutureEvent(org: OrganizationContact): boolean {
 export default function GroupCatalog({
   onNavigateToEventPlanning: _onNavigateToEventPlanning,
 }: GroupCatalogProps = {}) {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Groups Catalog',
+  });
+
   const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [searchScope, setSearchScope] = useState<'all' | 'organization' | 'department'>('all');
@@ -177,7 +209,7 @@ export default function GroupCatalog({
     status: [] as string[],
     category: [] as string[],
     dateRange: {} as { from?: Date; to?: Date },
-    hostedEvents: [] as string[], // 'hosted', 'not-hosted'
+    hostedEvents: [] as string[], // OrganizationRelationship values
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(24);
@@ -484,6 +516,7 @@ export default function GroupCatalog({
       totalRequests: contact.totalRequests || 1,
       status: contact.status || 'new',
       hasHostedEvent: contact.hasHostedEvent || org.hasHostedEvent,
+      requestStatuses: contact.requestStatuses || [],
       eventDate: contact.eventDate || null,
       totalSandwiches: contact.totalSandwiches || 0,
       actualSandwichTotal: contact.actualSandwichTotal || 0,
@@ -525,16 +558,20 @@ export default function GroupCatalog({
 
   const allOrganizations: OrganizationContact[] = Array.from(uniqueOrganizationsMap.values());
 
-  // Hosting history belongs to the organization, not to a single entry. Each entry
-  // only knows about its own event, so a declined request would otherwise place an
-  // organization that has hosted before under "Never Hosted".
-  const organizationsWithHostingHistory = new Set<string>(
-    allOrganizations
-      .filter((org) => org.hasHostedEvent || (org.actualSandwichTotal ?? 0) > 0)
-      .map((org) => org.organizationName)
-  );
-  const hasHostingHistory = (org: OrganizationContact) =>
-    organizationsWithHostingHistory.has(org.organizationName);
+  // Relationship (hosted, scheduled, declined…) belongs to the organization, not to
+  // a single entry: it's worked out from all of an organization's requests, so each
+  // organization has exactly one and the counts add up to the number of organizations.
+  const relationshipByOrganization = getRelationshipsByOrganization(allOrganizations);
+  const getRelationship = (org: OrganizationContact): OrganizationRelationship =>
+    relationshipByOrganization.get(org.organizationName) ?? 'other';
+  const hasHostingHistory = (org: OrganizationContact) => getRelationship(org) === 'hosted';
+  // Filter counts are organizations (unique names), not request entries.
+  const countOrganizations = (predicate: (org: OrganizationContact) => boolean) =>
+    new Set(allOrganizations.filter(predicate).map((org) => org.organizationName)).size;
+  const organizationCountByRelationship = new Map<OrganizationRelationship, number>();
+  for (const relationship of relationshipByOrganization.values()) {
+    organizationCountByRelationship.set(relationship, (organizationCountByRelationship.get(relationship) ?? 0) + 1);
+  }
 
   // Filter all organizations uniformly (no separation between active/historical)
   const filteredActiveGroups = allOrganizations.filter((org) => {
@@ -564,9 +601,15 @@ export default function GroupCatalog({
     const orgCategory = org.category || null;
     const matchesCategory = filters.category.length === 0 || filters.category.includes(orgCategory || '');
 
-    // For organizations without email/status (from collections only), only apply search and category filter
+    // Relationship filter (one per organization; see shared/organization-relationship.ts).
+    // Applies to every entry, including collection-only ones.
+    const matchesHosted = filters.hostedEvents.length === 0 ||
+      filters.hostedEvents.includes(getRelationship(org));
+
+    // For organizations without email/status (from collections only), skip the
+    // request-based filters (status, event date)
     if (!org.email || org.contactName === 'Historical Organization' || org.contactName === 'Collection Logged Only') {
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesCategory && matchesHosted;
     }
 
     // For organizations with event requests, apply all filters
@@ -576,15 +619,6 @@ export default function GroupCatalog({
     const eventDate = org.eventDate ? new Date(org.eventDate) : null;
     const matchesDateStart = !filters.dateRange.from || !eventDate || eventDate >= filters.dateRange.from;
     const matchesDateEnd = !filters.dateRange.to || !eventDate || eventDate <= filters.dateRange.to;
-
-    // Hosted events filter
-    // "Never Hosted" = organizations that were declined/cancelled (they engaged but never hosted)
-    // "Has Hosted" = organizations with completed events or collection data
-    const matchesHosted = filters.hostedEvents.length === 0 ||
-      (filters.hostedEvents.includes('hosted') && hasHostingHistory(org)) ||
-      (filters.hostedEvents.includes('not-hosted') &&
-        !hasHostingHistory(org) &&
-        ['declined', 'cancelled'].includes(org.status));
 
     return matchesSearch && matchesCategory && matchesStatus && matchesDateStart && matchesDateEnd && matchesHosted;
   });
@@ -790,6 +824,7 @@ export default function GroupCatalog({
         'Phone',
         'Status',
         'Has Hosted Event',
+        'Relationship',
         'Event Date',
         'Total Requests',
         'Estimated Sandwich Total',
@@ -815,6 +850,7 @@ export default function GroupCatalog({
         org.phone || '',
         org.status || '',
         hasHostingHistory(org) ? 'Yes' : 'No',
+        relationshipLabel(getRelationship(org)),
         org.eventDate ? formatDateForDisplay(org.eventDate) : '',
         org.totalRequests ?? '',
         org.totalSandwiches ?? '',
@@ -1018,14 +1054,14 @@ export default function GroupCatalog({
               label: 'Status',
               type: 'multi-select',
               options: [
-                { value: 'new', label: 'New Requests', count: allOrganizations.filter(o => o.status === 'new').length },
-                { value: 'in_process', label: 'In Process', count: allOrganizations.filter(o => o.status === 'in_process').length },
-                { value: 'contacted', label: 'Contacted', count: allOrganizations.filter(o => o.status === 'contacted').length },
-                { value: 'scheduled', label: 'Upcoming Events', count: allOrganizations.filter(o => o.status === 'scheduled').length },
-                { value: 'completed', label: 'Completed', count: allOrganizations.filter(o => o.status === 'completed').length },
-                { value: 'declined', label: 'Declined', count: allOrganizations.filter(o => o.status === 'declined').length },
-                { value: 'cancelled', label: 'Cancelled', count: allOrganizations.filter(o => o.status === 'cancelled').length },
-                { value: 'past', label: 'Past Events', count: allOrganizations.filter(o => o.status === 'past').length },
+                { value: 'new', label: 'New Requests', count: countOrganizations(o => o.status === 'new') },
+                { value: 'in_process', label: 'In Process', count: countOrganizations(o => o.status === 'in_process') },
+                { value: 'contacted', label: 'Contacted', count: countOrganizations(o => o.status === 'contacted') },
+                { value: 'scheduled', label: 'Upcoming Events', count: countOrganizations(o => o.status === 'scheduled') },
+                { value: 'completed', label: 'Completed', count: countOrganizations(o => o.status === 'completed') },
+                { value: 'declined', label: 'Declined', count: countOrganizations(o => o.status === 'declined') },
+                { value: 'cancelled', label: 'Cancelled', count: countOrganizations(o => o.status === 'cancelled') },
+                { value: 'past', label: 'Past Events', count: countOrganizations(o => o.status === 'past') },
               ],
             },
             {
@@ -1033,34 +1069,35 @@ export default function GroupCatalog({
               label: 'Category',
               type: 'multi-select',
               options: [
-                { value: 'school', label: 'School', count: allOrganizations.filter(o => o.category === 'school').length },
-                { value: 'church_faith', label: 'Church/Faith', count: allOrganizations.filter(o => o.category === 'church_faith').length },
-                { value: 'religious', label: 'Religious Organization', count: allOrganizations.filter(o => o.category === 'religious').length },
-                { value: 'nonprofit', label: 'Nonprofit', count: allOrganizations.filter(o => o.category === 'nonprofit').length },
-                { value: 'government', label: 'Government', count: allOrganizations.filter(o => o.category === 'government').length },
-                { value: 'hospital', label: 'Hospital', count: allOrganizations.filter(o => o.category === 'hospital').length },
-                { value: 'political', label: 'Political Organization', count: allOrganizations.filter(o => o.category === 'political').length },
-                { value: 'club', label: 'Club', count: allOrganizations.filter(o => o.category === 'club').length },
-                { value: 'neighborhood', label: 'Neighborhood', count: allOrganizations.filter(o => o.category === 'neighborhood').length },
-                { value: 'greek_life', label: 'Fraternity/Sorority', count: allOrganizations.filter(o => o.category === 'greek_life').length },
-                { value: 'cultural', label: 'Cultural Organization', count: allOrganizations.filter(o => o.category === 'cultural').length },
-                { value: 'corp', label: 'Company', count: allOrganizations.filter(o => o.category === 'corp').length },
-                { value: 'large_corp', label: 'Corporation', count: allOrganizations.filter(o => o.category === 'large_corp').length },
-                { value: 'small_medium_corp', label: 'Small Business', count: allOrganizations.filter(o => o.category === 'small_medium_corp').length },
-                { value: 'other', label: 'Other', count: allOrganizations.filter(o => o.category === 'other').length },
+                { value: 'school', label: 'School', count: countOrganizations(o => o.category === 'school') },
+                { value: 'church_faith', label: 'Place of Worship', count: countOrganizations(o => o.category === 'church_faith') },
+                { value: 'religious', label: 'Religious Organization', count: countOrganizations(o => o.category === 'religious') },
+                { value: 'nonprofit', label: 'Nonprofit', count: countOrganizations(o => o.category === 'nonprofit') },
+                { value: 'government', label: 'Government', count: countOrganizations(o => o.category === 'government') },
+                { value: 'hospital', label: 'Hospital', count: countOrganizations(o => o.category === 'hospital') },
+                { value: 'political', label: 'Political Organization', count: countOrganizations(o => o.category === 'political') },
+                { value: 'club', label: 'Club', count: countOrganizations(o => o.category === 'club') },
+                { value: 'neighborhood', label: 'Neighborhood', count: countOrganizations(o => o.category === 'neighborhood') },
+                { value: 'greek_life', label: 'Fraternity/Sorority', count: countOrganizations(o => o.category === 'greek_life') },
+                { value: 'cultural', label: 'Cultural Organization', count: countOrganizations(o => o.category === 'cultural') },
+                { value: 'corp', label: 'Company', count: countOrganizations(o => o.category === 'corp') },
+                { value: 'large_corp', label: 'Corporation', count: countOrganizations(o => o.category === 'large_corp') },
+                { value: 'small_medium_corp', label: 'Small Business', count: countOrganizations(o => o.category === 'small_medium_corp') },
+                { value: 'other', label: 'Other', count: countOrganizations(o => o.category === 'other') },
               ],
             },
             {
               id: 'hostedEvents',
-              label: 'Event History',
+              label: 'Relationship',
               type: 'tags',
-              options: [
-                { value: 'hosted', label: 'Has Hosted', count: allOrganizations.filter(o => hasHostingHistory(o)).length },
-                { value: 'not-hosted', label: 'Never Hosted', count: allOrganizations.filter(o =>
-                  !hasHostingHistory(o) &&
-                  ['declined', 'cancelled'].includes(o.status)
-                ).length },
-              ],
+              // Counts are organizations (not requests) and add up to the total.
+              options: ORGANIZATION_RELATIONSHIPS
+                .filter((r) => (organizationCountByRelationship.get(r.value) ?? 0) > 0)
+                .map((r) => ({
+                  value: r.value,
+                  label: r.label,
+                  count: organizationCountByRelationship.get(r.value) ?? 0,
+                })),
             },
             {
               id: 'dateRange',
@@ -1263,6 +1300,7 @@ export default function GroupCatalog({
                               <Badge className={`${getCategoryBadgeColor(category)} text-sm sm:text-sm`}>
                                 {getCategoryLabel(category)}
                               </Badge>
+                              <RelationshipBadge value={relationshipByOrganization.get(group.groupName) ?? 'other'} />
                               {canEditCategories && (
                                 <Button
                                   variant="ghost"
@@ -1717,6 +1755,7 @@ export default function GroupCatalog({
                                         <Badge className={getCategoryBadgeColor(category)}>
                                           {getCategoryLabel(category)}
                                         </Badge>
+                                        <RelationshipBadge value={relationshipByOrganization.get(group.groupName) ?? 'other'} />
                                         {canEditCategories && (
                                           <Button
                                             variant="ghost"
@@ -2588,7 +2627,7 @@ export default function GroupCatalog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="school">School</SelectItem>
-                    <SelectItem value="church_faith">Church/Faith Group</SelectItem>
+                    <SelectItem value="church_faith">Place of Worship</SelectItem>
                     <SelectItem value="religious">Religious Organization</SelectItem>
                     <SelectItem value="nonprofit">Nonprofit</SelectItem>
                     <SelectItem value="government">Government</SelectItem>
@@ -2832,8 +2871,9 @@ export default function GroupCatalog({
           summaryStats: {
             totalOrganizations: sortedActiveGroups.length,
             totalContacts: allOrganizations.length,
-            organizationsWithEvents: sortedActiveGroups.filter(g => g.hasHostedEvent).length,
-            organizationsWithoutEvents: sortedActiveGroups.filter(g => !g.hasHostedEvent).length,
+            organizationsWithEvents: sortedActiveGroups.filter(g => relationshipByOrganization.get(g.groupName) === 'hosted').length,
+            organizationsWithoutEvents: sortedActiveGroups.filter(g => relationshipByOrganization.get(g.groupName) !== 'hosted').length,
+            organizationsByRelationship: Object.fromEntries(organizationCountByRelationship),
           },
         }}
         // Heavy context - only computed when user sends a message

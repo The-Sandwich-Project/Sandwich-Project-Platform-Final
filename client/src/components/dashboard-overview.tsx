@@ -83,6 +83,7 @@ import {
 // can promote actionable content into the top slot.
 import { logger } from '@/lib/logger';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { usePageSession } from '@/hooks/usePageSession';
 // Using optimized SVG logos for faster loading
 const tspLogoSvg = '/logo-optimized.svg';
 const sandwichIconSvg = '/sandwich-icon-optimized.svg';
@@ -175,6 +176,12 @@ export default function DashboardOverview({
 }: {
   onSectionChange?: (section: string) => void;
 }) {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Dashboard',
+    page: 'Main Dashboard',
+  });
+
   const { user } = useAuth();
   const {
     COLLECTIONS_ADD,

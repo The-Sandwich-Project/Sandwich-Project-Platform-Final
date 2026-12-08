@@ -37,6 +37,7 @@ import { hasPermission } from '@shared/unified-auth-utils';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { VolunteerAppFieldsEditor, VOLUNTEER_DIRECTORY_API } from '@/components/volunteers/volunteer-app-fields';
 
+import { usePageSession } from '@/hooks/usePageSession';
 const API = '/api/people-admin';
 const ALLOWED_ROLES = ['super_admin', 'admin'];
 
@@ -196,6 +197,12 @@ function invalidate(id?: number) {
 }
 
 export default function PeopleAdmin() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Administration',
+    page: 'People',
+  });
+
   const { user } = useAuth() as { user?: { role?: string } };
   const { toast } = useToast();
   const [search, setSearch] = useState('');

@@ -88,6 +88,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
+import { usePageSession } from '@/hooks/usePageSession';
 // Types matching backend
 interface EngagementScores {
   overall: number;
@@ -348,7 +349,7 @@ const getCategoryLabel = (category: string): string => {
     'small_medium_corp': 'Small/Medium Business',
     'large_corp': 'Large Corporation',
     'school': 'School',
-    'church_faith': 'Church/Faith',
+    'church_faith': 'Place of Worship',
     'religious': 'Religious',
     'nonprofit': 'Nonprofit',
     'government': 'Government',
@@ -1256,6 +1257,12 @@ function AmbassadorCandidatesTab() {
 
 // Main component
 export default function GroupsInsightsDashboard() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Groups Engagement Insights',
+  });
+
   const { user, isLoading: authLoading } = useAuth();
   const [selectedOrg, setSelectedOrg] = useState<OrganizationEngagement | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);

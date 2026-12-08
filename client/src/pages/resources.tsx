@@ -66,6 +66,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EventIntakeTrainingGuide } from '@/components/resources/EventIntakeTrainingGuide';
 import { brandSafeColor, brandSafeTextColor } from '@/lib/brand-safe-color';
 
+import { usePageSession } from '@/hooks/usePageSession';
 // Category definitions with icons and colors (using brand color scheme)
 const CATEGORIES = [
   {
@@ -742,6 +743,12 @@ function SandwichGuideEditDialog({
 }
 
 export function Resources() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Resources',
+    page: 'Reference Materials',
+  });
+
   const { user } = useAuth();
   const isAdmin =
     user?.role === 'admin' ||

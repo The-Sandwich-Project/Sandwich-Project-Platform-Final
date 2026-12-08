@@ -100,6 +100,7 @@ import {
 } from '@shared/event-impact-pairing';
 import { extractRegion, getImpactDateRange, isPlaceholderOrgName } from '@/lib/impact-report-data';
 
+import { usePageSession } from '@/hooks/usePageSession';
 // Helper to parse date strings in local timezone (avoids UTC midnight timezone shift)
 function parseLocalDate(dateInput: string | Date | null | undefined): Date | null {
   if (!dateInput) return null;
@@ -128,7 +129,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   corporate: 'Corporate',
   school: 'School',
   nonprofit: 'Non-Profit',
-  church_faith: 'Church/Faith',
+  church_faith: 'Place of Worship',
   religious: 'Religious Organization',
   hospital: 'Hospital/Healthcare',
   political: 'Political Organization',
@@ -272,6 +273,12 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function EventImpactReports() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Analytics',
+    page: 'Event Impact Reports',
+  });
+
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isAdmin = user && hasPermission(user, PERMISSIONS.ADMIN_PANEL_ACCESS);

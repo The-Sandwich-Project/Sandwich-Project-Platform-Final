@@ -25,6 +25,7 @@ import { hasPermission } from '@shared/unified-auth-utils';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { VolunteerAppFieldsEditor, VOLUNTEER_DIRECTORY_API } from './volunteer-app-fields';
 
+import { usePageSession } from '@/hooks/usePageSession';
 const OldVolunteerList = lazy(() => import('@/components/volunteer-management'));
 const PersonPanel = lazy(() => import('@/pages/admin/people-admin').then((m) => ({ default: m.PersonPanel })));
 
@@ -77,6 +78,12 @@ const statusOf = (v: DirectoryVolunteer): Availability =>
   !v.isVolunteer ? 'inactive' : v.availabilityStatus ?? 'active';
 
 export default function VolunteerDirectory() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Volunteers Directory',
+  });
+
   const [showOld, setShowOld] = useState(false);
   const { toast } = useToast();
   const [search, setSearch] = useState('');
