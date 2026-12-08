@@ -29,7 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   corp: 'Corporate',
   small_medium_corp: 'Small/Medium Corp',
   large_corp: 'Large Corp',
-  church_faith: 'Church/Faith',
+  church_faith: 'Place of Worship',
   religious: 'Religious',
   nonprofit: 'Nonprofit',
   government: 'Government',

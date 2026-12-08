@@ -129,7 +129,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   corporate: 'Corporate',
   school: 'School',
   nonprofit: 'Non-Profit',
-  church_faith: 'Church/Faith',
+  church_faith: 'Place of Worship',
   religious: 'Religious Organization',
   hospital: 'Hospital/Healthcare',
   political: 'Political Organization',
