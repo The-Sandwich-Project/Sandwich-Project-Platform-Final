@@ -15,7 +15,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BarChart3, Loader2, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  BarChart3,
+  ListChecks,
+  Loader2,
+  Send,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -32,11 +39,16 @@ import type {
   AiAnalystTable,
   AnalystDataset,
 } from '@shared/ai-analyst-contract';
-import { ANALYST_DATASET_CATALOG } from '@shared/ai-analyst-contract';
+import {
+  ANALYST_DATASET_CATALOG,
+  MAX_ANALYST_ASSISTANT_HISTORY_LENGTH,
+} from '@shared/ai-analyst-contract';
 
 interface AnalystMessage {
   role: 'user' | 'assistant';
   content: string;
+  keyFindings?: string[];
+  nextSteps?: string[];
   chart?: AiAnalystChart;
   table?: AiAnalystTable;
   dataQualityNotes?: string[];
@@ -46,6 +58,8 @@ interface AnalystMessage {
 
 interface AiAnalystApiResponse {
   analysis: string;
+  keyFindings?: string[];
+  nextSteps?: string[];
   chart?: AiAnalystChart;
   table?: AiAnalystTable;
   datasets: AnalystDataset[];
@@ -69,32 +83,84 @@ const SUGGESTED_QUESTIONS = [
   'Compare September 2025 and September 2026 week by week.',
 ];
 
+const numberFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 1,
+});
+
+/** 57287 → "57,287"; leaves years, ids and other labels alone. */
+function formatCell(cell: string | number, column: string): string | number {
+  if (typeof cell !== 'number') return cell;
+  if (/\b(year|id|zip)\b/i.test(column)) return cell;
+  return numberFormat.format(cell);
+}
+
+function formatAxisNumber(value: number): string {
+  return Math.abs(value) >= 10_000
+    ? `${numberFormat.format(value / 1_000)}k`
+    : numberFormat.format(value);
+}
+
+function formatTooltipNumber(value: unknown): string {
+  return typeof value === 'number' ? numberFormat.format(value) : String(value);
+}
+
 function renderChart(chart: AiAnalystChart) {
+  const hasSecondSeries = chart.data.some(
+    (point) => point.value2 !== undefined
+  );
+  const valueName = chart.valueLabel ?? 'Value';
+  const value2Name = chart.value2Label ?? 'Comparison';
   return (
-    <div className="mt-4 h-72 rounded-md border bg-white p-3">
+    <div className="mt-4 h-80 rounded-md border bg-white p-3">
       <p className="mb-2 text-sm font-semibold text-gray-800">{chart.title}</p>
-      <ResponsiveContainer width="100%" height="88%">
+      <ResponsiveContainer width="100%" height="85%">
         {chart.type === 'bar' ? (
           <BarChart data={chart.data}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" tick={{ fontSize: 14 }} />
-            <YAxis tick={{ fontSize: 14 }} />
-            <Tooltip />
-            <Bar dataKey="value" fill="#236383" radius={[3, 3, 0, 0]} />
+            <YAxis tick={{ fontSize: 14 }} tickFormatter={formatAxisNumber} />
+            <Tooltip formatter={formatTooltipNumber} />
+            {hasSecondSeries && <Legend />}
+            <Bar
+              dataKey="value"
+              name={valueName}
+              fill="#236383"
+              radius={[3, 3, 0, 0]}
+            />
+            {hasSecondSeries && (
+              <Bar
+                dataKey="value2"
+                name={value2Name}
+                fill="#FBAD3F"
+                radius={[3, 3, 0, 0]}
+              />
+            )}
           </BarChart>
         ) : chart.type === 'line' ? (
           <LineChart data={chart.data}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" tick={{ fontSize: 14 }} />
-            <YAxis tick={{ fontSize: 14 }} />
-            <Tooltip />
+            <YAxis tick={{ fontSize: 14 }} tickFormatter={formatAxisNumber} />
+            <Tooltip formatter={formatTooltipNumber} />
+            {hasSecondSeries && <Legend />}
             <Line
               type="monotone"
               dataKey="value"
+              name={valueName}
               stroke="#007E8C"
               strokeWidth={2}
-              dot={false}
+              dot={{ r: 3 }}
             />
+            {hasSecondSeries && (
+              <Line
+                type="monotone"
+                dataKey="value2"
+                name={value2Name}
+                stroke="#FBAD3F"
+                strokeWidth={2}
+                dot={{ r: 3 }}
+              />
+            )}
           </LineChart>
         ) : (
           <PieChart>
@@ -112,7 +178,7 @@ function renderChart(chart: AiAnalystChart) {
                 />
               ))}
             </Pie>
-            <Tooltip />
+            <Tooltip formatter={formatTooltipNumber} />
             <Legend />
           </PieChart>
         )}
@@ -122,6 +188,59 @@ function renderChart(chart: AiAnalystChart) {
       )}
     </div>
   );
+}
+
+function renderFindings(findings: string[]) {
+  return (
+    <div className="mt-3">
+      <p className="font-semibold text-gray-900">Key findings</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed">
+        {findings.map((finding) => (
+          <li key={finding}>{finding}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function renderNextSteps(steps: string[]) {
+  return (
+    <div className="mt-3 rounded-md border border-brand-primary/20 bg-brand-primary/5 px-3 py-2">
+      <p className="flex items-center gap-2 font-semibold text-brand-primary">
+        <ListChecks className="h-4 w-4" />
+        What to do next
+      </p>
+      <ol className="mt-1 list-decimal space-y-1 pl-5 leading-relaxed">
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * What the model sees of an earlier answer on a follow-up question: the
+ * bottom line, findings, next steps and table, within the history limit.
+ */
+function historyContent(message: AnalystMessage): string {
+  if (message.role !== 'assistant') return message.content;
+  const parts = [message.content];
+  if (message.keyFindings?.length) {
+    parts.push(`Key findings:\n- ${message.keyFindings.join('\n- ')}`);
+  }
+  if (message.nextSteps?.length) {
+    parts.push(`Next steps:\n- ${message.nextSteps.join('\n- ')}`);
+  }
+  if (message.table) {
+    // The numbers behind the answer, so a follow-up can build on them
+    // (cut off at the history limit for a very large table).
+    const rows = message.table.rows.map((row) => row.join(' | '));
+    parts.push(
+      `Table "${message.table.title}":\n${message.table.columns.join(' | ')}\n${rows.join('\n')}`
+    );
+  }
+  return parts.join('\n\n').slice(0, MAX_ANALYST_ASSISTANT_HISTORY_LENGTH);
 }
 
 function renderTable(table: AiAnalystTable) {
@@ -147,8 +266,13 @@ function renderTable(table: AiAnalystTable) {
           {table.rows.map((row, rowIndex) => (
             <tr key={rowIndex} className="border-t">
               {row.map((cell, columnIndex) => (
-                <td key={columnIndex} className="whitespace-nowrap px-3 py-2">
-                  {cell}
+                <td
+                  key={columnIndex}
+                  className={`whitespace-nowrap px-3 py-2 ${
+                    typeof cell === 'number' ? 'text-right tabular-nums' : ''
+                  }`}
+                >
+                  {formatCell(cell, table.columns[columnIndex] ?? '')}
                 </td>
               ))}
             </tr>
@@ -171,9 +295,10 @@ export default function AiAnalyst() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message,
-          conversationHistory: messages
-            .slice(-12)
-            .map(({ role, content }) => ({ role, content })),
+          conversationHistory: messages.slice(-12).map((entry) => ({
+            role: entry.role,
+            content: historyContent(entry),
+          })),
         }),
       });
       const data = await response.json();
@@ -189,6 +314,8 @@ export default function AiAnalyst() {
         {
           role: 'assistant',
           content: data.analysis,
+          keyFindings: data.keyFindings,
+          nextSteps: data.nextSteps,
           chart: data.chart,
           table: data.table,
           dataQualityNotes: data.dataQualityNotes,
@@ -270,9 +397,21 @@ export default function AiAnalyst() {
                         : 'rounded-lg border bg-white px-3 py-3 text-sm text-gray-800'
                     }
                   >
-                    <p className="whitespace-pre-wrap leading-relaxed">
+                    <p
+                      className={`whitespace-pre-wrap leading-relaxed ${
+                        message.role === 'assistant'
+                          ? 'text-base font-medium text-gray-900'
+                          : ''
+                      }`}
+                    >
                       {message.content}
                     </p>
+                    {message.keyFindings &&
+                      message.keyFindings.length > 0 &&
+                      renderFindings(message.keyFindings)}
+                    {message.nextSteps &&
+                      message.nextSteps.length > 0 &&
+                      renderNextSteps(message.nextSteps)}
                     {message.table && renderTable(message.table)}
                     {message.chart && renderChart(message.chart)}
                     {message.datasets && message.datasets.length > 0 && (

@@ -1135,7 +1135,7 @@ export default function EventMapView() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-white">
+    <div className="h-screen flex flex-col bg-white overflow-y-auto">
       {/* Header */}
       <div className="flex-shrink-0 p-4 bg-white border-b border-gray-200">
         <PageBreadcrumbs
@@ -1144,7 +1144,7 @@ export default function EventMapView() {
             { label: 'Event Requests Map' }
           ]}
         />
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#007E8C] to-[#005f6b] flex items-center justify-center">
               <Navigation className="w-6 h-6 text-white" />
@@ -1156,7 +1156,7 @@ export default function EventMapView() {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button 
               onClick={() => setClusteringEnabled(!clusteringEnabled)} 
               variant={clusteringEnabled ? "default" : "outline"}
@@ -1173,73 +1173,90 @@ export default function EventMapView() {
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
+        {/* Filters: search gets its own full-width row; the dropdowns and status
+            checkboxes wrap onto as many rows as the width needs, each keeping a
+            minimum width so its label stays readable. */}
+        <div className="flex flex-col gap-3">
+          <div className="relative w-full">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
             <Input
-              placeholder="Search by organization, name, or address..."
+              placeholder="Search organization, name, or address"
+              aria-label="Search events"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
             />
           </div>
-          <Select value={upcomingFilter} onValueChange={(value) => setUpcomingFilter(value as UpcomingFilterOption)}>
-            <SelectTrigger className="w-full md:w-48">
-              <Clock className="w-4 h-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Time</SelectItem>
-              <SelectItem value="this_week">This Week (Next 7 Days)</SelectItem>
-              <SelectItem value="next_week">Next Week (Days 8-14)</SelectItem>
-              <SelectItem value="week_after">Week After Next (Days 15-21)</SelectItem>
-              <SelectItem value="two_weeks">Next 2 Weeks (14 Days)</SelectItem>
-              <SelectItem value="this_month">This Month (Next 30 Days)</SelectItem>
-              <SelectItem value="upcoming">All Upcoming Events</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-full md:w-48">
-              <Users className="w-4 h-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
-              {ALL_ORGANIZATION_CATEGORIES.map(category => (
-                <SelectItem key={category.value} value={category.value}>
-                  {category.label} ({categoryCounts[category.value] || 0})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-full md:w-40">
-              <Calendar className="w-4 h-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Years</SelectItem>
-              {availableYears.map(year => (
-                <SelectItem key={year} value={year.toString()}>
-                  {year}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className="border rounded-md p-3 bg-white">
-            <div className="text-sm font-medium mb-2 flex items-center gap-2">
-              <Filter className="w-4 h-4" />
-              Status Filters
-            </div>
-            <div className="space-y-2">
+          {/* Below lg a grid (the global mobile stylesheet forces comboboxes to
+              width:100% at <=768px anyway) that only adds a column when each
+              column gets 20rem, enough for the longest labels at the 16px
+              mobile text size; from lg up a wrapping row. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3 lg:flex lg:flex-wrap lg:items-stretch">
+            <Select value={upcomingFilter} onValueChange={(value) => setUpcomingFilter(value as UpcomingFilterOption)}>
+              <SelectTrigger
+                aria-label="Date range"
+                className="gap-2 [&>span]:flex-1 [&>span]:text-left lg:w-auto lg:min-w-[18rem] lg:flex-1 lg:max-w-[22rem]"
+              >
+                <Clock className="w-4 h-4 shrink-0" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Time</SelectItem>
+                <SelectItem value="this_week">This Week (Next 7 Days)</SelectItem>
+                <SelectItem value="next_week">Next Week (Days 8-14)</SelectItem>
+                <SelectItem value="week_after">Week After Next (Days 15-21)</SelectItem>
+                <SelectItem value="two_weeks">Next 2 Weeks (14 Days)</SelectItem>
+                <SelectItem value="this_month">This Month (Next 30 Days)</SelectItem>
+                <SelectItem value="upcoming">All Upcoming Events</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger
+                aria-label="Organization category"
+                className="gap-2 [&>span]:flex-1 [&>span]:text-left lg:w-auto lg:min-w-[17rem] lg:flex-1 lg:max-w-[22rem]"
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {ALL_ORGANIZATION_CATEGORIES.map(category => (
+                  <SelectItem key={category.value} value={category.value}>
+                    {category.label} ({categoryCounts[category.value] || 0})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={yearFilter} onValueChange={setYearFilter}>
+              <SelectTrigger
+                aria-label="Year"
+                className="gap-2 [&>span]:flex-1 [&>span]:text-left lg:w-auto lg:min-w-[10rem]"
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {availableYears.map(year => (
+                  <SelectItem key={year} value={year.toString()}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <fieldset className="min-w-0 lg:w-auto border border-gray-300 rounded-md px-3 py-2 bg-white flex flex-wrap items-center gap-x-4 gap-y-2">
+              <legend className="sr-only">Status filters</legend>
+              <span aria-hidden="true" className="text-sm font-medium flex items-center gap-2 text-gray-900">
+                <Filter className="w-4 h-4" />
+                Status
+              </span>
               {[
                 { value: 'new', label: 'New' },
                 { value: 'in_process', label: 'In Process' },
                 { value: 'scheduled', label: 'Scheduled' },
                 { value: 'completed', label: 'Completed' }
               ].map((status) => (
-                <div key={status.value} className="flex items-center space-x-2">
+                <div key={status.value} className="flex items-center gap-2">
                   <Checkbox
                     id={`status-${status.value}`}
                     checked={statusFilters.has(status.value)}
@@ -1255,13 +1272,13 @@ export default function EventMapView() {
                   />
                   <Label
                     htmlFor={`status-${status.value}`}
-                    className="text-sm font-normal cursor-pointer"
+                    className="text-sm font-normal cursor-pointer whitespace-nowrap"
                   >
                     {status.label}
                   </Label>
                 </div>
               ))}
-            </div>
+            </fieldset>
           </div>
         </div>
 
@@ -1278,10 +1295,11 @@ export default function EventMapView() {
         </div>
       </div>
 
-      {/* Map and Sidebar */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Map and Sidebar: side by side on wide screens; stacked below lg so the
+          filters and the list never squeeze the map to a sliver. */}
+      <div className="flex-1 flex flex-col lg:flex-row lg:min-h-[420px] lg:overflow-hidden">
         {/* Map */}
-        <div className="flex-1 relative">
+        <div className="flex-1 relative min-h-[360px]">
           {filteredEvents.length > 0 ? (
             <MapContainer
               center={mapCenter}
@@ -1356,7 +1374,7 @@ export default function EventMapView() {
         </div>
 
         {/* Sidebar - Currently Viewing */}
-        <div className="w-80 border-l border-gray-200 bg-gray-50 flex flex-col">
+        <div className="w-full lg:w-80 h-80 lg:h-auto flex-shrink-0 border-t lg:border-t-0 lg:border-l border-gray-200 bg-gray-50 flex flex-col">
           <div className="p-4 border-b border-gray-200 bg-white">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-brand-primary" />

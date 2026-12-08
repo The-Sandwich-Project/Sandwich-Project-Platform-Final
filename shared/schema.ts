@@ -1588,6 +1588,13 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
   collectionReminderRecipients: many(collectionReminderRecipients),
+  payBatchesCreated: many(workLogPayBatches, { relationName: 'payBatchCreatedBy' }),
+  payBatchesApproved: many(workLogPayBatches, { relationName: 'payBatchApprovedBy' }),
+  payBatchesSent: many(workLogPayBatches, { relationName: 'payBatchSentBy' }),
+  payLines: many(workLogPayLines, { relationName: 'payLineUser' }),
+  payEventsAbout: many(workLogPayEvents, { relationName: 'payEventUser' }),
+  payEventsBy: many(workLogPayEvents, { relationName: 'payEventActor' }),
+  workLogsEntered: many(workLogs, { relationName: 'workLogEnteredBy' }),
 }));
 
 export const personNameAliasesRelations = relations(personNameAliases, ({ one }) => ({
@@ -4231,6 +4238,147 @@ export const streamThreads = pgTable('stream_threads', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// Pay runs (hours only; no pay rates are stored). A run starts as a draft
+// holding outstanding work logs (work_logs.pay_batch_id); approving it takes a
+// per-person snapshot (work_log_pay_lines) and locks its logs; it's then sent
+// to whoever cuts the checks, who confirms each person paid. Helpers:
+// shared/work-log-pay.ts. Routes: server/routes/work-log-pay.ts.
+export const WORK_LOG_PAY_BATCH_STATUSES = ['draft', 'approved', 'sent', 'initiated', 'paid'] as const;
+export const WORK_LOG_PAY_LINE_STATUSES = ['pending', 'initiated', 'paid', 'issue'] as const;
+export const WORK_LOG_PAY_EVENT_ACTIONS = [
+  'created', 'approved', 'reopened', 'report_sent', 'report_failed',
+  'initiated', 'paid', 'issue', 'reset',
+] as const;
+
+export const workLogPayBatches = pgTable('work_log_pay_batches', {
+  id: serial('id').primaryKey(),
+  periodStart: date('period_start').notNull(),
+  periodEnd: date('period_end').notNull(),
+  // Scheduled initiation and expected arrival, fixed at creation; actual
+  // dates are per person on work_log_pay_lines
+  payday: date('payday').notNull(),
+  fundsExpectedOn: date('funds_expected_on').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('draft'), // CHECK: WORK_LOG_PAY_BATCH_STATUSES
+  isHistorical: boolean('is_historical').notNull().default(false), // one-time catch-up of pay made before the app tracked it
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  createdById: varchar('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  approvedById: varchar('approved_by_id').references(() => users.id, { onDelete: 'set null' }),
+  approvedByName: text('approved_by_name'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  sentTo: text('sent_to'),
+  sentById: varchar('sent_by_id').references(() => users.id, { onDelete: 'set null' }),
+  sendClaimedAt: timestamp('send_claimed_at', { withTimezone: true }), // a send in flight
+  sendClaimToken: text('send_claim_token'), // owner of that claim
+  // Set by each approval's first step; its snapshot/undo require the same token
+  approvalToken: text('approval_token'),
+  // First payment (initiated/paid) recorded; set = can't be reopened. Never cleared.
+  paymentRecordedAt: timestamp('payment_recorded_at', { withTimezone: true }),
+});
+
+export type WorkLogPayBatch = typeof workLogPayBatches.$inferSelect;
+
+export const workLogPayLines = pgTable(
+  'work_log_pay_lines',
+  {
+    id: serial('id').primaryKey(),
+    batchId: integer('batch_id')
+      .notNull()
+      .references(() => workLogPayBatches.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    personName: text('person_name').notNull(),
+    periodMinutes: integer('period_minutes').notNull().default(0),
+    backlogMinutes: integer('backlog_minutes').notNull().default(0),
+    entryCount: integer('entry_count').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('pending'), // CHECK: WORK_LOG_PAY_LINE_STATUSES
+    // Actual dates, as reported by whoever cuts the checks (who recorded them
+    // and from what source is in work_log_pay_events)
+    initiatedOn: date('initiated_on'),
+    paidOn: date('paid_on'),
+    issueNote: text('issue_note'),
+  },
+  (table) => [
+    uniqueIndex('work_log_pay_lines_batch_user_unique').on(table.batchId, table.userId),
+  ]
+);
+
+export type WorkLogPayLine = typeof workLogPayLines.$inferSelect;
+
+// Audit trail for pay runs: approvals, report delivery attempts (including
+// failures) and payment records, with who did it, when, and a note (e.g. the
+// source when payroll staff record a payment on someone else's word).
+export const workLogPayEvents = pgTable('work_log_pay_events', {
+  id: serial('id').primaryKey(),
+  batchId: integer('batch_id')
+    .notNull()
+    .references(() => workLogPayBatches.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id').references(() => users.id, { onDelete: 'set null' }), // whose payment; NULL = run-wide
+  action: varchar('action', { length: 30 }).notNull(), // CHECK: WORK_LOG_PAY_EVENT_ACTIONS
+  effectiveOn: date('effective_on'),
+  note: text('note'),
+  // Report delivery events only: the address this attempt was for
+  recipient: text('recipient'),
+  actorId: varchar('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorName: text('actor_name'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type WorkLogPayEvent = typeof workLogPayEvents.$inferSelect;
+
+export const workLogPayEventsRelations = relations(workLogPayEvents, ({ one }) => ({
+  batch: one(workLogPayBatches, {
+    fields: [workLogPayEvents.batchId],
+    references: [workLogPayBatches.id],
+  }),
+  user: one(users, {
+    fields: [workLogPayEvents.userId],
+    references: [users.id],
+    relationName: 'payEventUser',
+  }),
+  actor: one(users, {
+    fields: [workLogPayEvents.actorId],
+    references: [users.id],
+    relationName: 'payEventActor',
+  }),
+}));
+
+export const workLogPayBatchesRelations = relations(workLogPayBatches, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [workLogPayBatches.createdById],
+    references: [users.id],
+    relationName: 'payBatchCreatedBy',
+  }),
+  approvedBy: one(users, {
+    fields: [workLogPayBatches.approvedById],
+    references: [users.id],
+    relationName: 'payBatchApprovedBy',
+  }),
+  sentBy: one(users, {
+    fields: [workLogPayBatches.sentById],
+    references: [users.id],
+    relationName: 'payBatchSentBy',
+  }),
+  lines: many(workLogPayLines),
+  events: many(workLogPayEvents),
+  workLogs: many(workLogs),
+}));
+
+export const workLogPayLinesRelations = relations(workLogPayLines, ({ one }) => ({
+  batch: one(workLogPayBatches, {
+    fields: [workLogPayLines.batchId],
+    references: [workLogPayBatches.id],
+  }),
+  user: one(users, {
+    fields: [workLogPayLines.userId],
+    references: [users.id],
+    relationName: 'payLineUser',
+  }),
+}));
+
 export const workLogs = pgTable('work_logs', {
   id: serial('id').primaryKey(),
   userId: varchar('user_id').notNull(),
@@ -4246,7 +4394,28 @@ export const workLogs = pgTable('work_logs', {
   sharedWith: jsonb('shared_with').$type<string[]>().default([]), // specific user IDs who can view
   department: varchar('department', { length: 50 }), // for department-based visibility
   teamId: varchar('team_id'), // for team-based visibility
+  // The pay run this entry is in. NULL = outstanding.
+  payBatchId: integer('pay_batch_id').references(() => workLogPayBatches.id, {
+    onDelete: 'set null',
+  }),
+  payHoldNote: text('pay_hold_note'), // set = on hold, kept out of pay runs
+  // Who typed it in, when someone logs hours for another person
+  enteredById: varchar('entered_by_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
 });
+
+export const workLogsRelations = relations(workLogs, ({ one }) => ({
+  payBatch: one(workLogPayBatches, {
+    fields: [workLogs.payBatchId],
+    references: [workLogPayBatches.id],
+  }),
+  enteredBy: one(users, {
+    fields: [workLogs.enteredById],
+    references: [users.id],
+    relationName: 'workLogEnteredBy',
+  }),
+}));
 
 export type WorkLog = typeof workLogs.$inferSelect;
 export type InsertWorkLog = typeof workLogs.$inferInsert;

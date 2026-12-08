@@ -77,6 +77,7 @@ function RelationshipBadge({ value }: { value: OrganizationRelationship }) {
 }
 
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface OrganizationContact {
   organizationName: string;
   contactName: string;
@@ -188,6 +189,12 @@ function isFutureEvent(org: OrganizationContact): boolean {
 export default function GroupCatalog({
   onNavigateToEventPlanning: _onNavigateToEventPlanning,
 }: GroupCatalogProps = {}) {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Groups Catalog',
+  });
+
   const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [searchScope, setSearchScope] = useState<'all' | 'organization' | 'department'>('all');

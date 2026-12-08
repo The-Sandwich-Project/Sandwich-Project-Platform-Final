@@ -1,13 +1,17 @@
 /**
  * Volunteers directory from the new people list (people/places rebuild,
- * step 7c-1). Read-only: status, email list, location and sheet notes come
- * from the volunteer sheet; contact details are edited on the People page.
+ * step 7c-1). Who owns what:
+ *   - status, email list, location, sheet notes: the volunteer sheet
+ *     ("Open the volunteer sheet" button; the app picks changes up on sync)
+ *   - name, email, phone, notes: the People record (admins click a name to
+ *     open it here)
+ *   - experience and training: the app, edited inline (VOLUNTEERS_EDIT)
  * The old volunteer list stays one click away while the rest of the app
  * (event assignment, driver planning, route map) still uses it.
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Loader2, Search, Users } from 'lucide-react';
+import { ArrowLeft, Copy, ExternalLink, Loader2, Search, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,8 +20,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { formatPhoneDisplay } from '@/lib/phone-format';
+import { useAuth } from '@/hooks/useAuth';
+import { hasPermission } from '@shared/unified-auth-utils';
+import { PERMISSIONS } from '@shared/auth-utils';
+import { VolunteerAppFieldsEditor, VOLUNTEER_DIRECTORY_API } from './volunteer-app-fields';
 
+import { usePageSession } from '@/hooks/usePageSession';
 const OldVolunteerList = lazy(() => import('@/components/volunteer-management'));
+const PersonPanel = lazy(() => import('@/pages/admin/people-admin').then((m) => ({ default: m.PersonPanel })));
+
+// Same roles as the People page (client/src/pages/admin/people-admin.tsx).
+const PEOPLE_ADMIN_ROLES = ['super_admin', 'admin'];
 
 type Availability = 'active' | 'temporarily_unavailable' | 'inactive';
 
@@ -55,6 +68,8 @@ const STATUS_STYLES: Record<Availability, string> = {
 
 const formatPhone = formatPhoneDisplay;
 
+const displayName = (v: DirectoryVolunteer) => (v.lastName ? `${v.lastName}, ${v.firstName}` : v.firstName);
+
 /**
  * Someone whose volunteer role is off (on the People page, or Inactive on the
  * sheet) is inactive; a volunteer with no sheet details yet counts as active.
@@ -63,15 +78,31 @@ const statusOf = (v: DirectoryVolunteer): Availability =>
   !v.isVolunteer ? 'inactive' : v.availabilityStatus ?? 'active';
 
 export default function VolunteerDirectory() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Volunteers Directory',
+  });
+
   const [showOld, setShowOld] = useState(false);
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | Availability>('active');
   const [emailsOnly, setEmailsOnly] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const { user } = useAuth();
+  const canEdit = !!user && hasPermission(user, PERMISSIONS.VOLUNTEERS_EDIT);
+  const canOpenPeople = !!(user as any)?.role && PEOPLE_ADMIN_ROLES.includes((user as any).role);
 
-  const { data = [], isLoading, error } = useQuery<DirectoryVolunteer[]>({
-    queryKey: ['/api/volunteer-directory'],
+  const { data: response, isLoading, error } = useQuery<{ volunteers: DirectoryVolunteer[]; sheetUrl: string }>({
+    queryKey: [VOLUNTEER_DIRECTORY_API],
     enabled: !showOld,
+  });
+  const data = response?.volunteers ?? [];
+  // The person panel's chapter picker; shared cache with the People page.
+  const { data: peopleAdmin } = useQuery<{ chapters: { id: number; name: string }[] }>({
+    queryKey: ['/api/people-admin'],
+    enabled: canOpenPeople && openId != null,
   });
 
   const filtered = useMemo(() => {
@@ -84,7 +115,7 @@ export default function VolunteerDirectory() {
         s.toLowerCase().includes(term)
       );
     });
-  }, [data, search, status, emailsOnly]);
+  }, [response, search, status, emailsOnly]);
 
   const counts = useMemo(() => {
     const c = { active: 0, temporarily_unavailable: 0, inactive: 0, emails: 0 };
@@ -93,7 +124,7 @@ export default function VolunteerDirectory() {
       if (v.getsRecruitmentEmails) c.emails++;
     });
     return c;
-  }, [data]);
+  }, [response]);
 
   if (showOld) {
     return (
@@ -126,14 +157,34 @@ export default function VolunteerDirectory() {
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" /> Volunteers
             </CardTitle>
-            <CardDescription>
-              Kept up to date from the volunteer sheet. To change someone's status or email list, edit the sheet;
-              the app picks it up each morning (or with "Sync now" on the People page).
+            <CardDescription className="space-y-1">
+              <span className="block">
+                <strong>Status, email list, location and sheet notes:</strong> edit the volunteer sheet. The app picks
+                changes up each morning (or with "Sync now" on the People page).
+              </span>
+              <span className="block">
+                <strong>Name, email, phone and notes:</strong>{' '}
+                {canOpenPeople ? 'click a name to edit them here.' : 'ask an admin (they edit them on the People page).'}
+              </span>
+              {canEdit && (
+                <span className="block">
+                  <strong>Experience and training:</strong> change them right in the list.
+                </span>
+              )}
             </CardDescription>
           </div>
-          <Button variant="outline" className="shrink-0" onClick={() => setShowOld(true)}>
-            Old volunteer list
-          </Button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {response?.sheetUrl && (
+              <Button variant="outline" asChild>
+                <a href={response.sheetUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="mr-1 h-4 w-4" /> Open the volunteer sheet
+                </a>
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setShowOld(true)}>
+              Old volunteer list
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2 text-sm">
@@ -206,9 +257,17 @@ export default function VolunteerDirectory() {
                     return (
                       <tr key={v.id} className="border-t align-top">
                         <td className="p-2">
-                          <div className="font-medium">
-                            {v.lastName ? `${v.lastName}, ${v.firstName}` : v.firstName}
-                          </div>
+                          {canOpenPeople ? (
+                            <button
+                              type="button"
+                              className="text-left font-medium text-teal-800 hover:underline"
+                              onClick={() => setOpenId(v.id)}
+                            >
+                              {displayName(v)}
+                            </button>
+                          ) : (
+                            <div className="font-medium">{displayName(v)}</div>
+                          )}
                           <div className="mt-1 flex flex-wrap gap-1">
                             {v.isDriver && <Badge variant="secondary">Driver</Badge>}
                             {v.isHost && <Badge variant="secondary">Host</Badge>}
@@ -239,8 +298,20 @@ export default function VolunteerDirectory() {
                         </td>
                         <td className="p-2">{v.location ?? '—'}</td>
                         <td className="p-2">
-                          {v.experienceLevel === 'experienced' ? 'Experienced' : v.experienceLevel ? 'New' : '—'}
-                          {v.trainingCompleted ? ' · trained' : ''}
+                          {canEdit && v.experienceLevel ? (
+                            <VolunteerAppFieldsEditor
+                              compact
+                              personId={v.id}
+                              name={`${v.firstName} ${v.lastName}`.trim()}
+                              experienceLevel={v.experienceLevel}
+                              trainingCompleted={v.trainingCompleted}
+                            />
+                          ) : (
+                            <>
+                              {v.experienceLevel === 'experienced' ? 'Experienced' : v.experienceLevel ? 'New' : '—'}
+                              {v.trainingCompleted ? ' · trained' : ''}
+                            </>
+                          )}
                         </td>
                         <td className="max-w-xs p-2 whitespace-pre-wrap text-slate-600">
                           {[v.sheetNotes, v.notes].filter(Boolean).join('\n') || '—'}
@@ -254,6 +325,17 @@ export default function VolunteerDirectory() {
           )}
         </CardContent>
       </Card>
+
+      {canOpenPeople && openId != null && (
+        <Suspense fallback={null}>
+          <PersonPanel
+            id={openId}
+            chapters={peopleAdmin?.chapters ?? []}
+            onClose={() => setOpenId(null)}
+            onOpen={(id) => setOpenId(id)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

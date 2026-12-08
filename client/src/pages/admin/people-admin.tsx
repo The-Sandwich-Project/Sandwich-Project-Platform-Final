@@ -33,7 +33,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { formatPhoneDisplay } from '@/lib/phone-format';
+import { hasPermission } from '@shared/unified-auth-utils';
+import { PERMISSIONS } from '@shared/auth-utils';
+import { VolunteerAppFieldsEditor, VOLUNTEER_DIRECTORY_API } from '@/components/volunteers/volunteer-app-fields';
 
+import { usePageSession } from '@/hooks/usePageSession';
 const API = '/api/people-admin';
 const ALLOWED_ROLES = ['super_admin', 'admin'];
 
@@ -188,10 +192,17 @@ const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName}
 function invalidate(id?: number) {
   queryClient.invalidateQueries({ queryKey: [API] });
   queryClient.invalidateQueries({ queryKey: [SYNC_API] });
+  queryClient.invalidateQueries({ queryKey: [VOLUNTEER_DIRECTORY_API] });
   if (id) queryClient.invalidateQueries({ queryKey: [`${API}/${id}`] });
 }
 
 export default function PeopleAdmin() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Administration',
+    page: 'People',
+  });
+
   const { user } = useAuth() as { user?: { role?: string } };
   const { toast } = useToast();
   const [search, setSearch] = useState('');
@@ -394,7 +405,8 @@ export default function PeopleAdmin() {
   );
 }
 
-function PersonPanel({
+/** One person's details. Also opened from the Volunteers directory. */
+export function PersonPanel({
   id,
   chapters,
   onClose,
@@ -502,7 +514,7 @@ function PersonPanel({
               </section>
             )}
 
-            {data?.volunteerProfile && <VolunteerSection profile={data.volunteerProfile} />}
+            {data?.volunteerProfile && <VolunteerSection personId={p.id} name={fullName(p)} profile={data.volunteerProfile} />}
 
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">Details</h3>
@@ -814,8 +826,13 @@ function AddPersonDialog({ open, onClose, onCreated }: { open: boolean; onClose:
   );
 }
 
-/** Volunteer details from the sheet. Read-only here: the sheet owns them. */
-function VolunteerSection({ profile }: { profile: VolunteerProfile }) {
+/**
+ * Volunteer details. Status, email list, location and sheet notes come from
+ * the sheet (read-only here); experience and training are app-owned.
+ */
+function VolunteerSection({ personId, name, profile }: { personId: number; name: string; profile: VolunteerProfile }) {
+  const { user } = useAuth();
+  const canEdit = !!user && hasPermission(user, PERMISSIONS.VOLUNTEERS_EDIT);
   const getsEmails = profile.onRecruitmentList && profile.availabilityStatus === 'active';
   return (
     <section className="space-y-2 text-sm">
@@ -851,6 +868,22 @@ function VolunteerSection({ profile }: { profile: VolunteerProfile }) {
       <p className="text-sm text-slate-500">
         These come from the volunteer sheet. To change them, edit the sheet; the app picks it up on the next sync.
       </p>
+      <div className="space-y-1 pt-1">
+        <div className="text-slate-500">Experience and training (kept in the app)</div>
+        {canEdit ? (
+          <VolunteerAppFieldsEditor
+            personId={personId}
+            name={name}
+            experienceLevel={profile.experienceLevel}
+            trainingCompleted={profile.trainingCompleted}
+          />
+        ) : (
+          <div>
+            {profile.experienceLevel === 'experienced' ? 'Experienced' : 'New'}
+            {profile.trainingCompleted ? ' · trained' : ' · not trained yet'}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

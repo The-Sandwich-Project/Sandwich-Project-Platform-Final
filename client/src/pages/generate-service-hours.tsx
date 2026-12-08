@@ -23,6 +23,8 @@ import {
   totalHours as sumHours,
 } from '@/lib/service-hours';
 
+import { usePageSession } from '@/hooks/usePageSession';
+
 const FIELD_MESSAGES: Record<ServiceEntryField, (entry: ServiceEntry) => string> = {
   date: () => 'Add a date',
   hours: (entry) =>
@@ -33,6 +35,12 @@ const FIELD_MESSAGES: Record<ServiceEntryField, (entry: ServiceEntry) => string>
 const errorInputClass = 'border-destructive focus-visible:ring-destructive';
 
 export default function GenerateServiceHours() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Operations',
+    page: 'Service Hours Form',
+  });
+
   const { toast } = useToast();
   const [volunteerName, setVolunteerName] = useState('');
   const [approverName, setApproverName] = useState('Katie Long');

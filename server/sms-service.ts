@@ -300,40 +300,64 @@ export function generateVerificationCode(): string {
 export type SMSCampaignType = 'hosts' | 'events';
 
 /**
+ * Normalize one campaign type or a list of them into a de-duplicated list,
+ * defaulting to collection reminders ('hosts').
+ */
+function normalizeCampaignTypes(
+  campaignTypes: SMSCampaignType | SMSCampaignType[] | undefined
+): SMSCampaignType[] {
+  const list = Array.isArray(campaignTypes) ? campaignTypes : campaignTypes ? [campaignTypes] : [];
+  const valid = list.filter((t): t is SMSCampaignType => t === 'hosts' || t === 'events');
+  const unique = Array.from(new Set(valid));
+  return unique.length > 0 ? unique : ['hosts'];
+}
+
+/**
  * Get provider-specific welcome message configuration
  * @param provider - The SMS provider
- * @param campaignType - The campaign type: 'hosts' for weekly collection reminders, 'events' for event coordination
+ * @param campaignTypes - The campaign type(s): 'hosts' for weekly collection reminders, 'events' for event coordination.
+ *   When both are given, the texts describe both, so the recipient knows everything they are agreeing to.
  */
-function getWelcomeMessages(provider: SMSProvider, campaignType: SMSCampaignType = 'hosts') {
+function getWelcomeMessages(
+  provider: SMSProvider,
+  campaignTypes: SMSCampaignType | SMSCampaignType[] = 'hosts'
+) {
   const providerName = provider.name;
   const fromNumber = provider.getFromNumber();
-  
-  // Campaign-specific welcome messages (Twilio-compliant)
-  const campaignWelcomeMessages = {
-    hosts: `The Sandwich Project: You're now opted in to receive SMS reminders about weekly sandwich collection submissions. Reply STOP to unsubscribe, HELP for assistance. Msg&Data rates may apply.`,
-    events: `The Sandwich Project: You're now opted in to receive SMS notifications about volunteer event reminders, event updates, and assignment notifications for events you are organizing or supporting. Reply STOP to unsubscribe, HELP for assistance. Msg&Data rates may apply.`
+  const campaigns = normalizeCampaignTypes(campaignTypes);
+  const wantsHosts = campaigns.includes('hosts');
+  const wantsEvents = campaigns.includes('events');
+
+  // Campaign-specific descriptions (Twilio-compliant)
+  const welcomeDescriptions: Record<SMSCampaignType, string> = {
+    hosts: 'reminders about weekly sandwich collection submissions',
+    events: 'notifications about volunteer event reminders, event updates, and assignment notifications for events you are organizing or supporting',
   };
-  
-  // Campaign-specific confirmation messages
-  const campaignConfirmationMessages = {
-    hosts: (verificationCode: string) => 
-      `The Sandwich Project: Your verification code is ${verificationCode}. Reply with this code to confirm your SMS signup for collection reminders. Reply STOP to cancel, HELP for assistance.`,
-    events: (verificationCode: string) => 
-      `The Sandwich Project: Your verification code is ${verificationCode}. Reply with this code to confirm your SMS signup for event notifications. Reply STOP to cancel, HELP for assistance.`
+  const signupLabels: Record<SMSCampaignType, string> = {
+    hosts: 'collection reminders',
+    events: 'event notifications',
   };
-  
+
+  const welcomeText =
+    wantsHosts && wantsEvents
+      ? `The Sandwich Project: You're now opted in to receive SMS ${welcomeDescriptions.hosts}, and SMS ${welcomeDescriptions.events}. Reply STOP to unsubscribe, HELP for assistance. Msg&Data rates may apply.`
+      : `The Sandwich Project: You're now opted in to receive SMS ${welcomeDescriptions[campaigns[0]]}. Reply STOP to unsubscribe, HELP for assistance. Msg&Data rates may apply.`;
+
+  const signupLabel = campaigns.map((c) => signupLabels[c]).join(' and ');
+
   if (providerName === 'phone_gateway') {
     return {
       confirmation: (verificationCode: string) => 
         `Welcome to The Sandwich Project! 🥪\n\nTo complete SMS signup, reply with this code:\n\n${verificationCode}\n\nYou'll receive helpful reminders and updates as needed.${fromNumber ? `\n\nFrom: ${fromNumber}` : ''}`,
       
-      welcome: () => campaignWelcomeMessages[campaignType]
+      welcome: () => welcomeText
     };
   } else {
     // Twilio or other providers - use campaign-specific TCPA-compliant messages
     return {
-      confirmation: campaignConfirmationMessages[campaignType],
-      welcome: () => campaignWelcomeMessages[campaignType]
+      confirmation: (verificationCode: string) =>
+        `The Sandwich Project: Your verification code is ${verificationCode}. Reply with this code to confirm your SMS signup for ${signupLabel}. Reply STOP to cancel, HELP for assistance.`,
+      welcome: () => welcomeText
     };
   }
 }
@@ -344,7 +368,8 @@ function getWelcomeMessages(provider: SMSProvider, campaignType: SMSCampaignType
 export async function sendConfirmationSMS(
   phoneNumber: string,
   verificationCode: string,
-  retryCount: number = 0
+  retryCount: number = 0,
+  campaignTypes: SMSCampaignType | SMSCampaignType[] = 'hosts'
 ): Promise<SMSConfirmationResult> {
   const provider = await resolveProvider();
   
@@ -382,7 +407,7 @@ export async function sendConfirmationSMS(
       };
     }
 
-    const messages = getWelcomeMessages(provider);
+    const messages = getWelcomeMessages(provider, campaignTypes);
     const confirmationMessage = messages.confirmation(verificationCode);
 
     const result = await provider.sendSMS({
@@ -436,7 +461,7 @@ export async function sendConfirmationSMS(
       logger.log(`📱 Phone number formatting: ${phoneNumber} -> ${formattedPhone}`);
 
       // Simplified message to avoid carrier filtering
-      const confirmationMessage = `Sandwich Project: Your verification code is ${verificationCode}. Reply with this code or YES to confirm weekly reminders.`;
+      const confirmationMessage = `Sandwich Project: Your verification code is ${verificationCode}. Reply with this code or YES to confirm your SMS signup.`;
 
       logger.log('📤 Sending SMS via Twilio...');
       logger.log('Message length:', confirmationMessage.length, 'characters');
@@ -517,7 +542,7 @@ export async function sendConfirmationSMS(
           await new Promise(resolve => setTimeout(resolve, delay));
 
           // Retry with incremented count
-          return sendConfirmationSMS(phoneNumber, verificationCode, retryCount + 1);
+          return sendConfirmationSMS(phoneNumber, verificationCode, retryCount + 1, campaignTypes);
         }
 
         return {
@@ -536,11 +561,11 @@ export async function sendConfirmationSMS(
 /**
  * Send provider-appropriate welcome SMS
  * @param phoneNumber - The phone number to send to
- * @param campaignType - The campaign type: 'hosts' for collection reminders, 'events' for event coordination
+ * @param campaignType - The campaign type(s): 'hosts' for collection reminders, 'events' for event coordination
  */
 export async function sendWelcomeSMS(
   phoneNumber: string,
-  campaignType: SMSCampaignType = 'hosts'
+  campaignType: SMSCampaignType | SMSCampaignType[] = 'hosts'
 ): Promise<SMSReminderResult> {
   const provider = await resolveProvider();
   
