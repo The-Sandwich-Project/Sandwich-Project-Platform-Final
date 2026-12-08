@@ -36,6 +36,19 @@ jest.mock('../sms-service', () => ({
   checkTollFreeVerificationStatus: jest.fn(),
 }));
 
+// Same compare-and-set as the real SQL: only a still-pending consent with
+// the same code can be confirmed (checked against Postgres by hand).
+jest.mock('../services/sms-consent-confirm', () => ({
+  claimSmsConfirmation: jest.fn(async (id: string, code: string, metadata: any) => {
+    const consent = users.get(id)?.metadata?.smsConsent || {};
+    if (consent.status !== 'pending_confirmation' || (consent.verificationCode ?? null) !== (code ?? null)) {
+      return false;
+    }
+    users.set(id, { ...users.get(id), metadata, smsAlertsEnabled: true });
+    return true;
+  }),
+}));
+
 jest.mock('../db', () => ({ db: {} }));
 jest.mock('../notification-service', () => ({ NotificationService: {} }));
 jest.mock('../sms-providers/replit-twilio-connector', () => ({ getTwilioAuthToken: jest.fn() }));
@@ -273,5 +286,64 @@ describe('pending code is not shown to admins', () => {
     // The stored record is not changed
     expect(user.metadata.smsConsent.verificationCode).toBe('111111');
     expect(redactSmsVerificationCode({ id: 'y', metadata: null })).toEqual({ id: 'y', metadata: null });
+  });
+});
+
+describe('only one welcome text per confirmation', () => {
+  async function sendCode() {
+    await request(app)
+      .post(`/api/users/${TARGET}/sms-send-code`)
+      .set('x-test-user', ADMIN)
+      .send({ phoneNumber: '4045550100', campaignTypes: ['hosts'] });
+  }
+
+  it('two confirms at the same moment both succeed but send one welcome text', async () => {
+    await sendCode();
+    // Hold both requests at the save step until both have read "pending",
+    // which is the race that used to send two welcome texts.
+    const { claimSmsConfirmation } = require('../services/sms-consent-confirm');
+    const realClaim = claimSmsConfirmation.getMockImplementation();
+    let arrived = 0;
+    let release: () => void = () => {};
+    const bothRead = new Promise<void>((r) => (release = r));
+    claimSmsConfirmation.mockImplementation(async (...args: any[]) => {
+      arrived += 1;
+      if (arrived === 2) release();
+      await bothRead;
+      return realClaim(...args);
+    });
+    const confirm = () =>
+      request(app)
+        .post(`/api/users/${TARGET}/sms-confirm-code`)
+        .set('x-test-user', ADMIN)
+        .send({ verificationCode: '111111' });
+    const [a, b] = await Promise.all([confirm(), confirm()]);
+    claimSmsConfirmation.mockImplementation(realClaim);
+    expect(arrived).toBe(2);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(sendWelcomeSMS).toHaveBeenCalledTimes(1);
+    expect(users.get(TARGET).metadata.smsConsent.status).toBe('confirmed');
+  });
+
+  it('refuses a code that was replaced by a newer one while it was being checked', async () => {
+    await sendCode();
+    const { storage } = require('../storage-wrapper');
+    const realGet = storage.getUserById.getMockImplementation();
+    // Hand back the old pending record, as if a new code was sent just after it was read
+    const stale = JSON.parse(JSON.stringify(users.get(TARGET)));
+    users.get(TARGET).metadata.smsConsent.verificationCode = '222222';
+    storage.getUserById.mockImplementationOnce(async () => stale);
+
+    const res = await request(app)
+      .post(`/api/users/${TARGET}/sms-confirm-code`)
+      .set('x-test-user', ADMIN)
+      .send({ verificationCode: '111111' });
+    storage.getUserById.mockImplementation(realGet);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/no longer valid/);
+    expect(sendWelcomeSMS).not.toHaveBeenCalled();
+    expect(users.get(TARGET).metadata.smsConsent.status).toBe('pending_confirmation');
   });
 });
