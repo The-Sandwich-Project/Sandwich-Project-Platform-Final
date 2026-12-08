@@ -165,3 +165,41 @@ describe('grouping and CSV', () => {
     expect(csv).toContain('Ann,ann@example.org,1.00,0.75,1.75,');
   });
 });
+
+describe('payroll email', () => {
+  const { buildPayRunEmail } = require('../../server/services/work-log-pay-email');
+  const run = {
+    id: 7,
+    periodStart: '2026-11-22',
+    periodEnd: '2026-12-05',
+    payday: '2026-12-06',
+    note: null,
+    approvedByName: 'Christine',
+    approvedAt: null,
+  };
+  const person = (userId: string, name: string) => ({
+    userId,
+    name,
+    email: null,
+    logs: [
+      { id: 1, userId, description: 'Work', minutes: 90, workDate: '2026-11-23', createdAt: null, payBatchId: 7, payHoldNote: null, enteredByName: null },
+    ],
+  });
+
+  it("names the person in a one-person payroll's subject and heading", () => {
+    const email = buildPayRunEmail({ run, arrives: '2026-12-07', people: [person('u1', 'Casey One')] });
+    expect(email.subject).toMatch(/^Hours to pay Casey One: /);
+    expect(email.subject).toContain('[#7]');
+    expect(email.html).toContain('Hours to pay Casey One');
+    expect(email.text).toContain('Hours to pay Casey One');
+  });
+
+  it('keeps a neutral title for an older everyone run', () => {
+    const email = buildPayRunEmail({
+      run,
+      arrives: '2026-12-07',
+      people: [person('u1', 'Casey One'), person('u2', 'Corey Two')],
+    });
+    expect(email.subject).toMatch(/^Hours to pay: /);
+  });
+});
