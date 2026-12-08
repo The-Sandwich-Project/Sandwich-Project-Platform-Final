@@ -510,7 +510,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
   };
 
   return (
-    <Card className="shadow-sm border-indigo-200">
+    <Card className="shadow-sm border-brand-light-blue/50">
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
