@@ -208,6 +208,7 @@ router.get('/', async (req, res) => {
           payday: sql<string | null>`to_char(${workLogPayBatches.payday}, 'YYYY-MM-DD')`,
           payLineStatus: workLogPayLines.status,
           paidOn: sql<string | null>`to_char(${workLogPayLines.paidOn}, 'YYYY-MM-DD')`,
+          initiatedOn: sql<string | null>`to_char(${workLogPayLines.initiatedOn}, 'YYYY-MM-DD')`,
         })
         .from(workLogs)
         .leftJoin(workLogPayBatches, eq(workLogPayBatches.id, workLogs.payBatchId))

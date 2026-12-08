@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   CheckCircle2,
   CircleDot,
+  Clock,
   History,
   ListChecks,
   Send,
@@ -62,6 +63,7 @@ const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof 
   in_draft: { className: 'bg-indigo-50 text-indigo-800 border-indigo-200', Icon: ListChecks },
   approved: { className: 'bg-purple-50 text-purple-800 border-purple-200', Icon: BadgeCheck },
   sent: { className: 'bg-purple-50 text-purple-800 border-purple-200', Icon: Send },
+  initiated: { className: 'bg-teal-50 text-teal-800 border-teal-200', Icon: Clock },
   paid: { className: 'bg-green-50 text-green-800 border-green-200', Icon: CheckCircle2 },
   issue: { className: 'bg-red-50 text-red-800 border-red-300', Icon: XCircle },
 };
@@ -71,6 +73,7 @@ export function PayStatusBadge({
   earlierPeriod = false,
   payday,
   paidOn,
+  initiatedOn,
   holdNote,
 }: {
   status: LogPayStatus;
@@ -78,6 +81,7 @@ export function PayStatusBadge({
   earlierPeriod?: boolean;
   payday?: string | null;
   paidOn?: string | null;
+  initiatedOn?: string | null;
   holdNote?: string | null;
 }) {
   const key = status === 'outstanding' && earlierPeriod ? 'earlier' : status;
@@ -87,6 +91,7 @@ export function PayStatusBadge({
   if ((status === 'approved' || status === 'sent') && payday) {
     label += ` · payday ${formatShortDay(payday)}`;
   }
+  if (status === 'initiated' && initiatedOn) label = `Payment initiated ${formatShortDay(initiatedOn)}`;
   if (status === 'paid' && (paidOn || payday)) label = `Paid ${formatShortDay((paidOn || payday)!)}`;
   return (
     <span

@@ -509,8 +509,11 @@ erDiagram
 Contractors (and anyone with a work-log permission) log their hours on the
 Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) turn each pay period's
 outstanding hours into a pay run on the page's Pay Runs tab, approve it and
-send it to whoever cuts the checks, who confirms each person paid
-(`WORK_LOGS_CONFIRM_PAYMENTS`). **Hours only: no pay rates or amounts are
+send it to whoever cuts the checks. Each person's payment is then recorded as
+initiated and paid, with the actual dates, by someone with
+`WORK_LOGS_CONFIRM_PAYMENTS`, or by payroll staff on that person's behalf with
+a required source note ("per Noel's email"). Approvers may approve their own
+hours; the audit trail notes it. **Hours only: no pay rates or amounts are
 stored.** The pay schedule (period length and alignment, payday, deposit lag,
 deadlines, report recipients) is configuration in `app_settings` under
 `work_log_pay_schedule`, edited on that tab; nothing about Saturday/Sunday is
@@ -524,6 +527,8 @@ erDiagram
     users ||--o{ work_log_pay_lines : "user_id (FK, restrict)"
     users ||--o{ work_log_pay_batches : "created_by_id / approved_by_id / sent_by_id (FK, set null)"
     users ||--o{ work_logs : "entered_by_id (FK, set null)"
+    work_log_pay_batches ||--o{ work_log_pay_events : "batch_id (FK, cascade)"
+    users ||--o{ work_log_pay_events : "user_id / actor_id (FK, set null)"
 
     work_logs {
         serial id PK
@@ -539,13 +544,15 @@ erDiagram
         serial id PK
         date period_start
         date period_end
-        date payday "payment initiated"
-        varchar status "CHECK draft|approved|sent|paid; one draft at a time"
+        date payday "scheduled payment initiation"
+        date funds_expected_on "when money should land"
+        varchar status "CHECK draft|approved|sent|initiated|paid; one draft at a time"
         boolean is_historical "catch-up run for pay made before tracking"
         varchar approved_by_id FK
         timestamptz approved_at
         varchar sent_by_id FK
-        timestamptz sent_at
+        timestamptz sent_at "last successful report delivery"
+        timestamptz send_claimed_at "send in flight (stops double sends)"
     }
     work_log_pay_lines {
         serial id PK
@@ -553,9 +560,20 @@ erDiagram
         varchar user_id FK
         int period_minutes "snapshot at approval"
         int backlog_minutes "earlier-period hours, snapshot"
-        varchar status "CHECK pending|paid|issue"
-        date paid_on "required when paid"
-        varchar confirmed_by_id FK
+        varchar status "CHECK pending|initiated|paid|issue"
+        date initiated_on "actual; required when initiated"
+        date paid_on "actual; required when paid"
+        text issue_note "required when issue"
+    }
+    work_log_pay_events {
+        serial id PK
+        int batch_id FK
+        varchar user_id FK "whose payment; NULL = whole run"
+        varchar action "CHECK created|approved|reopened|report_sent|report_failed|initiated|paid|issue|reset"
+        date effective_on "date the event says it happened"
+        text note "source, error, recipients"
+        varchar actor_id FK
+        timestamptz created_at
     }
     work_log_timers {
         serial id PK
@@ -567,6 +585,7 @@ erDiagram
 | Table | One row is | Notes |
 |---|---|---|
 | `work_logs` | One stretch of work one person logged on one day | Weeks on the Work Log page run Sunday–Saturday. `pay_batch_id` NULL = outstanding; set = in that pay run. One column means an entry can never be in two runs. Entries in an approved (or later) run are locked: nobody can edit or delete them until the run is reopened (`isWorkLogLocked()` in `shared/auth-utils.ts`; the routes also guard the UPDATE/DELETE in SQL). Entries in a draft run stay editable, since approval takes the snapshot. Backdated entries keep their work date and just show as outstanding until a run picks them up. `status`, `approved_by` and `approved_at` are unused leftovers from a planned approval step; don't build on them. |
-| `work_log_pay_batches` | One pay run (or the one-time catch-up of pay made before the app tracked it) | Lifecycle: draft (entries selectable; at most one draft, by unique index) → approved (lines snapshotted, entries locked) → sent (report emailed; `sent_at`/`sent_to`/`sent_by_id`) → paid (every line confirmed). Discarding a draft deletes the row and `ON DELETE SET NULL` returns its entries to outstanding. Reopening an approved/sent run with nobody paid yet sends it back to draft and deletes its lines. A catch-up run (`is_historical`) is approved straight to paid on the date given. Who created, approved and sent it, and when, is recorded on the row. |
-| `work_log_pay_lines` | One person's hours in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person is confirmed separately (`paid` with `paid_on`, or `issue` with a note), with who confirmed it and when; the run becomes paid once every line is. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
+| `work_log_pay_batches` | One pay run (or the one-time catch-up of pay made before the app tracked it) | Lifecycle: draft (entries selectable; at most one draft, by unique index) → approved (lines snapshotted, entries locked) → sent (report delivered; `sent_at`/`sent_to`/`sent_by_id`) → initiated (every line initiated or paid) → paid (every line paid). `payday` and `funds_expected_on` are the scheduled dates, fixed at creation; actual dates live on the lines. A failed delivery leaves the status alone and is recorded as a `report_failed` event, so it can be retried; `send_claimed_at` stops two sends at once, and re-sending a delivered report needs an explicit resend. Discarding a draft deletes the row and `ON DELETE SET NULL` returns its entries to outstanding. Reopening an approved/sent run with no payment recorded sends it back to draft and deletes its lines. A catch-up run (`is_historical`) is approved straight to paid on the date given. |
+| `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
+| `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
 | `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |

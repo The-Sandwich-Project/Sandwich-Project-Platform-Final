@@ -66,6 +66,7 @@ type WeekLog = WorkLog & {
   payday?: string | null;
   payLineStatus?: string | null;
   paidOn?: string | null;
+  initiatedOn?: string | null;
 };
 
 function WeekEntries({
@@ -888,6 +889,7 @@ export default function WorkLogPage() {
                                     }
                                     payday={log.payday}
                                     paidOn={log.paidOn}
+                                    initiatedOn={log.initiatedOn}
                                     holdNote={log.payHoldNote}
                                   />
                                 )}

@@ -10,14 +10,17 @@
  *   DELETE /runs/:id                    discard a draft (its entries go back to outstanding)
  *   POST   /runs/:id/approve            draft -> approved (snapshot + lock); optionally send
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
- *   POST   /runs/:id/send               email the report (summary + CSV)
- *   POST   /runs/:id/lines/:lineId      confirm one person paid / flag an issue
- *   POST   /runs/:id/confirm-all        confirm everyone still pending as paid
+ *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
+ *   POST   /runs/:id/lines/:lineId      record one person's payment initiated / paid / issue
+ *   POST   /runs/:id/confirm-all        record everyone not yet there as initiated or paid
  *   POST   /entries/:logId/hold         put an entry on hold (or clear it)
  *
- * Preparing and approving needs WORK_LOGS_TIMESHEETS; confirming payments
- * needs WORK_LOGS_CONFIRM_PAYMENTS; either can view. Super admins can do all.
- * Every step records who did it and when. See docs/data-model.md.
+ * Preparing and approving needs WORK_LOGS_TIMESHEETS; nobody can approve a
+ * run that includes their own hours. Recording payments needs
+ * WORK_LOGS_CONFIRM_PAYMENTS, or WORK_LOGS_TIMESHEETS plus a note saying
+ * where the information came from (e.g. "per Noel's email"), so it works
+ * even if the person cutting checks never logs in. Every step is written to
+ * work_log_pay_events with who, when and the note. See docs/data-model.md.
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
@@ -25,8 +28,8 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import {
   appSettings,
   workLogPayBatches,
+  workLogPayEvents,
   workLogPayLines,
-  workLogs,
 } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { getTodayString } from '@shared/date-utils';
@@ -78,6 +81,27 @@ router.use((req, res, next) => {
   }
   next();
 });
+
+type EventAction =
+  | 'created' | 'approved' | 'reopened' | 'report_sent' | 'report_failed'
+  | 'initiated' | 'paid' | 'issue' | 'reset';
+
+async function recordEvent(
+  batchId: number,
+  action: EventAction,
+  who: { id: string | null; name: string | null },
+  extra: { userId?: string | null; effectiveOn?: string | null; note?: string | null } = {}
+) {
+  await db.insert(workLogPayEvents).values({
+    batchId,
+    action,
+    userId: extra.userId ?? null,
+    effectiveOn: extra.effectiveOn ?? null,
+    note: extra.note ?? null,
+    actorId: who.id,
+    actorName: who.name,
+  });
+}
 
 function requirePrepare(req: Request, res: any): boolean {
   if (canPrepare(req)) return true;
@@ -253,6 +277,7 @@ router.get('/runs', async (_req, res) => {
              to_char(b.period_start, 'YYYY-MM-DD') AS "periodStart",
              to_char(b.period_end, 'YYYY-MM-DD') AS "periodEnd",
              to_char(b.payday, 'YYYY-MM-DD') AS payday,
+             to_char(b.funds_expected_on, 'YYYY-MM-DD') AS "fundsExpectedOn",
              b.status, b.is_historical AS "isHistorical", b.note,
              b.created_at AS "createdAt", b.created_by_name AS "createdByName",
              b.approved_at AS "approvedAt", b.approved_by_name AS "approvedByName",
@@ -261,7 +286,13 @@ router.get('/runs', async (_req, res) => {
              (SELECT count(DISTINCT l.user_id) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS "peopleCount",
              (SELECT COALESCE(sum(l.hours * 60 + l.minutes), 0) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS minutes,
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'paid')::int AS "paidCount",
-             (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'issue')::int AS "issueCount"
+             (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'issue')::int AS "issueCount",
+             (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'initiated')::int AS "initiatedCount",
+             -- Latest delivery attempt, so a failed one stands out
+             (SELECT json_build_object('action', e.action, 'at', e.created_at, 'note', e.note)
+              FROM work_log_pay_events e
+              WHERE e.batch_id = b.id AND e.action IN ('report_sent', 'report_failed')
+              ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS "lastDelivery"
       FROM work_log_pay_batches b
       ORDER BY (b.status = 'draft') DESC, b.period_end DESC, b.id DESC
       LIMIT 200
@@ -279,7 +310,6 @@ router.get('/runs/:id', async (req, res) => {
   try {
     const batch = await getBatch(id);
     if (!batch) return res.status(404).json({ error: 'Pay run not found' });
-    const schedule = await loadSchedule();
     const where =
       batch.status === 'draft'
         ? draftCandidatesWhere(id, batch.periodEnd)
@@ -289,11 +319,16 @@ router.get('/runs/:id', async (req, res) => {
       .select()
       .from(workLogPayLines)
       .where(eq(workLogPayLines.batchId, id));
+    const events = await db
+      .select()
+      .from(workLogPayEvents)
+      .where(eq(workLogPayEvents.batchId, id))
+      .orderBy(desc(workLogPayEvents.createdAt), desc(workLogPayEvents.id));
     res.json({
       run: batch,
-      arrives: periodEndingOn(batch.periodEnd, schedule).arrives,
       people,
       lines,
+      events,
       // Draft only: people who logged nothing eligible still appear, at zero
       everyone:
         batch.status === 'draft'
@@ -346,6 +381,7 @@ router.post('/runs', async (req, res) => {
         periodStart: period.start,
         periodEnd: period.end,
         payday: period.payday,
+        fundsExpectedOn: period.arrives,
         status: 'draft',
         isHistorical: false,
       };
@@ -355,6 +391,7 @@ router.post('/runs', async (req, res) => {
         periodStart: periodEndingOn(through, schedule).start,
         periodEnd: through,
         payday: paidOn,
+        fundsExpectedOn: paidOn,
         status: 'draft',
         isHistorical: true,
         note: 'Catch-up: hours already paid before pay runs were tracked in the app',
@@ -376,6 +413,9 @@ router.post('/runs', async (req, res) => {
       throw error;
     }
 
+    await recordEvent(batchId, 'created', who, {
+      note: values.isHistorical ? `Catch-up through ${values.periodEnd}` : null,
+    });
     let selected = 0;
     if (!values.isHistorical) {
       const added = await executeRawSql<{ id: number }>(sql`
@@ -516,6 +556,18 @@ router.post('/runs/:id/approve', async (req, res) => {
   if (!id || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
   try {
     const who = await actor(req);
+    const batchBefore = await getBatch(id);
+    if (!batchBefore) return res.status(404).json({ error: 'Pay run not found' });
+    // Approvers may approve their own hours (TSP's call), but the audit trail
+    // says so.
+    let ownMinutes = 0;
+    if (!batchBefore.isHistorical && who.id) {
+      const [own] = await executeRawSql<{ m: number }>(sql`
+        SELECT COALESCE(sum(hours * 60 + minutes), 0)::int AS m
+        FROM work_logs WHERE pay_batch_id = ${id} AND user_id = ${who.id}
+      `);
+      ownMinutes = Number(own?.m) || 0;
+    }
     // One statement: flip the run out of draft (only if it has entries) and
     // snapshot each person's hours. A catch-up run is recorded as paid on its
     // payday straight away.
@@ -531,7 +583,7 @@ router.post('/runs/:id/approve', async (req, res) => {
       ), lines AS (
         INSERT INTO work_log_pay_lines
           (batch_id, user_id, person_name, period_minutes, backlog_minutes, entry_count,
-           status, paid_on, confirmed_at, confirmed_by_id, confirmed_by_name)
+           status, initiated_on, paid_on)
         SELECT b.id, l.user_id,
                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
                         NULLIF(BTRIM(u.display_name), ''), u.email, l.user_id),
@@ -542,9 +594,7 @@ router.post('/runs/:id/approve', async (req, res) => {
                count(*),
                CASE WHEN b.is_historical THEN 'paid' ELSE 'pending' END,
                CASE WHEN b.is_historical THEN b.payday END,
-               CASE WHEN b.is_historical THEN now() END,
-               CASE WHEN b.is_historical THEN ${who.id} END,
-               CASE WHEN b.is_historical THEN ${who.name} END
+               CASE WHEN b.is_historical THEN b.payday END
         FROM b
         JOIN work_logs l ON l.pay_batch_id = b.id
         JOIN users u ON u.id = l.user_id
@@ -565,11 +615,27 @@ router.post('/runs/:id/approve', async (req, res) => {
       });
     }
     logger.log(`[PAY RUNS] #${id} approved by ${who.id}: ${result.lines} people`);
+    await recordEvent(id, 'approved', who, {
+      note: batchBefore.isHistorical
+        ? `Catch-up recorded as paid on ${batchBefore.payday}`
+        : [
+            ownMinutes
+              ? `Includes the approver's own hours (${(ownMinutes / 60).toFixed(2)} h)`
+              : null,
+            parsed.data.note || null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || null,
+    });
 
     let sent: { success: boolean; error?: string } | null = null;
-    const batch = await getBatch(id);
-    if (batch && !batch.isHistorical && parsed.data.sendTo.length) {
-      sent = await sendRun(id, parsed.data.sendTo, req);
+    if (!batchBefore.isHistorical && parsed.data.sendTo.length) {
+      try {
+        sent = await sendRun(id, parsed.data.sendTo, req);
+      } catch (error) {
+        logger.error('Error sending pay run after approval:', error);
+        sent = { success: false, error: 'The email could not be sent' };
+      }
     }
     res.json({ success: true, lines: Number(result.lines), sent });
   } catch (error) {
@@ -587,8 +653,9 @@ router.post('/runs/:id/reopen', async (req, res) => {
       WITH b AS (
         UPDATE work_log_pay_batches
         SET status = 'draft', approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL
-        WHERE id = ${id} AND status IN ('approved', 'sent')
-          AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines WHERE batch_id = ${id} AND status = 'paid')
+        WHERE id = ${id} AND status IN ('approved', 'sent') AND NOT is_historical
+          AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines
+                          WHERE batch_id = ${id} AND status IN ('initiated', 'paid'))
         RETURNING id
       ), gone AS (
         DELETE FROM work_log_pay_lines WHERE batch_id IN (SELECT id FROM b) RETURNING id
@@ -598,10 +665,11 @@ router.post('/runs/:id/reopen', async (req, res) => {
     if (!result || Number(result.reopened) === 0) {
       return res.status(409).json({
         error:
-          "Only an approved pay run with nobody confirmed paid yet can be reopened (and only if there's no other draft).",
+          "Only an approved pay run with no payment initiated or paid yet can be reopened (and only if there's no other draft).",
       });
     }
     logger.log(`[PAY RUNS] #${id} reopened by ${(req as any).user?.id}`);
+    await recordEvent(id, 'reopened', await actor(req));
     res.json({ success: true });
   } catch (error: any) {
     if (isDuplicateDraft(error)) {
@@ -614,57 +682,96 @@ router.post('/runs/:id/reopen', async (req, res) => {
   }
 });
 
-async function sendRun(id: number, to: string[], req: Request) {
+/**
+ * Email the report. Each attempt is recorded (report_sent / report_failed), so
+ * a failed delivery shows on the run and can be retried; the run itself is
+ * never duplicated. A claim on the row stops two sends running at once, and
+ * re-sending a report that was already delivered needs `resend`.
+ */
+async function sendRun(id: number, to: string[], req: Request, resend = false) {
   const batch = await getBatch(id);
   if (!batch || batch.status === 'draft') {
-    return { success: false, error: 'Approve the pay run before sending it' };
+    return { success: false, status: 409, error: 'Approve the pay run before sending it' };
   }
-  const schedule = await loadSchedule();
-  const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
-  const email = buildPayRunEmail({
-    run: batch,
-    arrives: periodEndingOn(batch.periodEnd, schedule).arrives,
-    people,
-  });
+  if (batch.isHistorical) {
+    return { success: false, status: 409, error: 'Catch-up runs have no report to send' };
+  }
+  if (batch.sentAt && !resend) {
+    return {
+      success: false,
+      status: 409,
+      error: `This report was already delivered to ${batch.sentTo}. Choose "Send again" to send another copy.`,
+    };
+  }
+  const [claim] = await executeRawSql<{ id: number }>(sql`
+    UPDATE work_log_pay_batches SET send_claimed_at = now()
+    WHERE id = ${id}
+      AND (send_claimed_at IS NULL OR send_claimed_at < now() - interval '10 minutes')
+    RETURNING id
+  `);
+  if (!claim) {
+    return { success: false, status: 409, error: 'This report is being sent right now' };
+  }
   const who = await actor(req);
-  const sender = buildUserSender(who.user);
-  const result = await sendEmailWithResult({
-    to,
-    from: sender.from,
-    replyTo: sender.replyTo,
-    cc: sender.senderCopyBcc,
-    subject: email.subject,
-    html: email.html,
-    text: email.text,
-    attachments: [
-      {
-        content: Buffer.from(email.csv, 'utf8').toString('base64'),
-        filename: email.csvFilename,
-        contentType: 'text/csv',
-      },
-    ],
-    emailStream: 'operational',
-    // Pay information: no monitoring copy to the admin inbox.
-    adminCopy: false,
-  });
-  if (!result.success) {
-    logger.error(`[PAY RUNS] Email for #${id} failed:`, result.error);
-    return { success: false, error: result.error || 'The email could not be sent' };
+  try {
+    const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
+    const email = buildPayRunEmail({ run: batch, arrives: batch.fundsExpectedOn, people });
+    const sender = buildUserSender(who.user);
+    const result = await sendEmailWithResult({
+      to,
+      from: sender.from,
+      replyTo: sender.replyTo,
+      cc: sender.senderCopyBcc,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      attachments: [
+        {
+          content: Buffer.from(email.csv, 'utf8').toString('base64'),
+          filename: email.csvFilename,
+          contentType: 'text/csv',
+        },
+      ],
+      emailStream: 'operational',
+      // Pay information: no monitoring copy to the admin inbox.
+      adminCopy: false,
+    });
+    if (!result.success) {
+      logger.error(`[PAY RUNS] Email for #${id} failed:`, result.error);
+      await recordEvent(id, 'report_failed', who, {
+        note: `To ${to.join(', ')}: ${result.error || 'unknown error'}`,
+      });
+      return { success: false, status: 502, error: result.error || 'The email could not be sent' };
+    }
+    await db
+      .update(workLogPayBatches)
+      .set({
+        sentAt: new Date(),
+        sentTo: to.join(', '),
+        sentById: who.id,
+        status: sql`CASE WHEN ${workLogPayBatches.status} = 'approved' THEN 'sent' ELSE ${workLogPayBatches.status} END`,
+      })
+      .where(eq(workLogPayBatches.id, id));
+    await recordEvent(id, 'report_sent', who, { note: `To ${to.join(', ')}` });
+    logger.log(`[PAY RUNS] #${id} sent to ${to.join(', ')} by ${who.id}`);
+    return { success: true, status: 200 };
+  } catch (error) {
+    await recordEvent(id, 'report_failed', who, {
+      note: `To ${to.join(', ')}: ${(error as Error)?.message || 'unexpected error'}`,
+    }).catch(() => undefined);
+    throw error;
+  } finally {
+    await db
+      .update(workLogPayBatches)
+      .set({ sendClaimedAt: null })
+      .where(eq(workLogPayBatches.id, id));
   }
-  await db
-    .update(workLogPayBatches)
-    .set({
-      sentAt: new Date(),
-      sentTo: to.join(', '),
-      sentById: who.id,
-      status: sql`CASE WHEN ${workLogPayBatches.status} = 'approved' THEN 'sent' ELSE ${workLogPayBatches.status} END`,
-    })
-    .where(eq(workLogPayBatches.id, id));
-  logger.log(`[PAY RUNS] #${id} sent to ${to.join(', ')} by ${who.id}`);
-  return { success: true };
 }
 
-const sendSchema = z.object({ to: z.array(z.string().trim().email()).min(1).max(5) });
+const sendSchema = z.object({
+  to: z.array(z.string().trim().email()).min(1).max(5),
+  resend: z.boolean().optional(),
+});
 
 router.post('/runs/:id/send', async (req, res) => {
   if (!requirePrepare(req, res)) return;
@@ -672,8 +779,8 @@ router.post('/runs/:id/send', async (req, res) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!id || !parsed.success) return res.status(400).json({ error: 'Enter valid email addresses' });
   try {
-    const result = await sendRun(id, parsed.data.to, req);
-    if (!result.success) return res.status(502).json({ error: result.error });
+    const result = await sendRun(id, parsed.data.to, req, parsed.data.resend === true);
+    if (!result.success) return res.status(result.status).json({ error: result.error });
     res.json({ success: true });
   } catch (error) {
     logger.error('Error sending pay run:', error);
@@ -681,95 +788,138 @@ router.post('/runs/:id/send', async (req, res) => {
   }
 });
 
-/** After a confirmation: the run is paid once everyone is, and back to sent if not. */
-async function syncBatchPaid(id: number) {
+/** Recompute the run's status from its people: paid once everyone is paid,
+ * initiated once everyone is initiated or paid, otherwise back to sent or
+ * approved. */
+async function syncBatchStatus(id: number) {
   await executeRawSql(sql`
     UPDATE work_log_pay_batches b
     SET status = CASE
       WHEN NOT EXISTS (SELECT 1 FROM work_log_pay_lines WHERE batch_id = b.id AND status <> 'paid')
         THEN 'paid'
-      WHEN b.status = 'paid' THEN 'sent'
-      ELSE b.status END
-    WHERE b.id = ${id} AND b.status IN ('approved', 'sent', 'paid') AND NOT b.is_historical
+      WHEN NOT EXISTS (SELECT 1 FROM work_log_pay_lines
+                       WHERE batch_id = b.id AND status NOT IN ('initiated', 'paid'))
+        THEN 'initiated'
+      WHEN b.sent_at IS NOT NULL THEN 'sent'
+      ELSE 'approved' END
+    WHERE b.id = ${id} AND b.status <> 'draft' AND NOT b.is_historical
   `);
 }
 
-const confirmSchema = z.object({
-  status: z.enum(['paid', 'issue', 'pending']),
-  paidOn: z.string().refine(isDayKey).optional(),
-  note: z.string().trim().max(1000).optional(),
+/** Who may record payments, and whether they must say where it came from. */
+function paymentRecorder(req: Request, res: any, source: string | undefined) {
+  if (canConfirm(req)) return true;
+  if (!canPrepare(req)) {
+    res.status(403).json({ error: 'Not allowed to record payments' });
+    return false;
+  }
+  if (!source) {
+    res.status(400).json({
+      error: "Say where this came from (e.g. \"per Noel's email, Dec 20\") when recording a payment for someone else",
+    });
+    return false;
+  }
+  return true;
+}
+
+const lineSchema = z.object({
+  status: z.enum(['initiated', 'paid', 'issue', 'pending']),
+  // The actual date it was initiated / completed
+  date: z.string().refine(isDayKey).optional(),
+  note: z.string().trim().max(1000).optional(), // issue description
+  source: z.string().trim().max(500).optional(), // e.g. "per Noel's email"
 });
 
 router.post('/runs/:id/lines/:lineId', async (req, res) => {
-  if (!canConfirm(req) && !canPrepare(req)) return res.status(403).json({ error: 'Not allowed' });
-  if (!canConfirm(req)) {
-    return res.status(403).json({ error: 'Only someone who confirms payments can do that' });
-  }
   const id = parseId(req.params.id);
   const lineId = parseId(req.params.lineId);
-  const parsed = confirmSchema.safeParse(req.body);
+  const parsed = lineSchema.safeParse(req.body);
   if (!id || !lineId || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
-  const { status, paidOn, note } = parsed.data;
-  if (status === 'paid' && !paidOn) return res.status(400).json({ error: 'Enter the date it was paid' });
+  const { status, date, note, source } = parsed.data;
+  if (!paymentRecorder(req, res, source || undefined)) return;
+  if ((status === 'initiated' || status === 'paid') && !date) {
+    return res.status(400).json({ error: 'Enter the actual date' });
+  }
   if (status === 'issue' && !note) return res.status(400).json({ error: 'Describe the issue' });
   try {
     const batch = await getBatch(id);
     if (!batch || batch.status === 'draft' || batch.isHistorical) {
-      return res.status(409).json({ error: 'Payments can only be confirmed on an approved pay run' });
+      return res.status(409).json({ error: 'Payments can only be recorded on an approved pay run' });
     }
+    const [line] = await db
+      .select()
+      .from(workLogPayLines)
+      .where(and(eq(workLogPayLines.id, lineId), eq(workLogPayLines.batchId, id)));
+    if (!line) return res.status(404).json({ error: 'Not found' });
+
+    // Keep the actual dates already recorded: marking paid keeps the
+    // initiation date (or uses the payment date when none was recorded);
+    // flagging an issue keeps both. Only "reset" clears them.
+    const set =
+      status === 'initiated'
+        ? { status, initiatedOn: date!, paidOn: null, issueNote: null }
+        : status === 'paid'
+          ? { status, paidOn: date!, initiatedOn: line.initiatedOn ?? date!, issueNote: null }
+          : status === 'issue'
+            ? { status, issueNote: note! }
+            : { status, initiatedOn: null, paidOn: null, issueNote: null };
+    await db.update(workLogPayLines).set(set).where(eq(workLogPayLines.id, lineId));
+    await syncBatchStatus(id);
     const who = await actor(req);
-    const updated = await db
-      .update(workLogPayLines)
-      .set({
-        status,
-        paidOn: status === 'paid' ? paidOn! : null,
-        issueNote: status === 'issue' ? note! : null,
-        confirmedAt: new Date(),
-        confirmedById: who.id,
-        confirmedByName: who.name,
-      })
-      .where(and(eq(workLogPayLines.id, lineId), eq(workLogPayLines.batchId, id)))
-      .returning({ id: workLogPayLines.id });
-    if (!updated.length) return res.status(404).json({ error: 'Not found' });
-    await syncBatchPaid(id);
+    await recordEvent(id, status === 'pending' ? 'reset' : status, who, {
+      userId: line.userId,
+      effectiveOn: date ?? null,
+      note: [status === 'issue' ? note : null, source ? `Source: ${source}` : null]
+        .filter(Boolean)
+        .join(' · ') || null,
+    });
     logger.log(`[PAY RUNS] #${id} line ${lineId} -> ${status} by ${who.id}`);
     res.json({ success: true });
   } catch (error) {
-    logger.error('Error confirming payment:', error);
+    logger.error('Error recording payment:', error);
     res.status(500).json({ error: 'Failed to save' });
   }
 });
 
+const allSchema = z.object({
+  status: z.enum(['initiated', 'paid']),
+  date: z.string().refine(isDayKey),
+  source: z.string().trim().max(500).optional(),
+});
+
+// Everyone not yet at `status` (and not flagged with an issue) moves to it.
 router.post('/runs/:id/confirm-all', async (req, res) => {
-  if (!canConfirm(req)) {
-    return res.status(403).json({ error: 'Only someone who confirms payments can do that' });
-  }
   const id = parseId(req.params.id);
-  const parsed = z.object({ paidOn: z.string().refine(isDayKey) }).safeParse(req.body);
-  if (!id || !parsed.success) return res.status(400).json({ error: 'Enter the date it was paid' });
+  const parsed = allSchema.safeParse(req.body);
+  if (!id || !parsed.success) return res.status(400).json({ error: 'Enter the actual date' });
+  const { status, date, source } = parsed.data;
+  if (!paymentRecorder(req, res, source || undefined)) return;
   try {
     const batch = await getBatch(id);
     if (!batch || batch.status === 'draft' || batch.isHistorical) {
-      return res.status(409).json({ error: 'Payments can only be confirmed on an approved pay run' });
+      return res.status(409).json({ error: 'Payments can only be recorded on an approved pay run' });
     }
+    const rows = await executeRawSql<{ userId: string }>(
+      status === 'initiated'
+        ? sql`UPDATE work_log_pay_lines SET status = 'initiated', initiated_on = ${date}::date
+              WHERE batch_id = ${id} AND status = 'pending' RETURNING user_id AS "userId"`
+        : sql`UPDATE work_log_pay_lines
+              SET status = 'paid', paid_on = ${date}::date, initiated_on = COALESCE(initiated_on, ${date}::date)
+              WHERE batch_id = ${id} AND status IN ('pending', 'initiated') RETURNING user_id AS "userId"`
+    );
+    await syncBatchStatus(id);
     const who = await actor(req);
-    const rows = await db
-      .update(workLogPayLines)
-      .set({
-        status: 'paid',
-        paidOn: parsed.data.paidOn,
-        issueNote: null,
-        confirmedAt: new Date(),
-        confirmedById: who.id,
-        confirmedByName: who.name,
-      })
-      .where(and(eq(workLogPayLines.batchId, id), eq(workLogPayLines.status, 'pending')))
-      .returning({ id: workLogPayLines.id });
-    await syncBatchPaid(id);
-    logger.log(`[PAY RUNS] #${id} ${rows.length} pending lines confirmed paid by ${who.id}`);
-    res.json({ confirmed: rows.length });
+    for (const row of rows) {
+      await recordEvent(id, status, who, {
+        userId: row.userId,
+        effectiveOn: date,
+        note: source ? `Source: ${source}` : null,
+      });
+    }
+    logger.log(`[PAY RUNS] #${id} ${rows.length} lines -> ${status} by ${who.id}`);
+    res.json({ updated: rows.length });
   } catch (error) {
-    logger.error('Error confirming payments:', error);
+    logger.error('Error recording payments:', error);
     res.status(500).json({ error: 'Failed to save' });
   }
 });

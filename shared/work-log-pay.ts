@@ -182,6 +182,7 @@ export type LogPayStatus =
   | 'in_draft'
   | 'approved'
   | 'sent'
+  | 'initiated'
   | 'paid'
   | 'issue';
 
@@ -190,7 +191,8 @@ export const LOG_PAY_STATUS_LABEL: Record<LogPayStatus, string> = {
   on_hold: 'On hold',
   in_draft: 'In draft pay run',
   approved: 'Approved',
-  sent: 'Sent for payment',
+  sent: 'Submitted for payment',
+  initiated: 'Payment initiated',
   paid: 'Paid',
   issue: 'Payment issue',
 };
@@ -207,6 +209,7 @@ export function logPayStatus(info: LogPayInfo): LogPayStatus {
   if (info.batchStatus === 'draft') return 'in_draft';
   if (info.lineStatus === 'issue') return 'issue';
   if (info.lineStatus === 'paid' || info.batchStatus === 'paid') return 'paid';
+  if (info.lineStatus === 'initiated' || info.batchStatus === 'initiated') return 'initiated';
   if (info.batchStatus === 'sent') return 'sent';
   return 'approved';
 }

@@ -100,6 +100,13 @@ describe('statuses and locking', () => {
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'issue' })).toBe('issue');
   });
 
+  it('initiated is its own status, between submitted and paid', () => {
+    expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'initiated' })).toBe('initiated');
+    expect(logPayStatus({ payBatchId: 1, batchStatus: 'initiated', lineStatus: 'initiated' })).toBe('initiated');
+    expect(logPayStatus({ payBatchId: 1, batchStatus: 'initiated', lineStatus: 'paid' })).toBe('paid');
+    expect(logPayStatus({ payBatchId: 1, batchStatus: 'initiated', lineStatus: 'issue' })).toBe('issue');
+  });
+
   it('approval does not mean paid', () => {
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'approved' })).not.toBe('paid');
   });

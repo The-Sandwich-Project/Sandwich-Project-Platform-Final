@@ -62,7 +62,8 @@ type Run = {
   periodStart: string;
   periodEnd: string;
   payday: string;
-  status: 'draft' | 'approved' | 'sent' | 'paid';
+  fundsExpectedOn: string;
+  status: 'draft' | 'approved' | 'sent' | 'initiated' | 'paid';
   isHistorical: boolean;
   note: string | null;
   createdAt: string;
@@ -79,6 +80,8 @@ type RunListItem = Run & {
   minutes: number;
   paidCount: number;
   issueCount: number;
+  initiatedCount: number;
+  lastDelivery: { action: 'report_sent' | 'report_failed'; at: string; note: string | null } | null;
 };
 
 type Line = {
@@ -88,18 +91,39 @@ type Line = {
   periodMinutes: number;
   backlogMinutes: number;
   entryCount: number;
-  status: 'pending' | 'paid' | 'issue';
+  status: 'pending' | 'initiated' | 'paid' | 'issue';
+  initiatedOn: string | null;
   paidOn: string | null;
-  confirmedAt: string | null;
-  confirmedByName: string | null;
   issueNote: string | null;
+};
+
+type PayEvent = {
+  id: number;
+  userId: string | null;
+  action: string;
+  effectiveOn: string | null;
+  note: string | null;
+  actorName: string | null;
+  createdAt: string;
+};
+
+const EVENT_LABEL: Record<string, string> = {
+  created: 'Draft started',
+  approved: 'Approved',
+  reopened: 'Reopened as draft',
+  report_sent: 'Report delivered',
+  report_failed: 'Report delivery FAILED',
+  initiated: 'Payment initiated',
+  paid: 'Paid',
+  issue: 'Payment issue',
+  reset: 'Payment record reset',
 };
 
 type RunDetail = {
   run: Run;
-  arrives: string;
   people: PayRunPerson[];
   lines: Line[];
+  events: PayEvent[];
   everyone: { userId: string; name: string }[];
 };
 
@@ -253,9 +277,23 @@ export function PayRunsPanel() {
 }
 
 function RunStatusBadge({ run }: { run: RunListItem }) {
-  if (run.status === 'paid') return <PayStatusBadge status="paid" paidOn={run.payday} />;
-  if (run.issueCount > 0) return <PayStatusBadge status="issue" />;
-  return <PayStatusBadge status={run.status === 'sent' ? 'sent' : 'approved'} />;
+  const failed = !run.isHistorical && run.lastDelivery?.action === 'report_failed';
+  return (
+    <>
+      {failed && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-sm text-red-800">
+          ⚠ Report not delivered
+        </span>
+      )}
+      {run.status === 'paid' ? (
+        <PayStatusBadge status="paid" paidOn={run.isHistorical ? run.payday : null} />
+      ) : run.issueCount > 0 ? (
+        <PayStatusBadge status="issue" />
+      ) : (
+        <PayStatusBadge status={run.status === 'draft' ? 'in_draft' : run.status} />
+      )}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -484,7 +522,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
             <div className="text-sm text-gray-600 mt-1">
               {run.isHistorical
                 ? 'Check every entry that was already paid on that date; leave the exceptions unchecked.'
-                : `Payday ${formatShortDay(run.payday)} · arrives ${formatShortDay(data.arrives)} · started ${formatInstant(run.createdAt)}${run.createdByName ? ` by ${run.createdByName}` : ''}`}
+                : `Payday ${formatShortDay(run.payday)} · funds expected ${formatShortDay(run.fundsExpectedOn)} · started ${formatInstant(run.createdAt)}${run.createdByName ? ` by ${run.createdByName}` : ''}`}
             </div>
           </div>
           <Button
@@ -772,8 +810,8 @@ function ApproveDialog({
       invalidateAll();
       if (result.sent && !result.sent.success) {
         toast({
-          title: 'Approved, but the email did not go out',
-          description: `${result.sent.error ?? ''} Use "Send" on the pay run to try again.`,
+          title: 'Approved, but the report was not delivered',
+          description: `${result.sent.error ?? ''} Open the pay run below and use "Retry delivery".`,
           variant: 'destructive',
         });
       } else {
@@ -798,13 +836,12 @@ function ApproveDialog({
             {selectedPeople === 1 ? 'person' : 'people'}.{' '}
             {run.isHistorical
               ? `They'll show as paid on ${formatShortDay(run.payday)} and be locked.`
-              : `The entries lock (they can still be reopened until someone is confirmed paid). They aren't marked paid until payment is confirmed. Payday ${formatShortDay(run.payday)}.`}
+              : `The entries lock (the run can be reopened until a payment is recorded). Nothing is marked paid until payment is recorded. Payday ${formatShortDay(run.payday)}, funds expected ${formatShortDay(run.fundsExpectedOn)}.`}
           </DialogDescription>
         </DialogHeader>
-        {includesOwn && (
-          <div className="text-sm rounded border border-amber-300 bg-amber-50 text-amber-900 p-2" role="alert">
-            This includes your own hours. If someone else should approve their own pay, ask them to
-            approve this run instead.
+        {includesOwn && !run.isHistorical && (
+          <div className="text-sm rounded border border-amber-300 bg-amber-50 text-amber-900 p-2" role="note">
+            This includes your own hours. That's allowed; the run's history will note it.
           </div>
         )}
         <label className="block text-sm font-medium text-gray-700">
@@ -854,17 +891,22 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     queryFn: async () => (await apiRequest('GET', `${KEY}/runs/${runId}`)) as RunDetail,
   });
   const [sendTo, setSendTo] = useState<string | null>(null);
-  const [paidOn, setPaidOn] = useState<string | null>(null);
+  const [actualDate, setActualDate] = useState<string | null>(null);
+  const [source, setSource] = useState('');
   const [issueFor, setIssueFor] = useState<Line | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const send = useMutation({
-    mutationFn: async (to: string[]) => apiRequest('POST', `${KEY}/runs/${runId}/send`, { to }),
+    mutationFn: async (body: { to: string[]; resend?: boolean }) =>
+      apiRequest('POST', `${KEY}/runs/${runId}/send`, body),
     onSuccess: () => {
       invalidateAll();
-      toast({ title: 'Sent' });
+      toast({ title: 'Report delivered' });
     },
-    onError: (err: any) =>
-      toast({ title: 'Could not send', description: err?.message, variant: 'destructive' }),
+    onError: (err: any) => {
+      invalidateAll(); // the failed attempt is now on the run
+      toast({ title: 'Report not delivered', description: err?.message, variant: 'destructive' });
+    },
   });
   const reopen = useMutation({
     mutationFn: async () => apiRequest('POST', `${KEY}/runs/${runId}/reopen`),
@@ -872,9 +914,12 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     onError: (err: any) =>
       toast({ title: 'Could not reopen', description: err?.message, variant: 'destructive' }),
   });
-  const confirmLine = useMutation({
-    mutationFn: async (body: { lineId: number; status: string; paidOn?: string; note?: string }) =>
-      apiRequest('POST', `${KEY}/runs/${runId}/lines/${body.lineId}`, body),
+  const recordLine = useMutation({
+    mutationFn: async (body: { lineId: number; status: string; date?: string; note?: string }) =>
+      apiRequest('POST', `${KEY}/runs/${runId}/lines/${body.lineId}`, {
+        ...body,
+        source: source.trim() || undefined,
+      }),
     onSuccess: () => {
       setIssueFor(null);
       invalidateAll();
@@ -882,8 +927,12 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     onError: (err: any) =>
       toast({ title: 'Could not save', description: err?.message, variant: 'destructive' }),
   });
-  const confirmAll = useMutation({
-    mutationFn: async (date: string) => apiRequest('POST', `${KEY}/runs/${runId}/confirm-all`, { paidOn: date }),
+  const recordAll = useMutation({
+    mutationFn: async (body: { status: 'initiated' | 'paid'; date: string }) =>
+      apiRequest('POST', `${KEY}/runs/${runId}/confirm-all`, {
+        ...body,
+        source: source.trim() || undefined,
+      }),
     onSuccess: () => invalidateAll(),
     onError: (err: any) =>
       toast({ title: 'Could not save', description: err?.message, variant: 'destructive' }),
@@ -891,29 +940,73 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
 
   const data = query.data;
   if (query.isLoading || !data) return <div className="text-gray-500">Loading...</div>;
-  const { run, lines, people } = data;
+  const { run, lines, people, events } = data;
   const recipients = sendTo ?? (run.sentTo || overview.schedule.reportRecipients.join(', '));
-  const confirmDate = paidOn ?? run.payday;
-  const anyPaid = lines.some((l) => l.status === 'paid');
-  const anyPending = lines.some((l) => l.status === 'pending');
-  const canConfirm = overview.canConfirm && !run.isHistorical;
+  const date = actualDate ?? run.payday;
+  const anyStarted = lines.some((l) => l.status === 'initiated' || l.status === 'paid');
+  // Payroll staff can record payments too, saying where the information came from
+  const canRecord = (overview.canConfirm || overview.canPrepare) && !run.isHistorical;
+  const needsSource = !overview.canConfirm;
+  const sourceMissing = needsSource && !source.trim();
+  const lastDelivery = events.find((e) => e.action === 'report_sent' || e.action === 'report_failed');
+  const deliveryFailed = lastDelivery?.action === 'report_failed';
+  const nameOf = (userId: string | null) =>
+    lines.find((l) => l.userId === userId)?.personName ?? '';
 
   return (
     <div className="space-y-4">
       <div className="text-sm text-gray-700 space-y-1">
         {!run.isHistorical && (
           <div>
-            Payday {formatShortDay(run.payday)} · arrives {formatShortDay(data.arrives)}
+            Scheduled payday {formatShortDay(run.payday)} · funds expected{' '}
+            {formatShortDay(run.fundsExpectedOn)}
           </div>
         )}
         <div>
-          Started {formatInstant(run.createdAt)}
-          {run.createdByName ? ` by ${run.createdByName}` : ''} · approved {formatInstant(run.approvedAt)}
+          Approved {formatInstant(run.approvedAt)}
           {run.approvedByName ? ` by ${run.approvedByName}` : ''}
-          {run.sentAt ? ` · sent ${formatInstant(run.sentAt)} to ${run.sentTo}` : ' · not sent yet'}
+          {!run.isHistorical &&
+            (run.sentAt
+              ? ` · report delivered ${formatInstant(run.sentAt)} to ${run.sentTo}`
+              : ' · report not delivered yet')}
         </div>
         {run.note && <div>Note: {run.note}</div>}
       </div>
+
+      {deliveryFailed && lastDelivery && (
+        <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
+          ⚠ The last report delivery failed ({formatInstant(lastDelivery.createdAt)}): {lastDelivery.note}
+        </div>
+      )}
+
+      {overview.canPrepare && !run.isHistorical && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-medium text-gray-700 flex-1 min-w-64">
+            Email the report to
+            <Input value={recipients} onChange={(e) => setSendTo(e.target.value)} />
+          </label>
+          <Button
+            variant="outline"
+            disabled={send.isPending || parseEmails(recipients).length === 0}
+            onClick={() => {
+              if (
+                run.sentAt &&
+                !window.confirm(`This report was already delivered to ${run.sentTo}. Send another copy?`)
+              )
+                return;
+              send.mutate({ to: parseEmails(recipients), resend: !!run.sentAt });
+            }}
+          >
+            {send.isPending
+              ? 'Sending...'
+              : run.sentAt
+                ? 'Send again'
+                : deliveryFailed
+                  ? 'Retry delivery'
+                  : 'Send report'}
+          </Button>
+        </div>
+      )}
 
       <table className="w-full text-sm">
         <thead>
@@ -940,35 +1033,58 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
                   {decimalHours(line.periodMinutes + line.backlogMinutes)}
                 </td>
                 <td className="py-2 pl-2 space-y-1">
-                  {line.status === 'paid' ? (
-                    <PayStatusBadge status="paid" paidOn={line.paidOn} />
-                  ) : line.status === 'issue' ? (
+                  {line.status === 'issue' ? (
                     <div>
                       <PayStatusBadge status="issue" />
                       <div className="text-sm text-red-800">{line.issueNote}</div>
                     </div>
                   ) : (
-                    <PayStatusBadge status={run.status === 'sent' ? 'sent' : 'approved'} />
+                    <PayStatusBadge
+                      status={
+                        line.status === 'paid'
+                          ? 'paid'
+                          : line.status === 'initiated'
+                            ? 'initiated'
+                            : run.status === 'sent' || run.status === 'initiated'
+                              ? 'sent'
+                              : 'approved'
+                      }
+                      paidOn={line.paidOn}
+                      initiatedOn={line.initiatedOn}
+                    />
                   )}
-                  {line.confirmedByName && line.status !== 'pending' && (
-                    <div className="text-sm text-gray-600">
-                      {line.confirmedByName}, {formatInstant(line.confirmedAt)}
-                    </div>
+                  {line.status === 'paid' && line.initiatedOn && line.initiatedOn !== line.paidOn && (
+                    <div className="text-sm text-gray-600">Initiated {formatShortDay(line.initiatedOn)}</div>
                   )}
-                  {canConfirm && (
+                  {canRecord && (
                     <div className="flex flex-wrap gap-1">
+                      {line.status !== 'initiated' && line.status !== 'paid' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={recordLine.isPending || sourceMissing}
+                          onClick={() => recordLine.mutate({ lineId: line.id, status: 'initiated', date })}
+                        >
+                          Initiated {formatShortDay(date, false)}
+                        </Button>
+                      )}
                       {line.status !== 'paid' && (
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={confirmLine.isPending}
-                          onClick={() => confirmLine.mutate({ lineId: line.id, status: 'paid', paidOn: confirmDate })}
+                          disabled={recordLine.isPending || sourceMissing}
+                          onClick={() => recordLine.mutate({ lineId: line.id, status: 'paid', date })}
                         >
-                          Mark paid {formatShortDay(confirmDate, false)}
+                          Paid {formatShortDay(date, false)}
                         </Button>
                       )}
                       {line.status !== 'issue' && (
-                        <Button size="sm" variant="ghost" onClick={() => setIssueFor(line)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={sourceMissing}
+                          onClick={() => setIssueFor(line)}
+                        >
                           Flag issue
                         </Button>
                       )}
@@ -976,10 +1092,13 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={confirmLine.isPending}
-                          onClick={() => confirmLine.mutate({ lineId: line.id, status: 'pending' })}
+                          disabled={recordLine.isPending || sourceMissing}
+                          onClick={() => {
+                            if (window.confirm(`Clear ${line.personName}'s payment record back to not started?`))
+                              recordLine.mutate({ lineId: line.id, status: 'pending' });
+                          }}
                         >
-                          Undo
+                          Reset
                         </Button>
                       )}
                     </div>
@@ -990,38 +1109,51 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         </tbody>
       </table>
 
-      {canConfirm && anyPending && (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm font-medium text-gray-700">
-            Paid on
-            <Input type="date" value={confirmDate} onChange={(e) => setPaidOn(e.target.value)} />
-          </label>
-          <Button
-            variant="outline"
-            disabled={confirmAll.isPending}
-            onClick={() => confirmAll.mutate(confirmDate)}
-          >
-            Mark everyone still pending as paid
-          </Button>
+      {canRecord && run.status !== 'paid' && (
+        <div className="rounded border border-gray-200 p-3 space-y-2">
+          <div className="text-sm font-medium text-gray-900">Record payments</div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm font-medium text-gray-700">
+              Actual date
+              <Input type="date" value={date} onChange={(e) => setActualDate(e.target.value)} />
+            </label>
+            {needsSource && (
+              <label className="text-sm font-medium text-gray-700 flex-1 min-w-64">
+                Source (required)
+                <Input
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                  placeholder="e.g. per Noel's email, Dec 20"
+                />
+              </label>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={recordAll.isPending || sourceMissing}
+              onClick={() => recordAll.mutate({ status: 'initiated', date })}
+            >
+              Mark everyone not started as initiated
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={recordAll.isPending || sourceMissing}
+              onClick={() => recordAll.mutate({ status: 'paid', date })}
+            >
+              Mark everyone not yet paid as paid
+            </Button>
+          </div>
+          <p className="text-sm text-gray-600">
+            People flagged with an issue are left alone by the "everyone" buttons. Every change is
+            recorded with your name{needsSource ? ' and the source' : ''}.
+          </p>
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
-        {overview.canPrepare && !run.isHistorical && (
-          <>
-            <label className="text-sm font-medium text-gray-700 flex-1 min-w-64">
-              Email the report to
-              <Input value={recipients} onChange={(e) => setSendTo(e.target.value)} />
-            </label>
-            <Button
-              variant="outline"
-              disabled={send.isPending || parseEmails(recipients).length === 0}
-              onClick={() => send.mutate(parseEmails(recipients))}
-            >
-              {send.isPending ? 'Sending...' : run.sentAt ? 'Send again' : 'Send'}
-            </Button>
-          </>
-        )}
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           onClick={() =>
@@ -1033,7 +1165,7 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         >
           Download CSV
         </Button>
-        {overview.canPrepare && !run.isHistorical && !anyPaid && (
+        {overview.canPrepare && !run.isHistorical && !anyStarted && (
           <Button
             variant="ghost"
             className="text-gray-600"
@@ -1046,7 +1178,27 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
             Reopen
           </Button>
         )}
+        <Button variant="ghost" onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? 'Hide history' : `History (${events.length})`}
+        </Button>
       </div>
+
+      {showHistory && (
+        <ul className="text-sm divide-y divide-gray-100 border rounded">
+          {events.map((e) => (
+            <li key={e.id} className="p-2 flex flex-wrap gap-x-2">
+              <span className="text-gray-600 whitespace-nowrap">{formatInstant(e.createdAt)}</span>
+              <span className={`font-medium ${e.action === 'report_failed' ? 'text-red-700' : 'text-gray-900'}`}>
+                {EVENT_LABEL[e.action] ?? e.action}
+              </span>
+              {e.userId && <span>· {nameOf(e.userId)}</span>}
+              {e.effectiveOn && <span>· {formatShortDay(e.effectiveOn)}</span>}
+              {e.actorName && <span className="text-gray-600">· by {e.actorName}</span>}
+              {e.note && <span className="basis-full text-gray-700">{e.note}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Accordion type="multiple">
         {people.map((person) => (
@@ -1077,9 +1229,9 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
       {issueFor && (
         <IssueDialog
           line={issueFor}
-          pending={confirmLine.isPending}
+          pending={recordLine.isPending}
           onClose={() => setIssueFor(null)}
-          onSave={(note) => confirmLine.mutate({ lineId: issueFor.id, status: 'issue', note })}
+          onSave={(note) => recordLine.mutate({ lineId: issueFor.id, status: 'issue', note })}
         />
       )}
     </div>
