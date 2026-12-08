@@ -1,9 +1,12 @@
 /**
  * Volunteers directory built from `people` + `volunteer_profiles`
- * (people/places rebuild, step 7c-1). Read-only: volunteer details come from
- * the volunteer sheet, and people are edited on the People admin page.
+ * (people/places rebuild, step 7c-1). Status, email list, location and sheet
+ * notes come from the volunteer sheet (edit them there); name, email and phone
+ * are edited on the People admin page; experience and training are app-owned
+ * and edited here.
  */
 import { sqlClient } from '../../db';
+import { DEFAULT_VOLUNTEER_SHEET_ID } from './volunteer-sheet-sync';
 
 export interface DirectoryVolunteer {
   id: number;
@@ -60,4 +63,46 @@ export async function listDirectoryVolunteers(opts: { includeNotes: boolean }): 
     sheetNotes: opts.includeNotes ? r.sheet_notes ?? null : null,
     notes: opts.includeNotes ? r.notes ?? null : null,
   }));
+}
+
+export const volunteerSheetUrl = () =>
+  `https://docs.google.com/spreadsheets/d/${process.env.VOLUNTEER_SHEET_ID || DEFAULT_VOLUNTEER_SHEET_ID}/edit`;
+
+export class VolunteerDirectoryError extends Error {
+  constructor(message: string, public status = 400) {
+    super(message);
+  }
+}
+
+export interface VolunteerAppFieldsEdit {
+  experienceLevel?: 'new' | 'experienced';
+  trainingCompleted?: boolean;
+}
+
+/**
+ * Change the app-owned volunteer fields (experience, training). The sheet
+ * owns everything else on volunteer_profiles, and the sync creates the row,
+ * so a volunteer who isn't on the sheet yet has nothing to edit here.
+ */
+export async function updateVolunteerAppFields(personId: number, edit: VolunteerAppFieldsEdit) {
+  const [before] = await sqlClient(
+    `SELECT id, experience_level, training_completed FROM volunteer_profiles WHERE person_id = $1`,
+    [personId]
+  );
+  if (!before) {
+    throw new VolunteerDirectoryError(
+      "This person has no volunteer details yet. They're added when they appear on the volunteer sheet.",
+      404
+    );
+  }
+  const [after] = await sqlClient(
+    `UPDATE volunteer_profiles
+        SET experience_level = COALESCE($2, experience_level),
+            training_completed = COALESCE($3, training_completed),
+            updated_at = now()
+      WHERE person_id = $1
+  RETURNING id, experience_level, training_completed`,
+    [personId, edit.experienceLevel ?? null, edit.trainingCompleted ?? null]
+  );
+  return { before, after };
 }
