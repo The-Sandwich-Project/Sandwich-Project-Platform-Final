@@ -29,10 +29,13 @@ export function VolunteerAppFieldsEditor({
   const { toast } = useToast();
   const save = useMutation({
     mutationFn: (edit: Edit) => apiRequest('PATCH', `${VOLUNTEER_DIRECTORY_API}/${personId}`, edit),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [VOLUNTEER_DIRECTORY_API] });
-      queryClient.invalidateQueries({ queryKey: [`/api/people-admin/${personId}`] });
-    },
+    // Returning the refetch keeps the controls disabled until the saved values
+    // are on screen, so a quick second click toggles back instead of resending.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [VOLUNTEER_DIRECTORY_API] }),
+        queryClient.invalidateQueries({ queryKey: [`/api/people-admin/${personId}`] }),
+      ]),
     onError: (e: Error) => toast({ title: "Couldn't save", description: e.message, variant: 'destructive' }),
   });
 

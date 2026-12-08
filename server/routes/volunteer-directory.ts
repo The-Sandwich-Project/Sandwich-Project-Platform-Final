@@ -11,6 +11,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../middleware/auth';
 import { PERMISSIONS } from '@shared/auth-utils';
+import { hasPermission } from '@shared/unified-auth-utils';
 import { logger } from '../utils/production-safe-logger';
 import { AuditLogger } from '../audit-logger';
 import {
@@ -48,6 +49,13 @@ export function createVolunteerDirectoryRouter() {
 
   router.patch('/:personId', requirePermission(PERMISSIONS.VOLUNTEERS_EDIT), async (req: any, res) => {
     try {
+      // requirePermission lets every admin through; the page uses the stricter
+      // shared check (explicit permissions), so match it here: an admin whose
+      // permissions don't include VOLUNTEERS_EDIT sees read-only controls and
+      // can't edit by calling the API directly either.
+      if (!hasPermission(req.user ?? req.session?.user, PERMISSIONS.VOLUNTEERS_EDIT)) {
+        return res.status(403).json({ message: 'Permission denied', code: 'PERMISSION_DENIED' });
+      }
       const personId = Number(req.params.personId);
       if (!Number.isInteger(personId) || personId <= 0) {
         return res.status(400).json({ error: 'Invalid id' });
