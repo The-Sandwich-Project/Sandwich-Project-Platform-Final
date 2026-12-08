@@ -1139,13 +1139,13 @@ export class PlanningSheetSyncService {
     // values include "deli_turkey" and "deli_ham" (because turkey/ham
     // are deli sub-types in our taxonomy), but the planning sheet
     // column has conditional formatting that expects the bare label —
-    // "Turkey", "Ham", "Deli", "PBJ" — not "Deli_turkey" or "Deli,
+    // "Deli", "PB&J" (the sheet's data validation rejects "PBJ") — not "Deli_turkey" or "Deli,
     // Turkey". Map raw → label explicitly.
     const sandwichTypes = e.sandwichTypes as Array<{ type: string; quantity?: number }> | null;
     // The types are Deli and PB&J only; older meat-specific types go out as Deli.
     const SANDWICH_TYPE_LABELS: Record<string, string> = {
-      pbj: 'PBJ',
-      'pb&j': 'PBJ',
+      pbj: 'PB&J',
+      'pb&j': 'PB&J',
       deli: 'Deli',
       deli_turkey: 'Deli',
       turkey: 'Deli',
