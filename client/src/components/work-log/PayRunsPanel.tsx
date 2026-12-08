@@ -481,7 +481,8 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
 
   // While an entry change is saving, or totals are reloading after one, the
   // screen may not match the server: don't let anyone approve from it.
-  const syncing = change.isPending || hold.isPending || query.isFetching;
+  // A failed refetch keeps the old data on screen: treat that as stale too.
+  const syncing = change.isPending || hold.isPending || query.isFetching || query.isError;
 
   const data = query.data;
   const people = useMemo(() => {
@@ -739,7 +740,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
             disabled={selected.length === 0 || syncing}
             onClick={() => setApproveOpen(true)}
           >
-            {syncing ? 'Updating…' : run.isHistorical ? 'Record as paid…' : 'Review & approve…'}
+            {query.isError ? 'Reload to approve' : syncing ? 'Updating…' : run.isHistorical ? 'Record as paid…' : 'Review & approve…'}
           </Button>
         </div>
       </CardContent>
@@ -1264,8 +1265,9 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
                   <li key={log.id} className="py-2 text-sm flex flex-wrap gap-2">
                     <span className="font-medium whitespace-nowrap">{formatShortDay(log.workDate)}</span>
                     <span className="text-brand-orange">{formatMinutesAsHours(log.minutes)}</span>
+                    {/* A neutral tag: these hours are in this run, not outstanding */}
                     {!run.isHistorical && log.workDate < run.periodStart && (
-                      <PayStatusBadge status="outstanding" earlierPeriod />
+                      <span className="text-sm text-gray-600">· from an earlier period</span>
                     )}
                     <span className="text-gray-800 break-words basis-full">{log.description}</span>
                   </li>

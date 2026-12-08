@@ -133,6 +133,15 @@ function eventValues(
  * CTE that locks a draft run's row (and re-checks it's still a draft when the
  * lock is granted). Statements that change a draft's entries join on it.
  */
+/**
+ * True once an approval's snapshot is committed: the run has payment lines.
+ * Between approval's two steps the run is already `approved` but has no lines
+ * yet; sending the report or recording payments must wait until then.
+ */
+function snapshotReady(batchId: SQL | number): SQL {
+  return sql`EXISTS (SELECT 1 FROM work_log_pay_lines sl WHERE sl.batch_id = ${batchId})`;
+}
+
 function lockDraft(batchId: number): SQL {
   return sql`lk AS (
     UPDATE work_log_pay_batches SET status = status
@@ -314,15 +323,23 @@ function undeliveredSql(batchId: SQL | number): SQL {
                 'recipient', d.recipient, 'at', d.created_at, 'error', d.note)
                 ORDER BY d.recipient), '[]'::json)
               FROM (
-                SELECT DISTINCT ON (lower(e.recipient)) e.recipient, e.action, e.created_at, e.note
+                SELECT DISTINCT ON (lower(e.recipient)) e.recipient, e.action, e.created_at, e.note,
+                       bool_or(e.action = 'report_sent') OVER (PARTITION BY lower(e.recipient)) AS delivered
                 FROM work_log_pay_events e
                 WHERE e.batch_id = ${batchId} AND e.recipient IS NOT NULL
                   AND e.action IN ('report_sent', 'report_failed')
-                  AND e.id > COALESCE((SELECT max(a.id) FROM work_log_pay_events a
-                                       WHERE a.batch_id = ${batchId} AND a.action = 'approved'), 0)
+                  AND e.id > ${latestApprovalId(batchId)}
                 ORDER BY lower(e.recipient), e.id DESC
               ) d
-              WHERE d.action = 'report_failed')`;
+              -- Someone who already got this report isn't "missing" because a
+              -- later "send again" to them failed.
+              WHERE d.action = 'report_failed' AND NOT d.delivered)`;
+}
+
+/** SQL: id of the run's latest approval event (0 if none). */
+function latestApprovalId(batchId: SQL | number): SQL {
+  return sql`COALESCE((SELECT max(a.id) FROM work_log_pay_events a
+                       WHERE a.batch_id = ${batchId} AND a.action = 'approved'), 0)`;
 }
 
 /** Entries a draft may hold: what's in it, plus outstanding entries up to its period end. */
@@ -529,33 +546,36 @@ router.patch('/runs/:id/entries', async (req, res) => {
     if (batch.status !== 'draft') {
       return res.status(409).json({ error: 'Only a draft pay run can be changed. Reopen it first.' });
     }
-    let added = 0;
-    let removed = 0;
-    if (parsed.data.add.length) {
-      // lockDraft re-checks the run is still a draft, so an approval can't
-      // race a change. pay_batch_id IS NULL keeps an entry out of two runs.
-      const rows = await executeRawSql<{ id: number }>(sql`
-        WITH ${lockDraft(id)}
+    const { add, remove } = parsed.data;
+    if (!add.length && !remove.length) return res.json({ added: 0, removed: 0 });
+    // One statement, one draft lock: an approval sees either none or all of
+    // this change ("This period only" adds and removes together).
+    // pay_batch_id IS NULL keeps an entry out of two runs.
+    const [result] = await executeRawSql<{ added: number; removed: number; locked: boolean }>(sql`
+      WITH ${lockDraft(id)}, added AS (
         UPDATE work_logs l SET pay_batch_id = ${id}
-        WHERE l.id IN (${idList(parsed.data.add)})
+        WHERE ${add.length ? sql`l.id IN (${idList(add)})` : sql`false`}
           AND l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${batch.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
           AND EXISTS (SELECT 1 FROM lk)
         RETURNING l.id
-      `);
-      added = rows.length;
-    }
-    if (parsed.data.remove.length) {
-      const rows = await executeRawSql<{ id: number }>(sql`
-        WITH ${lockDraft(id)}
+      ), removed AS (
         UPDATE work_logs l SET pay_batch_id = NULL
-        WHERE l.id IN (${idList(parsed.data.remove)}) AND l.pay_batch_id = ${id}
+        WHERE ${remove.length ? sql`l.id IN (${idList(remove)})` : sql`false`}
+          AND l.pay_batch_id = ${id}
           AND EXISTS (SELECT 1 FROM lk)
         RETURNING l.id
-      `);
-      removed = rows.length;
+      )
+      SELECT (SELECT count(*) FROM added)::int AS added,
+             (SELECT count(*) FROM removed)::int AS removed,
+             EXISTS (SELECT 1 FROM lk) AS locked
+    `);
+    if (!result?.locked) {
+      return res.status(409).json({ error: 'Only a draft pay run can be changed. Reopen it first.' });
     }
+    const added = Number(result.added) || 0;
+    const removed = Number(result.removed) || 0;
     res.json({ added, removed });
   } catch (error) {
     logger.error('Error changing pay run entries:', error);
@@ -820,6 +840,7 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
   const [claim] = await executeRawSql<{ id: number }>(sql`
     UPDATE work_log_pay_batches SET send_claimed_at = now()
     WHERE id = ${id} AND status <> 'draft' AND NOT is_historical
+      AND ${snapshotReady(id)}
       AND (send_claimed_at IS NULL OR send_claimed_at < now() - interval '10 minutes')
     RETURNING id
   `);
@@ -831,6 +852,10 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     if (batch.isHistorical) {
       return { success: false, status: 409, error: 'Catch-up runs have no report to send' };
     }
+    const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
+    if (!ready?.ok) {
+      return { success: false, status: 409, error: 'The approval is still being saved. Try again in a moment.' };
+    }
     return { success: false, status: 409, error: 'This report is being sent right now' };
   }
   const who = await actor(req);
@@ -839,14 +864,22 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     const batch = (await getBatch(id))!;
     const norm = (e: string) => e.trim().toLowerCase();
     const delivered = (batch.sentTo || '').split(',').map((e) => e.trim()).filter(Boolean);
-    const already = new Set(delivered.map(norm));
+    // Who already has this report: sent_to, plus every successful delivery
+    // event since the latest approval (each is committed as it happens, so a
+    // send that stopped partway still counts what it delivered).
+    const deliveredEvents = await executeRawSql<{ recipient: string }>(sql`
+      SELECT DISTINCT e.recipient FROM work_log_pay_events e
+      WHERE e.batch_id = ${id} AND e.action = 'report_sent' AND e.recipient IS NOT NULL
+        AND e.id > ${latestApprovalId(id)}
+    `);
+    const already = new Set([...delivered, ...deliveredEvents.map((r) => r.recipient)].map(norm));
     const wanted = [...new Map(to.map((e) => [norm(e), e.trim()])).values()];
     const targets = resend ? wanted : wanted.filter((e) => !already.has(norm(e)));
     if (targets.length === 0) {
       return {
         success: false,
         status: 409,
-        error: `This report was already delivered to ${batch.sentTo}. Choose "Send again" to send another copy.`,
+        error: `This report was already delivered to ${[...already].join(', ')}. Choose "Send again" to send another copy.`,
       };
     }
 
@@ -959,6 +992,7 @@ async function syncBatchStatus(id: number) {
       WHEN b.sent_at IS NOT NULL THEN 'sent'
       ELSE 'approved' END
     WHERE b.id = ${id} AND b.status <> 'draft' AND NOT b.is_historical
+      AND ${snapshotReady(sql`b.id`)}
   `);
 }
 
@@ -1094,6 +1128,7 @@ router.post('/runs/:id/confirm-all', async (req, res) => {
               THEN COALESCE(r.payment_recorded_at, now())
               ELSE r.payment_recorded_at END
         WHERE r.id = ${id} AND r.status <> 'draft' AND NOT r.is_historical
+          AND ${snapshotReady(sql`r.id`)}
         RETURNING r.id
       ), l AS (
         UPDATE work_log_pay_lines SET ${set}
@@ -1114,6 +1149,12 @@ router.post('/runs/:id/confirm-all', async (req, res) => {
       const batch = await getBatch(id);
       if (!batch || batch.status === 'draft' || batch.isHistorical) {
         return res.status(409).json({ error: 'Payments can only be recorded on an approved pay run' });
+      }
+      const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
+      if (!ready?.ok) {
+        return res
+          .status(409)
+          .json({ error: 'The approval is still being saved. Try again in a moment.' });
       }
     }
     await syncBatchStatus(id);
