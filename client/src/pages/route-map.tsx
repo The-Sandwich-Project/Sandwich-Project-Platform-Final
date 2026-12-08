@@ -206,6 +206,19 @@ function FitBoundsOnLoad({ hosts }: { hosts: HostContactMapData[] }) {
   return null;
 }
 
+// Leaflet only measures its container on load. Re-measure whenever the
+// container changes size (panel opened/closed, header rewrapped, window
+// resized) so tiles and clicks line up with what is on screen.
+function InvalidateSizeOnResize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 // Map click handler
 function MapClickHandler({ onMapClick }: { onMapClick: () => void }) {
   useMapEvents({
@@ -269,7 +282,11 @@ export default function LocationsMapView() {
   const { trackView } = useActivityTracker();
   const [searchTerm, setSearchTerm] = useState('');
   const [addressSearchTerm, setAddressSearchTerm] = useState('');
-  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  // Open by default from 768px up; on phones the map shows first and the list
+  // is one tap away (open, the panel would cover nearly all of the map).
+  const [isPanelOpen, setIsPanelOpen] = useState(
+    () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches
+  );
   const [activeTab, setActiveTab] = useState('hosts');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
@@ -616,8 +633,12 @@ export default function LocationsMapView() {
             { label: 'Locations Map' }
           ]} />
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="flex items-center gap-3">
+          {/* Wraps instead of squeezing: the search keeps at least 16rem and the
+              checkboxes move to their own row when there isn't room. gap-x/gap-y
+              (not gap-2/gap-4) because mobile-responsive.css force-wraps every
+              .flex.gap-2/3/4 at <=360px, which split checkboxes from labels. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-x-3 shrink-0 max-w-full">
               <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-teal-100">
                 <MapPin className="w-5 h-5 text-[#007E8C]" />
               </div>
@@ -630,12 +651,13 @@ export default function LocationsMapView() {
             </div>
 
             {/* Address Search - prominently placed */}
-            <div className="flex-1 max-w-md">
-              <div className="flex gap-2">
+            <div className="flex-1 basis-[18rem] min-w-[16rem] max-w-md">
+              <div className="flex gap-x-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <Input
                     placeholder="Search any address..."
+                    aria-label="Search any address"
                     value={addressSearchTerm}
                     onChange={(e) => setAddressSearchTerm(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddressSearch()}
@@ -647,6 +669,7 @@ export default function LocationsMapView() {
                   disabled={geocodeMutation.isPending || !addressSearchTerm.trim()}
                   size="sm"
                   className="h-9"
+                  aria-label="Find address on map"
                 >
                   {geocodeMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -655,7 +678,7 @@ export default function LocationsMapView() {
                   )}
                 </Button>
                 {searchedLocation && (
-                  <Button variant="ghost" size="sm" onClick={clearSearch} className="h-9 px-2">
+                  <Button variant="ghost" size="sm" onClick={clearSearch} className="h-9 px-2" aria-label="Clear address search">
                     <X className="w-4 h-4" />
                   </Button>
                 )}
@@ -663,8 +686,8 @@ export default function LocationsMapView() {
             </div>
 
             {/* Visibility toggles */}
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-x-2">
                 <Checkbox
                   id="show-hosts"
                   checked={showHosts}
@@ -675,7 +698,7 @@ export default function LocationsMapView() {
                   Hosts
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-x-2">
                 <Checkbox
                   id="show-recipients"
                   checked={showRecipients}
@@ -687,7 +710,7 @@ export default function LocationsMapView() {
                 </Label>
               </div>
               {canViewDrivers && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-x-2">
                   <Checkbox
                     id="show-drivers"
                     checked={showDrivers}
@@ -701,7 +724,7 @@ export default function LocationsMapView() {
                 </div>
               )}
               {canViewVolunteers && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-x-2">
                   <Checkbox
                     id="show-volunteers"
                     checked={showVolunteers}
@@ -724,7 +747,7 @@ export default function LocationsMapView() {
         <div
           data-tour="host-list-panel"
           className={`
-            ${isPanelOpen ? 'w-96' : 'w-0'}
+            ${isPanelOpen ? 'w-[min(24rem,calc(100%-3rem))]' : 'w-0'}
             transition-all duration-300 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col overflow-hidden
           `}
         >
@@ -791,8 +814,12 @@ export default function LocationsMapView() {
                 ))}
               </TabsList>
 
+              {/* Each tab panel sets data-[state=active]:bg-white/text-gray-900:
+                  mobile-responsive.css paints every [data-state="active"] element
+                  teal with white text at <=640px (meant for tab buttons), which
+                  turned the whole list teal on phones. */}
               {/* Hosts Tab */}
-              <TabsContent value="hosts" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'hosts' ? 'hidden' : ''}`}>
+              <TabsContent value="hosts" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'hosts' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -843,7 +870,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Recipients Tab */}
-              <TabsContent value="recipients" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'recipients' ? 'hidden' : ''}`}>
+              <TabsContent value="recipients" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'recipients' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -899,7 +926,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Drivers Tab */}
-              <TabsContent value="drivers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'drivers' ? 'hidden' : ''}`}>
+              <TabsContent value="drivers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'drivers' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -948,7 +975,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Volunteers Tab */}
-              <TabsContent value="volunteers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'volunteers' ? 'hidden' : ''}`}>
+              <TabsContent value="volunteers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'volunteers' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -1002,15 +1029,21 @@ export default function LocationsMapView() {
         <Button
           variant="outline"
           size="sm"
-          className="absolute top-1/2 transform -translate-y-1/2 z-[1000] rounded-r-lg rounded-l-none shadow-md transition-all duration-300"
-          style={{ left: isPanelOpen ? '384px' : '0' }}
+          className="absolute top-1/2 transform -translate-y-1/2 z-[1001] rounded-r-lg rounded-l-none shadow-md transition-all duration-300"
+          // Matches the panel width, so the button stays on screen (3rem strip) on phones.
+          style={{ left: isPanelOpen ? 'min(24rem, calc(100% - 3rem))' : '0' }}
           onClick={() => setIsPanelOpen(!isPanelOpen)}
+          aria-label={isPanelOpen ? 'Hide list' : 'Show list'}
+          aria-expanded={isPanelOpen}
         >
           {isPanelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </Button>
 
         {/* Map */}
-        <div className="flex-1 relative min-h-0 min-w-0" data-tour="host-map-container">
+        {/* overflow-hidden: with the panel open on a phone the map is a narrow
+            strip, and its legend overflowed left over the list and the
+            panel toggle, blocking taps on it. */}
+        <div className="flex-1 relative min-h-0 min-w-0 overflow-hidden" data-tour="host-map-container">
           <MapContainer
             center={initialMapCenter}
             zoom={11}
@@ -1019,6 +1052,7 @@ export default function LocationsMapView() {
             <MapController center={mapCenter} zoom={mapZoom} selectedId={selectedId} flyKey={flyKey} markerRefs={markerRefs} />
             <FitBoundsOnLoad hosts={filteredHosts} />
             <MapClickHandler onMapClick={() => setSelectedId(null)} />
+            <InvalidateSizeOnResize />
             <BaseMapTiles />
 
             {/* Host Markers */}
