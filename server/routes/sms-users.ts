@@ -137,6 +137,229 @@ router.get('/users/sms-status', isAuthenticated, async (req, res) => {
   }
 });
 
+type SmsCampaign = 'hosts' | 'events';
+
+interface SmsActionResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+interface ActingAdmin {
+  id: string;
+  name: string;
+}
+
+function actingAdminFrom(user: any): ActingAdmin {
+  const name =
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
+    user?.displayName ||
+    user?.email ||
+    'Admin';
+  return { id: String(user?.id), name };
+}
+
+/**
+ * Text a verification code to `phoneNumber` and mark the user's SMS consent
+ * as pending. Shared by the self-service opt-in and the admin "send code"
+ * action in Manage SMS. When `sentBy` is given, an admin started it.
+ */
+async function sendPendingOptInCode(
+  userId: string,
+  phoneNumber: string,
+  campaignTypes: SmsCampaign[],
+  sentBy?: ActingAdmin
+): Promise<SmsActionResult> {
+  // Clean and format phone number
+  const cleanPhone = phoneNumber.replace(/[^\d+]/g, '');
+  const formattedPhone = cleanPhone.length === 10 ? `+1${cleanPhone}` : cleanPhone;
+
+  // Validate phone number format (basic US phone number validation)
+  if (!/^\+1\d{10}$/.test(formattedPhone)) {
+    return {
+      status: 400,
+      body: { error: 'Invalid phone number format. Please enter a valid US phone number.' },
+    };
+  }
+
+  const user = await storage.getUserById(userId);
+  if (!user) {
+    return { status: 404, body: { error: 'User not found' } };
+  }
+
+  // Generate verification code and send confirmation SMS
+  const verificationCode = generateVerificationCode();
+  const confirmationResult = await sendConfirmationSMS(formattedPhone, verificationCode);
+
+  if (!confirmationResult.success) {
+    return {
+      status: 500,
+      body: { error: 'Failed to send confirmation SMS', message: confirmationResult.message },
+    };
+  }
+
+  // Update user metadata with pending SMS consent
+  const updatedMetadata = {
+    ...((user.metadata as any) || {}),
+    smsConsent: {
+      status: 'pending_confirmation',
+      phoneNumber: formattedPhone,
+      verificationCode,
+      verificationCodeExpiry: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // 10 minutes
+      consentTimestamp: new Date().toISOString(),
+      consentVersion: '1.0',
+      // 'hosts' = collection reminders, 'events' = event coordination.
+      // campaignType is the legacy single value, kept equal to campaignTypes[0].
+      campaignType: campaignTypes[0],
+      campaignTypes,
+      ...(sentBy ? { codeSentById: sentBy.id, codeSentByName: sentBy.name } : {}),
+    },
+  };
+
+  await storage.updateUser(userId, { metadata: updatedMetadata });
+
+  logger.log(
+    `✅ SMS verification code sent for user ${user.email} (***${formattedPhone.slice(-4)}) - campaigns: ${campaignTypes.join(', ')}` +
+      (sentBy ? ` - started by admin ${sentBy.id}` : '')
+  );
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      phoneNumber: formattedPhone,
+      status: 'pending_confirmation',
+      campaignType: campaignTypes[0],
+      campaignTypes,
+    },
+  };
+}
+
+/**
+ * Check a verification code against the user's pending SMS consent and, if
+ * it matches, confirm it and send the welcome text. Shared by the
+ * self-service confirm and the admin "enter code" action in Manage SMS.
+ * When `confirmedBy` is given, an admin typed in the code the user read
+ * back to them.
+ */
+async function confirmPendingOptInCode(
+  userId: string,
+  verificationCode: string,
+  confirmedBy?: ActingAdmin
+): Promise<SmsActionResult> {
+  const user = await storage.getUserById(userId);
+  if (!user) {
+    return { status: 404, body: { error: 'User not found' } };
+  }
+
+  const metadata = (user.metadata as any) || {};
+  const smsConsent = metadata.smsConsent || {};
+
+  // Check if user has pending confirmation
+  if (smsConsent.status !== 'pending_confirmation') {
+    return { status: 400, body: { error: 'No pending SMS confirmation found' } };
+  }
+
+  // Check if verification code matches
+  if (smsConsent.verificationCode !== verificationCode.trim()) {
+    logger.error(`❌ Verification code mismatch for ${user.email}`);
+    return { status: 400, body: { error: 'Invalid verification code' } };
+  }
+
+  // Check if verification code has expired
+  const expiry = new Date(smsConsent.verificationCodeExpiry);
+  if (new Date() > expiry) {
+    return {
+      status: 400,
+      body: { error: 'Verification code has expired. Please request a new one.' },
+    };
+  }
+
+  // Confirm SMS consent and set default notification preferences
+  const notificationPreferences = metadata.notificationPreferences || {};
+
+  const updatedMetadata = {
+    ...metadata,
+    smsConsent: {
+      ...smsConsent,
+      status: 'confirmed',
+      enabled: true,
+      confirmedAt: new Date().toISOString(),
+      confirmationMethod: confirmedBy ? 'admin_entered_code' : 'verification_code',
+      ...(confirmedBy ? { confirmedById: confirmedBy.id, confirmedByName: confirmedBy.name } : {}),
+      verificationCode: undefined, // Remove verification code after confirmation
+      verificationCodeExpiry: undefined,
+      campaignType: smsConsent.campaignType, // Explicitly preserve campaignType
+    },
+    notificationPreferences: {
+      ...notificationPreferences,
+      primaryReminderEnabled: true,
+      primaryReminderHours: 72,
+      primaryReminderType: 'sms',
+      secondaryReminderEnabled: notificationPreferences.secondaryReminderEnabled || false,
+      secondaryReminderHours: notificationPreferences.secondaryReminderHours || 1,
+      secondaryReminderType: notificationPreferences.secondaryReminderType || 'email',
+    },
+  };
+
+  await storage.updateUser(userId, { metadata: updatedMetadata, smsAlertsEnabled: true });
+
+  const redactedPhone = smsConsent.phoneNumber ? `***${smsConsent.phoneNumber.slice(-4)}` : 'unknown';
+  logger.log(
+    `✅ SMS confirmation successful for user ID: ${userId} (${redactedPhone})` +
+      (confirmedBy ? ` - code entered by admin ${confirmedBy.id}` : '')
+  );
+
+  const confirmedBody = {
+    success: true,
+    message: 'SMS notifications confirmed! You will now receive weekly reminders.',
+    phoneNumber: smsConsent.phoneNumber,
+    status: 'confirmed',
+  };
+
+  // Re-read user to get fresh data and check if welcome SMS should be sent (prevents race condition)
+  const freshUser = await storage.getUserById(userId);
+  if (!freshUser) {
+    logger.error(`❌ Failed to re-read user ${userId} for welcome SMS check`);
+    return { status: 200, body: confirmedBody };
+  }
+
+  const freshMetadata = (freshUser.metadata as any) || {};
+  const freshSmsConsent = freshMetadata.smsConsent || {};
+
+  if (!freshSmsConsent.welcomeSmsSentAt) {
+    try {
+      const campaignType = freshSmsConsent.campaignType || 'hosts';
+      logger.log(`🔍 Manual confirmation: About to send welcome SMS to ${redactedPhone} for user ID: ${userId} (campaign: ${campaignType})`);
+
+      const { sendWelcomeSMS } = await import('../sms-service');
+      const welcomeResult = await sendWelcomeSMS(freshSmsConsent.phoneNumber, campaignType);
+
+      if (welcomeResult.success) {
+        logger.log(`✅ Welcome SMS sent to ${redactedPhone} after confirmation`);
+
+        // Mark that welcome SMS has been sent using fresh metadata
+        await storage.updateUser(userId, {
+          metadata: {
+            ...freshMetadata,
+            smsConsent: {
+              ...freshSmsConsent,
+              welcomeSmsSentAt: new Date().toISOString(),
+            },
+          },
+        });
+      } else {
+        logger.warn(`⚠️ Welcome SMS failed: ${welcomeResult.message}`);
+      }
+    } catch (smsError) {
+      logger.error('Failed to send welcome SMS after confirmation:', smsError);
+    }
+  } else {
+    logger.log(`ℹ️ Skipping welcome SMS - already sent to ${redactedPhone} for user ID: ${userId}`);
+  }
+
+  return { status: 200, body: confirmedBody };
+}
+
 /**
  * SMS opt-in endpoint
  */
@@ -153,58 +376,14 @@ router.post('/users/sms-opt-in', isAuthenticated, async (req, res) => {
       return res.status(400).json({ error: 'Consent is required for SMS opt-in' });
     }
 
-    // Clean and format phone number
-    const cleanPhone = phoneNumber.replace(/[^\d+]/g, '');
-    const formattedPhone = cleanPhone.length === 10 ? `+1${cleanPhone}` : cleanPhone;
-
-    // Validate phone number format (basic US phone number validation)
-    if (!/^\+1\d{10}$/.test(formattedPhone)) {
-      return res.status(400).json({ 
-        error: 'Invalid phone number format. Please enter a valid US phone number.' 
-      });
+    const result = await sendPendingOptInCode(userId, phoneNumber, [category]);
+    if (result.status !== 200) {
+      return res.status(result.status).json(result.body);
     }
-
-    // Get current user
-    const user = await storage.getUserById(userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    // Generate verification code and send confirmation SMS
-    const verificationCode = generateVerificationCode();
-    const confirmationResult = await sendConfirmationSMS(formattedPhone, verificationCode);
-
-    if (!confirmationResult.success) {
-      return res.status(500).json({
-        error: 'Failed to send confirmation SMS',
-        message: confirmationResult.message,
-      });
-    }
-
-    // Update user metadata with pending SMS consent
-    const updatedMetadata = {
-      ...(user.metadata as any || {}),
-      smsConsent: {
-        status: 'pending_confirmation',
-        phoneNumber: formattedPhone,
-        verificationCode,
-        verificationCodeExpiry: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // 10 minutes
-        consentTimestamp: new Date().toISOString(),
-        consentVersion: '1.0',
-        campaignType: category, // 'hosts' for collection reminders, 'events' for event coordination
-      },
-    };
-
-    await storage.updateUser(userId, { metadata: updatedMetadata });
-
-    logger.log(`✅ SMS opt-in successful for user ${user.email} (${formattedPhone}) - campaign: ${category}`);
 
     res.json({
-      success: true,
+      ...result.body,
       message: 'Confirmation SMS sent! Please reply with your verification code or "YES" to complete signup.',
-      phoneNumber: formattedPhone,
-      status: 'pending_confirmation',
-      campaignType: category,
     });
   } catch (error) {
     logger.error('Error processing SMS opt-in:', error);
@@ -353,128 +532,8 @@ router.post('/users/sms-confirm', isAuthenticated, async (req, res) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
 
-    // Get current user
-    const user = await storage.getUserById(userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const metadata = user.metadata as any || {};
-    const smsConsent = metadata.smsConsent || {};
-
-    // Check if user has pending confirmation
-    if (smsConsent.status !== 'pending_confirmation') {
-      return res.status(400).json({ 
-        error: 'No pending SMS confirmation found' 
-      });
-    }
-
-    // Debug logging for verification code comparison
-    logger.log(`🔍 SMS Verification Attempt:`);
-    logger.log(`  - User entered: ${verificationCode}`);
-    logger.log(`  - Stored code: ${smsConsent.verificationCode}`);
-    logger.log(`  - Match: ${smsConsent.verificationCode === verificationCode}`);
-
-    // Check if verification code matches
-    if (smsConsent.verificationCode !== verificationCode) {
-      logger.error(`❌ Verification code mismatch for ${user.email}`);
-      return res.status(400).json({ 
-        error: 'Invalid verification code' 
-      });
-    }
-
-    // Check if verification code has expired
-    const expiry = new Date(smsConsent.verificationCodeExpiry);
-    if (new Date() > expiry) {
-      return res.status(400).json({ 
-        error: 'Verification code has expired. Please request a new one.' 
-      });
-    }
-
-    // Confirm SMS consent and set default notification preferences
-    const notificationPreferences = metadata.notificationPreferences || {};
-
-    const updatedMetadata = {
-      ...(user.metadata as any || {}),
-      smsConsent: {
-        ...smsConsent,
-        status: 'confirmed',
-        enabled: true,
-        confirmedAt: new Date().toISOString(),
-        confirmationMethod: 'verification_code',
-        verificationCode: undefined, // Remove verification code after confirmation
-        verificationCodeExpiry: undefined,
-        campaignType: smsConsent.campaignType, // Explicitly preserve campaignType
-      },
-      notificationPreferences: {
-        ...notificationPreferences,
-        primaryReminderEnabled: true,
-        primaryReminderHours: 72,
-        primaryReminderType: 'sms',
-        secondaryReminderEnabled: notificationPreferences.secondaryReminderEnabled || false,
-        secondaryReminderHours: notificationPreferences.secondaryReminderHours || 1,
-        secondaryReminderType: notificationPreferences.secondaryReminderType || 'email',
-      },
-    };
-
-    await storage.updateUser(userId, { metadata: updatedMetadata, smsAlertsEnabled: true });
-
-    const redactedPhone = smsConsent.phoneNumber ? `***${smsConsent.phoneNumber.slice(-4)}` : 'unknown';
-    logger.log(`✅ SMS confirmation successful for user ID: ${userId} (${redactedPhone})`);
-
-    // Re-read user to get fresh data and check if welcome SMS should be sent (prevents race condition)
-    const freshUser = await storage.getUserById(userId);
-    if (!freshUser) {
-      logger.error(`❌ Failed to re-read user ${userId} for welcome SMS check`);
-      res.json({
-        success: true,
-        message: 'SMS notifications confirmed! You will now receive weekly reminders.',
-        phoneNumber: smsConsent.phoneNumber,
-        status: 'confirmed',
-      });
-      return;
-    }
-
-    const freshMetadata = freshUser.metadata as any || {};
-    const freshSmsConsent = freshMetadata.smsConsent || {};
-    const hasReceivedWelcome = freshSmsConsent.welcomeSmsSentAt;
-
-    if (!hasReceivedWelcome) {
-      try {
-        const campaignType = freshSmsConsent.campaignType || 'hosts';
-        logger.log(`🔍 Manual confirmation: About to send welcome SMS to ${redactedPhone} for user ID: ${userId} (campaign: ${campaignType})`);
-
-        const { sendWelcomeSMS } = await import('../sms-service');
-        const welcomeResult = await sendWelcomeSMS(freshSmsConsent.phoneNumber, campaignType);
-
-        if (welcomeResult.success) {
-          logger.log(`✅ Welcome SMS sent to ${redactedPhone} after confirmation`);
-
-          // Mark that welcome SMS has been sent using fresh metadata
-          const finalMetadata = {
-            ...freshMetadata,
-            smsConsent: {
-              ...freshSmsConsent,
-              welcomeSmsSentAt: new Date().toISOString(),
-            },
-          };
-          await storage.updateUser(userId, { metadata: finalMetadata });
-        } else {
-          logger.warn(`⚠️ Welcome SMS failed: ${welcomeResult.message}`);
-        }
-      } catch (smsError) {
-        logger.error('Failed to send welcome SMS after confirmation:', smsError);
-      }
-    } else {
-      logger.log(`ℹ️ Skipping welcome SMS - already sent to ${redactedPhone} for user ID: ${userId}`);
-    }
-
-    res.json({
-      success: true,
-      message: 'SMS notifications confirmed! You will now receive weekly reminders.',
-      phoneNumber: smsConsent.phoneNumber,
-      status: 'confirmed',
-    });
+    const result = await confirmPendingOptInCode(userId, verificationCode);
+    res.status(result.status).json(result.body);
   } catch (error) {
     logger.error('Error confirming SMS:', error);
     
@@ -487,6 +546,90 @@ router.post('/users/sms-confirm', isAuthenticated, async (req, res) => {
 
     res.status(500).json({
       error: 'Failed to confirm SMS',
+      message: (error as Error).message,
+    });
+  }
+});
+
+const adminSendCodeSchema = z.object({
+  phoneNumber: z.string().min(1, 'Phone number is required'),
+  campaignTypes: z
+    .array(z.enum(['hosts', 'events']))
+    .min(1, 'Select at least one notification type'),
+});
+
+/**
+ * Admin: text a verification code to another user (Manage SMS dialog).
+ * The user reads the code back to the admin, who enters it with
+ * POST /users/:userId/sms-confirm-code. Replying YES to the text also works.
+ */
+router.post('/users/:userId/sms-send-code', isAuthenticated, async (req, res) => {
+  try {
+    if (!req.user || !hasPermission(req.user, PERMISSIONS.USERS_EDIT)) {
+      return res.status(403).json({ error: 'PERMISSION_DENIED' });
+    }
+
+    const { phoneNumber, campaignTypes } = adminSendCodeSchema.parse(req.body);
+    const result = await sendPendingOptInCode(
+      req.params.userId,
+      phoneNumber,
+      campaignTypes,
+      actingAdminFrom(req.user)
+    );
+    if (result.status !== 200) {
+      return res.status(result.status).json(result.body);
+    }
+
+    res.json({
+      ...result.body,
+      message: 'Verification code sent. Ask them to read it back to you (it expires in 10 minutes).',
+    });
+  } catch (error) {
+    logger.error('Error sending SMS verification code for another user:', error);
+
+    if ((error as any).name === 'ZodError') {
+      return res.status(400).json({
+        error: 'Invalid request data',
+        details: (error as any).errors,
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to send verification code',
+      message: (error as Error).message,
+    });
+  }
+});
+
+/**
+ * Admin: enter the verification code another user read back to you, to
+ * finish their SMS opt-in (Manage SMS dialog).
+ */
+router.post('/users/:userId/sms-confirm-code', isAuthenticated, async (req, res) => {
+  try {
+    if (!req.user || !hasPermission(req.user, PERMISSIONS.USERS_EDIT)) {
+      return res.status(403).json({ error: 'PERMISSION_DENIED' });
+    }
+
+    const { verificationCode } = smsConfirmationSchema.parse(req.body);
+    const result = await confirmPendingOptInCode(
+      req.params.userId,
+      verificationCode,
+      actingAdminFrom(req.user)
+    );
+    res.status(result.status).json(result.body);
+  } catch (error) {
+    logger.error('Error confirming SMS code for another user:', error);
+
+    if ((error as any).name === 'ZodError') {
+      return res.status(400).json({
+        error: 'Invalid request data',
+        details: (error as any).errors,
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to confirm verification code',
       message: (error as Error).message,
     });
   }
