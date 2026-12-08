@@ -664,6 +664,16 @@ router.put('/:id', async (req, res) => {
           hours = ${result.data.hours},
           minutes = ${result.data.minutes},
           work_date = ${workDate}::timestamptz,
+          -- Stamp only a real change (compared with the row as it is now), so
+          -- saving the edit form untouched doesn't mark the entry edited. The
+          -- form re-sends the date at noon, so compare Eastern calendar days.
+          edited_at = CASE
+            WHEN l.description IS DISTINCT FROM ${result.data.description}
+              OR l.hours IS DISTINCT FROM ${result.data.hours}
+              OR l.minutes IS DISTINCT FROM ${result.data.minutes}
+              OR (l.work_date AT TIME ZONE 'America/New_York')::date
+                 IS DISTINCT FROM (${workDate}::timestamptz AT TIME ZONE 'America/New_York')::date
+            THEN now() ELSE l.edited_at END,
           pay_batch_id = CASE
             WHEN l.pay_batch_id IS NOT NULL
              AND (${workDate}::timestamptz AT TIME ZONE 'America/New_York')::date
