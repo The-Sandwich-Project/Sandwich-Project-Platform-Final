@@ -2708,7 +2708,10 @@ export default function DriverPlanningDashboard() {
 
       {/* Header - Mobile/Tablet */}
       <div className="flex-shrink-0 p-3 bg-white border-b lg:hidden">
-        <div className="flex items-center justify-between gap-2">
+        {/* gap-x/gap-y rather than gap-2: mobile-responsive.css force-wraps
+            every .flex.gap-2 at <=360px, which split the dropdown from the
+            refresh button. This row wraps on purpose instead. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#007E8C] to-[#005f6b] flex items-center justify-center flex-shrink-0">
               <Truck className="w-4 h-4 text-white" />
@@ -2721,9 +2724,12 @@ export default function DriverPlanningDashboard() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-x-2 flex-shrink-0">
+            {/* Fixed-width wrapper: mobile-responsive.css sets every combobox
+                to width:100% !important at <=768px. */}
+            <div className="w-[9.5rem] shrink-0">
             <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-              <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-8 text-sm">
+              <SelectTrigger aria-label="Date range" className="w-full whitespace-nowrap h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2734,27 +2740,33 @@ export default function DriverPlanningDashboard() {
                 <SelectItem value="8">Next 2 months</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => refetchEvents()}>
+            </div>
+            <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Refresh" onClick={() => refetchEvents()}>
               <RefreshCw className="w-4 h-4" />
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Main Content - Desktop 3-Panel Layout */}
-      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0 hidden lg:flex overflow-hidden">
+      {/* Main Content - Desktop 3-Panel Layout. The wrapper does the hiding:
+          PanelGroup sets an inline display:flex, which overrides a `hidden`
+          class on the group itself and showed this layout on tablets/phones. */}
+      <div className="flex-1 min-h-0 hidden lg:flex overflow-hidden">
+      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0 overflow-hidden">
         {/* Left Panel - Event List */}
-        <ResizablePanel defaultSize={20} minSize={15} maxSize={35}>
+        <ResizablePanel defaultSize={24} minSize={22} maxSize={35}>
         <div className="h-full border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list" onClick={() => setFocusedItem(null)}>
           <div className="p-3 border-b bg-white space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-[#007E8C]" />
+            {/* Wraps the dropdown under the heading when the panel is narrow,
+                instead of letting it spill past the panel edge. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <h2 className="font-semibold text-gray-900 flex items-center gap-2 whitespace-nowrap">
+                <Calendar className="w-5 h-5 text-[#007E8C] shrink-0" />
                 Events ({events.length}{showOnlyUnmetStaffing ? ` of ${upcomingEvents.length}` : ''})
               </h2>
               {/* Date range filter - moved here for visibility */}
               <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-7 text-sm">
+                <SelectTrigger aria-label="Date range" className="flex-1 basis-[9.5rem] min-w-0 max-w-[12rem] whitespace-nowrap h-7 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2766,12 +2778,12 @@ export default function DriverPlanningDashboard() {
                 </SelectContent>
               </Select>
             </div>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
                 onChange={(e) => setShowOnlyUnmetStaffing(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
               <span className="text-gray-600">Only show events needing drivers</span>
               {showOnlyUnmetStaffing && unmetStaffingCount > 0 && (
@@ -2780,30 +2792,30 @@ export default function DriverPlanningDashboard() {
                 </Badge>
               )}
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showPendingEvents}
                 onChange={(e) => setShowPendingEvents(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
               <span className="text-gray-600">Include pending/new requests</span>
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showVolunteersSpeakers}
                 onChange={(e) => setShowVolunteersSpeakers(e.target.checked)}
-                className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
               />
               <span className="text-gray-600">Show volunteers on map</span>
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showTeamMembers}
                 onChange={(e) => setShowTeamMembers(e.target.checked)}
-                className="rounded border-gray-300 text-red-500 focus:ring-red-500"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-red-500 focus:ring-red-500"
               />
               <span className="text-gray-600">Show team members on map</span>
               {showTeamMembers && teamMembersForMap.length > 0 && (
@@ -2820,9 +2832,9 @@ export default function DriverPlanningDashboard() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShowQuickLookup(true)}
-                  className="w-full text-sm h-7 border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
+                  className="w-full text-sm h-auto min-h-7 py-1 whitespace-normal border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
                 >
-                  <MapPin className="w-3 h-3 mr-1" />
+                  <MapPin className="w-3 h-3 mr-1 shrink-0" />
                   Quick Location Lookup
                 </Button>
               ) : customLocation ? (
@@ -3174,7 +3186,7 @@ export default function DriverPlanningDashboard() {
         <ResizableHandle withHandle />
 
         {/* Center Panel - Map */}
-        <ResizablePanel defaultSize={55} minSize={30} className="min-h-0">
+        <ResizablePanel defaultSize={51} minSize={30} className="min-h-0">
         <div className="h-full min-h-0 flex flex-col overflow-hidden" data-testid="driver-planning-map">
           <div className="relative flex-1 min-h-0 w-full">
           <MapContainer
@@ -5100,24 +5112,57 @@ export default function DriverPlanningDashboard() {
         </div>
         </ResizablePanel>
       </ResizablePanelGroup>
+      </div>
 
       {/* Main Content - Tablet 2-Panel Layout (md to lg) */}
       <div className="flex-1 hidden md:flex lg:hidden overflow-hidden">
         {/* Left Panel - Event List */}
-        <div className="w-72 border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list-tablet">
+        {/* w-[18rem], not w-72: mobile-responsive.css sets .w-72 to width:100%
+            !important at <=768px, which covered the map at exactly 768px. */}
+        <div className="w-[18rem] shrink-0 border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list-tablet">
           <div className="p-3 border-b bg-white space-y-2">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2 text-sm">
               <Calendar className="w-4 h-4 text-[#007E8C]" />
               Events ({events.length}{showOnlyUnmetStaffing ? ` of ${upcomingEvents.length}` : ''})
             </h2>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            {/* Same filters as the desktop panel. The tablet map draws volunteer
+                and team-member pins but has no legend toggles, so these are the
+                only way to turn those layers on at this width. */}
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
                 onChange={(e) => setShowOnlyUnmetStaffing(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
-              <span className="text-gray-600">Needing drivers only</span>
+              <span className="text-gray-600">Only show events needing drivers</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPendingEvents}
+                onChange={(e) => setShowPendingEvents(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+              />
+              <span className="text-gray-600">Include pending/new requests</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showVolunteersSpeakers}
+                onChange={(e) => setShowVolunteersSpeakers(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
+              />
+              <span className="text-gray-600">Show volunteers on map</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showTeamMembers}
+                onChange={(e) => setShowTeamMembers(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-red-500 focus:ring-red-500"
+              />
+              <span className="text-gray-600">Show team members on map</span>
             </label>
           </div>
           <ScrollArea className="flex-1">
@@ -6141,20 +6186,9 @@ export default function DriverPlanningDashboard() {
                 )}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                {!mobileEventsCollapsed && !effectiveSelectedEvent && (
-                  <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                    <SelectTrigger className="w-auto min-w-[9.5rem] shrink-0 whitespace-nowrap h-7 text-sm" onClick={(e) => e.stopPropagation()}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All upcoming</SelectItem>
-                      <SelectItem value="1">Next week</SelectItem>
-                      <SelectItem value="2">Next 2 weeks</SelectItem>
-                      <SelectItem value="4">Next month</SelectItem>
-                      <SelectItem value="8">Next 2 months</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
+                {/* The date range dropdown lives in the page header, which stays
+                    visible below lg; a second copy here sat inside this toggle
+                    button and squeezed the header row on phones. */}
                 {mobileEventsCollapsed ? (
                   <ChevronUp className="w-5 h-5 text-gray-400" />
                 ) : (
