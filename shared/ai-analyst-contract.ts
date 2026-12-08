@@ -125,6 +125,12 @@ export const aiAnalystRequestSchema = z.object({
     .default([]),
 });
 
+/**
+ * A chart plots one measure (`value`) per point, or two measures in the same
+ * unit side by side (`value` and `value2`, e.g. collected vs planned
+ * sandwiches per month). `valueLabel` / `value2Label` name them in the legend
+ * and tooltip.
+ */
 export const aiAnalystChartSchema = z.object({
   type: z.enum(['bar', 'line', 'pie']),
   title: z.string().trim().min(1).max(120),
@@ -133,10 +139,13 @@ export const aiAnalystChartSchema = z.object({
       z.object({
         name: z.string().trim().min(1).max(80),
         value: z.number().finite().min(0),
+        value2: z.number().finite().min(0).optional(),
       })
     )
     .min(1)
     .max(60),
+  valueLabel: z.string().trim().min(1).max(60).optional(),
+  value2Label: z.string().trim().min(1).max(60).optional(),
   description: z.string().trim().max(400).optional(),
 });
 
@@ -166,8 +175,27 @@ export const aiAnalystTableSchema = z
     });
   });
 
+export const MAX_ANALYST_KEY_FINDINGS = 5;
+export const MAX_ANALYST_NEXT_STEPS = 4;
+const analystBulletSchema = z.string().trim().min(1).max(400);
+
+/**
+ * `analysis` is the short plain-language bottom line. `keyFindings` are the
+ * few facts that support it, and `nextSteps` say what the team could do about
+ * them; the UI shows them as separate lists so the answer can be skimmed.
+ */
 export const aiAnalystResponseSchema = z.object({
   analysis: z.string().trim().min(1).max(6_000),
+  keyFindings: z
+    .array(analystBulletSchema)
+    .min(1)
+    .max(MAX_ANALYST_KEY_FINDINGS)
+    .optional(),
+  nextSteps: z
+    .array(analystBulletSchema)
+    .min(1)
+    .max(MAX_ANALYST_NEXT_STEPS)
+    .optional(),
   table: aiAnalystTableSchema.optional(),
   chart: aiAnalystChartSchema.optional(),
 });

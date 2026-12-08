@@ -107,7 +107,7 @@ describe('AI Analyst SQL guard', () => {
       'SELECT SUBSTRING(host_name FROM 1 FOR 3) FROM analyst_collections',
       "SELECT TRIM(BOTH ' ' FROM host_name) FROM analyst_collections",
       "SELECT POSITION('a' IN host_name) FROM analyst_collections",
-      "SELECT EXTRACT(MONTH FROM effective_event_date), COUNT(*) FROM analyst_events GROUP BY 1",
+      'SELECT EXTRACT(MONTH FROM effective_event_date), COUNT(*) FROM analyst_events GROUP BY 1',
     ]) {
       expect(guardAnalystSql(sql)).toMatchObject({ ok: true });
     }
@@ -137,7 +137,9 @@ describe('AI Analyst SQL guard', () => {
   });
 
   it('lists the allowed functions when it rejects one', () => {
-    const result = guardAnalystSql('SELECT md5(host_name) FROM analyst_collections');
+    const result = guardAnalystSql(
+      'SELECT md5(host_name) FROM analyst_collections'
+    );
     expect(result).toMatchObject({ ok: false });
     if (!result.ok) expect(result.error).toContain('date_trunc');
   });
@@ -177,5 +179,67 @@ describe('safeTextDateSql (analyst collection_date)', () => {
       sql.indexOf('make_date(')
     );
   });
-});
+  it('does not mistake SQL keywords before "(" for function calls', () => {
+    const queries = [
+      'SELECT id FROM analyst_events WHERE id > 1 AND (id < 5 OR id = 7)',
+      'SELECT id FROM analyst_events WHERE NOT (id > 5)',
+      "SELECT SUM(CASE WHEN jsonb_typeof(group_collections) = 'array' THEN (SELECT SUM((g->>'count')::numeric) FROM jsonb_array_elements(group_collections) g) ELSE (group1_count + group2_count) END) FROM analyst_collections",
+      "SELECT c.id, x.s FROM analyst_collections c CROSS JOIN LATERAL (SELECT SUM((g->>'count')::numeric) AS s FROM jsonb_array_elements(c.group_collections) g) x",
+      "SELECT id FROM analyst_events WHERE status = ANY(ARRAY['completed', 'scheduled'])",
+      'SELECT e.id FROM analyst_events e JOIN analyst_collections c USING (id)',
+      'SELECT id FROM analyst_events UNION ALL (SELECT id FROM analyst_collections)',
+      'SELECT ROUND(AVG(planned_sandwich_estimate)::numeric(10, 2), 1) FROM analyst_events',
+      'SELECT CAST(id AS varchar(20)) FROM analyst_events',
+    ];
+    for (const query of queries) {
+      expect(guardAnalystSql(query)).toMatchObject({ ok: true });
+    }
+  });
 
+  it('still rejects real tables reached through keyword parentheses', () => {
+    expect(
+      guardAnalystSql(
+        'SELECT 1 FROM analyst_events e CROSS JOIN LATERAL (SELECT * FROM users) u'
+      )
+    ).toMatchObject({ ok: false });
+    expect(
+      guardAnalystSql(
+        'SELECT 1 FROM analyst_events WHERE id = ANY(SELECT id FROM sessions)'
+      )
+    ).toMatchObject({ ok: false });
+    expect(
+      guardAnalystSql('SELECT numeric(id) FROM analyst_events')
+    ).toMatchObject({ ok: false });
+    expect(
+      guardAnalystSql('SELECT md5(organization_name) FROM analyst_events')
+    ).toMatchObject({ ok: false });
+  });
+  it('finds tables read inside subqueries, unions and function arguments', () => {
+    // Each of these reads users while naming an analyst relation first.
+    const leaks = [
+      'SELECT u.email FROM analyst_events e CROSS JOIN LATERAL (SELECT email FROM users) u',
+      'SELECT u.email FROM analyst_events e, (SELECT email FROM users) u',
+      'SELECT u.email FROM analyst_events e JOIN (SELECT email FROM users) u ON true',
+      'SELECT id FROM analyst_events e UNION SELECT email FROM users',
+      'SELECT x FROM analyst_events e, generate_series((SELECT max(id) FROM users), 10) x',
+      'SELECT id FROM analyst_events UNION TABLE users',
+      'SELECT * FROM analyst_events e, (TABLE users) u',
+      'SELECT id FROM analyst_events e LEFT JOIN LATERAL (SELECT 1 FROM analyst_collections c, sessions s) z ON true',
+    ];
+    for (const query of leaks) {
+      expect(guardAnalystSql(query)).toMatchObject({ ok: false });
+    }
+  });
+
+  it('still allows subqueries and set-returning functions over analyst data', () => {
+    const queries = [
+      "SELECT g->>'name', COUNT(*) FROM analyst_collections c, jsonb_array_elements(c.group_collections) g GROUP BY 1",
+      'SELECT e.id FROM analyst_events e JOIN (SELECT event_request_id FROM analyst_collections) c ON c.event_request_id = e.id',
+      "SELECT d::date, COALESCE(SUM(c.total_sandwiches), 0) FROM generate_series(date_trunc('year', CURRENT_DATE), CURRENT_DATE, interval '1 month') d LEFT JOIN analyst_collections c ON date_trunc('month', c.collection_date) = d GROUP BY 1",
+      "SELECT status, COUNT(*) FROM analyst_events GROUP BY status UNION ALL SELECT 'x', COUNT(*) FROM analyst_collections",
+    ];
+    for (const query of queries) {
+      expect(guardAnalystSql(query)).toMatchObject({ ok: true });
+    }
+  });
+});
