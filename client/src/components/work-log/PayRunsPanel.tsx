@@ -55,6 +55,7 @@ type Overview = {
   currentPeriod: PayPeriod;
   suggestedPeriod: PayPeriod;
   draftId: number | null;
+  legacyDraftId: number | null;
   outstandingEntries: number;
   people: PayPersonSummary[];
   canPrepare: boolean;
@@ -64,8 +65,10 @@ type Overview = {
 type PayPersonSummary = {
   userId: string;
   name: string;
-  outstandingMinutes: number;
-  outstandingEntries: number;
+  /** Not paid yet: not in payroll, being prepared, or approved awaiting payment */
+  unpaidMinutes: number;
+  /** Of those, approved and waiting for the payment to be recorded */
+  awaitingPaymentMinutes: number;
   onHold: number;
   draftId: number | null;
   lastPaidThrough: string | null;
@@ -248,6 +251,11 @@ export function PayRunsPanel({
         <PeopleSummary people={overview.people} onPick={onPickPerson} />
       )}
 
+      {/* Payroll started before it went per person covers everyone: finish it here */}
+      {overview.canPrepare && !personId && overview.legacyDraftId && (
+        <DraftRun key={overview.legacyDraftId} runId={overview.legacyDraftId} schedule={schedule} />
+      )}
+
       {overview.canPrepare &&
         personId &&
         (overview.draftId ? (
@@ -340,13 +348,13 @@ function PeopleSummary({
       </CardHeader>
       <CardContent>
         {people.length === 0 ? (
-          <div className="py-4 text-gray-500">Nobody has unpaid hours right now.</div>
+          <div className="py-4 text-gray-500">Everyone's hours are paid.</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-gray-600 border-b">
                 <th className="py-1 pr-2 font-medium">Person</th>
-                <th className="py-1 px-2 font-medium text-right">Unpaid hours</th>
+                <th className="py-1 px-2 font-medium text-right">Not paid yet</th>
                 <th className="py-1 px-2 font-medium">Paid through</th>
                 <th className="py-1 pl-2 font-medium"><span className="sr-only">Action</span></th>
               </tr>
@@ -356,7 +364,13 @@ function PeopleSummary({
                 <tr key={p.userId} className="border-b border-gray-100">
                   <td className="py-2 pr-2 font-medium text-gray-900">{p.name}</td>
                   <td className="py-2 px-2 text-right tabular-nums">
-                    {decimalHours(p.outstandingMinutes)}
+                    {decimalHours(p.unpaidMinutes)} h
+                    {p.awaitingPaymentMinutes > 0 && (
+                      <span className="text-gray-600">
+                        {' '}
+                        ({decimalHours(p.awaitingPaymentMinutes)} approved, awaiting payment)
+                      </span>
+                    )}
                     {p.onHold > 0 && <span className="text-amber-800"> · {p.onHold} on hold</span>}
                   </td>
                   <td className="py-2 px-2 text-gray-700">

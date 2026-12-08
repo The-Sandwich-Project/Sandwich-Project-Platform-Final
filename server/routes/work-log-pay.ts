@@ -208,7 +208,12 @@ router.get('/overview', async (req, res) => {
     const [latest] = userId
       ? await executeRawSql<{ periodEnd: string }>(sql`
           SELECT to_char(period_end, 'YYYY-MM-DD') AS "periodEnd" FROM work_log_pay_batches
-          WHERE NOT is_historical AND status <> 'draft' AND (user_id = ${userId} OR user_id IS NULL)
+          WHERE NOT is_historical AND status <> 'draft'
+            AND (user_id = ${userId}
+                 -- An older "everyone" run counts only if it had this person's hours
+                 OR (user_id IS NULL AND EXISTS (SELECT 1 FROM work_logs l
+                                                 WHERE l.pay_batch_id = work_log_pay_batches.id
+                                                   AND l.user_id = ${userId})))
           ORDER BY period_end DESC LIMIT 1
         `)
       : [];
@@ -221,34 +226,45 @@ router.get('/overview', async (req, res) => {
       SELECT count(*)::int AS outstanding FROM work_logs
       WHERE pay_batch_id IS NULL AND (${userId}::varchar IS NULL OR user_id = ${userId})
     `);
+    // Everyone view. "Unpaid" means not paid yet, wherever the hours are:
+    // not in payroll yet, in payroll being prepared, or approved but not
+    // marked paid. "Paid through" is the latest period with this person
+    // marked paid (older everyone runs included).
     const people = canPrepare(req)
       ? await executeRawSql<{
           userId: string;
           name: string;
-          outstandingMinutes: number;
-          outstandingEntries: number;
+          unpaidMinutes: number;
+          awaitingPaymentMinutes: number;
           onHold: number;
           draftId: number | null;
           lastPaidThrough: string | null;
         }>(sql`
-          SELECT u.id AS "userId",
-                 COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-                          NULLIF(BTRIM(u.display_name), ''), u.email, u.id) AS name,
-                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (
-                   WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL), 0)::int AS "outstandingMinutes",
-                 count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL)::int
-                   AS "outstandingEntries",
+          SELECT u.id AS "userId", ${PERSON_NAME} AS name,
+                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
+                   (l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL)
+                   OR b.status = 'draft'
+                   OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')), 0)::int
+                   AS "unpaidMinutes",
+                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
+                   b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid'), 0)::int
+                   AS "awaitingPaymentMinutes",
                  count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NOT NULL)::int
                    AS "onHold",
-                 (SELECT b.id FROM work_log_pay_batches b
-                  WHERE b.user_id = u.id AND b.status = 'draft' LIMIT 1) AS "draftId",
-                 (SELECT to_char(max(b.period_end), 'YYYY-MM-DD') FROM work_log_pay_batches b
-                  WHERE b.user_id = u.id AND b.status <> 'draft') AS "lastPaidThrough"
+                 (SELECT d.id FROM work_log_pay_batches d
+                  WHERE d.user_id = u.id AND d.status = 'draft' LIMIT 1) AS "draftId",
+                 (SELECT to_char(max(pb.period_end), 'YYYY-MM-DD')
+                  FROM work_log_pay_lines pp JOIN work_log_pay_batches pb ON pb.id = pp.batch_id
+                  WHERE pp.user_id = u.id AND pp.status = 'paid') AS "lastPaidThrough"
           FROM users u
           JOIN work_logs l ON l.user_id = u.id
+          LEFT JOIN work_log_pay_batches b ON b.id = l.pay_batch_id
+          LEFT JOIN work_log_pay_lines pl ON pl.batch_id = l.pay_batch_id AND pl.user_id = l.user_id
           GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
-          HAVING count(l.id) FILTER (WHERE l.pay_batch_id IS NULL) > 0
-              OR EXISTS (SELECT 1 FROM work_log_pay_batches b WHERE b.user_id = u.id AND b.status = 'draft')
+          HAVING count(l.id) FILTER (WHERE
+                   l.pay_batch_id IS NULL
+                   OR b.status = 'draft'
+                   OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')) > 0
           ORDER BY 2
         `)
       : [];
@@ -258,6 +274,15 @@ router.get('/overview', async (req, res) => {
       currentPeriod: periodContaining(today, schedule),
       suggestedPeriod: suggestedRunPeriod(today, latest?.periodEnd ?? null, schedule),
       draftId: draft?.id ?? null,
+      // A draft from before payroll went per person (covers everyone), so it
+      // can still be finished from the Everyone view
+      legacyDraftId: canPrepare(req)
+        ? ((
+            await executeRawSql<{ id: number }>(sql`
+              SELECT id FROM work_log_pay_batches WHERE status = 'draft' AND user_id IS NULL LIMIT 1
+            `)
+          )[0]?.id ?? null)
+        : null,
       outstandingEntries: outstanding,
       people,
       canPrepare: canPrepare(req),
