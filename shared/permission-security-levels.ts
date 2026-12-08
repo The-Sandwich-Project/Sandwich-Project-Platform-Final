@@ -213,6 +213,7 @@ export const PERMISSION_RISK_LEVELS: Record<string, PermissionRiskLevel> = {
   [PERMISSIONS.WORK_LOGS_DELETE_ALL]: 'critical',
   // Payroll: sees everyone's hours and decides what gets paid
   [PERMISSIONS.WORK_LOGS_TIMESHEETS]: 'critical',
+  [PERMISSIONS.WORK_LOGS_CONFIRM_PAYMENTS]: 'critical',
   [PERMISSIONS.SUGGESTIONS_DELETE_ALL]: 'critical',
   [PERMISSIONS.AVAILABILITY_DELETE_ALL]: 'critical',
   [PERMISSIONS.DOCUMENTS_CONFIDENTIAL]: 'critical',

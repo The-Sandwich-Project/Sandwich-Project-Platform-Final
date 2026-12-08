@@ -45,12 +45,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { TimesheetsPanel } from '@/components/work-log/TimesheetsPanel';
-import { formatPaidOn } from '@/components/work-log/timesheet-format';
+import { PayRunsPanel } from '@/components/work-log/PayRunsPanel';
+import { PayStatusBadge } from '@/components/work-log/pay-status';
+import { logPayStatus, type PayPeriod } from '@shared/work-log-pay';
 
 type Report = {
-  totals: { week: number; month: number; all: number; unpaid: number };
-  anyPaid: boolean;
+  totals: { week: number; month: number; all: number; outstanding: number };
+  anyInPayRuns: boolean;
+  currentPayPeriod?: PayPeriod;
   currentWeek: string;
   groups: { key: string; minutes: number; count: number }[];
   nextWeek: string | null;
@@ -59,7 +61,12 @@ type Report = {
 type EntryCursor = { date: string; id: number } | null;
 
 /** A log as the week endpoint returns it: with the day it was paid out on. */
-type WeekLog = WorkLog & { paidOn?: string | null };
+type WeekLog = WorkLog & {
+  payBatchStatus?: string | null;
+  payday?: string | null;
+  payLineStatus?: string | null;
+  paidOn?: string | null;
+};
 
 function WeekEntries({
   week,
@@ -145,6 +152,7 @@ const PAGE_PERMISSIONS = [
   'WORK_LOGS_DELETE_ALL',
   'WORK_LOGS_VIEW_ALL',
   'WORK_LOGS_TIMESHEETS',
+  'WORK_LOGS_CONFIRM_PAYMENTS',
 ];
 
 export default function WorkLogPage() {
@@ -170,12 +178,26 @@ export default function WorkLogPage() {
     WORK_LOGS_DELETE_ALL: canDeleteAllLogs,
     WORK_LOGS_VIEW_ALL: canSeeEveryone,
     WORK_LOGS_TIMESHEETS: canManageTimesheets,
+    WORK_LOGS_CONFIRM_PAYMENTS: canConfirmPayments,
   } = usePermissions(PAGE_PERMISSIONS);
+  const showPayRuns =
+    canManageTimesheets || canConfirmPayments || (user as any)?.role === 'super_admin';
+  // Payroll staff can log hours for someone who doesn't use the app
+  const [logForUserId, setLogForUserId] = useState<string | null>(null);
+  const { data: allUsersResponse } = useQuery({
+    queryKey: ['/api/work-logs/people', 'all'],
+    queryFn: async () =>
+      (await apiRequest('GET', '/api/work-logs/people?all=true')) as {
+        people: { userId: string; name: string }[];
+      },
+    enabled: !!user && canManageTimesheets,
+    staleTime: 5 * 60 * 1000,
+  });
   const isAdminRole =
     (user as any)?.role === 'admin' || (user as any)?.role === 'super_admin';
   // Can switch the list to one person's logs (Christine checking someone's hours)
   const canPickPerson = canSeeEveryone || canManageTimesheets || isAdminRole;
-  const [tab, setTab] = useState<'log' | 'timesheets'>('log');
+  const [tab, setTab] = useState<'log' | 'pay'>('log');
   const [personId, setPersonId] = useState<string | null>(null);
 
   const { data: peopleResponse } = useQuery({
@@ -233,9 +255,10 @@ export default function WorkLogPage() {
         week: 0,
         month: 0,
         all: 0,
-        unpaid: 0,
+        outstanding: 0,
       },
-      anyPaid: logsResponse?.pages[0].anyPaid ?? false,
+      anyInPayRuns: logsResponse?.pages[0].anyInPayRuns ?? false,
+      currentPayPeriod: logsResponse?.pages[0].currentPayPeriod,
       currentWeek: logsResponse?.pages[0].currentWeek || '',
       groups: logsResponse?.pages.flatMap((page) => page.groups) || [],
     }),
@@ -245,6 +268,9 @@ export default function WorkLogPage() {
   const createLog = useMutation({
     mutationFn: async () => {
       const data = await apiRequest('POST', '/api/work-logs', {
+        ...(logForUserId && logForUserId !== (user as any)?.id
+          ? { userId: logForUserId }
+          : {}),
         description: description || 'Work logged',
         hours,
         minutes,
@@ -452,20 +478,20 @@ export default function WorkLogPage() {
         segments={[{ label: 'Operations' }, { label: 'Work Log' }]}
       />
 
-      {canManageTimesheets && (
+      {showPayRuns && (
         <Tabs
           value={tab}
-          onValueChange={(value) => setTab(value as 'log' | 'timesheets')}
+          onValueChange={(value) => setTab(value as 'log' | 'pay')}
         >
           <TabsList>
             <TabsTrigger value="log">Work Log</TabsTrigger>
-            <TabsTrigger value="timesheets">Timesheets</TabsTrigger>
+            <TabsTrigger value="pay">Pay Runs</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
 
-      {tab === 'timesheets' && canManageTimesheets ? (
-        <TimesheetsPanel />
+      {tab === 'pay' && showPayRuns ? (
+        <PayRunsPanel />
       ) : (
       <>
       {canPickPerson && people.length > 0 && (
@@ -499,7 +525,7 @@ export default function WorkLogPage() {
 
       <div
         className={`grid grid-cols-1 gap-4 ${
-          summary.anyPaid || personId ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+          summary.anyInPayRuns || personId ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
         }`}
         aria-label="Work log totals"
       >
@@ -507,8 +533,8 @@ export default function WorkLogPage() {
           ['This Week', summary.totals.week],
           ['This Month', summary.totals.month],
           // Only meaningful once hours have been paid on a timesheet
-          ...(summary.anyPaid || personId
-            ? [['Unpaid', summary.totals.unpaid]]
+          ...(summary.anyInPayRuns || personId
+            ? [['Outstanding', summary.totals.outstanding]]
             : []),
           ['All Time', summary.totals.all],
         ].map(([label, total]) => (
@@ -629,6 +655,40 @@ export default function WorkLogPage() {
               }}
               className="space-y-4"
             >
+              {canManageTimesheets && (allUsersResponse?.people.length ?? 0) > 0 && (
+                <div>
+                  <label
+                    htmlFor="work-log-for"
+                    className="block text-sm font-medium text-gray-700 mb-1.5"
+                  >
+                    Logging hours for
+                  </label>
+                  <Select
+                    value={logForUserId ?? (user as any)?.id ?? ''}
+                    onValueChange={setLogForUserId}
+                  >
+                    <SelectTrigger id="work-log-for" className="w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allUsersResponse!.people.map((person) => (
+                        <SelectItem key={person.userId} value={person.userId}>
+                          {person.userId === (user as any)?.id
+                            ? `${person.name} (me)`
+                            : person.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {logForUserId && logForUserId !== (user as any)?.id && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      For someone who sends hours by text or spreadsheet. The
+                      entry records that you typed it in.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Date field - compact styling */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -784,7 +844,9 @@ export default function WorkLogPage() {
                           <div
                             key={log?.id || Math.random()}
                             className={`border rounded-lg p-4 space-y-3 ${
-                              isWorkLogLocked(log)
+                              // Paid entries are subdued: history, not to-dos
+                              log.payLineStatus === 'paid' ||
+                              log.payBatchStatus === 'paid'
                                 ? 'bg-gray-100 border-gray-200 opacity-70'
                                 : 'bg-gray-50 border-gray-200'
                             }`}
@@ -809,16 +871,32 @@ export default function WorkLogPage() {
                                     Other user
                                   </span>
                                 )}
-                                {isWorkLogLocked(log) && (
-                                  <span
-                                    className="text-gray-700 text-sm px-2 py-1 bg-gray-200 rounded-full"
-                                    title="Paid on a timesheet. Locked: ask whoever runs payroll to reopen it if it needs changing."
-                                  >
-                                    {log.paidOn
-                                      ? `Paid ${formatPaidOn(log.paidOn)}`
-                                      : 'Paid'}
-                                  </span>
+                                {(summary.anyInPayRuns ||
+                                  log.payBatchId != null ||
+                                  log.payHoldNote) && (
+                                  <PayStatusBadge
+                                    status={logPayStatus({
+                                      payBatchId: log.payBatchId,
+                                      payHoldNote: log.payHoldNote,
+                                      batchStatus: log.payBatchStatus,
+                                      lineStatus: log.payLineStatus,
+                                    })}
+                                    earlierPeriod={
+                                      !!summary.currentPayPeriod &&
+                                      workLogDate(log.workDate) <
+                                        summary.currentPayPeriod.start
+                                    }
+                                    payday={log.payday}
+                                    paidOn={log.paidOn}
+                                    holdNote={log.payHoldNote}
+                                  />
                                 )}
+                                {log.enteredById &&
+                                  log.enteredById !== log.userId && (
+                                    <span className="text-sm text-gray-600">
+                                      Entered for them
+                                    </span>
+                                  )}
                               </div>
 
                               <div className="flex items-center gap-1">

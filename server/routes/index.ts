@@ -121,7 +121,7 @@ import { logger } from '../utils/production-safe-logger';
 import { createErrorLogsRoutes } from './error-logs';
 import { createUserIssueReportsRoutes } from './user-issue-reports';
 import workLogsRouter from './work-logs';
-import workLogTimesheetsRouter from './work-log-timesheets';
+import workLogPayRouter from './work-log-pay';
 import shoutoutsRouter from './shoutouts';
 import { RouterDependencies } from '../types';
 import { createPageProxyHandler } from './page-proxy';
@@ -1005,14 +1005,14 @@ export function createMainRoutes(deps: RouterDependencies) {
   );
   router.use('/api/work-logs', createErrorHandler('work-logs'));
 
-  // Timesheets (payroll): biweekly pay runs built from work logs
+  // Pay runs (payroll): biweekly contractor pay runs built from work logs
   router.use(
-    '/api/work-log-timesheets',
+    '/api/work-log-pay',
     deps.isAuthenticated,
     ...createStandardMiddleware(),
-    workLogTimesheetsRouter
+    workLogPayRouter
   );
-  router.use('/api/work-log-timesheets', createErrorHandler('work-log-timesheets'));
+  router.use('/api/work-log-pay', createErrorHandler('work-log-pay'));
 
   // Volunteer shoutouts and recognition tools
   router.use(

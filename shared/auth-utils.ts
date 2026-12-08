@@ -21,14 +21,16 @@ export interface ProjectResource extends ResourceWithOwner {
 
 export interface WorkLogResource extends ResourceWithOwner {
   userId?: string | null;
-  /** Set once the log is on an approved timesheet (paid): then it's locked. */
-  timesheetId?: number | null;
+  /** The pay run the entry is in, and that run's status. */
+  payBatchId?: number | null;
+  payBatchStatus?: string | null;
 }
 
-/** Paid logs (on an approved timesheet) can't be edited or deleted by anyone
- * until that timesheet is reopened, so payroll records can't drift. */
+/** Entries in an approved (or later) pay run can't be edited or deleted by
+ * anyone until the run is reopened, so payroll records can't drift. Entries
+ * in a draft run stay editable. Unknown run status counts as locked. */
 export function isWorkLogLocked(workLog: WorkLogResource | null | undefined): boolean {
-  return workLog?.timesheetId != null;
+  return workLog?.payBatchId != null && workLog.payBatchStatus !== 'draft';
 }
 
 export interface SuggestionResource extends ResourceWithOwner {
@@ -167,7 +169,8 @@ export const PERMISSIONS = {
   WORK_LOGS_EDIT_ALL: 'WORK_LOGS_EDIT_ALL', // Edit any work logs
   WORK_LOGS_DELETE_OWN: 'WORK_LOGS_DELETE_OWN', // Delete own work logs
   WORK_LOGS_DELETE_ALL: 'WORK_LOGS_DELETE_ALL', // Delete any work logs
-  WORK_LOGS_TIMESHEETS: 'WORK_LOGS_TIMESHEETS', // See everyone's hours, approve timesheets (marks logs paid), email them out
+  WORK_LOGS_TIMESHEETS: 'WORK_LOGS_TIMESHEETS', // Payroll prep: see everyone's hours, build/approve pay runs, send them, log hours for others
+  WORK_LOGS_CONFIRM_PAYMENTS: 'WORK_LOGS_CONFIRM_PAYMENTS', // See approved pay runs and confirm each person paid (e.g. Noel)
 
   // SUGGESTIONS - Suggestion system
   SUGGESTIONS_VIEW: 'SUGGESTIONS_VIEW',
