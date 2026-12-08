@@ -21,6 +21,14 @@ export interface ProjectResource extends ResourceWithOwner {
 
 export interface WorkLogResource extends ResourceWithOwner {
   userId?: string | null;
+  /** Set once the log is on an approved timesheet (paid): then it's locked. */
+  timesheetId?: number | null;
+}
+
+/** Paid logs (on an approved timesheet) can't be edited or deleted by anyone
+ * until that timesheet is reopened, so payroll records can't drift. */
+export function isWorkLogLocked(workLog: WorkLogResource | null | undefined): boolean {
+  return workLog?.timesheetId != null;
 }
 
 export interface SuggestionResource extends ResourceWithOwner {
@@ -159,6 +167,7 @@ export const PERMISSIONS = {
   WORK_LOGS_EDIT_ALL: 'WORK_LOGS_EDIT_ALL', // Edit any work logs
   WORK_LOGS_DELETE_OWN: 'WORK_LOGS_DELETE_OWN', // Delete own work logs
   WORK_LOGS_DELETE_ALL: 'WORK_LOGS_DELETE_ALL', // Delete any work logs
+  WORK_LOGS_TIMESHEETS: 'WORK_LOGS_TIMESHEETS', // See everyone's hours, approve timesheets (marks logs paid), email them out
 
   // SUGGESTIONS - Suggestion system
   SUGGESTIONS_VIEW: 'SUGGESTIONS_VIEW',
@@ -1282,6 +1291,7 @@ export function canEditWorkLog(
   workLog: WorkLogResource | null | undefined
 ): boolean {
   if (!user) return false;
+  if (isWorkLogLocked(workLog)) return false;
   const userPermissions = getPermissionList(user);
 
   // Super admins and users with EDIT_ALL can edit all work logs
@@ -1316,6 +1326,7 @@ export function canDeleteWorkLog(
   workLog: WorkLogResource | null | undefined
 ): boolean {
   if (!user) return false;
+  if (isWorkLogLocked(workLog)) return false;
   const userPermissions = getPermissionList(user);
 
   // Super admins and users with DELETE_ALL can delete all work logs

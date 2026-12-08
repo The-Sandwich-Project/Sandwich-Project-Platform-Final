@@ -159,6 +159,7 @@ const COMPONENT_ACCESS_CONFIG = {
       { permission: PERMISSIONS.COLLECTIONS_EDIT_ALL, label: 'Edit All Collections', icon: ClipboardList },
       { permission: PERMISSIONS.PROJECTS_EDIT_ALL, label: 'Edit All Projects', icon: ListTodo },
       { permission: PERMISSIONS.WORK_LOGS_EDIT_ALL, label: 'Edit All Work Logs', icon: ClipboardList },
+      { permission: PERMISSIONS.WORK_LOGS_TIMESHEETS, label: 'Approve Timesheets (Payroll)', icon: ClipboardList },
       { permission: PERMISSIONS.YEARLY_CALENDAR_EDIT_ALL, label: 'Edit All Calendar Items', icon: Calendar },
       { permission: PERMISSIONS.EXPENSES_APPROVE, label: 'Approve Expenses', icon: Receipt },
       { permission: PERMISSIONS.DOCUMENTS_MANAGE, label: 'Manage Documents', icon: FileText },

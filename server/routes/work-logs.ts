@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { eq, desc, sql, and, or, lt, getTableColumns } from 'drizzle-orm';
-import { workLogs, workLogTimers } from '@shared/schema';
+import { workLogs, workLogTimers, workLogTimesheets } from '@shared/schema';
 import { db, executeRawSql } from '../db';
-import { canEditWorkLog, PERMISSIONS } from '@shared/auth-utils';
+import { canEditWorkLog, isWorkLogLocked, PERMISSIONS } from '@shared/auth-utils';
 import {
   requirePermission,
   requireOwnershipPermission,
@@ -74,7 +74,10 @@ router.get('/', async (req, res) => {
       permissions.includes(PERMISSIONS.WORK_LOGS_VIEW) ||
       permissions.includes(PERMISSIONS.WORK_LOGS_EDIT_OWN) ||
       permissions.includes(PERMISSIONS.WORK_LOGS_DELETE_OWN);
-    const canViewAll = permissions.includes(PERMISSIONS.WORK_LOGS_VIEW_ALL);
+    // Running payroll means seeing everyone's hours.
+    const canViewAll =
+      permissions.includes(PERMISSIONS.WORK_LOGS_VIEW_ALL) ||
+      permissions.includes(PERMISSIONS.WORK_LOGS_TIMESHEETS);
     const isAdmin = isSuperAdmin(req) || userEmail === 'mdlouza@gmail.com';
 
     logger.log(
@@ -90,28 +93,49 @@ router.get('/', async (req, res) => {
     if (!canViewAll && !isAdmin && !userId) {
       return res.status(400).json({ error: 'User context missing' });
     }
-    const scope = canViewAll || isAdmin ? sql`true` : eq(workLogs.userId, userId!);
+    // ?userId= narrows to one person (Christine reviewing someone's hours).
+    // Anyone may pass their own id; only view-all users may pass another's.
+    const personFilter = req.query.userId;
+    if (personFilter !== undefined) {
+      if (typeof personFilter !== 'string' || !personFilter) {
+        return res.status(400).json({ error: 'Invalid userId' });
+      }
+      if (!canViewAll && !isAdmin && personFilter !== userId) {
+        return res
+          .status(403)
+          .json({ error: "Insufficient permissions to view this person's work logs" });
+      }
+    }
+    const scope =
+      typeof personFilter === 'string'
+        ? eq(workLogs.userId, personFilter)
+        : canViewAll || isAdmin
+          ? sql`true`
+          : eq(workLogs.userId, userId!);
     if (req.query.summary === 'true') {
       const beforeWeek = req.query.beforeWeek;
       if (beforeWeek !== undefined && (typeof beforeWeek !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(beforeWeek) || !Number.isFinite(Date.parse(beforeWeek)))) {
         return res.status(400).json({ error: 'Invalid week cursor' });
       }
       // Aggregate the full authorized history, but return at most 50 week headings.
+      // Weeks run Sunday–Saturday (the app's week, and the biweekly pay period's).
       const [report] = await executeRawSql<{
-        totals: { week: number; month: number; all: number };
+        totals: { week: number; month: number; all: number; unpaid: number };
+        anyPaid: boolean;
         currentWeek: string;
         groups: { key: string; minutes: number; count: number }[];
       }>(sql`
         WITH dates AS (
           SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date AS today
         ), periods AS (
-          SELECT today, date_trunc('week', today)::date AS week FROM dates
+          SELECT today, today - EXTRACT(DOW FROM today)::int AS week FROM dates
         ), entries AS (
           SELECT (${workLogs.workDate} AT TIME ZONE 'America/New_York')::date AS day,
-                 ${workLogs.hours} * 60 + ${workLogs.minutes} AS minutes
+                 ${workLogs.hours} * 60 + ${workLogs.minutes} AS minutes,
+                 ${workLogs.timesheetId} AS timesheet_id
           FROM ${workLogs} WHERE ${scope}
         ), weeks AS (
-          SELECT date_trunc('week', day)::date AS week,
+          SELECT day - EXTRACT(DOW FROM day)::int AS week,
                  SUM(minutes) AS minutes, COUNT(*) AS count FROM entries GROUP BY 1
         ), page AS (
           SELECT * FROM weeks
@@ -121,8 +145,10 @@ router.get('/', async (req, res) => {
         SELECT json_build_object(
           'week', COALESCE(SUM(minutes) FILTER (WHERE day >= periods.week AND day < periods.week + 7), 0),
           'month', COALESCE(SUM(minutes) FILTER (WHERE date_trunc('month', day) = date_trunc('month', periods.today)), 0),
-          'all', COALESCE(SUM(minutes), 0)
+          'all', COALESCE(SUM(minutes), 0),
+          'unpaid', COALESCE(SUM(minutes) FILTER (WHERE entries.day IS NOT NULL AND timesheet_id IS NULL), 0)
         ) AS totals,
+        COALESCE(bool_or(timesheet_id IS NOT NULL), false) AS "anyPaid",
         to_char(periods.week, 'YYYY-MM-DD') AS "currentWeek",
         COALESCE((SELECT json_agg(json_build_object('key', to_char(week, 'YYYY-MM-DD'), 'minutes', minutes, 'count', count) ORDER BY week DESC) FROM page), '[]'::json) AS groups
         FROM periods LEFT JOIN entries ON true GROUP BY periods.week, periods.today
@@ -135,14 +161,20 @@ router.get('/', async (req, res) => {
       const week = req.query.week;
       const beforeDate = req.query.beforeDate;
       const beforeId = Number(req.query.beforeId);
-      if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week) || !Number.isFinite(Date.parse(week)) || new Date(week).getUTCDay() !== 1 ||
+      if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week) || !Number.isFinite(Date.parse(week)) || new Date(week).getUTCDay() !== 0 ||
           (beforeDate !== undefined && (typeof beforeDate !== 'string' || !Number.isFinite(Date.parse(beforeDate)) || !Number.isSafeInteger(beforeId) || beforeId < 1))) {
         return res.status(400).json({ error: 'Invalid week or entry cursor' });
       }
       const localDate = sql`(${workLogs.workDate} AT TIME ZONE 'America/New_York')::date`;
       const logs = await db
-        .select({ ...getTableColumns(workLogs), cursorDate: sql<string>`to_char(${workLogs.workDate} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')` })
+        .select({
+          ...getTableColumns(workLogs),
+          cursorDate: sql<string>`to_char(${workLogs.workDate} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+          // Day the log was paid out on (null = unpaid)
+          paidOn: sql<string | null>`to_char(${workLogTimesheets.paidOn}, 'YYYY-MM-DD')`,
+        })
         .from(workLogs)
+        .leftJoin(workLogTimesheets, eq(workLogTimesheets.id, workLogs.timesheetId))
         .where(and(scope, sql`${localDate} >= ${week}::date AND ${localDate} < ${week}::date + 7`,
           beforeDate !== undefined ? or(sql`${workLogs.workDate} < ${beforeDate}::timestamptz`, and(sql`${workLogs.workDate} = ${beforeDate}::timestamptz`, lt(workLogs.id, beforeId))) : undefined))
         .orderBy(desc(workLogs.workDate), desc(workLogs.id))
@@ -216,6 +248,38 @@ router.get('/', async (req, res) => {
   } catch (error) {
     logger.error('Error fetching work logs:', error);
     res.status(500).json({ error: 'Failed to fetch work logs' });
+  }
+});
+
+// People who have logged hours, for the "Viewing: <person>" picker.
+// Only for those who can see everyone's logs.
+router.get('/people', async (req, res) => {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  const allowed =
+    isSuperAdmin(req) ||
+    req.user?.email === 'mdlouza@gmail.com' ||
+    permissions.includes(PERMISSIONS.WORK_LOGS_VIEW_ALL) ||
+    permissions.includes(PERMISSIONS.WORK_LOGS_TIMESHEETS);
+  if (!allowed) {
+    return res.status(403).json({ error: 'Insufficient permissions to list people' });
+  }
+  try {
+    const people = await executeRawSql<{ userId: string; name: string }>(sql`
+      SELECT l.user_id AS "userId",
+             COALESCE(
+               NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
+               NULLIF(BTRIM(u.display_name), ''),
+               u.email,
+               l.user_id
+             ) AS name
+      FROM (SELECT DISTINCT user_id FROM work_logs) l
+      LEFT JOIN users u ON u.id = l.user_id
+      ORDER BY 2
+    `);
+    res.json({ people });
+  } catch (error) {
+    logger.error('Error listing work log people:', error);
+    res.status(500).json({ error: 'Failed to list people' });
   }
 });
 
@@ -404,7 +468,8 @@ router.post(
             'visibility', created_log.visibility,
             'sharedWith', created_log.shared_with,
             'department', created_log.department,
-            'teamId', created_log.team_id
+            'teamId', created_log.team_id,
+            'timesheetId', created_log.timesheet_id
           ) AS log,
           timer_duration.elapsed_seconds AS "elapsedSeconds",
           (timer_duration.raw_minutes > 1440) AS capped
@@ -484,6 +549,13 @@ router.put('/:id', async (req, res) => {
       }
     }
 
+    if (isWorkLogLocked(currentLog)) {
+      return res.status(409).json({
+        error:
+          'This entry has been paid on a timesheet and is locked. Ask whoever runs payroll to reopen that timesheet if it needs changing.',
+      });
+    }
+
     if (!canEditWorkLog(currentUser, currentLog)) {
       return res
         .status(403)
@@ -498,8 +570,13 @@ router.put('/:id', async (req, res) => {
         minutes: result.data.minutes,
         workDate: new Date(result.data.workDate),
       })
-      .where(eq(workLogs.id, logId))
+      .where(and(eq(workLogs.id, logId), sql`${workLogs.timesheetId} IS NULL`))
       .returning();
+    if (!updated[0]) {
+      return res.status(409).json({
+        error: 'This entry was just paid on a timesheet and is now locked.',
+      });
+    }
     res.json(updated[0]);
   } catch (error) {
     logger.error('Error updating work log:', error);
@@ -530,7 +607,25 @@ router.delete(
 
     try {
       logger.log('[WORK LOGS DELETE] Deleting log...');
-      await db.delete(workLogs).where(eq(workLogs.id, logId));
+      // The timesheet_id IS NULL guard keeps a paid (locked) entry from being
+      // deleted even if it was approved between the check and this statement.
+      const deleted = await db
+        .delete(workLogs)
+        .where(and(eq(workLogs.id, logId), sql`${workLogs.timesheetId} IS NULL`))
+        .returning({ id: workLogs.id });
+      if (deleted.length === 0) {
+        const [stillThere] = await db
+          .select({ id: workLogs.id })
+          .from(workLogs)
+          .where(eq(workLogs.id, logId));
+        if (stillThere) {
+          return res.status(409).json({
+            error:
+              'This entry has been paid on a timesheet and is locked. Ask whoever runs payroll to reopen that timesheet if it needs changing.',
+          });
+        }
+        return res.status(404).json({ error: 'Work log not found' });
+      }
       logger.log('[WORK LOGS DELETE] Successfully deleted log ID:', logId);
 
       res.status(204).send();

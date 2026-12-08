@@ -1588,6 +1588,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
   collectionReminderRecipients: many(collectionReminderRecipients),
+  timesheetsApproved: many(workLogTimesheets, { relationName: 'timesheetApprovedBy' }),
+  timesheetsShared: many(workLogTimesheets, { relationName: 'timesheetSharedBy' }),
 }));
 
 export const personNameAliasesRelations = relations(personNameAliases, ({ one }) => ({
@@ -4231,6 +4233,49 @@ export const streamThreads = pgTable('stream_threads', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// A biweekly pay run. Approving one stamps each included work log with its id
+// (work_logs.timesheet_id), which marks the log paid and locks it. Deleting the
+// row ("reopen") puts its logs back to unpaid via ON DELETE SET NULL.
+// Helpers: shared/work-log-timesheets.ts. Routes: server/routes/work-log-timesheets.ts
+export const workLogTimesheets = pgTable('work_log_timesheets', {
+  id: serial('id').primaryKey(),
+  periodStart: date('period_start').notNull(),
+  periodEnd: date('period_end').notNull(),
+  paidOn: date('paid_on').notNull(), // date the hours were paid out on
+  note: text('note'),
+  approvedAt: timestamp('approved_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  approvedById: varchar('approved_by_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  approvedByName: text('approved_by_name'),
+  sharedAt: timestamp('shared_at', { withTimezone: true }), // last emailed
+  sharedTo: text('shared_to'),
+  sharedById: varchar('shared_by_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+});
+
+export type WorkLogTimesheet = typeof workLogTimesheets.$inferSelect;
+
+export const workLogTimesheetsRelations = relations(
+  workLogTimesheets,
+  ({ one, many }) => ({
+    approvedBy: one(users, {
+      fields: [workLogTimesheets.approvedById],
+      references: [users.id],
+      relationName: 'timesheetApprovedBy',
+    }),
+    sharedBy: one(users, {
+      fields: [workLogTimesheets.sharedById],
+      references: [users.id],
+      relationName: 'timesheetSharedBy',
+    }),
+    workLogs: many(workLogs),
+  })
+);
+
 export const workLogs = pgTable('work_logs', {
   id: serial('id').primaryKey(),
   userId: varchar('user_id').notNull(),
@@ -4246,7 +4291,18 @@ export const workLogs = pgTable('work_logs', {
   sharedWith: jsonb('shared_with').$type<string[]>().default([]), // specific user IDs who can view
   department: varchar('department', { length: 50 }), // for department-based visibility
   teamId: varchar('team_id'), // for team-based visibility
+  // The timesheet (pay run) this log was paid on. NULL = not paid yet.
+  timesheetId: integer('timesheet_id').references(() => workLogTimesheets.id, {
+    onDelete: 'set null',
+  }),
 });
+
+export const workLogsRelations = relations(workLogs, ({ one }) => ({
+  timesheet: one(workLogTimesheets, {
+    fields: [workLogs.timesheetId],
+    references: [workLogTimesheets.id],
+  }),
+}));
 
 export type WorkLog = typeof workLogs.$inferSelect;
 export type InsertWorkLog = typeof workLogs.$inferInsert;

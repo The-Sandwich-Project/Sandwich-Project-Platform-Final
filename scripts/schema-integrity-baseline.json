@@ -372,7 +372,5 @@
   "undocumented-table :: user_resource_favorites",
   "undocumented-table :: weekly_reports",
   "undocumented-table :: wishlist_suggestions",
-  "undocumented-table :: work_log_timers",
-  "undocumented-table :: work_logs",
   "undocumented-table :: yearly_calendar_items"
 ]

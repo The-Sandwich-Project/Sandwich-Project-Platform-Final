@@ -503,3 +503,49 @@ erDiagram
 | Table | One row is | Notes |
 |---|---|---|
 | `collection_reminder_recipients` | One host contact picked to get one location's weekly collection reminder | `location` is the curated weekly-monitoring name (`EXPECTED_HOST_LOCATIONS`), not a `hosts` link: one location can span several host records. A text only goes out if the contact also matches an active app user who has confirmed text sign-up for collection reminders (`selectReminderRecipients()` in `server/utils/reminder-recipients.ts`). Former hosts are skipped. Links to the legacy `host_contacts`; when the people rebuild replaces it, these move with `legacy_person_ids`. |
+
+## 9. Work logs and timesheets
+
+Contractors (and anyone with a work-log permission) log their hours on the
+Work Log page. Whoever runs payroll (permission `WORK_LOGS_TIMESHEETS`) turns
+each biweekly pay period's hours into a timesheet on the page's Timesheets tab,
+approves it, and emails it to the person who cuts the checks. Period math and
+grouping: `shared/work-log-timesheets.ts`. Routes: `server/routes/work-logs.ts`,
+`server/routes/work-log-timesheets.ts`.
+
+```mermaid
+erDiagram
+    work_log_timesheets ||--o{ work_logs : "timesheet_id (FK, set null)"
+    users ||--o{ work_log_timesheets : "approved_by_id / shared_by_id (FK, set null)"
+
+    work_logs {
+        serial id PK
+        varchar user_id "users.id (legacy: no FK yet)"
+        int hours
+        int minutes
+        timestamptz work_date "the day the work was done (Eastern)"
+        int timesheet_id FK "NULL = unpaid; set = paid and locked"
+    }
+    work_log_timesheets {
+        serial id PK
+        date period_start "a Sunday"
+        date period_end "the second Saturday after; CHECK end >= start"
+        date paid_on "shown on each paid log"
+        varchar approved_by_id FK "users.id ON DELETE SET NULL"
+        text approved_by_name
+        timestamptz shared_at "last emailed"
+        text shared_to
+        varchar shared_by_id FK "users.id ON DELETE SET NULL"
+    }
+    work_log_timers {
+        serial id PK
+        varchar user_id "UNIQUE: one running timer per person"
+        timestamptz started_at
+    }
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `work_logs` | One stretch of work one person logged on one day | Weeks on the Work Log page run Sunday–Saturday, the same as the pay period. `timesheet_id` set means the hours were paid on that timesheet: the entry is grayed out with its paid date and can't be edited or deleted by anyone (`isWorkLogLocked()` in `shared/auth-utils.ts`; the routes also guard the UPDATE/DELETE with `timesheet_id IS NULL`). `status`, `approved_by` and `approved_at` are unused leftovers from a planned approval step; don't build on them. |
+| `work_log_timesheets` | One approved biweekly pay run | Created only on approval (there's no saved draft: the draft is the live list of unpaid hours up to the period end, including older unpaid hours as backlog). Approving creates the row and stamps the chosen logs in one statement. Reopening deletes the row; `ON DELETE SET NULL` puts its logs back to unpaid. The next period defaults to two weeks after the latest `period_end`. |
+| `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |
