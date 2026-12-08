@@ -943,6 +943,13 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     onError: (err: any) =>
       toast({ title: 'Could not reopen', description: err?.message, variant: 'destructive' }),
   });
+  // An approval that stopped partway (approved, but its snapshot never saved)
+  const finishApproval = useMutation({
+    mutationFn: async () => apiRequest('POST', `${KEY}/runs/${runId}/approve`, {}),
+    onSuccess: () => invalidateAll(),
+    onError: (err: any) =>
+      toast({ title: 'Could not finish the approval', description: err?.message, variant: 'destructive' }),
+  });
   const recordLine = useMutation({
     mutationFn: async (body: { lineId: number; status: string; date?: string; note?: string }) =>
       apiRequest('POST', `${KEY}/runs/${runId}/lines/${body.lineId}`, {
@@ -984,6 +991,8 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     ).join(', ');
   const date = actualDate ?? run.payday;
   const anyStarted = lines.some((l) => l.status === 'initiated' || l.status === 'paid');
+  // Approved with no people: the approval was interrupted before it saved
+  const unfinished = run.status !== 'draft' && lines.length === 0;
   // Payroll staff can record payments too, saying where the information came from
   const canRecord = (overview.canConfirm || overview.canPrepare) && !run.isHistorical;
   const needsSource = !overview.canConfirm;
@@ -1010,6 +1019,25 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         </div>
         {run.note && <div>Note: {run.note}</div>}
       </div>
+
+      {unfinished && (
+        <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2" role="alert">
+          <div>
+            This approval didn't finish saving (nothing has been sent or marked paid). If it was
+            approved more than a couple of minutes ago, finish it or reopen it as a draft.
+          </div>
+          {overview.canPrepare && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={finishApproval.isPending} onClick={() => finishApproval.mutate()}>
+                Finish approval
+              </Button>
+              <Button size="sm" variant="outline" disabled={reopen.isPending} onClick={() => reopen.mutate()}>
+                Reopen as draft
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {deliveryFailed && (
         <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">

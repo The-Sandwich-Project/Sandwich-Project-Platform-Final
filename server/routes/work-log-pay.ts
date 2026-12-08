@@ -29,6 +29,7 @@
  * can land between the two. Payment records likewise update the run row,
  * setting payment_recorded_at, which reopen checks on the same row.
  */
+import { randomUUID } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
@@ -141,6 +142,17 @@ function eventValues(
 function snapshotReady(batchId: SQL | number): SQL {
   return sql`EXISTS (SELECT 1 FROM work_log_pay_lines sl WHERE sl.batch_id = ${batchId})`;
 }
+
+/**
+ * An approval that stopped between its two steps (a restart or a failed
+ * statement): the run left draft over two minutes ago but its snapshot never
+ * committed. Nothing could have been sent or paid on it (both need the
+ * snapshot), so approving again finishes it, and it can be reopened.
+ * `r` is the work_log_pay_batches alias.
+ */
+const STALLED_APPROVAL = sql`(r.status IN ('approved', 'paid')
+  AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines sl WHERE sl.batch_id = r.id)
+  AND r.approved_at < now() - interval '2 minutes')`;
 
 function lockDraft(batchId: number): SQL {
   return sql`lk AS (
@@ -349,6 +361,8 @@ function draftCandidatesWhere(batchId: number, periodEnd: string): SQL {
 }
 
 router.get('/runs', async (_req, res) => {
+  // Drafts (unapproved hours and notes) are for payroll staff only.
+  const draftsVisible = canPrepare(_req);
   try {
     const runs = await executeRawSql<Record<string, unknown>>(sql`
       SELECT b.id,
@@ -369,6 +383,7 @@ router.get('/runs', async (_req, res) => {
              -- Recipients still missing the current report, so a failure stands out
              ${undeliveredSql(sql`b.id`)} AS undelivered
       FROM work_log_pay_batches b
+      WHERE ${draftsVisible}::boolean OR b.status <> 'draft'
       ORDER BY (b.status = 'draft') DESC, b.period_end DESC, b.id DESC
       LIMIT 200
     `);
@@ -666,14 +681,19 @@ router.post('/runs/:id/approve', async (req, res) => {
     // removed or edited (they all check the run is a draft on its own row).
     // A draft has no payment lines of its own; any found here are left over
     // from an approval that raced a reopen, so they go before the snapshot.
+    // This approval's token goes on the row: its snapshot and undo only act
+    // while the row still carries it. Approving a stalled run (an approval
+    // that never finished) takes it over and finishes it.
+    const token = randomUUID();
     const [flipped] = await executeRawSql<Record<string, any>>(sql`
       WITH f AS (
-        UPDATE work_log_pay_batches
-        SET status = CASE WHEN is_historical THEN 'paid' ELSE 'approved' END,
+        UPDATE work_log_pay_batches r
+        SET status = CASE WHEN r.is_historical THEN 'paid' ELSE 'approved' END,
             approved_at = now(), approved_by_id = ${who.id}, approved_by_name = ${who.name},
-            note = COALESCE(${parsed.data.note || null}, note)
-        WHERE id = ${id} AND status = 'draft'
-        RETURNING id, is_historical, payday
+            note = COALESCE(${parsed.data.note || null}, r.note),
+            approval_token = ${token}
+        WHERE r.id = ${id} AND (r.status = 'draft' OR ${STALLED_APPROVAL})
+        RETURNING r.id, r.is_historical, r.payday
       ), stale AS (
         DELETE FROM work_log_pay_lines WHERE batch_id IN (SELECT id FROM f) RETURNING id
       )
@@ -684,19 +704,30 @@ router.post('/runs/:id/approve', async (req, res) => {
     if (!flipped) {
       const batch = await getBatch(id);
       if (!batch) return res.status(404).json({ error: 'Pay run not found' });
-      return res.status(409).json({ error: 'This pay run was already approved' });
+      const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
+      return res.status(409).json({
+        error: ready?.ok
+          ? 'This pay run was already approved'
+          : 'This pay run is being approved right now. Reload in a minute.',
+      });
     }
     const isHistorical = flipped.isHistorical === true || flipped.isHistorical === 't';
     if (Number(flipped.stale)) {
       logger.warn(`[PAY RUNS] #${id} approval removed ${flipped.stale} stale payment lines`);
     }
-    const undo = () =>
-      executeRawSql(sql`
-        UPDATE work_log_pay_batches
-        SET status = 'draft', approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL
-        WHERE id = ${id} AND status IN ('approved', 'paid')
-          AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines WHERE batch_id = ${id})
-      `);
+    // Back to draft, only if the run is still this approval's (a reopen and
+    // someone else's approval may have overtaken it).
+    const undo = async () =>
+      (
+        await executeRawSql<{ id: number }>(sql`
+          UPDATE work_log_pay_batches
+          SET status = 'draft', approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL,
+              approval_token = NULL
+          WHERE id = ${id} AND status IN ('approved', 'paid') AND approval_token = ${token}
+            AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines WHERE batch_id = ${id})
+          RETURNING id
+        `)
+      ).length > 0;
 
     let lineCount = 0;
     try {
@@ -715,13 +746,14 @@ router.post('/runs/:id/approve', async (req, res) => {
         : [ownNote, parsed.data.note || null].filter(Boolean).join(' · ') || null;
       // Step 2: snapshot each person's hours and record the approval, in one
       // statement. A catch-up run is recorded as paid on its payday. It locks
-      // the run's row first (and re-checks it's still approved), so a reopen
-      // either lands before (nothing is snapshotted) or waits until the
-      // snapshot is committed.
+      // the run's row first and re-checks it's still approved by this
+      // approval (same token), so a reopen either lands before (nothing is
+      // snapshotted) or waits until the snapshot is committed, and an
+      // overtaken approval snapshots nothing.
       const [result] = await executeRawSql<{ lines: number }>(sql`
         WITH lk AS (
           UPDATE work_log_pay_batches SET status = status
-          WHERE id = ${id} AND status IN ('approved', 'paid')
+          WHERE id = ${id} AND status IN ('approved', 'paid') AND approval_token = ${token}
           RETURNING id
         ), lines AS (
           INSERT INTO work_log_pay_lines
@@ -760,8 +792,12 @@ router.post('/runs/:id/approve', async (req, res) => {
       throw error;
     }
     if (lineCount === 0) {
-      await undo();
-      return res.status(409).json({ error: 'Select at least one entry before approving' });
+      const undone = await undo();
+      return res.status(409).json({
+        error: undone
+          ? 'Select at least one entry before approving'
+          : 'Someone else changed this pay run while it was being approved. Reload to see it.',
+      });
     }
     logger.log(`[PAY RUNS] #${id} approved by ${who.id}: ${lineCount} people`);
 
@@ -793,13 +829,18 @@ router.post('/runs/:id/reopen', async (req, res) => {
     // history): the revised run gets a fresh report.
     const [result] = await executeRawSql<{ reopened: number }>(sql`
       WITH b AS (
-        UPDATE work_log_pay_batches
+        UPDATE work_log_pay_batches r
         SET status = 'draft', approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL,
-            sent_at = NULL, sent_to = NULL, sent_by_id = NULL
-        WHERE id = ${id} AND status IN ('approved', 'sent') AND NOT is_historical
-          AND payment_recorded_at IS NULL
-          AND (send_claimed_at IS NULL OR send_claimed_at < now() - interval '10 minutes')
-        RETURNING id
+            sent_at = NULL, sent_to = NULL, sent_by_id = NULL, approval_token = NULL
+        WHERE r.id = ${id}
+          AND (
+            (r.status IN ('approved', 'sent') AND NOT r.is_historical
+             AND r.payment_recorded_at IS NULL
+             AND (r.send_claimed_at IS NULL OR r.send_claimed_at < now() - interval '10 minutes'))
+            -- An approval that never finished (catch-up runs included)
+            OR ${STALLED_APPROVAL}
+          )
+        RETURNING r.id
       ), gone AS (
         DELETE FROM work_log_pay_lines WHERE batch_id IN (SELECT id FROM b) RETURNING id
       ), ev AS (
@@ -836,9 +877,16 @@ router.post('/runs/:id/reopen', async (req, res) => {
  * run is still approved and not a draft) stops two sends running at once;
  * sending again to someone already delivered to needs `resend`.
  */
+/** How long one email may take before the send gives up on it. Well under
+ * the claim's 10-minute lease, which is renewed before every email. */
+const EMAIL_TIMEOUT_MS = 2 * 60 * 1000;
+
 async function sendRun(id: number, to: string[], req: Request, resend = false) {
+  // The claim is this send's own (token): only it renews or releases it, so a
+  // send that outlived its lease can't clear a newer send's claim.
+  const claimToken = randomUUID();
   const [claim] = await executeRawSql<{ id: number }>(sql`
-    UPDATE work_log_pay_batches SET send_claimed_at = now()
+    UPDATE work_log_pay_batches SET send_claimed_at = now(), send_claim_token = ${claimToken}
     WHERE id = ${id} AND status <> 'draft' AND NOT is_historical
       AND ${snapshotReady(id)}
       AND (send_claimed_at IS NULL OR send_claimed_at < now() - interval '10 minutes')
@@ -894,10 +942,24 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     const ok: string[] = [];
     const failed: string[] = [];
     let senderCopied = false;
+    let stopped: string | null = null;
     for (const address of targets) {
+      // Renew the lease before each email; if another send took it over
+      // (ours expired), stop rather than deliver alongside it.
+      const [held] = await executeRawSql<{ id: number }>(sql`
+        UPDATE work_log_pay_batches SET send_claimed_at = now()
+        WHERE id = ${id} AND send_claim_token = ${claimToken}
+        RETURNING id
+      `);
+      if (!held) {
+        stopped = 'This send took too long and another send took over. Check the run before retrying.';
+        break;
+      }
       let error: string | null = null;
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const result = await sendEmailWithResult({
+        const sending = sendEmailWithResult({
           to: address,
           from: sender.from,
           replyTo: sender.replyTo,
@@ -911,9 +973,24 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
           // Pay information: no monitoring copy to the admin inbox.
           adminCopy: false,
         });
-        if (!result.success) error = result.error || 'unknown error';
+        const result = await Promise.race([
+          sending,
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), EMAIL_TIMEOUT_MS);
+          }),
+        ]);
+        if (result === null) {
+          timedOut = true;
+          error =
+            'no answer from the email service after 2 minutes. It may still arrive: check with them before retrying';
+          sending.catch(() => undefined);
+        } else if (!result.success) {
+          error = result.error || 'unknown error';
+        }
       } catch (e) {
         error = (e as Error)?.message || 'unexpected error';
+      } finally {
+        if (timer) clearTimeout(timer);
       }
       if (error) {
         failed.push(`${address}: ${error}`);
@@ -922,6 +999,11 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
           note: `To ${address}: ${error}`,
           recipient: address,
         });
+        // Don't keep going while the email service isn't answering
+        if (timedOut) {
+          stopped = 'The email service stopped answering, so the rest were not attempted.';
+          break;
+        }
       } else {
         senderCopied = true;
         ok.push(address);
@@ -941,19 +1023,21 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
         .where(eq(workLogPayBatches.id, id));
       logger.log(`[PAY RUNS] #${id} sent to ${ok.join(', ')} by ${who.id}`);
     }
-    if (failed.length) {
-      return {
-        success: false,
-        status: 502,
-        error: `${ok.length ? `Delivered to ${ok.join(', ')}, but not to ` : 'Not delivered to '}${failed.join('; ')}`,
-      };
+    if (failed.length || stopped) {
+      const parts = [
+        ok.length ? `Delivered to ${ok.join(', ')}.` : '',
+        failed.length ? `Not delivered to ${failed.join('; ')}.` : '',
+        stopped ?? '',
+      ].filter(Boolean);
+      return { success: false, status: stopped && !failed.length ? 409 : 502, error: parts.join(' ') };
     }
     return { success: true, status: 200 };
   } finally {
-    await db
-      .update(workLogPayBatches)
-      .set({ sendClaimedAt: null })
-      .where(eq(workLogPayBatches.id, id));
+    // Release only our own claim
+    await executeRawSql(sql`
+      UPDATE work_log_pay_batches SET send_claimed_at = NULL, send_claim_token = NULL
+      WHERE id = ${id} AND send_claim_token = ${claimToken}
+    `);
   }
 }
 
