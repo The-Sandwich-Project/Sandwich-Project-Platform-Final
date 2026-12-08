@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { userService } from '../../services/users';
 import { requirePermission, createErrorHandler } from '../../middleware';
 import { applyPermissionDependencies } from '@shared/auth-utils';
+import { redactSmsVerificationCode } from '../../utils/redact-sms-verification';
 import { storage } from '../../storage';
 import { db } from '../../db';
 import { userActivityLogs } from '@shared/schema';
@@ -45,7 +46,7 @@ usersRouter.get(
   async (req, res, next) => {
     try {
       const users = await userService.getAllUsers();
-      res.json(users);
+      res.json(users.map(redactSmsVerificationCode));
     } catch (error) {
       next(error);
     }
@@ -103,7 +104,7 @@ usersRouter.patch(
         req.user?.id
       );
 
-      res.json(updatedUser);
+      res.json(redactSmsVerificationCode(updatedUser));
     } catch (error) {
       next(error);
     }
@@ -119,7 +120,7 @@ usersRouter.patch(
       const { isActive } = req.body;
 
       const updatedUser = await userService.updateUserStatus(id, isActive);
-      res.json(updatedUser);
+      res.json(redactSmsVerificationCode(updatedUser));
     } catch (error) {
       next(error);
     }
@@ -140,7 +141,7 @@ usersRouter.patch(
         req.user?.id
       );
 
-      res.json(updatedUser);
+      res.json(redactSmsVerificationCode(updatedUser));
     } catch (error) {
       next(error);
     }
