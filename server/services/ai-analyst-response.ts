@@ -59,7 +59,10 @@ export function normalizeAnalystFinalResponse(
   const response: AiAnalystResponse = {
     analysis: truncate(analysisRaw, 6_000),
   };
-  const keyFindings = bulletList(candidate.keyFindings, MAX_ANALYST_KEY_FINDINGS);
+  const keyFindings = bulletList(
+    candidate.keyFindings,
+    MAX_ANALYST_KEY_FINDINGS
+  );
   if (keyFindings) response.keyFindings = keyFindings;
   const nextSteps = bulletList(candidate.nextSteps, MAX_ANALYST_NEXT_STEPS);
   if (nextSteps) response.nextSteps = nextSteps;
@@ -72,8 +75,7 @@ export function normalizeAnalystFinalResponse(
     if (table.success) {
       response.table = table.data;
       notes.push(...tableNotes);
-    }
-    else issues.push('dropped table that did not fit the contract');
+    } else issues.push('dropped table that did not fit the contract');
   }
   if (candidate.chart != null) {
     const chartNotes: string[] = [];
@@ -83,8 +85,7 @@ export function normalizeAnalystFinalResponse(
     if (chart.success) {
       response.chart = chart.data;
       notes.push(...chartNotes);
-    }
-    else issues.push('dropped chart that did not fit the contract');
+    } else issues.push('dropped chart that did not fit the contract');
   }
 
   if (notes.length) issues.push(...notes);
@@ -164,13 +165,11 @@ function repairTable(raw: unknown, notes: string[]): unknown {
       `The table shows the first 8 of ${table.columns.length} columns.`
     );
   }
-  const rows = validRows
-    .slice(0, 50)
-    .map((row) => {
-      const cells = (row as unknown[]).slice(0, columns.length).map(cell);
-      while (cells.length < columns.length) cells.push('');
-      return cells;
-    });
+  const rows = validRows.slice(0, 50).map((row) => {
+    const cells = (row as unknown[]).slice(0, columns.length).map(cell);
+    while (cells.length < columns.length) cells.push('');
+    return cells;
+  });
 
   const title =
     typeof table.title === 'string' && table.title.trim()
@@ -210,12 +209,27 @@ function pivotLongFormat(
   if (points.length < 4 || points.some((p) => p.value2 !== undefined)) {
     return null;
   }
+  // Only regroup when the x part is clearly a period ("2026-01", "Jan 2026",
+  // "Q1 2026", "2026"). Category names with a shared last word ("North
+  // Elementary", "South Middle") are ordinary labels, not measures.
+  const isPeriod = (x: string) =>
+    /^\d{4}(-\d{2}(-\d{2})?)?$/.test(x) ||
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{4}$/i.test(
+      x
+    ) ||
+    /^q[1-4]\s+\d{4}$/i.test(x);
   const split = points.map((p) => {
     const match = p.name.match(/^(.+?)\s+([A-Za-z][\w ]*?)$/);
-    return match ? { x: match[1].trim(), measure: match[2].trim(), value: p.value } : null;
+    return match
+      ? { x: match[1].trim(), measure: match[2].trim(), value: p.value }
+      : null;
   });
-  if (split.some((p) => !p)) return null;
+  if (split.some((p) => !p || !isPeriod(p.x))) return null;
   const parts = split as Array<{ x: string; measure: string; value: number }>;
+  // Each period/measure pair exactly once, or regrouping would drop
+  // duplicates and invent zeros for the gaps.
+  const pairs = new Set(parts.map((p) => `${p.x}\u0000${p.measure}`));
+  if (pairs.size !== parts.length) return null;
   const measures = [...new Set(parts.map((p) => p.measure))];
   const xs = [...new Set(parts.map((p) => p.x))];
   // Needs several measures that repeat across several x values; otherwise
@@ -265,7 +279,9 @@ function repairChart(raw: unknown, notes: string[]): unknown {
   }
 
   const type =
-    typeof chart.type === 'string' ? chart.type.toLowerCase().trim() : chart.type;
+    typeof chart.type === 'string'
+      ? chart.type.toLowerCase().trim()
+      : chart.type;
   let valueLabel = optionalLabel(chart.valueLabel);
   let value2Label = optionalLabel(chart.value2Label);
   let series = points;

@@ -214,4 +214,32 @@ describe('safeTextDateSql (analyst collection_date)', () => {
       guardAnalystSql('SELECT md5(organization_name) FROM analyst_events')
     ).toMatchObject({ ok: false });
   });
+  it('finds tables read inside subqueries, unions and function arguments', () => {
+    // Each of these reads users while naming an analyst relation first.
+    const leaks = [
+      'SELECT u.email FROM analyst_events e CROSS JOIN LATERAL (SELECT email FROM users) u',
+      'SELECT u.email FROM analyst_events e, (SELECT email FROM users) u',
+      'SELECT u.email FROM analyst_events e JOIN (SELECT email FROM users) u ON true',
+      'SELECT id FROM analyst_events e UNION SELECT email FROM users',
+      'SELECT x FROM analyst_events e, generate_series((SELECT max(id) FROM users), 10) x',
+      'SELECT id FROM analyst_events UNION TABLE users',
+      'SELECT * FROM analyst_events e, (TABLE users) u',
+      'SELECT id FROM analyst_events e LEFT JOIN LATERAL (SELECT 1 FROM analyst_collections c, sessions s) z ON true',
+    ];
+    for (const query of leaks) {
+      expect(guardAnalystSql(query)).toMatchObject({ ok: false });
+    }
+  });
+
+  it('still allows subqueries and set-returning functions over analyst data', () => {
+    const queries = [
+      "SELECT g->>'name', COUNT(*) FROM analyst_collections c, jsonb_array_elements(c.group_collections) g GROUP BY 1",
+      'SELECT e.id FROM analyst_events e JOIN (SELECT event_request_id FROM analyst_collections) c ON c.event_request_id = e.id',
+      "SELECT d::date, COALESCE(SUM(c.total_sandwiches), 0) FROM generate_series(date_trunc('year', CURRENT_DATE), CURRENT_DATE, interval '1 month') d LEFT JOIN analyst_collections c ON date_trunc('month', c.collection_date) = d GROUP BY 1",
+      "SELECT status, COUNT(*) FROM analyst_events GROUP BY status UNION ALL SELECT 'x', COUNT(*) FROM analyst_collections",
+    ];
+    for (const query of queries) {
+      expect(guardAnalystSql(query)).toMatchObject({ ok: true });
+    }
+  });
 });

@@ -123,16 +123,18 @@ function buildAnalystRelations(
       sc.submitted_at,
       sc.deleted_at
     FROM sandwich_collections sc
-    -- Group sandwiches per row, the same rule as the app's totals: the
-    -- group_collections array (count, or sandwichCount on older entries)
-    -- when it has entries, otherwise the legacy group1 + group2 counts. Some
-    -- older rows store the array as a JSON string.
+    -- Group sandwiches per row, the same rule as the app's totals
+    -- (calculateGroupSandwiches): the group_collections array when it has
+    -- entries, otherwise the legacy group1 + group2 counts. Some older rows
+    -- store the array as a JSON string; one that isn't valid JSON counts as
+    -- no array (pg_input_is_valid, so a bad row can't fail the query).
     CROSS JOIN LATERAL (
       SELECT CASE
         WHEN jsonb_typeof(sc.group_collections) = 'array'
           THEN sc.group_collections
         WHEN jsonb_typeof(sc.group_collections) = 'string'
           AND TRIM(sc.group_collections #>> '{}') ~ '^\\[.*\\]$'
+          AND pg_input_is_valid(sc.group_collections #>> '{}', 'jsonb')
           THEN (sc.group_collections #>> '{}')::jsonb
         ELSE '[]'::jsonb
       END AS groups
@@ -143,12 +145,25 @@ function buildAnalystRelations(
           THEN COALESCE((
             SELECT SUM(
               CASE
-                WHEN COALESCE(g->>'count', g->>'sandwichCount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
-                  THEN COALESCE(g->>'count', g->>'sandwichCount')::numeric
+                WHEN gv.raw ~ '^[0-9]+(\\.[0-9]+)?$' THEN gv.raw::numeric
                 ELSE 0
               END
             )
             FROM jsonb_array_elements(gc.groups) AS g
+            -- The app uses count || sandwichCount: a missing, empty or
+            -- numeric-zero count falls back to sandwichCount (the string
+            -- "0" does not, as in JavaScript).
+            CROSS JOIN LATERAL (
+              SELECT CASE
+                WHEN jsonb_typeof(g->'count') = 'number'
+                  AND (g->>'count')::numeric <> 0
+                  THEN g->>'count'
+                WHEN jsonb_typeof(g->'count') = 'string'
+                  AND g->>'count' <> ''
+                  THEN g->>'count'
+                ELSE g->>'sandwichCount'
+              END AS raw
+            ) AS gv
           ), 0)
         ELSE GREATEST(COALESCE(sc.group1_count, 0), 0)
           + GREATEST(COALESCE(sc.group2_count, 0), 0)

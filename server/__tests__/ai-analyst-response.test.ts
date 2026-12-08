@@ -233,4 +233,37 @@ describe('normalizeAnalystFinalResponse', () => {
     ]);
     expect(result?.response.chart?.value2Label).toBeUndefined();
   });
+  it('does not regroup category labels that share a last word', () => {
+    const data = [
+      { name: 'North Elementary', value: 400 },
+      { name: 'South Elementary', value: 300 },
+      { name: 'North Middle', value: 200 },
+      { name: 'South Middle', value: 100 },
+      { name: 'North High', value: 90 },
+      { name: 'South High', value: 80 },
+    ];
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Schools',
+        chart: { type: 'bar', title: 'Schools', data },
+      })
+    );
+    expect(result?.response.chart?.data).toEqual(data);
+  });
+
+  it('does not regroup when a period/measure pair repeats', () => {
+    const data = [
+      { name: '2026-01 Collected', value: 1 },
+      { name: '2026-01 Collected', value: 2 },
+      { name: '2026-02 Planned', value: 3 },
+      { name: '2026-02 Planned', value: 4 },
+    ];
+    const result = normalizeAnalystFinalResponse(
+      JSON.stringify({
+        analysis: 'Dupes',
+        chart: { type: 'line', title: 'Dupes', data },
+      })
+    );
+    expect(result?.response.chart?.data).toEqual(data);
+  });
 });
