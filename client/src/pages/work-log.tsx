@@ -497,15 +497,11 @@ export default function WorkLogPage() {
         >
           <TabsList>
             <TabsTrigger value="log">Work Log</TabsTrigger>
-            <TabsTrigger value="pay">Pay Runs</TabsTrigger>
+            <TabsTrigger value="pay">Payroll</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
 
-      {tab === 'pay' && showPayRuns ? (
-        <PayRunsPanel />
-      ) : (
-      <>
       {canPickPerson && people.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <label
@@ -534,6 +530,12 @@ export default function WorkLogPage() {
           </Select>
         </div>
       )}
+
+      {tab === 'pay' && showPayRuns ? (
+        // Payroll goes one person at a time: the dropdown above picks whose
+        <PayRunsPanel personId={personId} onPickPerson={setPersonId} />
+      ) : (
+      <>
 
       <div
         className={`grid grid-cols-1 gap-4 ${
