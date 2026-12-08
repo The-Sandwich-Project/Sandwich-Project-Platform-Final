@@ -183,22 +183,62 @@ const SAFE_FUNCTIONS = new Set([
   'upper',
 ]);
 
+// SQL keywords that are often followed by "(" without being a function call:
+// `a AND (b OR c)`, `THEN (SELECT ...)`, `JOIN LATERAL (...)`, `= ANY(...)`,
+// `USING (id)`, `UNION ALL (SELECT ...)`, `(VALUES (1), (2))`. Postgres
+// doesn't allow these words as unquoted function names, and quoted
+// identifiers are blanked before this check, so skipping them can't let a
+// real function call through.
 const NON_FUNCTION_PARENS = new Set([
+  'all',
+  'and',
+  'any',
+  'array',
   'as',
+  'between',
+  'by',
   'case',
+  'distinct',
+  'else',
+  'except',
   'exists',
   'filter',
   'from',
   // mode() / percentile_cont() ... WITHIN GROUP (ORDER BY ...)
   'group',
   'in',
+  'intersect',
+  'is',
   'join',
+  'lateral',
+  'not',
   'on',
+  'or',
   'over',
   'select',
+  'some',
+  'then',
+  'union',
+  'using',
+  'values',
   'when',
   'where',
   'with',
+]);
+
+// Type names that take a size in parentheses: `x::numeric(10, 2)`,
+// `CAST(x AS varchar(20))`. Only skipped right after `::` or `AS`, where they
+// are a type, not a call.
+const SIZED_TYPE_NAMES = new Set([
+  'numeric',
+  'decimal',
+  'varchar',
+  'char',
+  'character',
+  'timestamp',
+  'timestamptz',
+  'time',
+  'interval',
 ]);
 
 function findUnsafeFunction(skeleton: string): string | null {
@@ -207,6 +247,12 @@ function findUnsafeFunction(skeleton: string): string | null {
   while ((match = functionPattern.exec(skeleton)) !== null) {
     const name = match[1].toLowerCase();
     if (NON_FUNCTION_PARENS.has(name)) continue;
+    if (
+      SIZED_TYPE_NAMES.has(name) &&
+      /(?:::|\bas)\s*$/i.test(skeleton.slice(0, match.index))
+    ) {
+      continue;
+    }
     if (!SAFE_FUNCTIONS.has(name)) return name;
   }
   return null;
@@ -262,6 +308,30 @@ export function blankFunctionArgumentKeywords(skeleton: string): string {
   return characters.join('');
 }
 
+// Words that can follow a FROM-list entry but never belong to it: clause
+// keywords and anything that starts another query.
+const RELATION_SCAN_STOP_WORDS = new Set([
+  'select',
+  'from',
+  'join',
+  'table',
+  'where',
+  'group',
+  'having',
+  'order',
+  'limit',
+  'offset',
+  'union',
+  'intersect',
+  'except',
+  'window',
+  'on',
+  'using',
+  'returning',
+  'values',
+  'with',
+]);
+
 function extractRelations(skeleton: string): {
   relations: string[];
   cteNames: Set<string>;
@@ -304,7 +374,9 @@ function extractRelations(skeleton: string): {
   let index = 0;
   while (index < tokens.length) {
     const token = tokens[index].toLowerCase();
-    if (token !== 'from' && token !== 'join') {
+    // `TABLE t` is shorthand for `SELECT * FROM t`, so it names a relation
+    // just like FROM and JOIN do.
+    if (token !== 'from' && token !== 'join' && token !== 'table') {
       index += 1;
       continue;
     }
@@ -316,6 +388,10 @@ function extractRelations(skeleton: string): {
       const normalized = current.toLowerCase();
 
       if (!expectsRelation) {
+        // A keyword that starts another clause or query ends this FROM
+        // list. Stop without consuming it, so the outer scan still sees a
+        // FROM or JOIN after it (`... e UNION SELECT x FROM users`).
+        if (RELATION_SCAN_STOP_WORDS.has(normalized)) break;
         if (current === ',') {
           expectsRelation = true;
           index += 1;
@@ -341,11 +417,10 @@ function extractRelations(skeleton: string): {
         index += 1;
         continue;
       }
-      if (current === '(') {
-        expectsRelation = false;
-        index += 1;
-        continue;
-      }
+      // A subquery (`JOIN (SELECT ... FROM t) u`, `, LATERAL (...)`): stop
+      // here and let the outer scan walk into it, so the FROM inside is
+      // checked like any other.
+      if (current === '(') break;
       if (
         terminators.has(normalized) ||
         !/^[a-z_][a-z0-9_$]*$/i.test(current)
@@ -365,16 +440,13 @@ function extractRelations(skeleton: string): {
       }
 
       if (tokens[index] === '(') {
-        let depth = 1;
-        index += 1;
-        while (index < tokens.length && depth > 0) {
-          if (tokens[index] === '(') depth += 1;
-          if (tokens[index] === ')') depth -= 1;
-          index += 1;
-        }
-      } else {
-        relations.add(relation.toLowerCase());
+        // A set-returning function (`FROM jsonb_array_elements(x) g`), not a
+        // table. Don't skip its arguments: they can hold a subquery
+        // (`generate_series((SELECT max(id) FROM t), 10)`), so the outer
+        // scan walks through them.
+        break;
       }
+      relations.add(relation.toLowerCase());
       expectsRelation = false;
     }
   }
