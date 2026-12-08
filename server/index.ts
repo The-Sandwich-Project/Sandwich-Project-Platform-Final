@@ -442,6 +442,13 @@ async function bootstrap() {
           app.use('/monitoring', monitoringRouter);
           serverLogger.info('✅ Monitoring routes registered at /monitoring');
 
+          // Serve built static assets and root index.html BEFORE session/API middleware
+          // so static JS/CSS bursts and Replit's GET / healthcheck never hit PGStore.
+          if (process.env.NODE_ENV === 'production') {
+            app.use(express.static('dist/public'));
+            serverLogger.info('✅ Static file serving configured before API routes');
+          }
+
           // Register all API routes
           let sessionStore: Store | undefined;
           try {
@@ -476,10 +483,8 @@ async function bootstrap() {
             serverLogger.info('✅ Sentry error handler registered');
           }
 
-          // Static files and SPA fallback MUST come AFTER API routes
+          // SPA fallback MUST come AFTER API routes (static files are served before API routes)
           if (process.env.NODE_ENV === 'production') {
-            app.use(express.static('dist/public'));
-
             app.get(
               '*',
               async (req: Request, res: Response, next: NextFunction) => {
@@ -497,7 +502,7 @@ async function bootstrap() {
             );
 
             serverLogger.info(
-              '✅ Static file serving and SPA routing configured'
+              '✅ SPA fallback routing configured'
             );
           }
 
