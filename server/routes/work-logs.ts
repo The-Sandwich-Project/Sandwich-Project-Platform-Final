@@ -33,10 +33,19 @@ const router = Router();
 const LOCKED_MESSAGE =
   "This entry is in an approved pay run and is locked. Ask whoever runs payroll to reopen that pay run if it needs changing.";
 
-// Not in a pay run, or in one that's still a draft.
-const editableNow = sql`(${workLogs.payBatchId} IS NULL OR EXISTS (
-  SELECT 1 FROM work_log_pay_batches b
-  WHERE b.id = ${workLogs.payBatchId} AND b.status = 'draft'))`;
+/**
+ * CTE `lk`: locks the draft pay run this entry is in (if it's in one and the
+ * run is still a draft). Edits join on it, so an approval can't snapshot the
+ * run while an entry in it is changing: approval takes the run out of draft
+ * on the same row first. See server/routes/work-log-pay.ts.
+ */
+function lockEntryDraft(logId: number) {
+  return sql`lk AS (
+    UPDATE work_log_pay_batches SET status = status
+    WHERE id = (SELECT pay_batch_id FROM work_logs WHERE id = ${logId}) AND status = 'draft'
+    RETURNING id, period_end
+  )`;
+}
 
 // Zod schema for validation
 const insertWorkLogSchema = z.object({
@@ -63,6 +72,13 @@ const stopTimerSchema = z.object({
 // Middleware to check if user is super admin or admin
 function isSuperAdmin(req: any) {
   return req.user?.role === 'super_admin' || req.user?.role === 'admin';
+}
+
+/** Payroll staff: may log hours for others. Not every admin: payroll access is
+ * WORK_LOGS_TIMESHEETS (or super_admin), matching the pay-run routes. */
+function canRunPayroll(req: any) {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  return req.user?.role === 'super_admin' || permissions.includes(PERMISSIONS.WORK_LOGS_TIMESHEETS);
 }
 
 // Get work logs - Check permissions first
@@ -311,7 +327,7 @@ router.get('/people', async (req, res) => {
     // ?all=true: every active user, for payroll staff logging hours for
     // someone who hasn't logged any yet
     if (req.query.all === 'true') {
-      if (!isSuperAdmin(req) && !permissions.includes(PERMISSIONS.WORK_LOGS_TIMESHEETS)) {
+      if (!canRunPayroll(req)) {
         return res.status(403).json({ error: 'Insufficient permissions to list people' });
       }
       const people = await executeRawSql<{ userId: string; name: string }>(sql`
@@ -345,7 +361,9 @@ router.get('/people', async (req, res) => {
 // Create a new work log
 router.post(
   '/',
-  requirePermission(PERMISSIONS.WORK_LOGS_ADD),
+  // Payroll staff can log hours (for others) without WORK_LOGS_ADD
+  (req, res, next) =>
+    canRunPayroll(req) ? next() : requirePermission(PERMISSIONS.WORK_LOGS_ADD)(req, res, next),
   async (req, res) => {
     const result = insertWorkLogSchema.safeParse(req.body);
     if (!result.success)
@@ -358,8 +376,7 @@ router.post(
     const forUserId = result.data.userId ?? req.user.id;
     const forSomeoneElse = forUserId !== req.user.id;
     if (forSomeoneElse) {
-      const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-      if (!isSuperAdmin(req) && !permissions.includes(PERMISSIONS.WORK_LOGS_TIMESHEETS)) {
+      if (!canRunPayroll(req)) {
         return res
           .status(403)
           .json({ error: 'Only payroll staff can log hours for someone else' });
@@ -636,20 +653,31 @@ router.put('/:id', async (req, res) => {
         .json({ error: 'Insufficient permissions to edit this work log' });
     }
 
-    const updated = await db
-      .update(workLogs)
-      .set({
-        description: result.data.description,
-        hours: result.data.hours,
-        minutes: result.data.minutes,
-        workDate: new Date(result.data.workDate),
-      })
-      .where(and(eq(workLogs.id, logId), editableNow))
-      .returning();
-    if (!updated[0]) {
+    // Editable only if not in a pay run or in a draft one (locked, see
+    // lockEntryDraft). Moving the date past a draft run's period end takes
+    // the entry out of that run, so the run never holds out-of-period hours.
+    const workDate = new Date(result.data.workDate).toISOString();
+    const changed = await executeRawSql<{ id: number }>(sql`
+      WITH ${lockEntryDraft(logId)}
+      UPDATE work_logs l
+      SET description = ${result.data.description},
+          hours = ${result.data.hours},
+          minutes = ${result.data.minutes},
+          work_date = ${workDate}::timestamptz,
+          pay_batch_id = CASE
+            WHEN l.pay_batch_id IS NOT NULL
+             AND (${workDate}::timestamptz AT TIME ZONE 'America/New_York')::date
+                 > (SELECT period_end FROM lk)
+            THEN NULL ELSE l.pay_batch_id END
+      WHERE l.id = ${logId}
+        AND (l.pay_batch_id IS NULL OR l.pay_batch_id IN (SELECT id FROM lk))
+      RETURNING l.id
+    `);
+    if (!changed.length) {
       return res.status(409).json({ error: LOCKED_MESSAGE });
     }
-    res.json(updated[0]);
+    const [updated] = await db.select().from(workLogs).where(eq(workLogs.id, logId));
+    res.json(updated);
   } catch (error) {
     logger.error('Error updating work log:', error);
     res.status(500).json({ error: 'Failed to update work log' });
@@ -681,10 +709,13 @@ router.delete(
       logger.log('[WORK LOGS DELETE] Deleting log...');
       // The guard keeps an entry in an approved pay run (locked) from being
       // deleted even if the run was approved between any check and this statement.
-      const deleted = await db
-        .delete(workLogs)
-        .where(and(eq(workLogs.id, logId), editableNow))
-        .returning({ id: workLogs.id });
+      const deleted = await executeRawSql<{ id: number }>(sql`
+        WITH ${lockEntryDraft(logId)}
+        DELETE FROM work_logs l
+        WHERE l.id = ${logId}
+          AND (l.pay_batch_id IS NULL OR l.pay_batch_id IN (SELECT id FROM lk))
+        RETURNING l.id
+      `);
       if (deleted.length === 0) {
         const [stillThere] = await db
           .select({ id: workLogs.id })

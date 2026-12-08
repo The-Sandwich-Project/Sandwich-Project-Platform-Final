@@ -213,7 +213,8 @@ export default function WorkLogPage() {
   const people = peopleResponse?.people ?? [];
   const selectedPersonName = people.find((p) => p.userId === personId)?.name;
 
-  const canCreateLogs = canAdd;
+  // Payroll staff can log hours (for others) even without WORK_LOGS_ADD
+  const canCreateLogs = canAdd || canManageTimesheets;
   const canEditOwnLogs = canAdd; // Automatically included
   const canDeleteOwnLogs = canAdd; // Automatically included
   const canViewAllLogs = canView;

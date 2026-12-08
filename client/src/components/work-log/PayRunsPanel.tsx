@@ -31,6 +31,7 @@ import {
   buildPayRunCsv,
   decimalHours,
   formatMinutesAsHours,
+  isPeriodEnd,
   shiftPeriod,
   splitMinutes,
   type PayPeriod,
@@ -300,7 +301,12 @@ function RunStatusBadge({ run }: { run: RunListItem }) {
 
 function StartRun({ overview }: { overview: Overview }) {
   const { toast } = useToast();
-  const [periodEnd, setPeriodEnd] = useState(overview.suggestedPeriod.end);
+  const [chosenEnd, setPeriodEnd] = useState(overview.suggestedPeriod.end);
+  // If the schedule changed so the chosen date is no longer a period end,
+  // fall back to the suggested period instead of offering a misaligned one.
+  const periodEnd = isPeriodEnd(chosenEnd, overview.schedule)
+    ? chosenEnd
+    : overview.suggestedPeriod.end;
   const period = shiftPeriod(periodEnd, 0, overview.schedule);
   const [catchUpOpen, setCatchUpOpen] = useState(false);
 
@@ -508,6 +514,12 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
     const ids = logs.filter((l) => eligible(l) && isSelected(l) !== on).map((l) => l.id);
     if (ids.length) change.mutate(on ? { add: ids } : { remove: ids });
   };
+  /** Select exactly `keep` out of `logs`: add what's missing, remove the rest. */
+  const selectOnly = (logs: PayRunPerson['logs'], keep: (l: PayRunPerson['logs'][number]) => boolean) => {
+    const add = logs.filter((l) => eligible(l) && keep(l) && !isSelected(l)).map((l) => l.id);
+    const remove = logs.filter((l) => isSelected(l) && !keep(l)).map((l) => l.id);
+    if (add.length || remove.length) change.mutate({ add, remove });
+  };
 
   return (
     <Card className="shadow-sm border-brand-light-blue/50">
@@ -616,7 +628,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
                             size="sm"
                             variant="outline"
                             disabled={change.isPending}
-                            onClick={() => select(person.logs.filter((l) => !isEarlier(l)), true)}
+                            onClick={() => selectOnly(person.logs, (l) => !isEarlier(l))}
                           >
                             This period only
                           </Button>
@@ -624,7 +636,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
                             size="sm"
                             variant="outline"
                             disabled={change.isPending}
-                            onClick={() => select(earlier, true)}
+                            onClick={() => selectOnly(person.logs, isEarlier)}
                           >
                             Earlier periods only
                           </Button>
@@ -941,7 +953,11 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
   const data = query.data;
   if (query.isLoading || !data) return <div className="text-gray-500">Loading...</div>;
   const { run, lines, people, events } = data;
-  const recipients = sendTo ?? (run.sentTo || overview.schedule.reportRecipients.join(', '));
+  // Default: who it went to plus the schedule's recipients (a retry then
+  // reaches whoever is still missing; the server skips anyone already sent to).
+  const recipients =
+    sendTo ??
+    [...new Set([...parseEmails(run.sentTo || ''), ...overview.schedule.reportRecipients])].join(', ');
   const date = actualDate ?? run.payday;
   const anyStarted = lines.some((l) => l.status === 'initiated' || l.status === 'paid');
   // Payroll staff can record payments too, saying where the information came from
@@ -989,6 +1005,8 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
             variant="outline"
             disabled={send.isPending || parseEmails(recipients).length === 0}
             onClick={() => {
+              // A retry only goes to recipients who haven't received it yet.
+              if (deliveryFailed) return send.mutate({ to: parseEmails(recipients) });
               if (
                 run.sentAt &&
                 !window.confirm(`This report was already delivered to ${run.sentTo}. Send another copy?`)
@@ -999,10 +1017,10 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
           >
             {send.isPending
               ? 'Sending...'
-              : run.sentAt
-                ? 'Send again'
-                : deliveryFailed
-                  ? 'Retry delivery'
+              : deliveryFailed
+                ? 'Retry delivery'
+                : run.sentAt
+                  ? 'Send again'
                   : 'Send report'}
           </Button>
         </div>
@@ -1109,9 +1127,11 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         </tbody>
       </table>
 
-      {canRecord && run.status !== 'paid' && (
+      {canRecord && (
         <div className="rounded border border-gray-200 p-3 space-y-2">
-          <div className="text-sm font-medium text-gray-900">Record payments</div>
+          <div className="text-sm font-medium text-gray-900">
+            {run.status === 'paid' ? 'Correct a payment record' : 'Record payments'}
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm font-medium text-gray-700">
               Actual date
@@ -1128,24 +1148,26 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
               </label>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={recordAll.isPending || sourceMissing}
-              onClick={() => recordAll.mutate({ status: 'initiated', date })}
-            >
-              Mark everyone not started as initiated
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={recordAll.isPending || sourceMissing}
-              onClick={() => recordAll.mutate({ status: 'paid', date })}
-            >
-              Mark everyone not yet paid as paid
-            </Button>
-          </div>
+          {run.status !== 'paid' && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={recordAll.isPending || sourceMissing}
+                onClick={() => recordAll.mutate({ status: 'initiated', date })}
+              >
+                Mark everyone not started as initiated
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={recordAll.isPending || sourceMissing}
+                onClick={() => recordAll.mutate({ status: 'paid', date })}
+              >
+                Mark everyone not yet paid as paid
+              </Button>
+            </div>
+          )}
           <p className="text-sm text-gray-600">
             People flagged with an issue are left alone by the "everyone" buttons. Every change is
             recorded with your name{needsSource ? ' and the source' : ''}.

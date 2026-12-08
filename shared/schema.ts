@@ -4271,6 +4271,8 @@ export const workLogPayBatches = pgTable('work_log_pay_batches', {
   sentTo: text('sent_to'),
   sentById: varchar('sent_by_id').references(() => users.id, { onDelete: 'set null' }),
   sendClaimedAt: timestamp('send_claimed_at', { withTimezone: true }), // a send in flight
+  // First payment (initiated/paid) recorded; set = can't be reopened. Never cleared.
+  paymentRecordedAt: timestamp('payment_recorded_at', { withTimezone: true }),
 });
 
 export type WorkLogPayBatch = typeof workLogPayBatches.$inferSelect;
