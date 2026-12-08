@@ -13,6 +13,7 @@ import { db } from '../db';
 import { teamBoardItems } from '@shared/schema';
 import { parseCollectionSMS, generateConfirmationMessage } from '../services/sms-collection-parser';
 import { logApplicationError } from '../services/application-error-logger';
+import { claimSmsConfirmation } from '../services/sms-consent-confirm';
 const { validateRequest } = twilio;
 // Note: SMS functionality now uses the provider abstraction from sms-service
 
@@ -303,9 +304,31 @@ async function confirmPendingOptInCode(
     },
   };
 
-  await storage.updateUser(userId, { metadata: updatedMetadata, smsAlertsEnabled: true });
-
   const redactedPhone = smsConsent.phoneNumber ? `***${smsConsent.phoneNumber.slice(-4)}` : 'unknown';
+
+  // Only one confirmation may win, so only one welcome text goes out
+  const claimed = await claimSmsConfirmation(userId, smsConsent.verificationCode, updatedMetadata);
+  if (!claimed) {
+    const latest = await storage.getUserById(userId);
+    const latestConsent = ((latest?.metadata as any) || {}).smsConsent || {};
+    if (latestConsent.status === 'confirmed' && latestConsent.enabled) {
+      logger.log(`ℹ️ SMS already confirmed by another request for user ID: ${userId} (${redactedPhone}); no second welcome text`);
+      return {
+        status: 200,
+        body: {
+          success: true,
+          message: 'SMS notifications confirmed! You will now receive weekly reminders.',
+          phoneNumber: latestConsent.phoneNumber,
+          status: 'confirmed',
+        },
+      };
+    }
+    return {
+      status: 400,
+      body: { error: 'That code is no longer valid. A newer code may have been sent.' },
+    };
+  }
+
   logger.log(
     `✅ SMS confirmation successful for user ID: ${userId} (${redactedPhone})` +
       (confirmedBy ? ` - code entered by admin ${confirmedBy.id}` : '')
@@ -1120,7 +1143,16 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
         },
       };
 
-      await storage.updateUser(userWithPendingConfirmation.id, { metadata: updatedMetadata, smsAlertsEnabled: true });
+      const claimedYes = await claimSmsConfirmation(
+        userWithPendingConfirmation.id,
+        smsConsent.verificationCode,
+        updatedMetadata
+      );
+      if (!claimedYes) {
+        logger.log(`ℹ️ YES reply from ${redactedPhone} arrived after the consent was already confirmed or changed; nothing to do`);
+        res.type('text/xml');
+        return res.status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+      }
 
       logger.log(`✅ SMS confirmation via YES reply successful for user ID: ${userWithPendingConfirmation.id} (${redactedPhone})`);
 
@@ -1248,7 +1280,16 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
         },
       };
 
-      await storage.updateUser(userWithMatchingCode.id, { metadata: updatedMetadata, smsAlertsEnabled: true });
+      const claimedCode = await claimSmsConfirmation(
+        userWithMatchingCode.id,
+        smsConsent.verificationCode,
+        updatedMetadata
+      );
+      if (!claimedCode) {
+        logger.log(`ℹ️ Code reply from ${redactedPhone} arrived after the consent was already confirmed or changed; nothing to do`);
+        res.type('text/xml');
+        return res.status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+      }
 
       logger.log(`✅ SMS confirmation via verification code successful for user ID: ${userWithMatchingCode.id} (${redactedPhone})`);
 
