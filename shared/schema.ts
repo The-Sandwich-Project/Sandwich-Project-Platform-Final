@@ -4317,6 +4317,8 @@ export const workLogPayEvents = pgTable('work_log_pay_events', {
   action: varchar('action', { length: 30 }).notNull(), // CHECK: WORK_LOG_PAY_EVENT_ACTIONS
   effectiveOn: date('effective_on'),
   note: text('note'),
+  // Report delivery events only: the address this attempt was for
+  recipient: text('recipient'),
   actorId: varchar('actor_id').references(() => users.id, { onDelete: 'set null' }),
   actorName: text('actor_name'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

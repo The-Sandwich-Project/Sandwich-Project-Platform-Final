@@ -49,6 +49,15 @@ import { PayRunsPanel } from '@/components/work-log/PayRunsPanel';
 import { PayStatusBadge } from '@/components/work-log/pay-status';
 import { logPayStatus, type PayPeriod } from '@shared/work-log-pay';
 
+/**
+ * After any change to work logs: refresh the log list and the Pay Runs tab
+ * (a draft's review and totals must show the hours as they are now).
+ */
+function invalidateWorkLogs() {
+  queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+  queryClient.invalidateQueries({ queryKey: ['/api/work-log-pay'] });
+}
+
 type Report = {
   totals: { week: number; month: number; all: number; outstanding: number };
   anyInPayRuns: boolean;
@@ -285,7 +294,7 @@ export default function WorkLogPage() {
       setHours(0);
       setMinutes(0);
       setWorkDate(todayDateInputValue());
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch(); // Force refetch to update the list immediately
     },
   });
@@ -309,7 +318,7 @@ export default function WorkLogPage() {
       setEditHours(0);
       setEditMinutes(0);
       setEditWorkDate(todayDateInputValue());
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch();
       toast({
         title: 'Work log updated',
@@ -355,7 +364,7 @@ export default function WorkLogPage() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch(); // Force refetch to update the list immediately
     },
     onError: (err: any) => {
@@ -371,7 +380,8 @@ export default function WorkLogPage() {
   const { data: timerResponse } = useQuery({
     queryKey: ['/api/work-logs/timer'],
     queryFn: async () => apiRequest('GET', '/api/work-logs/timer'),
-    enabled: !!user && !!canCreateLogs,
+    // The timer routes need WORK_LOGS_ADD; payroll-only staff log by hand.
+    enabled: !!user && !!canAdd,
     // The timer lives on the server so it survives reloads and follows the user
     // between devices; refetch on focus so a stale tab doesn't show a dead timer.
     refetchOnWindowFocus: true,
@@ -430,7 +440,7 @@ export default function WorkLogPage() {
     onSuccess: (result: any) => {
       setTimerDescription('');
       invalidateTimer();
-      queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
+      invalidateWorkLogs();
       refetch();
       const log = result?.log;
       toast({
@@ -555,7 +565,7 @@ export default function WorkLogPage() {
         ))}
       </div>
 
-      {canCreateLogs && (
+      {canAdd && (
         <Card className="shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-semibold text-gray-900">

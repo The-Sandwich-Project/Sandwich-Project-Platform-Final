@@ -82,8 +82,11 @@ type RunListItem = Run & {
   paidCount: number;
   issueCount: number;
   initiatedCount: number;
-  lastDelivery: { action: 'report_sent' | 'report_failed'; at: string; note: string | null } | null;
+  undelivered: Undelivered[];
 };
+
+/** A recipient whose latest attempt at the current report failed. */
+type Undelivered = { recipient: string; at: string; error: string | null };
 
 type Line = {
   id: number;
@@ -126,6 +129,7 @@ type RunDetail = {
   lines: Line[];
   events: PayEvent[];
   everyone: { userId: string; name: string }[];
+  undelivered: Undelivered[];
 };
 
 const KEY = '/api/work-log-pay';
@@ -278,7 +282,7 @@ export function PayRunsPanel() {
 }
 
 function RunStatusBadge({ run }: { run: RunListItem }) {
-  const failed = !run.isHistorical && run.lastDelivery?.action === 'report_failed';
+  const failed = !run.isHistorical && (run.undelivered?.length ?? 0) > 0;
   return (
     <>
       {failed && (
@@ -443,6 +447,10 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
   const query = useQuery({
     queryKey: [KEY, 'run', runId],
     queryFn: async () => (await apiRequest('GET', `${KEY}/runs/${runId}`)) as RunDetail,
+    // Hours can change on the Work Log tab (or another device): payroll must
+    // review what the server will approve, never a cached copy.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<string[]>([]);
@@ -470,6 +478,10 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
     mutationFn: async () => apiRequest('DELETE', `${KEY}/runs/${runId}`),
     onSuccess: () => invalidateAll(),
   });
+
+  // While an entry change is saving, or totals are reloading after one, the
+  // screen may not match the server: don't let anyone approve from it.
+  const syncing = change.isPending || hold.isPending || query.isFetching;
 
   const data = query.data;
   const people = useMemo(() => {
@@ -724,10 +736,10 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
           </div>
           <Button
             className="bg-brand-orange hover:bg-brand-orange-dark text-white"
-            disabled={selected.length === 0}
+            disabled={selected.length === 0 || syncing}
             onClick={() => setApproveOpen(true)}
           >
-            {run.isHistorical ? 'Record as paid…' : 'Review & approve…'}
+            {syncing ? 'Updating…' : run.isHistorical ? 'Record as paid…' : 'Review & approve…'}
           </Button>
         </div>
       </CardContent>
@@ -739,6 +751,7 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
           includesOwn={includesOwn}
           selectedMinutes={selectedSplit.total}
           selectedPeople={selectedPeople}
+          syncing={syncing}
           onClose={() => setApproveOpen(false)}
         />
       )}
@@ -798,6 +811,7 @@ function ApproveDialog({
   includesOwn,
   selectedMinutes,
   selectedPeople,
+  syncing,
   onClose,
 }: {
   detail: RunDetail;
@@ -805,6 +819,8 @@ function ApproveDialog({
   includesOwn: boolean;
   selectedMinutes: number;
   selectedPeople: number;
+  /** The draft is refreshing; its totals may be about to change. */
+  syncing: boolean;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -876,7 +892,7 @@ function ApproveDialog({
           </Button>
           <Button
             className="bg-brand-orange hover:bg-brand-orange-dark text-white"
-            disabled={approve.isPending}
+            disabled={approve.isPending || syncing}
             onClick={() => approve.mutate()}
           >
             {approve.isPending
@@ -953,19 +969,24 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
   const data = query.data;
   if (query.isLoading || !data) return <div className="text-gray-500">Loading...</div>;
   const { run, lines, people, events } = data;
-  // Default: who it went to plus the schedule's recipients (a retry then
-  // reaches whoever is still missing; the server skips anyone already sent to).
+  // Recipients whose latest attempt failed (including addresses typed in at
+  // approval that aren't in the schedule): a retry goes to exactly them.
+  const undelivered = data.undelivered ?? [];
+  const deliveryFailed = undelivered.length > 0;
+  // Default: the failed recipients when retrying; otherwise who it went to
+  // plus the schedule's recipients (the server skips anyone already sent to).
   const recipients =
     sendTo ??
-    [...new Set([...parseEmails(run.sentTo || ''), ...overview.schedule.reportRecipients])].join(', ');
+    (deliveryFailed
+      ? undelivered.map((u) => u.recipient)
+      : [...new Set([...parseEmails(run.sentTo || ''), ...overview.schedule.reportRecipients])]
+    ).join(', ');
   const date = actualDate ?? run.payday;
   const anyStarted = lines.some((l) => l.status === 'initiated' || l.status === 'paid');
   // Payroll staff can record payments too, saying where the information came from
   const canRecord = (overview.canConfirm || overview.canPrepare) && !run.isHistorical;
   const needsSource = !overview.canConfirm;
   const sourceMissing = needsSource && !source.trim();
-  const lastDelivery = events.find((e) => e.action === 'report_sent' || e.action === 'report_failed');
-  const deliveryFailed = lastDelivery?.action === 'report_failed';
   const nameOf = (userId: string | null) =>
     lines.find((l) => l.userId === userId)?.personName ?? '';
 
@@ -989,9 +1010,16 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         {run.note && <div>Note: {run.note}</div>}
       </div>
 
-      {deliveryFailed && lastDelivery && (
+      {deliveryFailed && (
         <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
-          ⚠ The last report delivery failed ({formatInstant(lastDelivery.createdAt)}): {lastDelivery.note}
+          ⚠ The report has not reached {undelivered.length === 1 ? 'this recipient' : 'these recipients'}:
+          <ul className="mt-1 list-disc pl-5">
+            {undelivered.map((u) => (
+              <li key={u.recipient}>
+                {u.recipient} (failed {formatInstant(u.at)}){u.error ? `: ${u.error.replace(/^To [^:]+: /, '')}` : ''}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

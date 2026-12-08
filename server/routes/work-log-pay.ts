@@ -97,7 +97,12 @@ async function recordEvent(
   batchId: number,
   action: EventAction,
   who: { id: string | null; name: string | null },
-  extra: { userId?: string | null; effectiveOn?: string | null; note?: string | null } = {}
+  extra: {
+    userId?: string | null;
+    effectiveOn?: string | null;
+    note?: string | null;
+    recipient?: string | null;
+  } = {}
 ) {
   await db.insert(workLogPayEvents).values({
     batchId,
@@ -105,6 +110,7 @@ async function recordEvent(
     userId: extra.userId ?? null,
     effectiveOn: extra.effectiveOn ?? null,
     note: extra.note ?? null,
+    recipient: extra.recipient ?? null,
     actorId: who.id,
     actorName: who.name,
   });
@@ -296,6 +302,29 @@ async function getBatch(id: number) {
   return batch ?? null;
 }
 
+/**
+ * SQL (one column, json array) listing the recipients of run `batchId`'s
+ * current report whose latest delivery attempt failed: attempts since the
+ * latest approval, latest per address. A later success for someone else
+ * doesn't hide them, and an ad-hoc address typed in at approval stays here
+ * until it's delivered (or the run is reopened and approved again).
+ */
+function undeliveredSql(batchId: SQL | number): SQL {
+  return sql`(SELECT COALESCE(json_agg(json_build_object(
+                'recipient', d.recipient, 'at', d.created_at, 'error', d.note)
+                ORDER BY d.recipient), '[]'::json)
+              FROM (
+                SELECT DISTINCT ON (lower(e.recipient)) e.recipient, e.action, e.created_at, e.note
+                FROM work_log_pay_events e
+                WHERE e.batch_id = ${batchId} AND e.recipient IS NOT NULL
+                  AND e.action IN ('report_sent', 'report_failed')
+                  AND e.id > COALESCE((SELECT max(a.id) FROM work_log_pay_events a
+                                       WHERE a.batch_id = ${batchId} AND a.action = 'approved'), 0)
+                ORDER BY lower(e.recipient), e.id DESC
+              ) d
+              WHERE d.action = 'report_failed')`;
+}
+
 /** Entries a draft may hold: what's in it, plus outstanding entries up to its period end. */
 function draftCandidatesWhere(batchId: number, periodEnd: string): SQL {
   return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL
@@ -320,11 +349,8 @@ router.get('/runs', async (_req, res) => {
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'paid')::int AS "paidCount",
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'issue')::int AS "issueCount",
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'initiated')::int AS "initiatedCount",
-             -- Latest delivery attempt, so a failed one stands out
-             (SELECT json_build_object('action', e.action, 'at', e.created_at, 'note', e.note)
-              FROM work_log_pay_events e
-              WHERE e.batch_id = b.id AND e.action IN ('report_sent', 'report_failed')
-              ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS "lastDelivery"
+             -- Recipients still missing the current report, so a failure stands out
+             ${undeliveredSql(sql`b.id`)} AS undelivered
       FROM work_log_pay_batches b
       ORDER BY (b.status = 'draft') DESC, b.period_end DESC, b.id DESC
       LIMIT 200
@@ -358,11 +384,15 @@ router.get('/runs/:id', async (req, res) => {
       .from(workLogPayEvents)
       .where(eq(workLogPayEvents.batchId, id))
       .orderBy(desc(workLogPayEvents.createdAt), desc(workLogPayEvents.id));
+    const [{ undelivered }] = await executeRawSql<{ undelivered: unknown }>(
+      sql`SELECT ${undeliveredSql(id)} AS undelivered`
+    );
     res.json({
       run: batch,
       people,
       lines,
       events,
+      undelivered: typeof undelivered === 'string' ? JSON.parse(undelivered) : undelivered ?? [],
       // Draft only: people who logged nothing eligible still appear, at zero
       everyone:
         batch.status === 'draft'
@@ -452,11 +482,16 @@ router.post('/runs', async (req, res) => {
     });
     let selected = 0;
     if (!values.isHistorical) {
+      // The new draft is already visible to others, so this takes the same
+      // draft lock as any other entry change: an approval can't snapshot
+      // while entries are still being added.
       const added = await executeRawSql<{ id: number }>(sql`
+        WITH ${lockDraft(batchId)}
         UPDATE work_logs l SET pay_batch_id = ${batchId}
         WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${values.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
+          AND EXISTS (SELECT 1 FROM lk)
         RETURNING l.id
       `);
       selected = added.length;
@@ -609,13 +644,22 @@ router.post('/runs/:id/approve', async (req, res) => {
     const who = await actor(req);
     // Step 1: take the run out of draft. From here no entry can be added,
     // removed or edited (they all check the run is a draft on its own row).
+    // A draft has no payment lines of its own; any found here are left over
+    // from an approval that raced a reopen, so they go before the snapshot.
     const [flipped] = await executeRawSql<Record<string, any>>(sql`
-      UPDATE work_log_pay_batches
-      SET status = CASE WHEN is_historical THEN 'paid' ELSE 'approved' END,
-          approved_at = now(), approved_by_id = ${who.id}, approved_by_name = ${who.name},
-          note = COALESCE(${parsed.data.note || null}, note)
-      WHERE id = ${id} AND status = 'draft'
-      RETURNING id, is_historical AS "isHistorical", to_char(payday, 'YYYY-MM-DD') AS payday
+      WITH f AS (
+        UPDATE work_log_pay_batches
+        SET status = CASE WHEN is_historical THEN 'paid' ELSE 'approved' END,
+            approved_at = now(), approved_by_id = ${who.id}, approved_by_name = ${who.name},
+            note = COALESCE(${parsed.data.note || null}, note)
+        WHERE id = ${id} AND status = 'draft'
+        RETURNING id, is_historical, payday
+      ), stale AS (
+        DELETE FROM work_log_pay_lines WHERE batch_id IN (SELECT id FROM f) RETURNING id
+      )
+      SELECT id, is_historical AS "isHistorical", to_char(payday, 'YYYY-MM-DD') AS payday,
+             (SELECT count(*) FROM stale)::int AS stale
+      FROM f
     `);
     if (!flipped) {
       const batch = await getBatch(id);
@@ -623,6 +667,9 @@ router.post('/runs/:id/approve', async (req, res) => {
       return res.status(409).json({ error: 'This pay run was already approved' });
     }
     const isHistorical = flipped.isHistorical === true || flipped.isHistorical === 't';
+    if (Number(flipped.stale)) {
+      logger.warn(`[PAY RUNS] #${id} approval removed ${flipped.stale} stale payment lines`);
+    }
     const undo = () =>
       executeRawSql(sql`
         UPDATE work_log_pay_batches
@@ -647,9 +694,16 @@ router.post('/runs/:id/approve', async (req, res) => {
         ? `Catch-up recorded as paid on ${flipped.payday}`
         : [ownNote, parsed.data.note || null].filter(Boolean).join(' · ') || null;
       // Step 2: snapshot each person's hours and record the approval, in one
-      // statement. A catch-up run is recorded as paid on its payday.
+      // statement. A catch-up run is recorded as paid on its payday. It locks
+      // the run's row first (and re-checks it's still approved), so a reopen
+      // either lands before (nothing is snapshotted) or waits until the
+      // snapshot is committed.
       const [result] = await executeRawSql<{ lines: number }>(sql`
-        WITH lines AS (
+        WITH lk AS (
+          UPDATE work_log_pay_batches SET status = status
+          WHERE id = ${id} AND status IN ('approved', 'paid')
+          RETURNING id
+        ), lines AS (
           INSERT INTO work_log_pay_lines
             (batch_id, user_id, person_name, period_minutes, backlog_minutes, entry_count,
              status, initiated_on, paid_on)
@@ -667,7 +721,7 @@ router.post('/runs/:id/approve', async (req, res) => {
           FROM work_log_pay_batches b
           JOIN work_logs l ON l.pay_batch_id = b.id
           JOIN users u ON u.id = l.user_id
-          WHERE b.id = ${id} AND b.status IN ('approved', 'paid')
+          WHERE b.id IN (SELECT id FROM lk)
           GROUP BY b.id, b.period_start, b.payday, b.is_historical, l.user_id,
                    u.first_name, u.last_name, u.display_name, u.email
           ON CONFLICT (batch_id, user_id) DO NOTHING
@@ -831,11 +885,14 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
       if (error) {
         failed.push(`${address}: ${error}`);
         logger.error(`[PAY RUNS] Email for #${id} to ${address} failed:`, error);
-        await recordEvent(id, 'report_failed', who, { note: `To ${address}: ${error}` });
+        await recordEvent(id, 'report_failed', who, {
+          note: `To ${address}: ${error}`,
+          recipient: address,
+        });
       } else {
         senderCopied = true;
         ok.push(address);
-        await recordEvent(id, 'report_sent', who, { note: `To ${address}` });
+        await recordEvent(id, 'report_sent', who, { note: `To ${address}`, recipient: address });
       }
     }
     if (ok.length) {
@@ -960,15 +1017,20 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
             : sql`status = 'pending', initiated_on = NULL, paid_on = NULL, issue_note = NULL`;
     const recordsPayment = status === 'initiated' || status === 'paid';
     // One statement: lock the run (must still be approved, so a reopen can't
-    // delete the line underneath), update the line, record the event.
+    // delete the line underneath), update the line, record the event. The
+    // run is marked as having a payment only if this line is on it (the line
+    // update below then always succeeds, since every payment change takes
+    // this row lock first).
     const rows = await executeRawSql<{ userId: string }>(sql`
       WITH b AS (
-        UPDATE work_log_pay_batches
-        SET payment_recorded_at = CASE WHEN ${recordsPayment}::boolean
-                                       THEN COALESCE(payment_recorded_at, now())
-                                       ELSE payment_recorded_at END
-        WHERE id = ${id} AND status <> 'draft' AND NOT is_historical
-        RETURNING id
+        UPDATE work_log_pay_batches r
+        SET payment_recorded_at = CASE
+              WHEN ${recordsPayment}::boolean AND EXISTS (
+                SELECT 1 FROM work_log_pay_lines pl WHERE pl.id = ${lineId} AND pl.batch_id = r.id)
+              THEN COALESCE(r.payment_recorded_at, now())
+              ELSE r.payment_recorded_at END
+        WHERE r.id = ${id} AND r.status <> 'draft' AND NOT r.is_historical
+        RETURNING r.id
       ), l AS (
         UPDATE work_log_pay_lines SET ${set}
         WHERE id = ${lineId} AND batch_id IN (SELECT id FROM b)
@@ -1021,11 +1083,18 @@ router.post('/runs/:id/confirm-all', async (req, res) => {
         : sql`status = 'paid', paid_on = ${date}::date, initiated_on = COALESCE(initiated_on, ${date}::date)`;
     const from = status === 'initiated' ? sql`('pending')` : sql`('pending', 'initiated')`;
     // One statement: lock the run, move the lines, record an event for each.
+    // The run is marked as having a payment only if some line will move
+    // (e.g. not when everyone left is flagged with an issue).
     const rows = await executeRawSql<{ userId: string }>(sql`
       WITH b AS (
-        UPDATE work_log_pay_batches SET payment_recorded_at = COALESCE(payment_recorded_at, now())
-        WHERE id = ${id} AND status <> 'draft' AND NOT is_historical
-        RETURNING id
+        UPDATE work_log_pay_batches r
+        SET payment_recorded_at = CASE
+              WHEN EXISTS (SELECT 1 FROM work_log_pay_lines pl
+                           WHERE pl.batch_id = r.id AND pl.status IN ${from})
+              THEN COALESCE(r.payment_recorded_at, now())
+              ELSE r.payment_recorded_at END
+        WHERE r.id = ${id} AND r.status <> 'draft' AND NOT r.is_historical
+        RETURNING r.id
       ), l AS (
         UPDATE work_log_pay_lines SET ${set}
         WHERE batch_id IN (SELECT id FROM b) AND status IN ${from}
