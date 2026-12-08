@@ -1588,6 +1588,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
   collectionReminderRecipients: many(collectionReminderRecipients),
+  payBatches: many(workLogPayBatches, { relationName: 'payBatchPerson' }),
   payBatchesCreated: many(workLogPayBatches, { relationName: 'payBatchCreatedBy' }),
   payBatchesApproved: many(workLogPayBatches, { relationName: 'payBatchApprovedBy' }),
   payBatchesSent: many(workLogPayBatches, { relationName: 'payBatchSentBy' }),
@@ -4252,6 +4253,9 @@ export const WORK_LOG_PAY_EVENT_ACTIONS = [
 
 export const workLogPayBatches = pgTable('work_log_pay_batches', {
   id: serial('id').primaryKey(),
+  // Whose pay this run is (one contractor per run). NULL on runs made before
+  // payroll went per person, which cover everyone.
+  userId: varchar('user_id').references(() => users.id, { onDelete: 'restrict' }),
   periodStart: date('period_start').notNull(),
   periodEnd: date('period_end').notNull(),
   // Scheduled initiation and expected arrival, fixed at creation; actual
@@ -4347,6 +4351,11 @@ export const workLogPayEventsRelations = relations(workLogPayEvents, ({ one }) =
 }));
 
 export const workLogPayBatchesRelations = relations(workLogPayBatches, ({ one, many }) => ({
+  person: one(users, {
+    fields: [workLogPayBatches.userId],
+    references: [users.id],
+    relationName: 'payBatchPerson',
+  }),
   createdBy: one(users, {
     fields: [workLogPayBatches.createdById],
     references: [users.id],

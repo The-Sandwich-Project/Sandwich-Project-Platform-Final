@@ -1,5 +1,5 @@
 /**
- * The email that sends an approved pay run to whoever cuts the checks: a
+ * The email that sends approved payroll hours to whoever sends payments: a
  * per-person summary of hours (period hours, earlier-period hours, total),
  * each person's entries in date order with earlier-period ones marked, and
  * the same data as a CSV attachment. Hours only; no pay amounts.
@@ -59,7 +59,10 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
     { period: 0, backlog: 0 }
   );
   const total = totals.period + totals.backlog;
-  const subject = `Pay run #${run.id}: hours for ${period} (payday ${formatDayKey(run.payday, true)})`;
+  // Payroll is approved one person at a time, so the title names them.
+  const who = people.length === 1 ? people[0].name : null;
+  const title = who ? `Hours to pay ${who}: ${period}` : `Hours to pay: ${period}`;
+  const subject = `${title} (payday ${formatDayKey(run.payday, true)}) [#${run.id}]`;
 
   const cell = 'padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;';
   const head = `${cell}text-align:left;background:#f3f4f6;font-weight:600;`;
@@ -107,7 +110,7 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
     : null;
 
   const html = `<div style="font-family:Arial,sans-serif;color:#111827;max-width:720px;">
-    <h2 style="font-size:20px;margin:0 0 8px;">Pay run #${run.id}: ${period}</h2>
+    <h2 style="font-size:20px;margin:0 0 8px;">${escapeHtml(title)}</h2>
     <p style="font-size:14px;margin:0 0 4px;">Payday <strong>${formatDayKey(run.payday, true)}</strong> · arrives ${formatDayKey(input.arrives, true)}</p>
     <p style="font-size:14px;margin:0 0 4px;">Approved${run.approvedByName ? ` by ${escapeHtml(run.approvedByName)}` : ''}${approved ? ` on ${approved}` : ''}.</p>
     <p style="font-size:14px;margin:0 0 16px;">${people.length} ${people.length === 1 ? 'person' : 'people'} · <strong>${decimalHours(total)} hours</strong> total. "Earlier period" hours were worked before ${formatDayKey(run.periodStart)} and hadn't been paid yet.</p>
@@ -117,12 +120,12 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
       ${summaryRows}
       <tr><td style="${cell}font-weight:600;">Total</td><td style="${num}">${decimalHours(totals.period)}</td><td style="${num}">${decimalHours(totals.backlog)}</td><td style="${num}font-weight:600;">${decimalHours(total)}</td></tr>
     </table>
-    <p style="font-size:14px;">A spreadsheet version (CSV) is attached. Once payments go out, mark each person paid on the Work Log page's Pay Runs tab.</p>
+    <p style="font-size:14px;">A spreadsheet version (CSV) is attached. Once payments go out, mark it paid on the Work Log page's Payroll tab (or reply to say when it went out).</p>
     ${details}
   </div>`;
 
   const text = [
-    `Pay run #${run.id}: ${period}`,
+    title,
     `Payday ${formatDayKey(run.payday, true)}, arrives ${formatDayKey(input.arrives, true)}.`,
     run.approvedByName ? `Approved by ${run.approvedByName}${approved ? ` on ${approved}` : ''}.` : '',
     run.note ? `Note: ${run.note}` : '',
