@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -10,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Phone, Home, Calendar } from 'lucide-react';
+import { Phone, Home, Calendar, MessageSquareText } from 'lucide-react';
 import type { User } from '@/types/user';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 import { UserTextSettingsPanel } from './UserTextSettingsPanel';
 
 type CampaignType = 'hosts' | 'events';
@@ -33,10 +36,19 @@ export function SMSDialog({
 }: SMSDialogProps) {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [campaignTypes, setCampaignTypes] = useState<CampaignType[]>(['hosts']);
+  const [verificationCode, setVerificationCode] = useState('');
+  // The `user` prop is a snapshot taken when the dialog opened, so track
+  // changes made here (code sent / confirmed) locally until it's reopened.
+  const [localStatus, setLocalStatus] = useState<'pending_confirmation' | 'confirmed' | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
+    setVerificationCode('');
+    setLocalStatus(null);
     if (user) {
-      setPhoneNumber(user.metadata?.smsConsent?.displayPhone || '');
+      setPhoneNumber(
+        user.metadata?.smsConsent?.displayPhone || user.metadata?.smsConsent?.phoneNumber || ''
+      );
       const existingTypes = user.metadata?.smsConsent?.campaignTypes;
       const existingType = user.metadata?.smsConsent?.campaignType;
       
@@ -72,10 +84,84 @@ export function SMSDialog({
     }
   };
 
+  // The Text Settings panel reads its own query, so refresh it as well
+  const refreshSmsQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+    queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith('/api/collection-reminders'),
+    });
+  };
+
   const handleClose = () => {
     setPhoneNumber('');
     onOpenChange(false);
   };
+
+  const sendCodeMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('POST', `/api/users/${user!.id}/sms-send-code`, {
+        phoneNumber,
+        campaignTypes,
+      }),
+    onSuccess: () => {
+      setLocalStatus('pending_confirmation');
+      setVerificationCode('');
+      refreshSmsQueries();
+      toast({
+        title: 'Code sent',
+        description: `Texted a verification code to ${phoneNumber}. Ask them to read it back to you (it expires in 10 minutes).`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Couldn't send the code",
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // isPending only updates on the next render, so a ref blocks a second
+  // confirm (e.g. Enter pressed twice) before it can be sent.
+  const confirmInFlight = useRef(false);
+  const confirmCodeMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('POST', `/api/users/${user!.id}/sms-confirm-code`, {
+        verificationCode: verificationCode.trim(),
+      }),
+    onSettled: () => {
+      confirmInFlight.current = false;
+    },
+    onSuccess: () => {
+      setLocalStatus('confirmed');
+      setVerificationCode('');
+      refreshSmsQueries();
+      toast({
+        title: 'SMS confirmed',
+        description: `${user?.firstName || 'They'} will now get texts. A welcome text is on its way.`,
+      });
+      // Close so the "Enable SMS" save below (built from the snapshot taken
+      // when the dialog opened) can't overwrite the consent just recorded.
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Couldn't confirm the code",
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const submitCode = () => {
+    if (confirmInFlight.current || !verificationCode.trim()) return;
+    confirmInFlight.current = true;
+    confirmCodeMutation.mutate();
+  };
+
+  const savedStatus = user?.metadata?.smsConsent?.status;
+  const effectiveStatus = localStatus || savedStatus;
+  const awaitingCode = effectiveStatus === 'pending_confirmation';
 
   const getCampaignDisplay = () => {
     const existingTypes = user?.metadata?.smsConsent?.campaignTypes;
@@ -111,9 +197,9 @@ export function SMSDialog({
                 <p className="text-sm text-gray-600">
                   {(() => {
                     const smsConsent = user?.metadata?.smsConsent;
-                    const status = smsConsent?.status || (smsConsent?.enabled ? 'confirmed' : 'not_opted_in');
-                    
-                    if (status === 'confirmed' && smsConsent?.enabled) {
+                    const status = localStatus || smsConsent?.status || (smsConsent?.enabled ? 'confirmed' : 'not_opted_in');
+
+                    if (status === 'confirmed' && (smsConsent?.enabled || localStatus === 'confirmed')) {
                       return <span className="text-green-700">Confirmed - SMS enabled</span>;
                     } else if (status === 'pending_confirmation') {
                       return <span className="text-yellow-700">Pending confirmation</span>;
@@ -136,7 +222,20 @@ export function SMSDialog({
                 )}
                 {user?.metadata?.smsConsent?.confirmationMethod && (
                   <p className="text-sm text-gray-400">
-                    Method: {user.metadata.smsConsent.confirmationMethod === 'admin_override' ? 'Admin override' : 'Verification code'}
+                    Method:{' '}
+                    {(() => {
+                      const consent = user.metadata.smsConsent;
+                      switch (consent.confirmationMethod) {
+                        case 'admin_override':
+                          return 'Admin override (no code)';
+                        case 'admin_entered_code':
+                          return `Verification code, entered by ${consent.confirmedByName || 'an admin'}`;
+                        case 'sms_reply':
+                          return 'Replied YES by text';
+                        default:
+                          return 'Verification code';
+                      }
+                    })()}
                   </p>
                 )}
                 {user?.metadata?.smsConsent?.enabled && (
@@ -205,6 +304,62 @@ export function SMSDialog({
             </div>
           </div>
         </div>
+        {user && (
+          <div className="space-y-3 p-3 border rounded-lg">
+            <div className="flex items-center gap-2">
+              <MessageSquareText className="h-5 w-5 text-brand-primary" />
+              <p className="font-medium">Confirm by text code</p>
+            </div>
+            <p className="text-sm text-gray-600">
+              Texts a code to the number above. They read it back to you and you
+              enter it here, or they can reply YES to the text. This records real
+              consent, unlike "Enable SMS" below.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => sendCodeMutation.mutate()}
+              disabled={
+                sendCodeMutation.isPending || !phoneNumber || campaignTypes.length === 0
+              }
+              data-testid="button-admin-sms-send-code"
+            >
+              {sendCodeMutation.isPending
+                ? 'Sending...'
+                : awaitingCode
+                  ? 'Send a new code'
+                  : 'Text them a code'}
+            </Button>
+            {awaitingCode && (
+              <div className="space-y-2">
+                <Label htmlFor="admin-sms-code">Code they read back to you</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="admin-sms-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        submitCode();
+                      }
+                    }}
+                    placeholder="123456"
+                    className="max-w-[10rem]"
+                    data-testid="input-admin-sms-code"
+                  />
+                  <Button
+                    onClick={submitCode}
+                    disabled={confirmCodeMutation.isPending || !verificationCode.trim()}
+                    data-testid="button-admin-sms-confirm-code"
+                  >
+                    {confirmCodeMutation.isPending ? 'Confirming...' : 'Confirm'}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {user && <UserTextSettingsPanel userId={user.id} />}
         <div className="space-y-3">
           <p className="text-sm text-amber-600 bg-amber-50 p-2 rounded">

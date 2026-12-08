@@ -552,7 +552,11 @@ const CardHeader: React.FC<CardHeaderProps> = ({
 
           {/* Validation badges for missing intake info */}
           {(() => {
-            const missingInfo = getMissingIntakeInfo(request);
+            // Sandwich count is usually still being worked out while an event is
+            // In Process, so its "Missing" badge is noise here.
+            const missingInfo = getMissingIntakeInfo(request).filter(
+              (item) => item !== 'Sandwich Info'
+            );
             if (missingInfo.length === 0) return null;
 
             // Always show individual badges listing each missing item
