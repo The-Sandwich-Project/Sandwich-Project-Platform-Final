@@ -1588,6 +1588,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
   collectionReminderRecipients: many(collectionReminderRecipients),
+  payBatches: many(workLogPayBatches, { relationName: 'payBatchPerson' }),
   payBatchesCreated: many(workLogPayBatches, { relationName: 'payBatchCreatedBy' }),
   payBatchesApproved: many(workLogPayBatches, { relationName: 'payBatchApprovedBy' }),
   payBatchesSent: many(workLogPayBatches, { relationName: 'payBatchSentBy' }),
@@ -4252,6 +4253,9 @@ export const WORK_LOG_PAY_EVENT_ACTIONS = [
 
 export const workLogPayBatches = pgTable('work_log_pay_batches', {
   id: serial('id').primaryKey(),
+  // Whose pay this run is (one contractor per run). NULL on runs made before
+  // payroll went per person, which cover everyone.
+  userId: varchar('user_id').references(() => users.id, { onDelete: 'restrict' }),
   periodStart: date('period_start').notNull(),
   periodEnd: date('period_end').notNull(),
   // Scheduled initiation and expected arrival, fixed at creation; actual
@@ -4347,6 +4351,11 @@ export const workLogPayEventsRelations = relations(workLogPayEvents, ({ one }) =
 }));
 
 export const workLogPayBatchesRelations = relations(workLogPayBatches, ({ one, many }) => ({
+  person: one(users, {
+    fields: [workLogPayBatches.userId],
+    references: [users.id],
+    relationName: 'payBatchPerson',
+  }),
   createdBy: one(users, {
     fields: [workLogPayBatches.createdById],
     references: [users.id],
@@ -4387,6 +4396,7 @@ export const workLogs = pgTable('work_logs', {
   minutes: integer('minutes').notNull().default(0),
   workDate: timestamp('work_date', { withTimezone: true }).notNull(), // Date when the work was actually performed
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(), // When the log entry was created
+  editedAt: timestamp('edited_at', { withTimezone: true }), // Last edit that changed hours/minutes/date/description; null = never edited
   status: varchar('status', { length: 20 }).default('pending'), // for future approval
   approvedBy: varchar('approved_by'), // for future approval
   approvedAt: timestamp('approved_at', { withTimezone: true }), // for future approval

@@ -31,7 +31,7 @@ const MAX_LIMIT = 5000;
 const router = Router();
 
 const LOCKED_MESSAGE =
-  "This entry is in an approved pay run and is locked. Ask whoever runs payroll to reopen that pay run if it needs changing.";
+  "These hours are approved for payroll and locked. Ask whoever runs payroll to reopen it if they need changing.";
 
 /**
  * CTE `lk`: locks the draft pay run this entry is in (if it's in one and the
@@ -347,7 +347,10 @@ router.get('/people', async (req, res) => {
                u.email,
                l.user_id
              ) AS name
-      FROM (SELECT DISTINCT user_id FROM work_logs) l
+      -- Plus anyone with payroll (pay runs), so a draft stays reachable even
+      -- if all of that person's entries were deleted
+      FROM (SELECT user_id FROM work_logs
+            UNION SELECT user_id FROM work_log_pay_batches WHERE user_id IS NOT NULL) l
       LEFT JOIN users u ON u.id = l.user_id
       ORDER BY 2
     `);
@@ -664,6 +667,16 @@ router.put('/:id', async (req, res) => {
           hours = ${result.data.hours},
           minutes = ${result.data.minutes},
           work_date = ${workDate}::timestamptz,
+          -- Stamp only a real change (compared with the row as it is now), so
+          -- saving the edit form untouched doesn't mark the entry edited. The
+          -- form re-sends the date at noon, so compare Eastern calendar days.
+          edited_at = CASE
+            WHEN l.description IS DISTINCT FROM ${result.data.description}
+              OR l.hours IS DISTINCT FROM ${result.data.hours}
+              OR l.minutes IS DISTINCT FROM ${result.data.minutes}
+              OR (l.work_date AT TIME ZONE 'America/New_York')::date
+                 IS DISTINCT FROM (${workDate}::timestamptz AT TIME ZONE 'America/New_York')::date
+            THEN now() ELSE l.edited_at END,
           pay_batch_id = CASE
             WHEN l.pay_batch_id IS NOT NULL
              AND (${workDate}::timestamptz AT TIME ZONE 'America/New_York')::date

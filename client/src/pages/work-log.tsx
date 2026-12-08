@@ -30,6 +30,7 @@ import { PageBreadcrumbs } from '@/components/page-breadcrumbs';
 import { useToast } from '@/hooks/use-toast';
 import type { WorkLog } from '@shared/schema';
 import { APP_TIMEZONE } from '@/lib/date-utils';
+import { formatDateTimeInAppTz } from '@shared/date-utils';
 import {
   Accordion,
   AccordionItem,
@@ -497,15 +498,11 @@ export default function WorkLogPage() {
         >
           <TabsList>
             <TabsTrigger value="log">Work Log</TabsTrigger>
-            <TabsTrigger value="pay">Pay Runs</TabsTrigger>
+            <TabsTrigger value="pay">Payroll</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
 
-      {tab === 'pay' && showPayRuns ? (
-        <PayRunsPanel />
-      ) : (
-      <>
       {canPickPerson && people.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <label
@@ -534,6 +531,12 @@ export default function WorkLogPage() {
           </Select>
         </div>
       )}
+
+      {tab === 'pay' && showPayRuns ? (
+        // Payroll goes one person at a time: the dropdown above picks whose
+        <PayRunsPanel personId={personId} onPickPerson={setPersonId} />
+      ) : (
+      <>
 
       <div
         className={`grid grid-cols-1 gap-4 ${
@@ -863,20 +866,38 @@ export default function WorkLogPage() {
                                 : 'bg-gray-50 border-gray-200'
                             }`}
                           >
-                            {/* Main work description - emphasized */}
-                            <div className="text-gray-900 font-medium leading-relaxed">
+                            {/* Date worked and time recorded - top of the box */}
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
+                              <span className="font-semibold text-gray-900">
+                                {format(
+                                  parseISO(workLogDate(log.workDate || log.createdAt)),
+                                  'EEE, MMM d, yyyy'
+                                )}
+                              </span>
+                              <span className="font-semibold text-brand-orange tabular-nums">
+                                {log.hours}h {log.minutes}m
+                              </span>
+                            </div>
+
+                            {/* Main work description */}
+                            <div className="text-gray-900 leading-relaxed">
                               {log.description}
                             </div>
 
                             {/* Metadata row - secondary information */}
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                                <span className="font-medium text-brand-orange">
-                                  {log.hours}h {log.minutes}m
-                                </span>
-                                <span>
-                                  {workLogDate(log.workDate || log.createdAt)}
-                                </span>
+                                {log.createdAt && (
+                                  <span>
+                                    Logged {formatDateTimeInAppTz(log.createdAt)}
+                                    {log.editedAt && (
+                                      <span className="text-gray-500">
+                                        {' '}
+                                        · edited {formatDateTimeInAppTz(log.editedAt)}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
                                 {log?.userId !== (user as any)?.id &&
                                   !personId && (
                                   <span className="text-brand-primary text-sm px-2 py-1 bg-brand-primary-lighter rounded-full">
