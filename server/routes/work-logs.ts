@@ -347,7 +347,10 @@ router.get('/people', async (req, res) => {
                u.email,
                l.user_id
              ) AS name
-      FROM (SELECT DISTINCT user_id FROM work_logs) l
+      -- Plus anyone with payroll (pay runs), so a draft stays reachable even
+      -- if all of that person's entries were deleted
+      FROM (SELECT user_id FROM work_logs
+            UNION SELECT user_id FROM work_log_pay_batches WHERE user_id IS NOT NULL) l
       LEFT JOIN users u ON u.id = l.user_id
       ORDER BY 2
     `);

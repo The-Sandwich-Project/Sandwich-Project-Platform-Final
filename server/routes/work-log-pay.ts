@@ -257,14 +257,19 @@ router.get('/overview', async (req, res) => {
                   FROM work_log_pay_lines pp JOIN work_log_pay_batches pb ON pb.id = pp.batch_id
                   WHERE pp.user_id = u.id AND pp.status = 'paid') AS "lastPaidThrough"
           FROM users u
-          JOIN work_logs l ON l.user_id = u.id
+          -- LEFT: someone with payroll in progress stays listed even if
+          -- their entries were all deleted, so the draft can be finished
+          LEFT JOIN work_logs l ON l.user_id = u.id
           LEFT JOIN work_log_pay_batches b ON b.id = l.pay_batch_id
           LEFT JOIN work_log_pay_lines pl ON pl.batch_id = l.pay_batch_id AND pl.user_id = l.user_id
+          WHERE l.id IS NOT NULL
+             OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
           HAVING count(l.id) FILTER (WHERE
                    l.pay_batch_id IS NULL
                    OR b.status = 'draft'
                    OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')) > 0
+              OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           ORDER BY 2
         `)
       : [];
