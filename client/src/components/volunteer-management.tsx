@@ -47,7 +47,14 @@ import { useResourcePermissions } from '@/hooks/useResourcePermissions';
 import { PermissionDenied } from '@/components/permission-denied';
 import { formatPhoneDisplay } from '@/lib/phone-format';
 
+import { usePageSession } from '@/hooks/usePageSession';
 export default function VolunteerManagement() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Old Volunteers List',
+  });
+
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
