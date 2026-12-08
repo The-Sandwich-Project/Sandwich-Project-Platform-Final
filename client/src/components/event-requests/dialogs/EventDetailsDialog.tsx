@@ -29,9 +29,11 @@ import {
 } from 'lucide-react';
 import type { EventRequest } from '@shared/schema';
 import { formatEventDate } from '../utils';
-import { parseSandwichTypes, formatSandwichTypesDisplay } from '@/lib/sandwich-utils';
+import { parseSandwichTypes, formatSandwichTypesDisplay, formatEventEstimate } from '@/lib/sandwich-utils';
 import { RefrigerationWarningBadge } from '../RefrigerationWarningBadge';
 import EventEmailLogDisplay from '@/components/event-email-log-display';
+import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface EventDetailsDialogProps {
   event: EventRequest | null;
@@ -83,7 +85,7 @@ export function EventDetailsDialog({
   if (!event) return null;
 
   const sandwichTypes = parseSandwichTypes(event.sandwichTypes);
-  const sandwichDisplay = formatSandwichTypesDisplay(sandwichTypes);
+  const sandwichDisplay = formatEventEstimate(event);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -180,7 +182,7 @@ export function EventDetailsDialog({
               {event.phone && (
                 <p className="text-base flex items-center gap-2">
                   <Phone className="h-4 w-4 text-gray-500" />
-                  {event.phone}
+                  {formatPhoneDisplay(event.phone)}
                 </p>
               )}
             </div>
@@ -297,11 +299,15 @@ export function EventDetailsDialog({
           )}
 
           {/* Delivery Information */}
-          {(event.pickupTime || event.deliveryDestination || event.overnightHoldingLocation) && (
+          {(event.pickupTime || event.deliveryDestination || event.overnightHoldingLocation || effectiveNextDayPickup(event) === 'planned') && (
             <div className="space-y-2">
               <h3 className="font-semibold text-sm text-gray-700">Delivery Information</h3>
               <div className="pl-6 space-y-1">
-                {event.pickupTime && (
+                {effectiveNextDayPickup(event) === 'planned' ? (
+                  <p className="text-base">
+                    <span className="font-medium">Pickup:</span> next day{event.overnightPickupTime ? `, ${event.overnightPickupTime}` : ' (time not set)'}
+                  </p>
+                ) : event.pickupTime && (
                   <p className="text-base">
                     <span className="font-medium">Pickup time:</span> {event.pickupTime}
                   </p>

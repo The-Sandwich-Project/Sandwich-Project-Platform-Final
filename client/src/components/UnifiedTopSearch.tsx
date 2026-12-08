@@ -36,6 +36,7 @@ import {
   Sparkles,
   Sandwich,
 } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // ── Result types ────────────────────────────────────────────────────────
 // Matches the two upstream APIs verbatim so we can reuse their responses.
@@ -92,11 +93,11 @@ const PERSON_BADGE_COLORS: Record<string, string> = {
   'Team Member': 'bg-blue-100 text-blue-700',
   Driver: 'bg-amber-100 text-amber-700',
   Volunteer: 'bg-green-100 text-green-700',
-  Host: 'bg-purple-100 text-purple-700',
-  'Host Contact': 'bg-purple-50 text-purple-600',
+  Host: 'bg-brand-tint text-brand-ink',
+  'Host Contact': 'bg-brand-tint text-brand-primary',
   Recipient: 'bg-rose-100 text-rose-700',
   'Recipient Contact': 'bg-rose-50 text-rose-600',
-  'TSP Contact': 'bg-indigo-100 text-indigo-700',
+  'TSP Contact': 'bg-brand-tint text-brand-ink',
   Contact: 'bg-gray-100 text-gray-700',
   'Event Request Org': 'bg-orange-100 text-orange-700',
   'Event Request Contact': 'bg-orange-50 text-orange-600',
@@ -500,7 +501,7 @@ export function UnifiedTopSearch() {
             <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <span className="hidden md:inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[10px] font-mono text-white/40 border border-white/15">
+          <span className="hidden md:inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-sm font-mono text-white/40 border border-white/15">
             ⌘K
           </span>
         )}
@@ -604,7 +605,7 @@ export function UnifiedTopSearch() {
             <div className="py-1">
               {pageResults.length > 0 && (
                 <>
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                  <div className="px-3 pt-2 pb-1 text-sm uppercase tracking-wider font-semibold text-slate-500">
                     Pages & Actions
                   </div>
                   {pageResults.map((r) => {
@@ -634,7 +635,7 @@ export function UnifiedTopSearch() {
                             {r.title}
                           </div>
                           {r.description && (
-                            <div className="text-xs text-slate-500 truncate">{r.description}</div>
+                            <div className="text-sm text-slate-500 truncate">{r.description}</div>
                           )}
                         </div>
                         <ChevronRight className="w-4 h-4 text-slate-300" />
@@ -646,7 +647,7 @@ export function UnifiedTopSearch() {
 
               {personResults.length > 0 && (
                 <>
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                  <div className="px-3 pt-2 pb-1 text-sm uppercase tracking-wider font-semibold text-slate-500">
                     People & Organizations
                   </div>
                   {personResults.map((r) => {
@@ -678,12 +679,12 @@ export function UnifiedTopSearch() {
                               {r.name}
                             </span>
                             <span
-                              className={`text-[10px] px-1.5 py-0 rounded font-medium ${badgeColor}`}
+                              className={`text-sm px-1.5 py-0 rounded font-medium ${badgeColor}`}
                             >
                               {r.sourceLabel}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 mt-0.5 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-3 mt-0.5 text-sm text-slate-500">
                             {r.organization && (
                               <span className="flex items-center gap-1 truncate">
                                 <Building2 className="w-3 h-3" />
@@ -699,7 +700,7 @@ export function UnifiedTopSearch() {
                             {r.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
-                                {r.phone}
+                                {formatPhoneDisplay(r.phone)}
                               </span>
                             )}
                           </div>
@@ -711,7 +712,7 @@ export function UnifiedTopSearch() {
                               snippet is highlighted so the eye lands on
                               exactly what matched. */}
                           {r.matchedField && r.matchedText && (
-                            <div className="mt-1 text-[11px] text-slate-500 truncate">
+                            <div className="mt-1 text-sm text-slate-500 truncate">
                               <span className="font-semibold text-slate-600">
                                 {r.matchedField}:
                               </span>{' '}
@@ -727,7 +728,7 @@ export function UnifiedTopSearch() {
 
               {collectionResults.length > 0 && (
                 <>
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                  <div className="px-3 pt-2 pb-1 text-sm uppercase tracking-wider font-semibold text-slate-500">
                     Collections
                   </div>
                   {collectionResults.map((r) => {
@@ -757,7 +758,7 @@ export function UnifiedTopSearch() {
                             {r.title}
                           </div>
                           {r.description && (
-                            <div className="text-xs text-slate-500 truncate">{r.description}</div>
+                            <div className="text-sm text-slate-500 truncate">{r.description}</div>
                           )}
                         </div>
                         <ChevronRight className="w-4 h-4 text-slate-300" />

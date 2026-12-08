@@ -25,6 +25,8 @@ import { Link } from 'wouter';
 import { AlertCircle, Clock, LogIn, Eye, EyeOff } from 'lucide-react';
 import tspLogo from '@assets/CMYK_PRINT_TSP-01_1749585167435.png';
 import { AuthPageLayout } from '@/components/layout/responsive-page-layout';
+import { safeReturnTo } from '@/lib/safe-return-to';
+
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -64,7 +66,7 @@ export default function LoginPage() {
       });
 
       if (response.ok || response.redirected) {
-        window.location.href = '/';
+        window.location.href = safeReturnTo(window.location.search);
         return;
       }
 
@@ -125,7 +127,7 @@ export default function LoginPage() {
                 Thank you for signing up! Your account is currently being reviewed by our team.
                 You'll receive an email notification once your account has been approved.
               </p>
-              <p className="text-xs sm:text-sm text-gray-500 mb-6 sm:mb-8">
+              <p className="text-sm sm:text-sm text-gray-500 mb-6 sm:mb-8">
                 This usually takes 1-2 business days.
               </p>
               <div className="space-y-3">

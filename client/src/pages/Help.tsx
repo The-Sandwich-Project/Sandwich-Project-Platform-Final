@@ -172,29 +172,6 @@ const HELP_TOPICS: HelpTopic[] = [
     },
   },
   {
-    id: 'dashboard-assignments',
-    title: 'Dashboard Assignments Widget',
-    description: 'Quick overview of your assignments on the main dashboard',
-    category: 'my-work',
-    icon: LayoutDashboard,
-    tourId: 'dashboard-assignments',
-    requiredPermissions: [PERMISSIONS.NAV_DASHBOARD],
-    content: {
-      summary: 'The dashboard provides a quick snapshot of your current assignments without navigating to different sections.',
-      steps: [
-        'Go to the main "Dashboard"',
-        'Locate the "My Assignments" widget',
-        'See at-a-glance what needs your attention',
-        'Click on any assignment to jump directly to that task',
-      ],
-      tips: [
-        'The dashboard shows your most urgent assignments first',
-        'Badges indicate the number of pending items',
-        'Use this as your daily starting point',
-      ],
-    },
-  },
-  {
     id: 'calendar-view',
     title: 'Calendar View & Status Symbols',
     description: 'Understanding the event calendar and status indicators',
@@ -377,32 +354,6 @@ const HELP_TOPICS: HelpTopic[] = [
         'Review host profiles before scheduling events',
         'Use search to quickly find specific hosts or contacts',
         'Check availability indicators to find active hosts',
-      ],
-    },
-  },
-  {
-    id: 'event-reminders',
-    title: 'Setting Up Event Reminders',
-    description: 'Create automated reminders for upcoming events',
-    category: 'events-calendar',
-    icon: Clock,
-    tourId: 'event-reminders-guide',
-    requiredPermissions: [PERMISSIONS.NAV_EVENT_REMINDERS],
-    content: {
-      summary: 'Event Reminders help ensure no events are forgotten with automated notifications.',
-      steps: [
-        'Navigate to "Event Reminders" from the main menu',
-        'Click "Create Event Reminder" to set up a new reminder',
-        'Select the event you want to create a reminder for',
-        'Choose when to send the reminder (1 day, 1 week, custom)',
-        'Select who should receive the reminder',
-        'View pending and completed reminders in separate tabs',
-      ],
-      tips: [
-        'Set multiple reminders for important events',
-        'Use custom intervals for specific timing needs',
-        'Switch between Pending and Completed tabs to track reminder history',
-        'Complete reminders after following up',
       ],
     },
   },
@@ -625,7 +576,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                   onClick={() => setSelectedCategory(null)}
                   size="sm"
                   className={cn(
-                    'transition-all text-xs sm:text-sm',
+                    'transition-all text-sm sm:text-sm',
                     selectedCategory === null &&
                       'bg-gradient-to-r from-[#236383] to-[#007e8c] hover:from-[#1a4d66] hover:to-[#006270]'
                   )}
@@ -642,7 +593,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                       onClick={() => setSelectedCategory(key as TourCategory)}
                       size="sm"
                       className={cn(
-                        'transition-all text-xs sm:text-sm',
+                        'transition-all text-sm sm:text-sm',
                         selectedCategory === key &&
                           'bg-gradient-to-r from-[#236383] to-[#007e8c] hover:from-[#1a4d66] hover:to-[#006270]'
                       )}
@@ -693,7 +644,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                       <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
                         {category.label}
                       </h2>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 truncate">
+                      <p className="text-sm sm:text-sm text-slate-600 dark:text-slate-400 truncate">
                         {category.description}
                       </p>
                     </div>
@@ -728,7 +679,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                                       <CardTitle className="text-base sm:text-xl mb-1 sm:mb-2 text-slate-900 dark:text-slate-100">
                                         {topic.title}
                                       </CardTitle>
-                                      <CardDescription className="text-xs sm:text-base line-clamp-2">
+                                      <CardDescription className="text-sm sm:text-base line-clamp-2">
                                         {topic.description}
                                       </CardDescription>
                                     </div>
@@ -737,7 +688,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                                     {topic.tourId && (
                                       <Badge
                                         variant="secondary"
-                                        className="bg-[#fbad3f]/10 text-[#fbad3f] border-[#fbad3f]/20 text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5"
+                                        className="bg-[#fbad3f]/10 text-[#fbad3f] border-[#fbad3f]/20 text-sm sm:text-sm px-1.5 sm:px-2 py-0.5"
                                       >
                                         <PlayCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
                                         <span className="hidden sm:inline">Tour Available</span>
@@ -770,15 +721,15 @@ export default function Help({ onLaunchTour }: HelpProps) {
                                   {/* Steps */}
                                   <div>
                                     <h4 className="font-semibold text-sm sm:text-base text-slate-900 dark:text-slate-100 mb-2 sm:mb-3 flex items-center gap-2">
-                                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#236383] text-white flex items-center justify-center text-xs sm:text-sm">
+                                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#236383] text-white flex items-center justify-center text-sm sm:text-sm">
                                         1
                                       </div>
                                       Step-by-Step Guide
                                     </h4>
                                     <ol className="space-y-2">
                                       {topic.content.steps.map((step, index) => (
-                                        <li key={index} className="flex gap-2 sm:gap-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                                          <span className="flex-shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#fbad3f]/20 text-[#fbad3f] flex items-center justify-center text-xs sm:text-sm font-semibold">
+                                        <li key={index} className="flex gap-2 sm:gap-3 text-sm sm:text-sm text-slate-700 dark:text-slate-300">
+                                          <span className="flex-shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#fbad3f]/20 text-[#fbad3f] flex items-center justify-center text-sm sm:text-sm font-semibold">
                                             {index + 1}
                                           </span>
                                           <span className="flex-1 pt-0.5">{step}</span>
@@ -796,7 +747,7 @@ export default function Help({ onLaunchTour }: HelpProps) {
                                       </h4>
                                       <ul className="space-y-2">
                                         {topic.content.tips.map((tip, index) => (
-                                          <li key={index} className="flex gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                                          <li key={index} className="flex gap-2 text-sm sm:text-sm text-slate-700 dark:text-slate-300">
                                             <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 text-[#fbad3f] flex-shrink-0 mt-0.5" />
                                             <span>{tip}</span>
                                           </li>
@@ -844,13 +795,13 @@ export default function Help({ onLaunchTour }: HelpProps) {
                 <h3 className="font-semibold text-sm sm:text-base text-slate-900 dark:text-slate-100 mb-1 sm:mb-2">
                   Need More Help?
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mb-2 sm:mb-3">
+                <p className="text-sm sm:text-sm text-slate-700 dark:text-slate-300 mb-2 sm:mb-3">
                   Can't find what you're looking for? Our interactive tours provide step-by-step guidance
                   for each feature. Click the floating help button (
                   <HelpCircle className="w-3 h-3 sm:w-4 sm:h-4 inline mx-0.5 sm:mx-1" />) in the bottom-right corner to browse
                   all available tours.
                 </p>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                <p className="text-sm sm:text-sm text-slate-600 dark:text-slate-400">
                   For additional assistance, contact your team administrator or reach out through the Team Chat.
                 </p>
               </div>

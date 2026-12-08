@@ -72,13 +72,13 @@ const getActionColor = (action: string) => {
     case 'Click':
       return 'bg-green-100 text-green-800';
     case 'Submit':
-      return 'bg-purple-100 text-purple-800';
+      return 'bg-brand-tint text-brand-ink';
     case 'Create':
       return 'bg-emerald-100 text-emerald-800';
     case 'Update':
       return 'bg-orange-100 text-orange-800';
     case 'Export':
-      return 'bg-indigo-100 text-indigo-800';
+      return 'bg-brand-tint text-brand-ink';
     default:
       return 'bg-gray-100 text-gray-800';
   }
@@ -215,7 +215,7 @@ export function IndividualUserActivity({
             <div className="text-2xl font-bold">
               {userActivity?.summary.totalActions || 0}
             </div>
-            <p className="text-xs text-muted-foreground">Total Actions</p>
+            <p className="text-sm text-muted-foreground">Total Actions</p>
           </CardContent>
         </Card>
         <Card>
@@ -223,7 +223,7 @@ export function IndividualUserActivity({
             <div className="text-2xl font-bold">
               {userActivity?.summary.loginCount || 0}
             </div>
-            <p className="text-xs text-muted-foreground">Login Sessions</p>
+            <p className="text-sm text-muted-foreground">Login Sessions</p>
           </CardContent>
         </Card>
         <Card>
@@ -233,7 +233,7 @@ export function IndividualUserActivity({
                 ? formatDate(userActivity.summary.lastActivity)
                 : 'Never'}
             </div>
-            <p className="text-xs text-muted-foreground">Last Activity</p>
+            <p className="text-sm text-muted-foreground">Last Activity</p>
           </CardContent>
         </Card>
         <Card>
@@ -241,7 +241,7 @@ export function IndividualUserActivity({
             <div className="text-sm font-bold">
               {userActivity?.summary.topActions?.[0]?.action || 'N/A'}
             </div>
-            <p className="text-xs text-muted-foreground">Most Common Action</p>
+            <p className="text-sm text-muted-foreground">Most Common Action</p>
           </CardContent>
         </Card>
       </div>
@@ -339,16 +339,16 @@ export function IndividualUserActivity({
                       <span className="text-sm font-medium">
                         {activity.section}
                       </span>
-                      <span className="text-xs text-muted-foreground">·</span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-sm text-muted-foreground">·</span>
+                      <span className="text-sm text-muted-foreground">
                         {activity.feature}
                       </span>
                       {activity.duration && (
                         <>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             ·
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {formatDuration(activity.duration)}
                           </span>
                         </>
@@ -360,7 +360,7 @@ export function IndividualUserActivity({
                     {/* Show specific field changes for Updates */}
                     {activity.action === 'Update' &&
                       activity.metadata?.auditDetails && (
-                        <div className="mt-2 p-2 bg-gray-50 rounded text-xs">
+                        <div className="mt-2 p-2 bg-gray-50 rounded text-sm">
                           <div className="font-medium text-gray-700 mb-1">
                             Changes made:
                           </div>
@@ -387,13 +387,13 @@ export function IndividualUserActivity({
                         </div>
                       )}
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-sm text-muted-foreground">
                         <Calendar className="h-3 w-3 mr-1 inline" />
                         {formatDate(activity.createdAt)}
                       </span>
                       {activity.metadata &&
                         Object.keys(activity.metadata).length > 0 && (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {Object.keys(activity.metadata).length} metadata
                             field
                             {Object.keys(activity.metadata).length > 1

@@ -221,6 +221,63 @@ export function getRecordWeek(collections: SandwichCollection[]): {
   };
 }
 
+export interface RecentWeeksComparison {
+  /** Average weekly total over the most recent N countable weeks */
+  recentAvg: number;
+  /** Average weekly total over the N weeks before those */
+  priorAvg: number;
+  /** Percent change, recent vs prior; null if the prior average is 0 */
+  pct: number | null;
+  /** YYYY-MM-DD the recent stretch ends on (a Thursday) */
+  throughDate: string;
+  weeks: number;
+}
+
+/**
+ * Compare the last N finished, fully logged weeks with the N before them.
+ * A week counts only if it ends (Thursday) on or before `lastCountableDay`,
+ * so a week still missing host logs can't make the trend look like a drop.
+ * Holiday no-collection weeks are skipped, as in the weekly average.
+ * Returns null when there aren't 2N countable weeks.
+ */
+export function compareRecentWeeks(
+  collections: SandwichCollection[],
+  lastCountableDay: string,
+  n = 4
+): RecentWeeksComparison | null {
+  const countable = calculateWeeklyData(collections)
+    .map((week) => {
+      // Derive the Thursday locally (weekEndDate is built via UTC)
+      const friday = new Date(`${week.weekStartDate}T12:00:00`);
+      const thursday = new Date(friday);
+      thursday.setDate(friday.getDate() + 6);
+      // The collection Wednesday inside this Friday–Thursday bucket
+      const wednesday = new Date(friday);
+      wednesday.setDate(friday.getDate() + 5);
+      const iso = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        total: week.totalSandwiches,
+        endStr: iso(thursday),
+        wednesdayStr: iso(wednesday),
+      };
+    })
+    .filter((w) => w.endStr <= lastCountableDay && !isInExcludedWeek(w.wednesdayStr).excluded)
+    .sort((a, b) => b.endStr.localeCompare(a.endStr));
+
+  if (countable.length < n * 2) return null;
+  const avg = (ws: typeof countable) => ws.reduce((s, w) => s + w.total, 0) / ws.length;
+  const recentAvg = avg(countable.slice(0, n));
+  const priorAvg = avg(countable.slice(n, n * 2));
+  return {
+    recentAvg: Math.round(recentAvg),
+    priorAvg: Math.round(priorAvg),
+    pct: priorAvg > 0 ? ((recentAvg - priorAvg) / priorAvg) * 100 : null,
+    throughDate: countable[0].endStr,
+    weeks: n,
+  };
+}
+
 /**
  * Calculate actual average weekly sandwiches from collections data.
  * Only includes complete weeks (past Thursday) to avoid skewing the average.

@@ -101,8 +101,9 @@ export default function MeetingMinutes() {
         return 'border-l-green-500';
       case 'amber':
         return 'border-l-amber-500';
-      case 'purple':
-        return 'border-l-purple-500';
+      case 'light-teal':
+      case 'purple': // color-check-ignore: value saved on older rows
+        return 'border-l-brand-light-blue';
       default:
         return 'border-l-brand-primary';
     }
@@ -131,7 +132,7 @@ export default function MeetingMinutes() {
       <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900 flex items-center">
-            <ClipboardList className="text-purple-500 mr-2 w-5 h-5" />
+            <ClipboardList className="text-brand-primary mr-2 w-5 h-5" />
             Meeting Minutes
           </h2>
           <Button
@@ -170,7 +171,7 @@ export default function MeetingMinutes() {
                     ? `${minute.summary.substring(0, 150)}...`
                     : minute.summary}
                 </p>
-                <div className="mt-2 text-xs text-brand-primary hover:text-brand-primary-dark">
+                <div className="mt-2 text-sm text-brand-primary hover:text-brand-primary-dark">
                   Click to view full meeting minutes →
                 </div>
               </div>

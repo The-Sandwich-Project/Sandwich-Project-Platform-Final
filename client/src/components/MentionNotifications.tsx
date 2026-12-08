@@ -84,7 +84,7 @@ export function MentionNotifications({
           {mentions.length > 0 && (
             <Badge
               variant="destructive"
-              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-sm"
               data-testid="badge-mention-count"
             >
               {mentions.length}
@@ -110,7 +110,7 @@ export function MentionNotifications({
               variant="ghost"
               size="sm"
               onClick={onClearAll}
-              className="text-xs"
+              className="text-sm"
               data-testid="button-clear-all"
             >
               Clear all
@@ -125,7 +125,7 @@ export function MentionNotifications({
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 No new mentions
               </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
                 You'll be notified when someone mentions you in a comment
               </p>
             </div>
@@ -147,7 +147,7 @@ export function MentionNotifications({
                             {getResourceLabel(mention.resourceType)}
                           </span>
                         </div>
-                        <span className="text-xs text-gray-400 dark:text-gray-500">
+                        <span className="text-sm text-gray-400 dark:text-gray-500">
                           {formatTimestamp(mention.timestamp)}
                         </span>
                       </div>
@@ -160,7 +160,7 @@ export function MentionNotifications({
                       </p>
 
                       <div className="bg-gray-100 dark:bg-gray-800 rounded-md p-2 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+                        <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
                           {mention.comment}
                         </p>
                       </div>

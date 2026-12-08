@@ -363,7 +363,7 @@ function EditDocumentDialog({
             </Select>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             File contents and filename cannot be edited &mdash; re-upload the document to replace the file.
           </p>
 

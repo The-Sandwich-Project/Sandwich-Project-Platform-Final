@@ -96,12 +96,6 @@ export const NAV_GHOST_FEATURES = [
     href: null,
     note: 'Permission exists (Help references it); no current page or nav item.',
   },
-  {
-    permissionKey: PERMISSIONS.NAV_EVENT_REMINDERS,
-    label: 'Event Reminders',
-    href: null,
-    note: 'Permission exists (Help / tours reference it); no current sidebar item.',
-  },
 ] as const;
 
 const SIGNUP_GENIUS_URL =
@@ -508,6 +502,17 @@ export const NAV_CATALOG: NavCatalogItem[] = [
     href: 'historical-import',
     permissionKey: PERMISSIONS.NAV_HISTORICAL_IMPORT,
     group: 'admin',
+  },
+  {
+    // Super admins and admins (the page and its API check the role).
+    // MANAGE_DIRECTORY: by default only those two roles hold it, so the menu
+    // item doesn't show for roles (e.g. reviewer) the page would turn away.
+    id: 'people-admin',
+    label: 'People',
+    href: 'people-admin',
+    permissionKey: PERMISSIONS.MANAGE_DIRECTORY,
+    group: 'admin',
+    permissionLabel: 'Manage Directory',
   },
   {
     id: 'organizations-merge',

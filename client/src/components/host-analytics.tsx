@@ -388,7 +388,7 @@ export default function HostAnalytics({
                 <div className="text-2xl font-bold text-orange-600">
                   {hostData.totalSandwiches.toLocaleString()}
                 </div>
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-sm text-gray-600 mt-1">
                   {hostData.totalIndividual.toLocaleString()} individual +{' '}
                   {hostData.totalGroup.toLocaleString()} group
                 </p>
@@ -406,7 +406,7 @@ export default function HostAnalytics({
                 <div className="text-2xl font-bold text-brand-primary">
                   {hostData.totalCollections.toLocaleString()}
                 </div>
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-sm text-gray-600 mt-1">
                   Total events recorded
                 </p>
               </CardContent>
@@ -423,7 +423,7 @@ export default function HostAnalytics({
                 <div className="text-2xl font-bold text-green-600">
                   {hostData.averagePerCollection}
                 </div>
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-sm text-gray-600 mt-1">
                   Sandwiches per collection
                 </p>
               </CardContent>
@@ -434,13 +434,13 @@ export default function HostAnalytics({
                 <CardTitle className="text-sm font-medium">
                   Group Partners
                 </CardTitle>
-                <Users className="h-4 w-4 text-purple-600" />
+                <Users className="h-4 w-4 text-brand-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-purple-600">
+                <div className="text-2xl font-bold text-brand-primary">
                   {hostData.uniqueGroups.length}
                 </div>
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-sm text-gray-600 mt-1">
                   Unique groups served
                 </p>
               </CardContent>
@@ -541,7 +541,7 @@ export default function HostAnalytics({
 
                       {month.groups.length > 0 && (
                         <div className="mt-3">
-                          <div className="text-xs text-gray-600 mb-2">
+                          <div className="text-sm text-gray-600 mb-2">
                             Group Partners:
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -549,7 +549,7 @@ export default function HostAnalytics({
                               <Badge
                                 key={group}
                                 variant="secondary"
-                                className="text-xs"
+                                className="text-sm"
                               >
                                 {group}
                               </Badge>

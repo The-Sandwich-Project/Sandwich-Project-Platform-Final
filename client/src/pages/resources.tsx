@@ -63,6 +63,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { EventIntakeTrainingGuide } from '@/components/resources/EventIntakeTrainingGuide';
+import { brandSafeColor, brandSafeTextColor } from '@/lib/brand-safe-color';
 
 import { usePageSession } from '@/hooks/usePageSession';
 // Category definitions with icons and colors (using brand color scheme)
@@ -422,11 +424,11 @@ function SandwichAssemblyGuides() {
               </div>
               <div className="p-4">
                 <h4 className="font-medium text-sm mb-1">{guide.title}</h4>
-                <p className="text-xs text-gray-500 mb-3">{guide.description}</p>
-                <div className="flex gap-2">
+                <p className="text-sm text-gray-500 mb-3">{guide.description}</p>
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleDownload(guide.fileUrl, guide.fileName)}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
+                    className="flex-1 min-w-[8rem] flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     Download
@@ -610,7 +612,7 @@ function SandwichGuideUploadDialog({
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               required
             />
-            <p className="text-xs text-gray-500">JPG, PNG, or WEBP up to 15MB.</p>
+            <p className="text-sm text-gray-500">JPG, PNG, or WEBP up to 15MB.</p>
           </div>
 
           {file && (
@@ -718,7 +720,7 @@ function SandwichGuideEditDialog({
             />
           </div>
 
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             To replace the image itself, delete this guide and upload a new one.
           </p>
 
@@ -1094,10 +1096,10 @@ export function Resources() {
             {item.tags.map((tag) => (
               <span
                 key={tag.id}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-700"
+                className="inline-flex items-center gap-1 px-2 py-1 text-sm rounded-full bg-gray-100 text-gray-700"
                 style={
                   tag.color
-                    ? { backgroundColor: `${tag.color}20`, color: tag.color }
+                    ? { backgroundColor: `${brandSafeColor(tag.color)}20`, color: brandSafeTextColor(tag.color, tag.color) }
                     : undefined
                 }
               >
@@ -1109,7 +1111,7 @@ export function Resources() {
         )}
 
         {/* Metadata */}
-        <div className="flex items-center gap-4 mb-3 text-xs text-gray-500">
+        <div className="flex items-center gap-4 mb-3 text-sm text-gray-500">
           <span className="flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
             {item.resource.accessCount} views
@@ -1413,8 +1415,8 @@ export function Resources() {
                             style={
                               tag.tag.color && !isSelected
                                 ? {
-                                    backgroundColor: `${tag.tag.color}20`,
-                                    color: tag.tag.color,
+                                    backgroundColor: `${brandSafeColor(tag.tag.color)}20`,
+                                    color: brandSafeTextColor(tag.tag.color, tag.tag.color),
                                   }
                                 : undefined
                             }
@@ -1451,7 +1453,7 @@ export function Resources() {
                     <p className="font-medium text-sm text-gray-900 truncate">
                       {resource.resource.title}
                     </p>
-                    <p className="text-xs text-gray-500 truncate">
+                    <p className="text-sm text-gray-500 truncate">
                       {resource.resource.accessCount} views
                     </p>
                   </button>
@@ -1477,7 +1479,7 @@ export function Resources() {
                     <p className="font-medium text-sm text-gray-900 truncate">
                       {fav.resource.title}
                     </p>
-                    <p className="text-xs text-gray-500 truncate">
+                    <p className="text-sm text-gray-500 truncate">
                       {fav.resource.accessCount} views
                     </p>
                   </button>
@@ -1503,7 +1505,7 @@ export function Resources() {
                     <p className="font-medium text-sm text-gray-900 truncate">
                       {recent.resource.title}
                     </p>
-                    <p className="text-xs text-gray-500 truncate">
+                    <p className="text-sm text-gray-500 truncate">
                       {recent.lastAccessed &&
                         new Date(recent.lastAccessed).toLocaleDateString()}
                     </p>
@@ -1513,6 +1515,9 @@ export function Resources() {
             </div>
           )}
         </div>
+
+        {/* Event Intake Training Guide (read-only reference for the intake team) */}
+        <EventIntakeTrainingGuide />
 
         {/* Sandwich Assembly Guides */}
         <SandwichAssemblyGuides />

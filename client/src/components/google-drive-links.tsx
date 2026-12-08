@@ -54,7 +54,7 @@ export default function GoogleDriveLinks() {
     document: { icon: 'file-text', color: 'blue' },
     spreadsheet: { icon: 'sheet', color: 'green' },
     presentation: { icon: 'presentation', color: 'amber' },
-    image: { icon: 'image', color: 'purple' },
+    image: { icon: 'image', color: 'light-teal' },
     video: { icon: 'video', color: 'red' },
     audio: { icon: 'music', color: 'pink' },
     archive: { icon: 'archive', color: 'gray' },
@@ -74,11 +74,22 @@ export default function GoogleDriveLinks() {
     { value: 'utensils', label: 'Food', icon: Icons.Utensils },
   ];
 
+  // Full class names so Tailwind keeps them (no runtime-built classes).
+  const COLOR_SWATCH: Record<string, string> = {
+    blue: 'bg-blue-500',
+    green: 'bg-green-500',
+    amber: 'bg-amber-500',
+    'light-teal': 'bg-brand-light-blue',
+    red: 'bg-red-500',
+    pink: 'bg-pink-500',
+    gray: 'bg-gray-500',
+  };
+
   const colorOptions = [
     { value: 'blue', label: 'Blue' },
     { value: 'green', label: 'Green' },
     { value: 'amber', label: 'Amber' },
-    { value: 'purple', label: 'Purple' },
+    { value: 'light-teal', label: 'Light teal' },
     { value: 'red', label: 'Red' },
     { value: 'pink', label: 'Pink' },
     { value: 'gray', label: 'Gray' },
@@ -136,7 +147,7 @@ export default function GoogleDriveLinks() {
           setFormData((prev) => ({
             ...prev,
             icon: 'image',
-            iconColor: 'purple',
+            iconColor: 'light-teal',
           }));
         } else if (['mp4', 'avi', 'mov', 'wmv'].includes(fileExtension)) {
           setFormData((prev) => ({ ...prev, icon: 'video', iconColor: 'red' }));
@@ -226,8 +237,9 @@ export default function GoogleDriveLinks() {
         return 'text-green-500';
       case 'amber':
         return 'text-amber-500';
-      case 'purple':
-        return 'text-purple-500';
+      case 'light-teal':
+      case 'purple': // color-check-ignore: value saved on older rows
+        return 'text-brand-primary';
       default:
         return 'text-blue-500';
     }
@@ -297,7 +309,7 @@ export default function GoogleDriveLinks() {
                       </label>
                       <p className="pl-1">or drag and drop</p>
                     </div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-sm text-gray-500">
                       Any file type up to 10MB
                     </p>
                   </div>
@@ -313,7 +325,7 @@ export default function GoogleDriveLinks() {
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t" />
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
+                <div className="relative flex justify-center text-sm uppercase">
                   <span className="bg-white px-2 text-gray-500">
                     Or add link
                   </span>
@@ -403,7 +415,7 @@ export default function GoogleDriveLinks() {
                         <SelectItem key={option.value} value={option.value}>
                           <div className="flex items-center gap-2">
                             <div
-                              className={`w-3 h-3 rounded-full bg-${option.value}-500`}
+                              className={`w-3 h-3 rounded-full ${COLOR_SWATCH[option.value] ?? 'bg-blue-500'}`}
                             ></div>
                             {option.label}
                           </div>

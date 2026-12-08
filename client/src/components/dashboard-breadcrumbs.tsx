@@ -21,10 +21,16 @@ export function DashboardBreadcrumbs({
     return generateBreadcrumbs(activeSection, additionalSegments);
   }, [activeSection, additionalSegments]);
 
-  // Don't show breadcrumbs on the main dashboard
-  if (activeSection === 'dashboard' && additionalSegments.length === 0) {
+  // Don't show breadcrumbs on the main dashboard, or for a section the nav
+  // doesn't know (the page then shows its own trail).
+  if (segments.length === 0 || (activeSection === 'dashboard' && additionalSegments.length === 0)) {
     return null;
   }
 
-  return <PageBreadcrumbs segments={segments} className={className} />;
+  return <PageBreadcrumbs segments={segments} className={className} fromShell />;
+}
+
+/** Whether the shell draws a breadcrumb trail for this section. */
+export function shellShowsBreadcrumbs(activeSection: string): boolean {
+  return activeSection !== 'dashboard' && generateBreadcrumbs(activeSection).length > 0;
 }

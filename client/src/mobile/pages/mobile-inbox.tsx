@@ -109,11 +109,11 @@ export function MobileInbox() {
                         {message.subject || 'No subject'}
                       </h3>
                       {message.preview && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
                           {message.preview}
                         </p>
                       )}
-                      <div className="flex items-center gap-1 mt-1 text-xs text-slate-400">
+                      <div className="flex items-center gap-1 mt-1 text-sm text-slate-400">
                         <Clock className="w-3 h-3" />
                         <span>
                           {formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}

@@ -46,6 +46,7 @@ import {
   Mail,
   MapPin,
   Activity,
+  BellRing,
 } from 'lucide-react';
 import CleanPermissionsEditor from '@/components/clean-permissions-editor';
 import BulkPermissionsManager from '@/components/bulk-permissions-manager';
@@ -58,6 +59,14 @@ import { UserAvatar } from '@/components/user-management';
 import { ComprehensiveUserDialog } from '@/components/user-management/ComprehensiveUserDialog';
 import { PasswordDialog } from '@/components/user-management/PasswordDialog';
 import { SMSDialog } from '@/components/user-management/SMSDialog';
+import { CollectionReminderContacts } from '@/components/collection-reminder-contacts';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { SimplifiedUserTableRow } from '@/components/user-management/SimplifiedUserTableRow';
 import { IndividualUserActivity } from '@/components/individual-user-activity';
 import { UserActivityMonitor } from '@/components/user-management/UserActivityMonitor';
@@ -110,6 +119,7 @@ export default function UserManagementFinal() {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [showSMSDialog, setShowSMSDialog] = useState(false);
+  const [showReminderContacts, setShowReminderContacts] = useState(false);
   const [smsUser, setSmsUser] = useState<User | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
   const [isSendingSMSInstructions, setIsSendingSMSInstructions] = useState(false);
@@ -417,6 +427,15 @@ export default function UserManagementFinal() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 sm:flex-none"
+            onClick={() => setShowReminderContacts(true)}
+          >
+            <BellRing className="h-4 w-4 mr-2" />
+            Collection reminder contacts
+          </Button>
           <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
             <Download className="h-4 w-4 mr-2" />
             Export
@@ -439,31 +458,31 @@ export default function UserManagementFinal() {
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)} className="space-y-6">
         <TabsList className="flex flex-wrap h-auto gap-1 p-1">
-          <TabsTrigger value="users" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="users" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Users
           </TabsTrigger>
-          <TabsTrigger value="pending" className="flex items-center gap-1.5 sm:gap-2 relative text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="pending" className="flex items-center gap-1.5 sm:gap-2 relative text-sm sm:text-sm px-2 sm:px-3">
             <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Pending Approvals</span>
             <span className="sm:hidden">Pending</span>
             {pendingRegistrations.length > 0 && (
-              <Badge variant="destructive" className="ml-0.5 sm:ml-1 h-4 w-4 sm:h-5 sm:w-5 p-0 flex items-center justify-center text-[10px] sm:text-xs">
+              <Badge variant="destructive" className="ml-0.5 sm:ml-1 h-4 w-4 sm:h-5 sm:w-5 p-0 flex items-center justify-center text-sm sm:text-sm">
                 {pendingRegistrations.length}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="permissions" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="permissions" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Permissions</span>
             <span className="sm:hidden">Perms</span>
           </TabsTrigger>
-          <TabsTrigger value="activity" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="activity" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <Activity className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Activity</span>
             <span className="sm:hidden">Activity</span>
           </TabsTrigger>
-          <TabsTrigger value="impact" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+          <TabsTrigger value="impact" className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3">
             <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Impact
           </TabsTrigger>
@@ -482,7 +501,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Users className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-sm text-gray-500 mt-2">
                   {userStats.active} active, {userStats.inactive} inactive
                 </p>
               </CardContent>
@@ -500,7 +519,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Shield className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Super admins & admins</p>
+                <p className="text-sm text-gray-500 mt-2">Super admins & admins</p>
               </CardContent>
             </Card>
 
@@ -516,7 +535,7 @@ export default function UserManagementFinal() {
                   </div>
                   <Award className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Hosts & volunteers</p>
+                <p className="text-sm text-gray-500 mt-2">Hosts & volunteers</p>
               </CardContent>
             </Card>
 
@@ -531,7 +550,7 @@ export default function UserManagementFinal() {
                   </div>
                   <UserCheck className="h-8 w-8 text-gray-400" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Community members</p>
+                <p className="text-sm text-gray-500 mt-2">Community members</p>
               </CardContent>
             </Card>
           </div>
@@ -759,7 +778,7 @@ export default function UserManagementFinal() {
                             </div>
 
                             {registration.metadata?.smsConsent?.enabled && (
-                              <Badge variant="outline" className="mt-2 text-xs bg-green-50 text-green-700 border-green-200">
+                              <Badge variant="outline" className="mt-2 text-sm bg-green-50 text-green-700 border-green-200">
                                 <MessageCircle className="h-3 w-3 mr-1" />
                                 Opted in to SMS alerts
                               </Badge>
@@ -889,6 +908,18 @@ export default function UserManagementFinal() {
         onSetPassword={handleSetPassword}
         isPending={setPasswordMutation.isPending}
       />
+
+      <Dialog open={showReminderContacts} onOpenChange={setShowReminderContacts}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Collection reminder contacts</DialogTitle>
+            <DialogDescription>
+              Who gets each host location's weekly "numbers haven't been submitted" reminder.
+            </DialogDescription>
+          </DialogHeader>
+          {showReminderContacts && <CollectionReminderContacts />}
+        </DialogContent>
+      </Dialog>
 
       <SMSDialog
         user={smsUser}

@@ -12,11 +12,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { BaseMapTiles } from '@/components/maps/BaseMapTiles';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Marker color constants
 const COLORS = {
   volunteer: '#10B981',  // Volunteer needed - green
-  driver: '#8B5CF6',     // Regular driver needed - purple
+  driver: '#236383',     // Regular driver needed - primary teal
   vanDriver: '#F59E0B',  // Van driver needed - amber/orange
 } as const;
 
@@ -107,15 +108,15 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
       {/* Role badges */}
       <div className="flex flex-wrap gap-2 mb-3">
         {needsVolunteer && (
-          <Badge className="bg-green-600 text-white text-xs">Volunteer Needed</Badge>
+          <Badge className="bg-green-600 text-white text-sm">Volunteer Needed</Badge>
         )}
         {needsVanDriver && (
-          <Badge style={{ backgroundColor: COLORS.vanDriver }} className="text-white text-xs font-semibold">
+          <Badge style={{ backgroundColor: COLORS.vanDriver }} className="text-white text-sm font-semibold">
             Van Driver Needed
           </Badge>
         )}
         {needsDriver && !needsVanDriver && (
-          <Badge style={{ backgroundColor: COLORS.driver }} className="text-white text-xs">Driver Needed</Badge>
+          <Badge style={{ backgroundColor: COLORS.driver }} className="text-white text-sm">Driver Needed</Badge>
         )}
       </div>
 
@@ -132,14 +133,14 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
         {event.email && (
           <div className="flex items-center gap-2">
             <Mail className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-gray-700 text-xs truncate">{event.email}</span>
+            <span className="text-gray-700 text-sm truncate">{event.email}</span>
           </div>
         )}
 
         {event.phone && (
           <div className="flex items-center gap-2">
             <Phone className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-gray-700">{event.phone}</span>
+            <span className="text-gray-700">{formatPhoneDisplay(event.phone)}</span>
           </div>
         )}
 
@@ -148,7 +149,7 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
           <span className="text-base text-gray-800 font-medium">{getEventDate(event)}</span>
         </div>
 
-        {event.estimatedSandwichCount && (
+        {!!event.estimatedSandwichCount && (
           <div className="flex items-center gap-2">
             <Package className="w-3 h-3 text-gray-500 flex-shrink-0" />
             <span className="text-base text-gray-800 font-medium">
@@ -160,7 +161,7 @@ const VolunteerOpportunityPopup = ({ event, onEventClick }: { event: EventReques
         {event.eventAddress && (
           <div className="flex items-center gap-2">
             <MapPin className="w-3 h-3 text-gray-500 flex-shrink-0" />
-            <span className="text-xs text-gray-600 line-clamp-2">{event.eventAddress}</span>
+            <span className="text-sm text-gray-600 line-clamp-2">{event.eventAddress}</span>
           </div>
         )}
       </div>
@@ -187,7 +188,7 @@ function EventMarker({
 }) {
   const { needsVolunteer, needsDriver, needsVanDriver } = getEventNeeds(event);
 
-  // Priority-based marker color: van driver (amber) > driver (purple) > volunteer (green)
+  // Priority-based marker color: van driver (amber) > driver (primary teal) > volunteer (green)
   let markerColor: string;
   let markerLabel: string;
 
@@ -315,7 +316,7 @@ export function VolunteerOpportunitiesMap({ events, onEventClick }: VolunteerOpp
       )}
 
       {/* Legend */}
-      <div className="absolute bottom-4 left-3 z-[1000] bg-white/95 backdrop-blur-sm rounded-lg shadow-md px-3 py-2.5 text-xs border border-gray-200">
+      <div className="absolute bottom-4 left-3 z-[1000] bg-white/95 backdrop-blur-sm rounded-lg shadow-md px-3 py-2.5 text-sm border border-gray-200">
         <div className="font-semibold text-gray-700 mb-1.5">Map Legend</div>
         <div className="space-y-1">
           <div className="flex items-center gap-2">

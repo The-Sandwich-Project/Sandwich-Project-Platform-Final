@@ -57,7 +57,7 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
               size="sm"
               variant="outline"
               onClick={onView}
-              className="h-8 w-8 p-0"
+              className="h-8 w-8 p-0 md:min-h-0 md:min-w-0 md:h-8"
               title="View details"
             >
               <Eye className="h-4 w-4" />
@@ -66,7 +66,7 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
               size="sm"
               variant="outline"
               onClick={onEdit}
-              className="h-8 w-8 p-0"
+              className="h-8 w-8 p-0 md:min-h-0 md:min-w-0 md:h-8"
               title="Edit event"
             >
               <Edit2 className="h-4 w-4" />
@@ -76,7 +76,7 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={onDuplicate}
-                className="h-8 w-8 p-0"
+                className="h-8 w-8 p-0 md:min-h-0 md:min-w-0 md:h-8"
                 title="Duplicate event"
                 aria-label="Duplicate event"
               >
@@ -87,7 +87,7 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
               size="sm"
               variant="outline"
               onClick={onDelete}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 md:min-h-0 md:min-w-0 md:h-8"
               title="Delete"
             >
               <Trash2 className="h-4 w-4" />
@@ -117,10 +117,10 @@ export const NonEventCard: React.FC<NonEventCardProps> = ({
             <p className="text-sm font-medium text-stone-700 mb-1">Reason</p>
             <p className="text-sm text-stone-600">{(request as any).nonEventReason}</p>
             {(request as any).nonEventNotes && (
-              <p className="text-xs text-stone-500 mt-1">{(request as any).nonEventNotes}</p>
+              <p className="text-sm text-stone-500 mt-1">{(request as any).nonEventNotes}</p>
             )}
             {(request as any).nonEventBy && (
-              <p className="text-xs text-stone-400 mt-1">
+              <p className="text-sm text-stone-400 mt-1">
                 Marked by {resolveUserName((request as any).nonEventBy)}
                 {(request as any).nonEventAt && ` on ${new Date((request as any).nonEventAt).toLocaleDateString()}`}
               </p>

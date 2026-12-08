@@ -1,3 +1,4 @@
+import { parseTimestamp } from '@shared/date-utils';
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -68,7 +69,7 @@ function getInitials(user: OnlineUser): string {
 
 const AVATAR_COLORS = [
   'bg-blue-500', 'bg-rose-500', 'bg-green-600', 'bg-amber-500',
-  'bg-purple-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-600',
+  'bg-brand-primary', 'bg-pink-500', 'bg-brand-primary', 'bg-teal-600',
   'bg-orange-500', 'bg-cyan-600',
 ];
 
@@ -90,11 +91,9 @@ function getDisplayName(user: OnlineUser): string {
 }
 
 function getTimeAgo(lastActiveAt: string | null): string {
-  if (!lastActiveAt) return 'Unknown';
-  const now = new Date();
-  const lastActive = new Date(lastActiveAt);
-  const diffMs = now.getTime() - lastActive.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
+  const lastActive = parseTimestamp(lastActiveAt);
+  if (!lastActive) return 'Unknown';
+  const diffMins = Math.max(0, Math.floor((Date.now() - lastActive.getTime()) / 60000));
 
   if (diffMins < 1) return 'Just now';
   if (diffMins === 1) return '1 min ago';
@@ -150,7 +149,7 @@ export function OnlineUsers() {
           {count > 0 && (
             <Badge
               variant="secondary"
-              className="h-5 min-w-[20px] text-xs bg-green-400 text-white border-green-500"
+              className="h-5 min-w-[20px] text-sm bg-green-400 text-white border-green-500"
             >
               {count}
             </Badge>
@@ -164,7 +163,7 @@ export function OnlineUsers() {
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
               Online Now
             </h4>
-            <p className="text-xs text-teal-600 mt-0.5">
+            <p className="text-sm text-teal-600 mt-0.5">
               {count} team member{count !== 1 ? 's' : ''} active
             </p>
           </div>
@@ -199,7 +198,7 @@ export function OnlineUsers() {
                     <div className="relative">
                       <Avatar className="h-8 w-8">
                         <AvatarImage src={user.profileImageUrl || undefined} />
-                        <AvatarFallback className={`${getAvatarColor(user.id)} text-white text-xs`}>
+                        <AvatarFallback className={`${getAvatarColor(user.id)} text-white text-sm`}>
                           {getInitials(user)}
                         </AvatarFallback>
                       </Avatar>
@@ -212,7 +211,7 @@ export function OnlineUsers() {
                         </p>
                         <DeviceIcons devices={user.devices} />
                       </div>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="text-sm text-slate-500 truncate">
                         {getTimeAgo(user.lastActiveAt)}
                       </p>
                     </div>

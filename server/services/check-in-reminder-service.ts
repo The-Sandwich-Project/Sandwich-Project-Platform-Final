@@ -1,592 +1,499 @@
 /**
- * Check-In Reminder Processing Service
+ * Event alerts (formerly "check-in reminders"): one daily email per TSP contact.
  *
- * Processes user-configured recurring reminders for event requests.
- * Supports multiple rule types per event:
- *   - no_contact: No contact attempt logged in X days
- *   - stale_event: No updates on event for X days
- *   - date_approaching_inprocess: Desired date nearing while still in-process
- *   - date_approaching_scheduled: Scheduled event date approaching
- *   - staffing_unmet: Unmet staffing needs X days before scheduled event
- *   - general_checkin: General periodic check-in (legacy)
+ * Once a day, for each active person, check every event they're the TSP
+ * contact for (New, In Process, Scheduled, Rescheduled) against their alert
+ * settings, and send ONE email listing every alert due today, most urgent
+ * first, with everything needed to act from the email. Nothing due = no email.
+ *
+ * Timing rules (which alert fires when) are in ./event-alerts/rules.ts; the
+ * email/text/bell content is in ./event-alerts/digest-email.ts. This file
+ * loads the data, enforces the daily limit, sends, and records what went out.
+ *
+ * - Runs hourly (cron-jobs.ts) and sends on the first run at or after 9 AM
+ *   Eastern, so a server restart at 9:00 doesn't cost a day.
+ * - HARD LIMIT: one digest per person per Eastern day. Today's slot is claimed
+ *   by inserting a row in event_alert_digest_sends (primary key: person + day)
+ *   before anything is sent, so a double run or two servers can't send twice.
+ *   It lives in its own table, not users.metadata, so a settings save that
+ *   rewrites metadata can't erase a claim mid-send.
+ * - Each person's events and account are re-read right before their digest is
+ *   built, so a reassignment or deactivation during the run is respected.
+ * - Each real run first forgets sent-history that no longer applies (event
+ *   reassigned, moved to a status the alert doesn't cover, deleted), so a
+ *   returned event or a status reversal gets fresh alerts.
+ * - The bell entry is written first; if that fails the slot is released and
+ *   the next hourly run retries. Email/text failures are logged (the bell
+ *   still has it).
+ * - What was sent is recorded per event + person + alert in
+ *   event_check_in_reminders (last_sent_at / last_sent_key). That drives the
+ *   "every X days" and "once per checkpoint" timing.
+ * - Dry run (CHECK_IN_REMINDERS_DRY_RUN=true, or the admin dry-run endpoint):
+ *   works out exactly what each person would get and writes NOTHING.
  */
-
-import sgMail from '@sendgrid/mail';
-import { db } from '../db';
-import { eventCheckInReminders, eventReminderSnoozes, eventRequests, users, REMINDER_RULE_TYPES } from '@shared/schema';
-import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import { sendEmailOrThrow, isEmailConfigured } from './email';
+import { db, executeRawSql } from '../db';
+import { eventCheckInReminders, eventReminderSnoozes, eventRequests, users, notifications, eventAlertDigestSends } from '@shared/schema';
+import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import { logger } from '../utils/production-safe-logger';
-import { EMAIL_FOOTER_HTML } from '../utils/email-footer';
 import { getAppBaseUrl } from '../config/constants';
-import { getUserMetadata, getCheckInReminderPreferences } from '@shared/types';
-import { isScheduledOrRescheduled } from '../../shared/event-status-workflow';
+import { getUserMetadata, getCheckInReminderPreferences, ACTIVE_ALERT_RULE_TYPES } from '@shared/types';
 import { sendTSPFollowupReminderSMS } from '../sms-service';
 import {
-  calculateNextDue,
-  ReminderFrequency,
-  CONDITION_COOLDOWN_FREQUENCY,
-  CONDITION_CHECK_FREQUENCY,
-} from '../utils/reminder-scheduling';
+  ALERT_STATUSES,
+  easternDateString,
+  easternHour,
+  evaluateEventAlerts,
+  maxSnoozeDays,
+  toAlertLines,
+  urgencyCompare,
+  type AlertRuleType,
+  type AlertSnooze,
+  type AlertState,
+  type DueAlert,
+} from './event-alerts/rules';
+import { renderDigest, type DigestItem, type RenderedDigest } from './event-alerts/digest-email';
 
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+/** First Eastern hour the daily digest may go out. */
+export const DIGEST_SEND_HOUR = 9;
+
+type UserRow = typeof users.$inferSelect;
+type EventRow = typeof eventRequests.$inferSelect;
+
+export function isCheckInReminderDryRun(): boolean {
+  return process.env.CHECK_IN_REMINDERS_DRY_RUN === 'true';
 }
 
-// Rule type display labels and descriptions for emails
-const RULE_TYPE_LABELS: Record<string, { label: string; getDescription: (thresholdDays: number) => string }> = {
-  [REMINDER_RULE_TYPES.NO_CONTACT]: {
-    label: 'No Contact Attempt',
-    getDescription: (days) => `No contact attempt has been logged in the last ${days} days.`,
-  },
-  [REMINDER_RULE_TYPES.STALE_EVENT]: {
-    label: 'Stale Event',
-    getDescription: (days) => `This event has had no updates in the last ${days} days.`,
-  },
-  [REMINDER_RULE_TYPES.DATE_APPROACHING_INPROCESS]: {
-    label: 'Date Approaching (In Process)',
-    getDescription: (days) => `The desired event date is within ${days} days and the event is still in process.`,
-  },
-  [REMINDER_RULE_TYPES.DATE_APPROACHING_SCHEDULED]: {
-    label: 'Scheduled Date Approaching',
-    getDescription: (days) => `The scheduled event date is within ${days} days.`,
-  },
-  [REMINDER_RULE_TYPES.STAFFING_UNMET]: {
-    label: 'Staffing Needs Unmet',
-    getDescription: (days) => `The event is within ${days} days and still has unmet staffing needs.`,
-  },
-  [REMINDER_RULE_TYPES.MISSING_DETAILS]: {
-    label: 'Missing Key Details',
-    getDescription: (days) => `The event is within ${days} days and is still missing key details (sandwich count, type, location, or pickup time).`,
-  },
-  [REMINDER_RULE_TYPES.GENERAL_CHECKIN]: {
-    label: 'General Check-In',
-    getDescription: () => `Time for a scheduled check-in on this event.`,
-  },
+export type DryRunEntry = {
+  kind: 'digest';
+  userId: string;
+  userName: string;
+  /** Where it would go (the bell always gets it too) */
+  wouldEmail: string | null;
+  wouldText: string | null;
+  subject: string;
+  events: { id: number; organization: string; detail: string }[];
 };
 
-
-function isConditionBasedRule(ruleType: string): boolean {
-  return ruleType !== REMINDER_RULE_TYPES.GENERAL_CHECKIN;
-}
-
-/**
- * Evaluate whether a reminder rule's condition is currently met.
- * Returns true if the condition IS met (i.e., the reminder SHOULD fire).
- */
-function evaluateRuleCondition(
-  ruleType: string,
-  thresholdDays: number,
-  event: any
-): boolean {
-  const now = new Date();
-  const msPerDay = 24 * 60 * 60 * 1000;
-
-  switch (ruleType) {
-    case REMINDER_RULE_TYPES.NO_CONTACT: {
-      // Only applies to in_process events
-      if (event.status !== 'in_process') return false;
-      const contactLog = event.contactAttemptsLog as Array<{ timestamp: string }> | null;
-      if (!contactLog || contactLog.length === 0) {
-        // No contact attempts ever — condition met
-        return true;
-      }
-      // Find the most recent contact attempt
-      const lastAttempt = contactLog.reduce((latest: string, entry: { timestamp: string }) => {
-        return entry.timestamp > latest ? entry.timestamp : latest;
-      }, contactLog[0].timestamp);
-      const daysSinceContact = (now.getTime() - new Date(lastAttempt).getTime()) / msPerDay;
-      return daysSinceContact >= thresholdDays;
-    }
-
-    case REMINDER_RULE_TYPES.STALE_EVENT: {
-      // Only applies to in_process events
-      if (event.status !== 'in_process') return false;
-      const lastUpdated = event.updatedAt ? new Date(event.updatedAt) : null;
-      if (!lastUpdated) return true;
-      const daysSinceUpdate = (now.getTime() - lastUpdated.getTime()) / msPerDay;
-      return daysSinceUpdate >= thresholdDays;
-    }
-
-    case REMINDER_RULE_TYPES.DATE_APPROACHING_INPROCESS: {
-      // Only applies to in_process events with a desired date
-      if (event.status !== 'in_process') return false;
-      const desiredDate = event.desiredEventDate ? new Date(event.desiredEventDate) : null;
-      if (!desiredDate) return false;
-      const daysUntilDate = (desiredDate.getTime() - now.getTime()) / msPerDay;
-      return daysUntilDate <= thresholdDays && daysUntilDate >= 0;
-    }
-
-    case REMINDER_RULE_TYPES.DATE_APPROACHING_SCHEDULED: {
-      // Only applies to scheduled events
-      if (!isScheduledOrRescheduled(event.status)) return false;
-      const scheduledDate = event.scheduledEventDate ? new Date(event.scheduledEventDate) : null;
-      if (!scheduledDate) return false;
-      const daysUntilDate = (scheduledDate.getTime() - now.getTime()) / msPerDay;
-      return daysUntilDate <= thresholdDays && daysUntilDate >= 0;
-    }
-
-    case REMINDER_RULE_TYPES.STAFFING_UNMET: {
-      // Only applies to scheduled events with staffing needs
-      if (!isScheduledOrRescheduled(event.status)) return false;
-      const scheduledDate = event.scheduledEventDate ? new Date(event.scheduledEventDate) : null;
-      if (!scheduledDate) return false;
-      const daysUntilDate = (scheduledDate.getTime() - now.getTime()) / msPerDay;
-      if (daysUntilDate > thresholdDays || daysUntilDate < 0) return false;
-
-      // Check if staffing needs are unmet (speaker role retired — no longer counted)
-      const driversNeeded = event.driversNeeded || 0;
-      const assignedDrivers = event.assignedDriverIds?.length || 0;
-      const volunteersNeeded = event.volunteersNeeded || 0;
-      const assignedVolunteers = event.assignedVolunteerIds?.length || 0;
-      const vanNeeded = event.vanDriverNeeded && !event.assignedVanDriverId && !event.customVanDriverName;
-
-      const hasUnmetNeeds =
-        assignedDrivers < driversNeeded ||
-        assignedVolunteers < volunteersNeeded ||
-        vanNeeded;
-
-      return hasUnmetNeeds;
-    }
-
-    case REMINDER_RULE_TYPES.MISSING_DETAILS: {
-      // Only applies to scheduled events
-      if (!isScheduledOrRescheduled(event.status)) return false;
-      const scheduledDate = event.scheduledEventDate ? new Date(event.scheduledEventDate) : null;
-      if (!scheduledDate) return false;
-      const daysUntilDate = (scheduledDate.getTime() - now.getTime()) / msPerDay;
-      if (daysUntilDate > thresholdDays || daysUntilDate < 0) return false;
-
-      // Check if key details are missing
-      const missingSandwichCount = !event.estimatedSandwichCount && event.estimatedSandwichCount !== 0;
-      const sandwichTypes = event.sandwichTypes as any[] | null;
-      const missingSandwichType = !sandwichTypes || sandwichTypes.length === 0;
-      const missingLocation = !event.eventAddress;
-      const missingPickupTime = !event.pickupTime;
-
-      return missingSandwichCount || missingSandwichType || missingLocation || missingPickupTime;
-    }
-
-    case REMINDER_RULE_TYPES.GENERAL_CHECKIN:
-    default:
-      // General check-in always fires when due (frequency-based only)
-      return true;
-  }
-}
-
-async function sendReminderEmail(
-  email: string,
-  userName: string,
-  orgName: string,
-  eventDate: string,
-  eventStatus: string,
-  eventId: number,
-  ruleType: string,
-  thresholdDays: number
-): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) return false;
-
-  const baseUrl = getAppBaseUrl();
-  const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
-  const ruleInfo = RULE_TYPE_LABELS[ruleType] || RULE_TYPE_LABELS[REMINDER_RULE_TYPES.GENERAL_CHECKIN];
-
-  try {
-    const msg = {
-      to: email,
-      from: 'katie@thesandwichproject.org',
-      subject: `Reminder: ${ruleInfo.label} - ${orgName}`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <div style="background: linear-gradient(135deg, #236383, #007E8C); padding: 20px; border-radius: 8px 8px 0 0;">
-            <h2 style="color: white; margin: 0;">${ruleInfo.label}</h2>
-          </div>
-          <div style="padding: 24px; background: #f9fafb; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 16px; color: #374151;">Hi ${userName},</p>
-            <p style="font-size: 15px; color: #4b5563;">
-              ${ruleInfo.getDescription(thresholdDays)}
-            </p>
-            <div style="background: white; border-left: 4px solid #FBAD3F; padding: 16px; margin: 16px 0; border-radius: 4px;">
-              <p style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600; color: #1f2937;">${orgName}</p>
-              <p style="margin: 0 0 4px 0; font-size: 14px; color: #6b7280;">Event Date: ${eventDate}</p>
-              <p style="margin: 0; font-size: 14px; color: #6b7280;">Status: ${eventStatus}</p>
-            </div>
-            <p style="font-size: 14px; color: #6b7280;">
-              Take a moment to review the event and follow up if needed.
-            </p>
-            <a href="${eventUrl}" style="display: inline-block; background: #007E8C; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; margin: 12px 0;">
-              View Event Details
-            </a>
-            <p style="font-size: 12px; color: #9ca3af; margin-top: 16px;">
-              You can adjust or turn off these reminders from the alarm icon on the event card.
-            </p>
-          </div>
-          ${EMAIL_FOOTER_HTML}
-        </div>
-      `,
-    };
-
-    await sgMail.send(msg);
-    return true;
-  } catch (error) {
-    logger.error(`Failed to send reminder email to ${email}:`, error);
-    return false;
-  }
-}
-
-async function sendReminderSMS(
-  phoneNumber: string,
-  orgName: string,
-  eventId: number,
-  ruleType: string
-): Promise<boolean> {
-  const baseUrl = getAppBaseUrl();
-  const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
-  const ruleInfo = RULE_TYPE_LABELS[ruleType] || RULE_TYPE_LABELS[REMINDER_RULE_TYPES.GENERAL_CHECKIN];
-  const message = `TSP Reminder (${ruleInfo.label}): ${orgName} needs attention. View: ${eventUrl}`;
-
-  try {
-    const result = await sendTSPFollowupReminderSMS(phoneNumber, message);
-    return result.success;
-  } catch (error) {
-    logger.error('Failed to send reminder SMS:', error);
-    return false;
-  }
-}
-
-/**
- * For users who have configured global defaults, auto-provision per-event
- * rows on any assigned events that don't have rows yet.  This runs once
- * per cron cycle and is idempotent — if rows already exist, it skips.
- */
-async function applyGlobalDefaultsToNewEvents(): Promise<number> {
-  let provisioned = 0;
-  try {
-    // Find users who have global defaults configured
-    const allUsers = await db.select().from(users);
-    const activeStatuses = ['new', 'in_process', 'scheduled', 'stalled'];
-
-    for (const user of allUsers) {
-      const prefs = getCheckInReminderPreferences(user);
-      if (!prefs?.configured) continue;
-
-      const enabledRules = prefs.rules.filter(r => r.enabled);
-      const enabledCorpRules = prefs.corporateRules?.filter(r => r.enabled) ?? [];
-      if (enabledRules.length === 0 && enabledCorpRules.length === 0) continue;
-
-      // Find events this user is TSP contact for (either tspContactAssigned or tspContact)
-      const assignedEvents = await db
-        .select({ id: eventRequests.id, status: eventRequests.status, isCorporatePriority: eventRequests.isCorporatePriority })
-        .from(eventRequests)
-        .where(
-          and(
-            or(
-              eq(eventRequests.tspContactAssigned, user.id),
-              eq(eventRequests.tspContact, user.id),
-            ),
-            sql`${eventRequests.status} IN (${sql.join(activeStatuses.map(s => sql`${s}`), sql`, `)})`,
-            sql`${eventRequests.deletedAt} IS NULL`,
-          ),
-        );
-
-      for (const event of assignedEvents) {
-        // Check if this event already has any rules for this user
-        const [existingRule] = await db
-          .select({ id: eventCheckInReminders.id })
-          .from(eventCheckInReminders)
-          .where(
-            and(
-              eq(eventCheckInReminders.eventRequestId, event.id),
-              eq(eventCheckInReminders.userId, user.id),
-            ),
-          )
-          .limit(1);
-
-        if (existingRule) continue; // Already has per-event rules
-
-        // Determine which rule set to use
-        const isCorp = event.isCorporatePriority === true;
-        const rulesToApply = isCorp && enabledCorpRules.length > 0
-          ? enabledCorpRules
-          : enabledRules;
-
-        // Create per-event rows from defaults
-        for (const rule of rulesToApply) {
-          const isCondBased = rule.ruleType !== 'general_checkin';
-          await db.insert(eventCheckInReminders).values({
-            eventRequestId: event.id,
-            userId: user.id,
-            ruleType: rule.ruleType,
-            enabled: true,
-            thresholdDays: rule.thresholdDays,
-            frequency: isCondBased ? 'daily' : rule.frequency,
-            channel: prefs.defaultChannel,
-            nextDueAt: calculateNextDue(isCondBased ? 'daily' : rule.frequency as ReminderFrequency),
-          }).onConflictDoNothing(); // unique index prevents duplicates
-          provisioned++;
-        }
-      }
-    }
-  } catch (error) {
-    logger.error('[CheckInReminders] Error applying global defaults:', error);
-  }
-  return provisioned;
-}
-
-export async function processCheckInReminders(): Promise<{
+export type DigestRunResult = {
+  /** People whose events were evaluated */
   processed: number;
+  /** Digests delivered by email or text */
   sent: number;
   errors: number;
-}> {
-  const now = new Date();
-  let processed = 0;
-  let sent = 0;
-  let errors = 0;
+  dryRun: boolean;
+  /** Set when the run did nothing on purpose (e.g. before 9 AM) */
+  skipped?: string;
+  /** Dry run only: everything that would have gone out */
+  plan: DryRunEntry[];
+};
 
-  try {
-    // Auto-provision per-event rules from global defaults for new events
-    const provisioned = await applyGlobalDefaultsToNewEvents();
-    if (provisioned > 0) {
-      logger.info(`[CheckInReminders] Provisioned ${provisioned} rules from global defaults`);
-    }
+function displayName(user: UserRow): string {
+  return user.displayName || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || user.id;
+}
 
-    // Get all enabled reminders that are due
-    const dueReminders = await db
-      .select()
-      .from(eventCheckInReminders)
-      .where(
-        and(
-          eq(eventCheckInReminders.enabled, true),
-          lte(eventCheckInReminders.nextDueAt, now)
-        )
+function plannedChannels(user: UserRow, channel: string): { wouldEmail: string | null; wouldText: string | null } {
+  const email = user.preferredEmail || user.email || null;
+  const consent = getUserMetadata(user).smsConsent;
+  const phone = consent?.enabled && consent.phoneNumber ? consent.phoneNumber : null;
+  return {
+    wouldEmail: channel === 'email' || channel === 'both' ? email : null,
+    wouldText: channel === 'sms' || channel === 'both' ? phone : null,
+  };
+}
+
+/** Same rule everywhere: tspContact wins; the legacy field counts only when it's empty. */
+function ownerOf(event: Pick<EventRow, 'tspContact' | 'tspContactAssigned'>): string | null {
+  return event.tspContact || event.tspContactAssigned || null;
+}
+
+// ---------------------------------------------------------------------------
+// Daily limit
+// ---------------------------------------------------------------------------
+
+async function alreadySentToday(userId: string, today: string): Promise<boolean> {
+  const rows = await db
+    .select({ userId: eventAlertDigestSends.userId })
+    .from(eventAlertDigestSends)
+    .where(and(eq(eventAlertDigestSends.userId, userId), eq(eventAlertDigestSends.sentOn, today)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Atomically claim today's digest for this person. False = already sent today. */
+async function claimDailySlot(userId: string, today: string): Promise<boolean> {
+  const claimed = await db
+    .insert(eventAlertDigestSends)
+    .values({ userId, sentOn: today })
+    .onConflictDoNothing()
+    .returning({ userId: eventAlertDigestSends.userId });
+  return claimed.length > 0;
+}
+
+/** Give today's slot back (nothing was delivered), so the next hourly run retries. */
+async function releaseDailySlot(userId: string, today: string): Promise<void> {
+  await db
+    .delete(eventAlertDigestSends)
+    .where(and(eq(eventAlertDigestSends.userId, userId), eq(eventAlertDigestSends.sentOn, today)));
+}
+
+/**
+ * Forget sent-history that no longer applies, so the alert starts fresh:
+ * - the event now belongs to someone else (a later return to this person gets
+ *   a catch-up alert), or is deleted / gone
+ * - the event left the statuses that alert covers (e.g. Scheduled back to In
+ *   Process gets its requested-date checkpoints again)
+ * A status change and change back between two hourly runs isn't seen; that's
+ * an accepted gap.
+ */
+async function pruneStaleAlertHistory(): Promise<void> {
+  // executeRawSql: works on both the Neon HTTP driver (production) and node-postgres.
+  await executeRawSql(sql`
+    DELETE FROM event_check_in_reminders r
+     WHERE NOT EXISTS (SELECT 1 FROM event_requests e WHERE e.id = r.event_request_id)
+        OR EXISTS (
+          SELECT 1 FROM event_requests e
+           WHERE e.id = r.event_request_id
+             AND (
+               e.deleted_at IS NOT NULL
+               OR coalesce(nullif(e.tsp_contact, ''), nullif(e.tsp_contact_assigned, '')) IS DISTINCT FROM r.user_id
+               OR (r.rule_type IN ('no_contact', 'stale_event', 'date_approaching_inprocess')
+                   AND e.status NOT IN ('new', 'in_process'))
+               OR (r.rule_type = 'date_approaching_scheduled'
+                   AND e.status NOT IN ('scheduled', 'rescheduled'))
+             )
+        )`);
+}
+
+// ---------------------------------------------------------------------------
+// Loading
+// ---------------------------------------------------------------------------
+
+type AlertData = {
+  usersById: Map<string, UserRow>;
+  eventsByOwner: Map<string, EventRow[]>;
+  /** `${eventId}:${userId}:${ruleType}` -> state */
+  state: Map<string, AlertState>;
+  /** `${eventId}:${userId}` -> active snoozes */
+  snoozes: Map<string, AlertSnooze[]>;
+};
+
+async function loadAlertData(onlyUserId?: string): Promise<AlertData> {
+  // One person: filter by owner in SQL (the per-person re-read runs once per
+  // contact, so it must not pull everyone's events). Same owner rule as
+  // ownerOf(): tspContact, or the legacy field only when tspContact is empty.
+  const assigned = onlyUserId
+    ? or(
+        eq(eventRequests.tspContact, onlyUserId),
+        and(sql`coalesce(${eventRequests.tspContact}, '') = ''`, eq(eventRequests.tspContactAssigned, onlyUserId)),
+      )
+    : or(
+        sql`coalesce(${eventRequests.tspContact}, '') <> ''`,
+        sql`coalesce(${eventRequests.tspContactAssigned}, '') <> ''`,
       );
+  const events = await db
+    .select()
+    .from(eventRequests)
+    .where(and(
+      inArray(eventRequests.status, [...ALERT_STATUSES]),
+      isNull(eventRequests.deletedAt),
+      assigned,
+    ));
 
-    if (dueReminders.length === 0) {
-      return { processed: 0, sent: 0, errors: 0 };
-    }
-
-    logger.info(`[CheckInReminders] Processing ${dueReminders.length} due reminders`);
-
-    // Prefetch all active snoozes for the affected event+user pairs to avoid per-reminder N+1 queries.
-    const affectedEventIds = [...new Set(dueReminders.map(r => r.eventRequestId))];
-    const allActiveSnoozes = affectedEventIds.length > 0
-      ? await db
-          .select()
-          .from(eventReminderSnoozes)
-          .where(
-            and(
-              inArray(eventReminderSnoozes.eventRequestId, affectedEventIds),
-              eq(eventReminderSnoozes.active, true),
-            ),
-          )
-      : [];
-    // Build a lookup map keyed by "eventRequestId:userId" for O(1) access in the loop
-    const snoozeMap = new Map<string, typeof allActiveSnoozes[0]>();
-    for (const snooze of allActiveSnoozes) {
-      snoozeMap.set(`${snooze.eventRequestId}:${snooze.userId}`, snooze);
-    }
-
-    for (const reminder of dueReminders) {
-      processed++;
-
-      try {
-        // Get the event request with all fields needed for condition evaluation
-        const [event] = await db
-          .select()
-          .from(eventRequests)
-          .where(eq(eventRequests.id, reminder.eventRequestId))
-          .limit(1);
-
-        if (!event || event.deletedAt) {
-          // Event deleted or doesn't exist - disable reminder
-          await db
-            .update(eventCheckInReminders)
-            .set({ enabled: false, updatedAt: new Date() })
-            .where(eq(eventCheckInReminders.id, reminder.id));
-          continue;
-        }
-
-        // Skip completed/declined events - auto-disable
-        if (['completed', 'declined', 'cancelled'].includes(event.status || '')) {
-          await db
-            .update(eventCheckInReminders)
-            .set({ enabled: false, updatedAt: new Date() })
-            .where(eq(eventCheckInReminders.id, reminder.id));
-          continue;
-        }
-
-        // Check for active snooze on this event+user (using prefetched map)
-        const activeSnooze = snoozeMap.get(`${reminder.eventRequestId}:${reminder.userId}`) ?? null;
-
-        if (activeSnooze) {
-          let snoozeSuppressed = false;
-
-          if (activeSnooze.snoozeType === 'until_contact') {
-            // Auto-cancel if a new contact was logged after the snooze was created
-            const contactLog = event.contactAttemptsLog as Array<{ timestamp: string }> | null;
-            const latestContact = contactLog?.reduce(
-              (latest: string | null, entry: { timestamp: string }) =>
-                !latest || entry.timestamp > latest ? entry.timestamp : latest,
-              null,
-            );
-            if (latestContact && new Date(latestContact) > activeSnooze.createdAt) {
-              // Contact logged since snooze — auto-cancel
-              await db
-                .update(eventReminderSnoozes)
-                .set({ active: false, cancelledAt: new Date() })
-                .where(eq(eventReminderSnoozes.id, activeSnooze.id));
-              snoozeMap.delete(`${reminder.eventRequestId}:${reminder.userId}`);
-              logger.info(`[CheckInReminders] Auto-cancelled until_contact snooze for event ${reminder.eventRequestId} (new contact logged)`);
-            } else {
-              snoozeSuppressed = true;
-            }
-          } else if (activeSnooze.snoozedUntil) {
-            // Timed or until_date: check if snooze has expired
-            if (now <= activeSnooze.snoozedUntil) {
-              snoozeSuppressed = true;
-            } else {
-              // Snooze expired — auto-cancel
-              await db
-                .update(eventReminderSnoozes)
-                .set({ active: false, cancelledAt: new Date() })
-                .where(eq(eventReminderSnoozes.id, activeSnooze.id));
-              snoozeMap.delete(`${reminder.eventRequestId}:${reminder.userId}`);
-            }
-          }
-
-          if (snoozeSuppressed) {
-            // For timed/until_date snoozes, reschedule to just after snooze end to avoid daily writes.
-            // For until_contact (open-ended), fall back to daily check.
-            let nextDue: Date;
-            if (activeSnooze.snoozedUntil) {
-              // Re-check the day after the snooze expires (9 AM)
-              nextDue = new Date(activeSnooze.snoozedUntil);
-              nextDue.setDate(nextDue.getDate() + 1);
-              nextDue.setHours(9, 0, 0, 0);
-            } else {
-              nextDue = calculateNextDue('daily');
-            }
-            await db
-              .update(eventCheckInReminders)
-              .set({ nextDueAt: nextDue, updatedAt: new Date() })
-              .where(eq(eventCheckInReminders.id, reminder.id));
-            continue;
-          }
-        }
-
-        // Evaluate whether the rule's condition is met
-        const conditionMet = evaluateRuleCondition(
-          reminder.ruleType,
-          reminder.thresholdDays || 7,
-          event
-        );
-
-        if (!conditionMet) {
-          // Condition not met — reschedule for next check but don't send
-          // Condition-based rules recheck daily; frequency-based use their frequency
-          const nextDue = isConditionBasedRule(reminder.ruleType)
-            ? calculateNextDue(CONDITION_CHECK_FREQUENCY)
-            : calculateNextDue(reminder.frequency as ReminderFrequency);
-          await db
-            .update(eventCheckInReminders)
-            .set({ nextDueAt: nextDue, updatedAt: new Date() })
-            .where(eq(eventCheckInReminders.id, reminder.id));
-          continue;
-        }
-
-        // Get the user
-        const [user] = await db
-          .select()
-          .from(users)
-          .where(eq(users.id, reminder.userId))
-          .limit(1);
-
-        if (!user) {
-          errors++;
-          continue;
-        }
-
-        const userName = user.displayName || user.firstName || 'there';
-        const orgName = event.organizationName || 'Unknown Organization';
-        const eventDate = event.scheduledEventDate
-          ? new Date(event.scheduledEventDate).toLocaleDateString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })
-          : event.desiredEventDate
-            ? new Date(event.desiredEventDate).toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : 'TBD';
-        const eventStatus = event.status || 'unknown';
-
-        let emailSent = false;
-        let smsSent = false;
-
-        // Send email if channel includes email
-        if (reminder.channel === 'email' || reminder.channel === 'both') {
-          const email = user.preferredEmail || user.email;
-          if (email) {
-            emailSent = await sendReminderEmail(
-              email,
-              userName,
-              orgName,
-              eventDate,
-              eventStatus,
-              event.id,
-              reminder.ruleType,
-              reminder.thresholdDays || 7
-            );
-          }
-        }
-
-        // Send SMS if channel includes SMS
-        if (reminder.channel === 'sms' || reminder.channel === 'both') {
-          const metadata = getUserMetadata(user);
-          const smsConsent = metadata.smsConsent;
-          if (smsConsent?.enabled && smsConsent.phoneNumber) {
-            smsSent = await sendReminderSMS(
-              smsConsent.phoneNumber,
-              orgName,
-              event.id,
-              reminder.ruleType
-            );
-          }
-        }
-
-        if (emailSent || smsSent) {
-          sent++;
-        }
-
-        // Update lastSentAt and calculate next due date
-        // Condition-based rules use a cooldown after sending to avoid spam;
-        // frequency-based rules (general_checkin) use their configured frequency
-        const nextDue = isConditionBasedRule(reminder.ruleType)
-          ? calculateNextDue(CONDITION_COOLDOWN_FREQUENCY)
-          : calculateNextDue(reminder.frequency as ReminderFrequency);
-        await db
-          .update(eventCheckInReminders)
-          .set({
-            lastSentAt: new Date(),
-            nextDueAt: nextDue,
-            updatedAt: new Date(),
-          })
-          .where(eq(eventCheckInReminders.id, reminder.id));
-      } catch (error) {
-        errors++;
-        logger.error(`Error processing reminder ${reminder.id} (type: ${reminder.ruleType}):`, error);
-      }
-    }
-
-    logger.info(
-      `[CheckInReminders] Complete: ${processed} processed, ${sent} sent, ${errors} errors`
-    );
-  } catch (error) {
-    logger.error('[CheckInReminders] Failed to process reminders:', error);
+  const eventsByOwner = new Map<string, EventRow[]>();
+  for (const ev of events) {
+    const owner = ownerOf(ev);
+    if (!owner || (onlyUserId && owner !== onlyUserId)) continue;
+    eventsByOwner.set(owner, [...(eventsByOwner.get(owner) ?? []), ev]);
   }
 
-  return { processed, sent, errors };
+  const ownerIds = [...eventsByOwner.keys()];
+  const usersById = new Map<string, UserRow>();
+  const state = new Map<string, AlertState>();
+  const snoozes = new Map<string, AlertSnooze[]>();
+  if (ownerIds.length === 0) return { usersById, eventsByOwner, state, snoozes };
+
+  for (const u of await db.select().from(users).where(inArray(users.id, ownerIds))) usersById.set(u.id, u);
+
+  const rows = await db
+    .select()
+    .from(eventCheckInReminders)
+    .where(inArray(eventCheckInReminders.userId, ownerIds));
+  for (const r of rows) {
+    state.set(`${r.eventRequestId}:${r.userId}:${r.ruleType}`, { lastSentAt: r.lastSentAt, lastSentKey: r.lastSentKey });
+  }
+
+  const sn = await db
+    .select()
+    .from(eventReminderSnoozes)
+    .where(and(inArray(eventReminderSnoozes.userId, ownerIds), eq(eventReminderSnoozes.active, true)));
+  for (const s of sn) {
+    const k = `${s.eventRequestId}:${s.userId}`;
+    snoozes.set(k, [...(snoozes.get(k) ?? []), {
+      id: s.id, ruleType: s.ruleType, snoozeType: s.snoozeType, snoozedUntil: s.snoozedUntil, createdAt: s.createdAt,
+    }]);
+  }
+  return { usersById, eventsByOwner, state, snoozes };
+}
+
+// ---------------------------------------------------------------------------
+// Building one person's digest
+// ---------------------------------------------------------------------------
+
+type PersonDigest = {
+  items: DigestItem[];
+  /** Every alert to record as sent: event id + the alert */
+  sentAlerts: { eventId: number; alert: DueAlert }[];
+  endedSnoozeIds: number[];
+  /** Subset of endedSnoozeIds whose problem was fixed (see EventEvaluation) */
+  fixedSnoozeIds: number[];
+  disabledRules: AlertRuleType[];
+};
+
+function buildPersonDigest(user: UserRow, data: AlertData, now: Date): PersonDigest {
+  const prefs = getCheckInReminderPreferences(user);
+  const disabledRules = prefs.rules.filter(r => !r.enabled).map(r => r.ruleType as AlertRuleType);
+  const scored: { item: DigestItem; due: DueAlert[] }[] = [];
+  const sentAlerts: PersonDigest['sentAlerts'] = [];
+  const endedSnoozeIds: number[] = [];
+  const fixedSnoozeIds: number[] = [];
+
+  for (const event of data.eventsByOwner.get(user.id) ?? []) {
+    const state: Partial<Record<AlertRuleType, AlertState>> = {};
+    for (const r of prefs.rules) {
+      const s = data.state.get(`${event.id}:${user.id}:${r.ruleType}`);
+      if (s) state[r.ruleType as AlertRuleType] = s;
+    }
+    const result = evaluateEventAlerts(
+      event as any,
+      prefs.rules,
+      state,
+      data.snoozes.get(`${event.id}:${user.id}`) ?? [],
+      now,
+    );
+    endedSnoozeIds.push(...result.endedSnoozeIds);
+    fixedSnoozeIds.push(...result.fixedSnoozeIds);
+    if (result.due.length === 0) continue;
+    result.due.forEach(alert => sentAlerts.push({ eventId: event.id, alert }));
+    scored.push({
+      due: result.due,
+      item: { event: event as any, lines: toAlertLines(result.due), maxSnoozeDays: maxSnoozeDays(event as any, now) },
+    });
+  }
+
+  scored.sort((a, b) => urgencyCompare(a.due, b.due));
+  return { items: scored.map(s => s.item), sentAlerts, endedSnoozeIds, fixedSnoozeIds, disabledRules };
+}
+
+/** The digest a person would get right now, or null if nothing is due. For admin previews. */
+export async function previewDigestForUser(userId: string, now = new Date()): Promise<RenderedDigest | null> {
+  const data = await loadAlertData(userId);
+  const user = data.usersById.get(userId);
+  if (!user) return null;
+  const { items } = buildPersonDigest(user, data, now);
+  if (items.length === 0) return null;
+  return renderDigest(user.displayName || user.firstName || 'there', items, getAppBaseUrl());
+}
+
+// ---------------------------------------------------------------------------
+// After sending
+// ---------------------------------------------------------------------------
+
+async function recordSent(userId: string, channel: string, sent: PersonDigest['sentAlerts'], at: Date): Promise<void> {
+  for (const { eventId, alert } of sent) {
+    await db
+      .insert(eventCheckInReminders)
+      .values({
+        eventRequestId: eventId,
+        userId,
+        ruleType: alert.ruleType,
+        enabled: true,
+        channel,
+        lastSentAt: at,
+        lastSentKey: alert.stateKey,
+      })
+      .onConflictDoUpdate({
+        target: [eventCheckInReminders.eventRequestId, eventCheckInReminders.userId, eventCheckInReminders.ruleType],
+        set: { lastSentAt: at, lastSentKey: alert.stateKey, enabled: true, updatedAt: at },
+      });
+  }
+}
+
+async function endSnoozes(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db
+    .update(eventReminderSnoozes)
+    .set({ active: false, cancelledAt: new Date() })
+    .where(and(inArray(eventReminderSnoozes.id, ids), eq(eventReminderSnoozes.active, true)));
+}
+
+/**
+ * Forget what was sent for alerts the person has turned off, so turning one
+ * back on starts fresh (one catch-up alert, then normal timing).
+ */
+async function forgetDisabledAlerts(userId: string, disabled: AlertRuleType[]): Promise<void> {
+  if (disabled.length === 0) return;
+  await db
+    .delete(eventCheckInReminders)
+    .where(and(eq(eventCheckInReminders.userId, userId), inArray(eventCheckInReminders.ruleType, disabled)));
+}
+
+/**
+ * Old per-event reminder types that no longer exist (general check-in,
+ * staffing, missing details): their rows are dead weight. Cheap and idempotent.
+ */
+async function deleteRetiredRows(): Promise<void> {
+  await db
+    .delete(eventCheckInReminders)
+    .where(notInArray(eventCheckInReminders.ruleType, [...ACTIVE_ALERT_RULE_TYPES]));
+}
+
+// ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
+
+export async function processCheckInReminders(
+  options: { dryRun?: boolean; ignoreSendHour?: boolean; now?: Date } = {},
+): Promise<DigestRunResult> {
+  const now = options.now ?? new Date();
+  const dryRun = options.dryRun ?? isCheckInReminderDryRun();
+  const result: DigestRunResult = { processed: 0, sent: 0, errors: 0, dryRun, plan: [] };
+
+  if (!options.ignoreSendHour && easternHour(now) < DIGEST_SEND_HOUR) {
+    result.skipped = `before ${DIGEST_SEND_HOUR} AM Eastern`;
+    return result;
+  }
+
+  const today = easternDateString(now);
+  const baseUrl = getAppBaseUrl();
+  let ownerIds: string[];
+  try {
+    if (!dryRun) {
+      await deleteRetiredRows();
+      await pruneStaleAlertHistory();
+    }
+    ownerIds = [...(await loadAlertData()).usersById.keys()];
+  } catch (error) {
+    logger.error('[EventAlerts] Failed to load alert data:', error);
+    result.errors++;
+    return result;
+  }
+
+  for (const userId of ownerIds) {
+    try {
+      const sentToday = !dryRun && (await alreadySentToday(userId, today));
+      // Re-read this person's account, events, history and snoozes right
+      // before building their digest: earlier sends in this run take time, and
+      // an event reassigned (or an account deactivated) meanwhile must not go
+      // to its former contact.
+      const data = await loadAlertData(userId);
+      const user = data.usersById.get(userId);
+      if (!user || user.isActive === false) continue;
+      result.processed++;
+      const digest = buildPersonDigest(user, data, now);
+      if (sentToday) {
+        // Today's digest already went out, but keep snoozes honest: one whose
+        // problem was fixed this afternoon must end now, or it could hide the
+        // problem if it returns before the next digest. (Expired snoozes wait
+        // for tomorrow's digest, which re-sends their alert.)
+        await endSnoozes(digest.fixedSnoozeIds);
+        continue;
+      }
+      const prefs = getCheckInReminderPreferences(user);
+
+      if (dryRun) {
+        if (digest.items.length === 0) continue;
+        const rendered = renderDigest(displayName(user), digest.items, baseUrl);
+        result.plan.push({
+          kind: 'digest',
+          userId,
+          userName: displayName(user),
+          ...plannedChannels(user, prefs.defaultChannel),
+          subject: rendered.subject,
+          events: digest.items.map(i => ({
+            id: i.event.id,
+            organization: i.event.organizationName || 'Unnamed group',
+            detail: i.lines.map(l => l.line).join('; '),
+          })),
+        });
+        logger.info(`[EventAlerts][DRY RUN] would send ${displayName(user)}: ${rendered.subject}`);
+        continue;
+      }
+
+      if (digest.items.length === 0) {
+        // Nothing to send; still tidy up snoozes whose problem was fixed.
+        await endSnoozes(digest.endedSnoozeIds);
+        await forgetDisabledAlerts(userId, digest.disabledRules);
+        continue;
+      }
+
+      if (!(await claimDailySlot(userId, today))) continue;
+
+      const userName = user.displayName || user.firstName || 'there';
+      const rendered = renderDigest(userName, digest.items, baseUrl);
+
+      // Bell first: it's the record. If it fails, give the slot back and retry next hour.
+      try {
+        await db.insert(notifications).values({
+          userId,
+          type: 'reminder',
+          priority: 'medium',
+          title: rendered.subject,
+          message: rendered.bellMessage,
+          category: 'events',
+          relatedType: 'event_request_summary',
+          actionUrl: '/dashboard?section=event-requests&tab=my_assignments',
+          actionText: 'Open my events',
+          metadata: { eventIds: digest.items.map(i => i.event.id), source: 'event_alert_digest' },
+        });
+      } catch (error) {
+        await releaseDailySlot(userId, today);
+        throw error;
+      }
+
+      let delivered = false;
+      const channel = prefs.defaultChannel;
+      const email = user.preferredEmail || user.email;
+      if ((channel === 'email' || channel === 'both') && email && isEmailConfigured()) {
+        try {
+          const sent = await sendEmailOrThrow({
+            to: email,
+            from: 'katie@thesandwichproject.org',
+            subject: rendered.subject,
+            headers: {
+              'List-Unsubscribe': `<mailto:katie@thesandwichproject.org?subject=Unsubscribe%20from%20event%20alerts>, <${baseUrl}/profile?tab=notifications>`,
+            },
+            html: rendered.html,
+            emailStream: 'operational',
+          });
+          delivered = delivered || sent.success; // false = they unsubscribed
+        } catch (error) {
+          result.errors++;
+          logger.error(`[EventAlerts] Email to user ${userId} failed (bell has it):`, error);
+        }
+      }
+      const consent = getUserMetadata(user).smsConsent;
+      if ((channel === 'sms' || channel === 'both') && consent?.enabled && consent.phoneNumber) {
+        try {
+          const sms = await sendTSPFollowupReminderSMS(consent.phoneNumber, rendered.sms);
+          delivered = delivered || sms.success;
+        } catch (error) {
+          result.errors++;
+          logger.error(`[EventAlerts] Text to user ${userId} failed (bell has it):`, error);
+        }
+      }
+      if (delivered) result.sent++;
+
+      await recordSent(userId, channel, digest.sentAlerts, now);
+      await endSnoozes(digest.endedSnoozeIds);
+      await forgetDisabledAlerts(userId, digest.disabledRules);
+      logger.info(`[EventAlerts] Sent ${userId} a digest of ${digest.items.length} event(s)`);
+    } catch (error) {
+      result.errors++;
+      logger.error(`[EventAlerts] Failed for user ${userId}:`, error);
+    }
+  }
+
+  logger.info(`[EventAlerts] ${dryRun ? 'DRY RUN ' : ''}done: ${result.processed} people checked, ${result.sent} sent, ${result.errors} errors`);
+  return result;
 }

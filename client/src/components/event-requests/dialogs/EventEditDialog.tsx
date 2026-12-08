@@ -51,7 +51,7 @@ import {
   formatDraftTimestamp,
 } from '@/hooks/useDraftPersistence';
 import { logger } from '@/lib/logger';
-import { getDriverIds, getVolunteerIds, extractNameFromAssignmentId, resolveAssignmentDisplayName } from '@/lib/assignment-utils';
+import { getDriverIds, getVolunteerIds, getTentativeDriverIds, getTentativeVolunteerIds, rebuildDetailsForSelection, extractNameFromAssignmentId, resolveAssignmentDisplayName } from '@/lib/assignment-utils';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import type { EventRequest } from '@shared/schema';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
@@ -73,7 +73,6 @@ interface EventEditDraftData {
   tspContact: string;
   customTspContact: string;
   vanDriverNeeded: boolean;
-  isCorporatePriority: boolean;
   assignedDriverIds: string[];
   assignedVolunteerIds: string[];
   assignedVanDriverId: string | null;
@@ -427,10 +426,10 @@ function PersonSelector({
                 <div className="flex-1">
                   <div className="text-sm font-medium">{person.name}</div>
                   {person.details && (
-                    <div className="text-xs text-gray-500">{person.details}</div>
+                    <div className="text-sm text-gray-500">{person.details}</div>
                   )}
                 </div>
-                {isSelected && <Badge variant="secondary" className="text-xs">Selected</Badge>}
+                {isSelected && <Badge variant="secondary" className="text-sm">Selected</Badge>}
               </button>
             );
           })}
@@ -455,18 +454,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
   const queryClient = useQueryClient();
   const { user } = useAuth();
   
-  // Check if current user can remove corporate priority (only Katie and Christine)
-  const canRemoveCorporatePriority = useMemo(() => {
-    const allowedEmails = [
-      'admin@sandwich.project',
-      'katielong2316@gmail.com',
-      'katie@thesandwichproject.org',
-      'christine@thesandwichproject.org'
-    ];
-    const userEmail = user?.email?.toLowerCase();
-    return userEmail && allowedEmails.includes(userEmail);
-  }, [user?.email]);
-
   // Persistent save-error state. Toasts are easy to miss (auto-dismiss,
   // can be covered by other UI), so when a save attempt is rejected we
   // ALSO surface a persistent banner inside the dialog that names the
@@ -490,7 +477,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
   const [tspContact, setTspContact] = useState('');
   const [customTspContact, setCustomTspContact] = useState('');
   const [vanDriverNeeded, setVanDriverNeeded] = useState(false);
-  const [isCorporatePriority, setIsCorporatePriority] = useState(false);
 
   // Staffing assignments
   const [assignedDriverIds, setAssignedDriverIds] = useState<string[]>([]);
@@ -540,7 +526,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
     tspContact: evt.tspContact || '',
     customTspContact: evt.customTspContact || '',
     vanDriverNeeded: evt.vanDriverNeeded || false,
-    isCorporatePriority: (evt as any).isCorporatePriority || false,
     assignedDriverIds: getDriverIds(evt),
     assignedVolunteerIds: getVolunteerIds(evt),
     assignedVanDriverId: evt.assignedVanDriverId || null,
@@ -557,7 +542,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
     setTspContact(d.tspContact);
     setCustomTspContact(d.customTspContact);
     setVanDriverNeeded(d.vanDriverNeeded);
-    setIsCorporatePriority(d.isCorporatePriority);
     setAssignedDriverIds(d.assignedDriverIds);
     setAssignedVolunteerIds(d.assignedVolunteerIds);
     setAssignedVanDriverId(d.assignedVanDriverId);
@@ -607,7 +591,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
     tspContact,
     customTspContact,
     vanDriverNeeded,
-    isCorporatePriority,
     assignedDriverIds,
     assignedVolunteerIds,
     assignedVanDriverId,
@@ -658,7 +641,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
       tspContact: d.tspContact ?? '',
       customTspContact: d.customTspContact ?? '',
       vanDriverNeeded: Boolean(d.vanDriverNeeded),
-      isCorporatePriority: Boolean(d.isCorporatePriority),
       assignedDriverIds: Array.isArray(d.assignedDriverIds) ? d.assignedDriverIds : [],
       assignedVolunteerIds: Array.isArray(d.assignedVolunteerIds) ? d.assignedVolunteerIds : [],
       assignedVanDriverId: d.assignedVanDriverId ?? null,
@@ -814,11 +796,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
       updates.vanDriverNeeded = vanDriverNeeded;
     }
     
-    // Corporate Priority
-    if (isCorporatePriority !== ((event as any)?.isCorporatePriority || false)) {
-      updates.isCorporatePriority = isCorporatePriority;
-    }
-
     // TSP Contact
     const currentTspContact = event?.tspContact || '';
     const currentCustomTspContact = event?.customTspContact || '';
@@ -858,25 +835,31 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
     const originalDriverIds = event ? getDriverIds(event) : [];
     if (JSON.stringify(assignedDriverIds.sort()) !== JSON.stringify(originalDriverIds.sort())) {
       updates.assignedDriverIds = assignedDriverIds;
-      // Also update driverDetails JSONB to keep it in sync (source of truth)
-      const driverDetailsObj = (event?.driverDetails || {}) as Record<string, { name?: string }>;
-      const newDriverDetails: Record<string, { name?: string }> = {};
-      assignedDriverIds.forEach(id => {
-        newDriverDetails[id] = driverDetailsObj[id] || {};
-      });
-      updates.driverDetails = newDriverDetails;
+      // Also update driverDetails JSONB to keep it in sync (source of truth).
+      // Tentative drivers keep their entries (notes); anyone picked here as
+      // confirmed leaves the tentative list.
+      const rebuilt = rebuildDetailsForSelection(
+        event?.driverDetails as any,
+        assignedDriverIds,
+        event ? getTentativeDriverIds(event as any) : []
+      );
+      updates.driverDetails = rebuilt.details;
+      if (rebuilt.tentativeIds) updates.tentativeDriverIds = rebuilt.tentativeIds;
     }
 
     const originalVolunteerIds = event ? getVolunteerIds(event) : [];
     if (JSON.stringify(assignedVolunteerIds.sort()) !== JSON.stringify(originalVolunteerIds.sort())) {
       updates.assignedVolunteerIds = assignedVolunteerIds;
-      // Also update volunteerDetails JSONB to keep it in sync (source of truth)
-      const volunteerDetailsObj = (event?.volunteerDetails || {}) as Record<string, { name?: string }>;
-      const newVolunteerDetails: Record<string, { name?: string }> = {};
-      assignedVolunteerIds.forEach(id => {
-        newVolunteerDetails[id] = volunteerDetailsObj[id] || {};
-      });
-      updates.volunteerDetails = newVolunteerDetails;
+      // Also update volunteerDetails JSONB to keep it in sync (source of truth).
+      // Tentative volunteers keep their entries (notes); anyone picked here as
+      // confirmed leaves the tentative list.
+      const rebuilt = rebuildDetailsForSelection(
+        event?.volunteerDetails as any,
+        assignedVolunteerIds,
+        event ? getTentativeVolunteerIds(event as any) : []
+      );
+      updates.volunteerDetails = rebuilt.details;
+      if (rebuilt.tentativeIds) updates.tentativeVolunteerIds = rebuilt.tentativeIds;
     }
 
     if (assignedVanDriverId !== (event?.assignedVanDriverId || null)) {
@@ -1039,40 +1022,6 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                 </Label>
               </div>
 
-              {/* Corporate Priority */}
-              <div className={`flex items-center space-x-3 p-3 rounded-lg border ${
-                (event as any)?.isCorporatePriority && !canRemoveCorporatePriority 
-                  ? 'bg-amber-100/70 border-amber-300' 
-                  : 'bg-amber-50/50'
-              }`}>
-                <input
-                  type="checkbox"
-                  id="isCorporatePriority"
-                  checked={isCorporatePriority}
-                  onChange={(e) => setIsCorporatePriority(e.target.checked)}
-                  disabled={(event as any)?.isCorporatePriority && !canRemoveCorporatePriority}
-                  className={`h-5 w-5 rounded border-amber-300 text-amber-600 focus:ring-amber-500 ${
-                    (event as any)?.isCorporatePriority && !canRemoveCorporatePriority 
-                      ? 'opacity-60 cursor-not-allowed' 
-                      : ''
-                  }`}
-                />
-                <div>
-                  <Label htmlFor="isCorporatePriority" className={`text-amber-900 font-medium ${
-                    (event as any)?.isCorporatePriority && !canRemoveCorporatePriority 
-                      ? 'cursor-not-allowed' 
-                      : 'cursor-pointer'
-                  }`}>
-                    Corporate Priority Event
-                  </Label>
-                  <p className="text-xs text-amber-700">
-                    {(event as any)?.isCorporatePriority && !canRemoveCorporatePriority 
-                      ? 'Only Christine and Katie can remove the corporate priority flag.' 
-                      : 'Mark this as a corporate priority event requiring immediate attention and core team member attendance.'}
-                  </p>
-                </div>
-              </div>
-
               <Separator />
 
               {/* Times */}
@@ -1191,11 +1140,11 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                     <Badge variant="secondary">{assignedRecipientIds.length} selected</Badge>
                   )}
                 </h4>
-                <p className="text-xs text-gray-500">Select where the sandwiches from this event will be delivered</p>
+                <p className="text-sm text-gray-500">Select where the sandwiches from this event will be delivered</p>
 
                 {/* Selected recipients - detailed list */}
                 {assignedRecipientIds.length > 0 ? (
-                  <div className="space-y-2 p-3 bg-purple-50 rounded-lg border border-purple-200">
+                  <div className="space-y-2 p-3 bg-brand-tint rounded-lg border border-brand-light-blue/50">
                     {assignedRecipientIds.map(recipientId => {
                       const recipient = recipients.find((r: any) => String(r.id) === recipientId);
                       return (
@@ -1203,10 +1152,10 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                           <div className="flex flex-col">
                             <span className="font-medium text-sm">{recipient?.name || `Recipient #${recipientId}`}</span>
                             {recipient && getRecipientDisplayRegion(recipient) && (
-                              <span className="text-xs text-gray-500">{getRecipientDisplayRegion(recipient)}</span>
+                              <span className="text-sm text-gray-500">{getRecipientDisplayRegion(recipient)}</span>
                             )}
                             {recipient?.address && (
-                              <span className="text-xs text-gray-400">{recipient.address}</span>
+                              <span className="text-sm text-gray-400">{recipient.address}</span>
                             )}
                           </div>
                           <button
@@ -1245,7 +1194,7 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
                         <SelectItem key={r.id} value={String(r.id)}>
                           <div className="flex flex-col">
                             <span>{r.name}</span>
-                            {getRecipientDisplayRegion(r) && <span className="text-xs text-gray-500">{getRecipientDisplayRegion(r)}</span>}
+                            {getRecipientDisplayRegion(r) && <span className="text-sm text-gray-500">{getRecipientDisplayRegion(r)}</span>}
                           </div>
                         </SelectItem>
                       ))}
@@ -1375,7 +1324,7 @@ export const EventEditDialog: React.FC<EventEditDialogProps> = ({
         )}
 
         <div className="flex items-center justify-between gap-2 pt-4 pb-6 px-6 border-t flex-shrink-0">
-          <div className="text-xs text-gray-500 italic min-h-[1rem]">
+          <div className="text-sm text-gray-500 italic min-h-[1rem]">
             {draftSavedAt
               ? `Draft autosaved ${formatDraftTimestamp(draftSavedAt)}`
               : ''}

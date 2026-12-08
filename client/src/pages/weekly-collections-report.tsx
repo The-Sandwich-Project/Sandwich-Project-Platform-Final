@@ -86,31 +86,78 @@ export default function WeeklyCollectionsReport() {
   const [showChart, setShowChart] = useState(true);
   const [useExactDates, setUseExactDates] = useState(false);
 
-  const { data, isLoading, error, refetch } = useQuery<WeeklyReportResponse>({
-    queryKey: ['/api/reports/weekly-collections', startDate, endDate, useExactDates],
+  // The report is built from the dates that were in the inputs when
+  // "Generate Report" was pressed, not from whatever the inputs say now.
+  // Reading the inputs' DOM values at click time (instead of trusting the
+  // onChange-driven state) keeps the report correct even when a browser's
+  // date picker, autofill or a typed date didn't fire onChange.
+  const startInputRef = useRef<HTMLInputElement>(null);
+  const endInputRef = useRef<HTMLInputElement>(null);
+  const [submitted, setSubmitted] = useState<{
+    startDate: string;
+    endDate: string;
+    exactDates: boolean;
+  } | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const { data, isFetching, error, refetch } = useQuery<WeeklyReportResponse>({
+    queryKey: [
+      '/api/reports/weekly-collections',
+      submitted?.startDate,
+      submitted?.endDate,
+      submitted?.exactDates,
+    ],
     queryFn: async () => {
-      const response = await fetch(
-        `/api/reports/weekly-collections?startDate=${startDate}&endDate=${endDate}&exactDates=${useExactDates}`
-      );
+      const params = new URLSearchParams({
+        startDate: submitted!.startDate,
+        endDate: submitted!.endDate,
+        exactDates: String(submitted!.exactDates),
+      });
+      const response = await fetch(`/api/reports/weekly-collections?${params}`);
       if (!response.ok) throw new Error('Failed to fetch weekly data');
       return response.json();
     },
-    enabled: false,
+    enabled: submitted !== null,
+    // A report is a snapshot the user asked for; always fetch fresh on Generate.
+    staleTime: 0,
   });
 
-  // Track if report has been generated at least once
-  const hasGeneratedReport = useRef(false);
-
-  // Auto-refetch when useExactDates changes (if report has been generated)
+  // Toggling "exact dates" re-runs an already generated report.
   useEffect(() => {
-    if (hasGeneratedReport.current && !isLoading) {
-      refetch();
-    }
+    setSubmitted((prev) =>
+      prev && prev.exactDates !== useExactDates ? { ...prev, exactDates: useExactDates } : prev
+    );
   }, [useExactDates]);
 
-  const handleGenerate = () => {
-    hasGeneratedReport.current = true;
-    refetch();
+  const handleGenerate = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const start = startInputRef.current?.value ?? startDate;
+    const end = endInputRef.current?.value ?? endDate;
+
+    if (!start || !end) {
+      setValidationError('Enter both a start date and an end date.');
+      return;
+    }
+    if (start > end) {
+      setValidationError('The start date must be on or before the end date.');
+      return;
+    }
+    setValidationError(null);
+    if (start !== startDate) setStartDate(start);
+    if (end !== endDate) setEndDate(end);
+
+    const next = { startDate: start, endDate: end, exactDates: useExactDates };
+    if (
+      submitted &&
+      submitted.startDate === next.startDate &&
+      submitted.endDate === next.endDate &&
+      submitted.exactDates === next.exactDates
+    ) {
+      // Same range as the report on screen: fetch it again.
+      refetch();
+    } else {
+      setSubmitted(next);
+    }
   };
 
   const handleDownloadCSV = () => {
@@ -240,7 +287,7 @@ export default function WeeklyCollectionsReport() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `weekly-collections-${startDate}-to-${endDate}.csv`;
+    a.download = `weekly-collections-${data.startDate}-to-${data.endDate}.csv`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);
@@ -471,7 +518,7 @@ export default function WeeklyCollectionsReport() {
     }
 
     // Save the PDF
-    doc.save(`TSP-Weekly-Collections-${startDate}-to-${endDate}.pdf`);
+    doc.save(`TSP-Weekly-Collections-${data.startDate}-to-${data.endDate}.pdf`);
   };
 
   return (
@@ -504,7 +551,7 @@ export default function WeeklyCollectionsReport() {
 
       {/* Date Range Filter */}
       <Card className="p-6 bg-white">
-        <div className="space-y-4">
+        <form className="space-y-4" onSubmit={handleGenerate} noValidate>
           <h2 className="font-semibold text-slate-900">Select Date Range</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -513,12 +560,13 @@ export default function WeeklyCollectionsReport() {
               </label>
               <Input
                 type="date"
+                ref={startInputRef}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-full"
               />
               {!useExactDates && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Report will start from the Wednesday of this week
                 </p>
               )}
@@ -529,12 +577,13 @@ export default function WeeklyCollectionsReport() {
               </label>
               <Input
                 type="date"
+                ref={endInputRef}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-full"
               />
               {!useExactDates && (
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Report will end on the Tuesday of this week
                 </p>
               )}
@@ -555,11 +604,11 @@ export default function WeeklyCollectionsReport() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Button
-              onClick={handleGenerate}
-              disabled={isLoading}
+              type="submit"
+              disabled={isFetching}
               className="bg-brand-primary hover:bg-brand-primary-dark"
             >
-              {isLoading ? (
+              {isFetching ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Generating...
@@ -571,6 +620,7 @@ export default function WeeklyCollectionsReport() {
             {data?.weeks && data.weeks.length > 0 && (
               <>
                 <Button
+                  type="button"
                   onClick={handleDownloadPDF}
                   className="gap-2 bg-brand-primary hover:bg-brand-primary-dark border-2 border-brand-orange"
                   title="Download a professionally formatted PDF report"
@@ -579,6 +629,7 @@ export default function WeeklyCollectionsReport() {
                   Export to PDF
                 </Button>
                 <Button
+                  type="button"
                   onClick={handleDownloadCSV}
                   className="gap-2"
                   variant="outline"
@@ -590,7 +641,12 @@ export default function WeeklyCollectionsReport() {
               </>
             )}
           </div>
-        </div>
+          {validationError && (
+            <p className="text-sm text-red-700" role="alert">
+              {validationError}
+            </p>
+          )}
+        </form>
       </Card>
 
       {/* Error State */}
@@ -606,7 +662,7 @@ export default function WeeklyCollectionsReport() {
       {data && (
         <>
           {/* Date Range Summary */}
-          {data.weeks.length > 0 && !useExactDates && (
+          {data.weeks.length > 0 && !submitted?.exactDates && (
             <Alert className="border-2 bg-brand-primary-light border-brand-teal">
               <Info className="h-5 w-5 text-brand-teal" />
               <AlertDescription className="text-slate-800 text-base">
@@ -617,7 +673,7 @@ export default function WeeklyCollectionsReport() {
               </AlertDescription>
             </Alert>
           )}
-          {data.weeks.length > 0 && useExactDates && (
+          {data.weeks.length > 0 && submitted?.exactDates && (
             <Alert className="border-2 bg-brand-primary-light border-brand-teal">
               <Info className="h-5 w-5 text-brand-teal" />
               <AlertDescription className="text-slate-800 text-base">
@@ -657,23 +713,23 @@ export default function WeeklyCollectionsReport() {
                 <h3 className="font-semibold text-slate-900 mb-4">Sandwich Type Breakdown</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                   <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
-                    <p className="text-xs text-amber-700 font-medium">Deli</p>
+                    <p className="text-sm text-amber-700 font-medium">Deli</p>
                     <p className="text-xl font-bold text-amber-900">{data.grandTotalSandwichTypes.deli.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-orange-50 rounded-lg border border-orange-200">
-                    <p className="text-xs text-orange-700 font-medium">Turkey</p>
+                    <p className="text-sm text-orange-700 font-medium">Turkey</p>
                     <p className="text-xl font-bold text-orange-900">{data.grandTotalSandwichTypes.turkey.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-rose-50 rounded-lg border border-rose-200">
-                    <p className="text-xs text-rose-700 font-medium">Ham</p>
+                    <p className="text-sm text-rose-700 font-medium">Ham</p>
                     <p className="text-xl font-bold text-rose-900">{data.grandTotalSandwichTypes.ham.toLocaleString()}</p>
                   </div>
-                  <div className="p-3 bg-violet-50 rounded-lg border border-violet-200">
-                    <p className="text-xs text-violet-700 font-medium">PB&J</p>
-                    <p className="text-xl font-bold text-violet-900">{data.grandTotalSandwichTypes.pbj.toLocaleString()}</p>
+                  <div className="p-3 bg-brand-tint rounded-lg border border-brand-light-blue/50">
+                    <p className="text-sm text-brand-ink font-medium">PB&J</p>
+                    <p className="text-xl font-bold text-brand-ink">{data.grandTotalSandwichTypes.pbj.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <p className="text-xs text-slate-700 font-medium">Other/Generic</p>
+                    <p className="text-sm text-slate-700 font-medium">Other/Generic</p>
                     <p className="text-xl font-bold text-slate-900">{data.grandTotalSandwichTypes.generic.toLocaleString()}</p>
                   </div>
                 </div>
@@ -859,7 +915,7 @@ export default function WeeklyCollectionsReport() {
       
 
       {/* Empty State */}
-      {!data && !isLoading && (
+      {!data && !isFetching && (
         <Card className="p-12 text-center bg-slate-50">
           <p className="text-slate-600 mb-4">
             Select a date range and click "Generate Report" to view weekly sandwich collection totals grouped by Wednesday-Tuesday weeks.

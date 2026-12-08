@@ -399,7 +399,7 @@
   }
 
   .premium-text-caption {
-    @apply text-xs font-medium leading-snug tracking-wide;
+    @apply text-sm font-medium leading-snug tracking-wide;
     color: rgba(35, 99, 131, 0.7);
   }
 
@@ -436,7 +436,7 @@
      ======================================== */
 
   .premium-badge {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full;
+    @apply inline-flex items-center gap-1.5 px-3 py-1 text-sm font-semibold rounded-full;
   }
 
   .premium-badge-success {

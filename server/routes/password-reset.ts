@@ -2,26 +2,18 @@ import { Router } from 'express';
 import type { RouterDependencies } from '../types';
 import { z } from 'zod';
 import crypto from 'crypto';
-import sgMail from '@sendgrid/mail';
+import { sendEmailOrThrow, isEmailConfigured } from '../services/email';
 import { authService } from '../services/auth.service';
 import { logger } from '../utils/production-safe-logger';
 import { passwordResetRateLimiter } from '../middleware/rate-limiter';
 import { db } from '../db';
 import { passwordResetTokens } from '@shared/schema';
-import { eq, and, gt, isNull, lt } from 'drizzle-orm';
+import { eq, and, gt, isNull } from 'drizzle-orm';
 import { getAppBaseUrl, PASSWORD_RESET_EXPIRY_MS } from '../config/constants';
 
-// Clean up expired tokens periodically (database-based)
-setInterval(async () => {
-  try {
-    const result = await db
-      .delete(passwordResetTokens)
-      .where(lt(passwordResetTokens.expiresAt, new Date()));
-    logger.log(`[Token Cleanup] Cleaned up expired password reset tokens`);
-  } catch (error) {
-    logger.error('[Token Cleanup] Failed to clean up expired tokens:', error);
-  }
-}, 60000 * 60); // Clean up every hour
+// Expired tokens are deleted nightly by expiredRowsCleanupJob in
+// server/services/cron-jobs.ts (an hourly timer here kept the database awake).
+// Token lookups below already reject expired tokens.
 
 export function createPasswordResetRouter(deps: RouterDependencies) {
   const router = Router();
@@ -72,14 +64,11 @@ export function createPasswordResetRouter(deps: RouterDependencies) {
       const baseUrl = getAppBaseUrl(req);
       const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
 
-      // Use SendGrid directly for password reset emails
-      if (!process.env.SENDGRID_API_KEY) {
-        throw new Error('SendGrid API key not configured');
+      if (!isEmailConfigured()) {
+        throw new Error('Twilio Email is not configured');
       }
 
-      sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-
-      await sgMail.send({
+      await sendEmailOrThrow({
         to: email,
         from: 'katie@thesandwichproject.org',
         subject: 'Password Reset - The Sandwich Project',
@@ -154,6 +143,7 @@ Fighting food insecurity one sandwich at a time
 This is a password reset email sent at your request. If you did not request this, please ignore it.
 To unsubscribe from system notifications, please contact us at katie@thesandwichproject.org
         `,
+        emailStream: 'operational',
       });
 
       logger.log(`✅ Password reset email sent successfully to: ${email}`);

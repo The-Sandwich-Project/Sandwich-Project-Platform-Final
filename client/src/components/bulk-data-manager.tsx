@@ -199,7 +199,7 @@ export default function BulkDataManager({
                     ? '...'
                     : stats?.totalRecords?.toLocaleString() || '0'}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Historical sandwich collection records
                 </p>
               </CardContent>
@@ -218,7 +218,7 @@ export default function BulkDataManager({
                     ? '...'
                     : stats?.mappedRecords?.toLocaleString() || '0'}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Connected to host locations
                 </p>
               </CardContent>
@@ -237,7 +237,7 @@ export default function BulkDataManager({
                     ? '...'
                     : stats?.unmappedRecords?.toLocaleString() || '0'}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Pending host assignment
                 </p>
               </CardContent>
@@ -271,7 +271,7 @@ export default function BulkDataManager({
                     </span>
                   </div>
                   <Progress value={progress} className="h-2" />
-                  <div className="flex justify-between text-xs text-muted-foreground">
+                  <div className="flex justify-between text-sm text-muted-foreground">
                     <span>Started</span>
                     <span>{progress}% Complete</span>
                     <span>Target: 100%</span>

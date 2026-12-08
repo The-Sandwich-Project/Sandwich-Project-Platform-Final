@@ -194,7 +194,7 @@ export function EventConflictWarnings({
     <button
       type="button"
       onClick={onViewCalendar}
-      className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 hover:no-underline mt-2"
+      className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2 hover:no-underline mt-2"
     >
       <Calendar className="h-3 w-3" />
       View Calendar to find open dates
@@ -210,7 +210,7 @@ export function EventConflictWarnings({
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle className="flex items-center gap-2">
             <span>Scheduling Conflicts Detected</span>
-            <Badge variant="destructive" className="text-xs">
+            <Badge variant="destructive" className="text-sm">
               {criticalWarnings.length} Critical
             </Badge>
           </AlertTitle>
@@ -223,7 +223,7 @@ export function EventConflictWarnings({
                     <span className="font-medium">{getWarningLabel(warning.type)}:</span>{' '}
                     {warning.message}
                     {warning.conflictingEventId && (
-                      <span className="text-xs text-muted-foreground ml-1">
+                      <span className="text-sm text-muted-foreground ml-1">
                         (Event #{warning.conflictingEventId})
                       </span>
                     )}
@@ -231,7 +231,7 @@ export function EventConflictWarnings({
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-3 text-sm text-muted-foreground">
               These conflicts may cause logistical issues. Please review before proceeding.
             </p>
             <ViewCalendarLink />
@@ -245,7 +245,7 @@ export function EventConflictWarnings({
           <AlertCircle className="h-4 w-4 text-yellow-600" />
           <AlertTitle className="flex items-center gap-2 text-yellow-800">
             <span>Heads Up</span>
-            <Badge variant="outline" className="text-xs border-yellow-500 text-yellow-700">
+            <Badge variant="outline" className="text-sm border-yellow-500 text-yellow-700">
               {regularWarnings.length} Notice{regularWarnings.length > 1 ? 's' : ''}
             </Badge>
           </AlertTitle>
@@ -272,7 +272,7 @@ export function EventConflictWarnings({
           <Lightbulb className="h-4 w-4 text-[#007E8C]" />
           <AlertTitle className="flex items-center gap-2 text-[#236383]">
             <span>Suggestion</span>
-            <Badge variant="outline" className="text-xs border-[#47B3CB] text-[#007E8C]">
+            <Badge variant="outline" className="text-sm border-[#47B3CB] text-[#007E8C]">
               High Volume Week
             </Badge>
           </AlertTitle>
@@ -284,7 +284,7 @@ export function EventConflictWarnings({
                   <div>
                     {warning.message}
                     {warning.details?.events && (
-                      <div className="mt-1 text-xs text-muted-foreground">
+                      <div className="mt-1 text-sm text-muted-foreground">
                         {(warning.details.events as Array<{ name: string | null; sandwiches: number }>).slice(0, 5).map((e, i) => (
                           <span key={i} className="block">
                             {e.name || 'Unnamed Event'}: ~{e.sandwiches.toLocaleString()} sandwiches
@@ -299,7 +299,7 @@ export function EventConflictWarnings({
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               This won't prevent scheduling — it's a suggestion to help balance the week's workload.
             </p>
             <ViewCalendarLink />

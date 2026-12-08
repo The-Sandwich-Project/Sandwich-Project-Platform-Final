@@ -104,7 +104,7 @@ export function AdminNavUserViewConfig() {
             experience it — it does not change what real users can access (permissions still apply).
           </p>
           {data?.usesDefaults && (
-            <p className="text-xs text-amber-700 mt-2">
+            <p className="text-sm text-amber-700 mt-2">
               Using default tab selection — save to persist custom choices.
             </p>
           )}
@@ -170,7 +170,7 @@ export function AdminNavUserViewConfig() {
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {selectedIds.size} of {ALL_NAV_IDS.length} tabs selected for User View preview.
       </p>
     </div>

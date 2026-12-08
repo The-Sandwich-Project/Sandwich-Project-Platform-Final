@@ -228,12 +228,12 @@ export function ExpensesList({
     const colors: Record<string, string> = {
       food: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
       supplies: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-      transport: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+      transport: 'bg-brand-tint text-brand-ink dark:bg-brand-ink dark:text-brand-light-blue',
       reimbursement: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
       other: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200',
     };
     return (
-      <span className={`text-xs px-2 py-1 rounded ${colors[category] || colors.other}`}>
+      <span className={`text-sm px-2 py-1 rounded ${colors[category] || colors.other}`}>
         {category.charAt(0).toUpperCase() + category.slice(1)}
       </span>
     );
@@ -328,12 +328,12 @@ export function ExpensesList({
                     <div className="space-y-1">
                       <div className="font-medium">{expense.description}</div>
                       {expense.vendor && (
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           {expense.vendor}
                         </div>
                       )}
                       {expense.uploaderName && (
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           by {expense.uploaderName}
                         </div>
                       )}
@@ -369,7 +369,7 @@ export function ExpensesList({
                         </a>
                       </Button>
                     ) : (
-                      <span className="text-xs text-muted-foreground">No receipt</span>
+                      <span className="text-sm text-muted-foreground">No receipt</span>
                     )}
                   </TableCell>
                   <TableCell>

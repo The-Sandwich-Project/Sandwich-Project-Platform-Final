@@ -90,7 +90,7 @@ export default function SignUpGeniusViewer() {
                 </div>
 
                 <div className="text-center p-4 bg-gray-50 rounded-lg">
-                  <Clock className="h-6 w-6 text-purple-600 mx-auto mb-2" />
+                  <Clock className="h-6 w-6 text-brand-primary mx-auto mb-2" />
                   <div className="font-medium text-gray-900">Time Tracking</div>
                   <div className="text-sm text-gray-600">
                     Log volunteer hours

@@ -189,7 +189,7 @@ export function DetailedActivityAnalytics() {
       case 'click':
         return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
       case 'submit':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
+        return 'bg-brand-tint text-brand-ink dark:bg-brand-ink dark:text-brand-light-blue';
       case 'create':
         return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200';
       case 'update':
@@ -197,7 +197,7 @@ export function DetailedActivityAnalytics() {
       case 'delete':
         return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
       case 'export':
-        return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200';
+        return 'bg-brand-tint text-brand-ink dark:bg-brand-ink dark:text-brand-light-blue';
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
     }
@@ -335,7 +335,7 @@ export function DetailedActivityAnalytics() {
             <div className="text-2xl font-bold">
               {activityData?.totalActions || 0}
             </div>
-            <p className="text-xs text-muted-foreground">Total Actions</p>
+            <p className="text-sm text-muted-foreground">Total Actions</p>
           </CardContent>
         </Card>
         <Card>
@@ -343,7 +343,7 @@ export function DetailedActivityAnalytics() {
             <div className="text-2xl font-bold">
               {activityData?.uniqueUsers || 0}
             </div>
-            <p className="text-xs text-muted-foreground">Active Users</p>
+            <p className="text-sm text-muted-foreground">Active Users</p>
           </CardContent>
         </Card>
         <Card>
@@ -351,7 +351,7 @@ export function DetailedActivityAnalytics() {
             <div className="text-2xl font-bold">
               {activityData?.topActions?.[0]?.action || 'N/A'}
             </div>
-            <p className="text-xs text-muted-foreground">Top Action</p>
+            <p className="text-sm text-muted-foreground">Top Action</p>
           </CardContent>
         </Card>
         <Card>
@@ -359,7 +359,7 @@ export function DetailedActivityAnalytics() {
             <div className="text-2xl font-bold">
               {activityData?.topSections?.[0]?.section || 'N/A'}
             </div>
-            <p className="text-xs text-muted-foreground">Top Section</p>
+            <p className="text-sm text-muted-foreground">Top Section</p>
           </CardContent>
         </Card>
       </div>
@@ -400,10 +400,10 @@ export function DetailedActivityAnalytics() {
                           <span className="text-sm font-medium">
                             {activity.section}
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             ·
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {activity.feature}
                           </span>
                         </div>
@@ -411,13 +411,13 @@ export function DetailedActivityAnalytics() {
                           {activity.details}
                         </p>
                         <div className="flex items-center justify-between mt-2">
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {activity.userName} •{' '}
                             {new Date(activity.createdAt).toLocaleString()}
                           </span>
                           {activity.metadata &&
                             Object.keys(activity.metadata).length > 0 && (
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-sm text-muted-foreground">
                                 {Object.keys(activity.metadata).length} metadata
                                 fields
                               </span>

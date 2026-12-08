@@ -56,7 +56,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
   if (compact && !dataRequested && !logs) {
     return (
       <button
-        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         onClick={() => setDataRequested(true)}
       >
         <Mail className="w-3 h-3" />
@@ -68,7 +68,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <div className="flex items-center gap-1 text-sm text-muted-foreground">
         <Loader2 className="w-3 h-3 animate-spin" />
         Loading email history...
       </div>
@@ -78,7 +78,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
   if (!logs || logs.length === 0) {
     if (compact && dataRequested) {
       return (
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Mail className="w-3 h-3" />
           No emails sent yet
         </div>
@@ -95,7 +95,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
     return (
       <div className="space-y-1">
         {/* Most recent email badge */}
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Mail className="w-3 h-3 text-green-600" />
           <span>
             {hasMultiple ? 'Last' : 'Email'} sent{' '}
@@ -105,7 +105,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
             {mostRecentLog.senderName}
           </span>
           {mostRecentLog.templateType && (
-            <Badge variant="outline" className="text-[10px] px-1 py-0">
+            <Badge variant="outline" className="text-sm px-1 py-0">
               {mostRecentLog.templateType === 'new_org' ? 'New' : 'Returning'}
             </Badge>
           )}
@@ -115,7 +115,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
         {hasMultiple && (
           <Collapsible open={listExpanded} onOpenChange={setListExpanded}>
             <CollapsibleTrigger asChild>
-              <button className="flex items-center gap-1 text-xs text-primary hover:underline">
+              <button className="flex items-center gap-1 text-sm text-primary hover:underline">
                 {listExpanded ? (
                   <ChevronDown className="w-3 h-3" />
                 ) : (
@@ -127,7 +127,7 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
             <CollapsibleContent>
               <div className="mt-1 space-y-1 pl-4 border-l-2 border-muted">
                 {logs.map((log) => (
-                  <div key={log.id} className="text-xs text-muted-foreground">
+                  <div key={log.id} className="text-sm text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Clock className="w-2.5 h-2.5" />
                       <span>
@@ -168,23 +168,23 @@ export default function EventEmailLogDisplay({ eventId, compact = false }: Event
               <div className="flex items-center gap-2">
                 <span className="font-medium">{log.subject}</span>
                 {log.templateType && (
-                  <Badge variant="outline" className="text-[10px] px-1 py-0">
+                  <Badge variant="outline" className="text-sm px-1 py-0">
                     {log.templateType === 'new_org' ? 'New Org' : 'Returning'}
                   </Badge>
                 )}
               </div>
               <button
                 onClick={() => setExpandedLogId(expandedLogId === log.id ? null : log.id)}
-                className="text-xs text-primary hover:underline"
+                className="text-sm text-primary hover:underline"
               >
                 {expandedLogId === log.id ? 'Hide' : 'View'}
               </button>
             </div>
-            <div className="text-xs text-muted-foreground mt-0.5">
+            <div className="text-sm text-muted-foreground mt-0.5">
               Sent {new Date(log.sentAt).toLocaleString()} by {log.senderName} to {log.recipientEmail}
             </div>
             {expandedLogId === log.id && (
-              <div className="mt-2 p-2 bg-muted rounded text-xs whitespace-pre-wrap max-h-[200px] overflow-y-auto">
+              <div className="mt-2 p-2 bg-muted rounded text-sm whitespace-pre-wrap max-h-[200px] overflow-y-auto">
                 {log.body}
               </div>
             )}

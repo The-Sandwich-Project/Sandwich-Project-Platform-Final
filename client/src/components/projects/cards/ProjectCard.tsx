@@ -200,16 +200,16 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
 
   return (
     <Card
-      className={`group hover:shadow-lg transition-all duration-200 ${
+      className={`group min-w-0 break-words hover:shadow-lg transition-all duration-200 ${
         project.googleSheetRowId ? 'border-l-4 border-l-[#236383]' :
         'border-l-4 border-l-[#FBAD3F]'
       }`}
       data-testid="project-card"
     >
       <CardHeader className="pb-3">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
-            <div className="flex items-start gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Status Badge */}
               <Badge className={`${getStatusColor(project.status)} border`}>
                 {getStatusIcon(project.status)}
@@ -233,7 +233,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
               )}
             </div>
 
-            <h3 className="text-lg font-semibold mt-2 text-gray-900 truncate pr-8 font-roboto">
+            <h3 className="text-lg font-semibold mt-2 text-gray-900 break-words font-roboto">
               {project.title}
             </h3>
 
@@ -247,7 +247,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
           {/* Actions Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                aria-label="Project actions"
+              >
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -316,7 +321,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
       <CardContent>
         <div className="space-y-3">
           {/* Category and Dates */}
-          <div className="flex items-center gap-4 text-sm text-gray-600 font-roboto">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 font-roboto">
             <div className="flex items-center gap-1">
               {getCategoryIcon(project.category || 'technology')}
               <span className="capitalize text-[15px]">{project.category || 'technology'}</span>
@@ -331,7 +336,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
               </div>
             )}
 
-            {project.estimatedHours && project.estimatedHours > 0 && (
+            {!!project.estimatedHours && project.estimatedHours > 0 && (
               <div className="flex items-center gap-1">
                 <Clock className="w-4 h-4" />
                 <span>{project.estimatedHours}h estimated</span>
@@ -339,15 +344,16 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
             )}
           </div>
 
-          {/* Assignees */}
-          <div className="flex flex-wrap gap-2">
+          {/* Assignees: owner, kudos and support team each get their own row so
+              long names and labels wrap inside the card instead of colliding */}
+          <div className="flex flex-col items-start gap-2 min-w-0">
             {/* Project Owner */}
             {project.assigneeName && (
-              <div className="flex items-center gap-1">
-                <Badge className="flex items-center gap-1 bg-[#FBAD3F] text-white">
-                  <User className="w-3 h-3" />
-                  <span className="text-[14px]">Owner:</span>
-                  <span className="font-medium text-[14px]">{project.assigneeName}</span>
+              <div className="flex flex-wrap items-center gap-1 max-w-full min-w-0">
+                <Badge className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-2xl bg-[#FBAD3F] text-white">
+                  <User className="w-3 h-3 shrink-0" />
+                  <span className="text-[14px] shrink-0">Owner:</span>
+                  <span className="font-medium text-[14px] min-w-0 break-words">{project.assigneeName}</span>
                 </Badge>
                 {primaryAssigneeId && (
                   <SendKudosButton
@@ -358,6 +364,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
                     contextTitle={project.title}
                     size="sm"
                     variant="ghost"
+                    className="h-auto max-w-full whitespace-normal text-left leading-snug py-1.5"
                   />
                 )}
               </div>
@@ -365,12 +372,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
 
             {/* Support People */}
             {supportPeople.length > 0 && (
-              <div className="bg-[#236383] text-white px-3 py-2 rounded-md">
+              <div className="max-w-full bg-[#236383] text-white px-3 py-2 rounded-md">
                 <div className="flex items-center gap-1 mb-1">
                   <Users className="w-3 h-3" />
                   <span className="text-[14px] font-bold">Support Team:</span>
                 </div>
-                <div className="text-[14px]">{supportPeople.join(', ')}</div>
+                <div className="text-[14px] break-words">{supportPeople.join(', ')}</div>
               </div>
             )}
           </div>
@@ -378,7 +385,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
           {/* Progress Bar (if in progress) */}
           {project.status === 'in_progress' && project.estimatedHours && project.actualHours && (
             <div className="space-y-1">
-              <div className="flex justify-between text-xs text-gray-600">
+              <div className="flex justify-between text-sm text-gray-600">
                 <span>Progress</span>
                 <span>{Math.round((project.actualHours / project.estimatedHours) * 100)}%</span>
               </div>

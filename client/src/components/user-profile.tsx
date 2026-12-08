@@ -30,7 +30,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { PERMISSIONS } from '@shared/auth-utils';
 import { TollFreeVerificationPanel } from './toll-free-verification-panel';
 import AlertPreferences from './alert-preferences';
 import CheckInReminderPreferences from './check-in-reminder-preferences';
@@ -84,14 +83,14 @@ type SMSFormData = z.infer<typeof smsSchema>;
 function ApprovalBadge({ approved }: { approved?: boolean | null }) {
   if (approved) {
     return (
-      <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#007e8c]">
+      <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-[#007e8c]">
         <CheckCircle2 className="w-3.5 h-3.5" />
         Coordinator approved
       </span>
     );
   }
   return (
-    <span className="mt-1 inline-block text-xs text-muted-foreground">
+    <span className="mt-1 inline-block text-sm text-muted-foreground">
       Pending coordinator approval
     </span>
   );
@@ -852,16 +851,13 @@ export default function UserProfile() {
         </Card>
       )}
 
-      {/* Notifications Tab - Alert Preferences first, then intake-only
-          Check-In Reminders below (gated by EVENT_CHECK_IN_ALERTS). */}
+      {/* Notifications Tab - Alert Preferences first, then Check-In Reminders. */}
       {activeTab === 'notifications' && (
         <div className="space-y-6">
           <AlertPreferences />
-          {(user?.role === 'super_admin' ||
-            (Array.isArray(user?.permissions) &&
-              (user.permissions as string[]).includes(PERMISSIONS.EVENT_CHECK_IN_ALERTS))) && (
-            <CheckInReminderPreferences />
-          )}
+          {/* Everyone assigned as a TSP contact gets reminders by default, so
+              everyone can manage their own reminder settings here. */}
+          <CheckInReminderPreferences />
         </div>
       )}
 

@@ -13,6 +13,7 @@ import TSPContactManager from '../tsp-contact-manager';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import { normalizeFocusArea } from '@/lib/focus-area-groups';
 import type { Recipient } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface RecipientCardProps {
   recipient: Recipient;
@@ -39,7 +40,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
             {focusAreas.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-2">
                 {focusAreas.map((area: string) => (
-                  <Badge key={area} variant="outline" className="bg-brand-primary-lighter text-brand-primary border-brand-primary-border text-xs">
+                  <Badge key={area} variant="outline" className="bg-brand-primary-lighter text-brand-primary border-brand-primary-border text-sm">
                     {area}
                   </Badge>
                 ))}
@@ -138,7 +139,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
       <CardContent className="space-y-2">
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Phone className="w-4 h-4" />
-          <span>{recipient.phone}</span>
+          <span>{formatPhoneDisplay(recipient.phone)}</span>
         </div>
         {recipient.email && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -178,7 +179,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
         )}
         {(recipient as any).ein && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
-            <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-slate-500">#</span>
+            <span className="w-4 h-4 flex items-center justify-center text-sm font-bold text-slate-500">#</span>
             <span>EIN: {(recipient as any).ein}</span>
           </div>
         )}
@@ -225,12 +226,12 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
               )}
               <div className="col-span-2 flex items-center gap-2">
                 {recipient.contractSigned ? (
-                  <Badge variant="default" className="text-xs bg-green-100 text-green-800">
+                  <Badge variant="default" className="text-sm bg-green-100 text-green-800">
                     Contract Signed
                     {recipient.contractSignedDate && ` (${new Date(recipient.contractSignedDate).toLocaleDateString()})`}
                   </Badge>
                 ) : (
-                  <Badge variant="secondary" className="text-xs">Contract Pending</Badge>
+                  <Badge variant="secondary" className="text-sm">Contract Pending</Badge>
                 )}
               </div>
             </div>
@@ -241,7 +242,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
         {(recipient as any).hasSharedPost && (
           <div className="border-t pt-3 mt-3">
             <div className="text-sm font-medium text-slate-700 mb-2">Social Media Engagement</div>
-            <Badge variant="default" className="text-xs bg-purple-100 text-purple-800">
+            <Badge variant="default" className="text-sm bg-brand-tint text-brand-ink">
               Shared Post
               {(recipient as any).sharedPostDate && ` (${new Date((recipient as any).sharedPostDate).toLocaleDateString()})`}
             </Badge>
@@ -252,7 +253,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
         {(recipient as any).surveySubmitted && (
           <div className="border-t pt-3 mt-3">
             <div className="text-sm font-medium text-slate-700 mb-2">Recipient Survey</div>
-            <Badge variant="default" className="text-xs bg-[#47B3CB]/15 text-[#236383] border border-[#47B3CB]/40">
+            <Badge variant="default" className="text-sm bg-[#47B3CB]/15 text-[#236383] border border-[#47B3CB]/40">
               Survey submitted
               {(recipient as any).surveySubmittedDate && ` (${new Date((recipient as any).surveySubmittedDate).toLocaleDateString()})`}
             </Badge>
@@ -267,13 +268,13 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
               <div className="text-sm text-slate-600 flex items-center gap-2">
                 <span className="font-medium">Name:</span>
                 <span>{recipient.contactPersonName}</span>
-                {recipient.contactPersonRole && <Badge variant="outline" className="text-xs">{recipient.contactPersonRole}</Badge>}
+                {recipient.contactPersonRole && <Badge variant="outline" className="text-sm">{recipient.contactPersonRole}</Badge>}
               </div>
             )}
             {recipient.contactPersonPhone && (
               <div className="flex items-center gap-2 text-sm text-slate-600 mt-1">
                 <Phone className="w-4 h-4" />
-                <span>{recipient.contactPersonPhone}</span>
+                <span>{formatPhoneDisplay(recipient.contactPersonPhone)}</span>
               </div>
             )}
             {recipient.contactPersonEmail && (
@@ -293,7 +294,7 @@ export function RecipientCard({ recipient, canEdit, onEdit, onDelete, onToggleSt
               <div className="text-sm text-slate-600 flex items-center gap-2">
                 <span className="font-medium">Name:</span>
                 <span>{(recipient as any).secondContactPersonName}</span>
-                {(recipient as any).secondContactPersonRole && <Badge variant="outline" className="text-xs">{(recipient as any).secondContactPersonRole}</Badge>}
+                {(recipient as any).secondContactPersonRole && <Badge variant="outline" className="text-sm">{(recipient as any).secondContactPersonRole}</Badge>}
               </div>
             )}
             {(recipient as any).secondContactPersonPhone && (

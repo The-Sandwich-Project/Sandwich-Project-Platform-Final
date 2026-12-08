@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { getDatabaseUrl } from '../db-url';
+import { getPgPool, isNeonDatabaseUrl } from '../sql-client';
 import {
   guardAnalystSql,
   MAX_ANALYST_QUERY_ROWS,
@@ -17,6 +18,30 @@ export interface AnalystQueryResult {
   rowCount?: number;
   truncated?: boolean;
   durationMs?: number;
+}
+
+/**
+ * SQL that turns a text YYYY-MM-DD column into a DATE, or NULL when the value
+ * is not a real date (bad format, year 0000, month 13, Feb 30, ...).
+ * collection_date is stored as text, and exposing it as a DATE lets the
+ * model's date_trunc / EXTRACT / date arithmetic work. The CASEs are nested
+ * on purpose: PostgreSQL does not promise the evaluation order of AND, so
+ * each integer cast and the make_date call sit inside a CASE branch that
+ * only runs once the checks before it have passed. One bad row must never
+ * fail a whole analyst query.
+ */
+export function safeTextDateSql(column: string): string {
+  const year = `SUBSTRING(${column}, 1, 4)::integer`;
+  const month = `SUBSTRING(${column}, 6, 2)::integer`;
+  const day = `SUBSTRING(${column}, 9, 2)::integer`;
+  return `CASE WHEN ${column} ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN
+        CASE WHEN ${year} >= 1 AND ${month} BETWEEN 1 AND 12 THEN
+          CASE WHEN ${day} BETWEEN 1 AND
+            EXTRACT(DAY FROM (make_date(${year}, ${month}, 1) + INTERVAL '1 month - 1 day'))::integer
+            THEN ${column}::date
+          END
+        END
+      END`;
 }
 
 function buildAnalystRelations(
@@ -77,7 +102,7 @@ function buildAnalystRelations(
     analyst_collections AS (
     SELECT
       sc.id,
-      sc.collection_date,
+      ${safeTextDateSql('sc.collection_date')} AS collection_date,
       sc.host_name,
       sc.individual_sandwiches,
       sc.individual_deli,
@@ -154,15 +179,34 @@ export async function runAnalystQuery(
     if (!databaseUrl) {
       throw new Error('Database URL is not configured.');
     }
-    const client = neon(databaseUrl, {
-      fullResults: true,
-      fetchOptions: { signal: controller.signal },
-    });
-    const results = await client.transaction(
-      [client(combineWithAnalystRelations(guard.sql, allowedRelations), [])],
-      { readOnly: true, fullResults: true }
-    );
-    const rows = asRows(results[0]);
+    const querySql = combineWithAnalystRelations(guard.sql, allowedRelations);
+    let rows: Array<Record<string, unknown>>;
+    if (isNeonDatabaseUrl(databaseUrl)) {
+      const client = neon(databaseUrl, {
+        fullResults: true,
+        fetchOptions: { signal: controller.signal },
+      });
+      const results = await client.transaction([client(querySql, [])], {
+        readOnly: true,
+        fullResults: true,
+      });
+      rows = asRows(results[0]);
+    } else {
+      // Plain Postgres (e.g. Replit dev DB): same read-only guarantee via a
+      // READ ONLY transaction, with a server-side timeout in place of abort.
+      const pgClient = await getPgPool(databaseUrl).connect();
+      try {
+        await pgClient.query('BEGIN READ ONLY');
+        await pgClient.query(
+          `SET LOCAL statement_timeout = ${Number(QUERY_TIMEOUT_MS)}`
+        );
+        const result = await pgClient.query(querySql);
+        rows = asRows(result.rows);
+      } finally {
+        await pgClient.query('ROLLBACK').catch(() => {});
+        pgClient.release();
+      }
+    }
 
     return {
       ok: true,

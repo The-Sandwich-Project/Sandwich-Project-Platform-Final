@@ -14,6 +14,7 @@ import {
 import { geocodeAddress } from './utils/geocoding';
 import { detectDateFlexibility } from './utils/date-flexibility-detection';
 import { normalizeSheetStatus } from './utils/sheet-status';
+import { isDateInPast } from '@shared/date-utils';
 
 export interface EventRequestSheetRow {
   externalId: string;
@@ -326,10 +327,9 @@ export class EventRequestsGoogleSheetsService {
         if (row.desiredEventDate && row.desiredEventDate.trim()) {
           try {
             const eventDate = new Date(row.desiredEventDate.trim());
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            if (!isNaN(eventDate.getTime()) && eventDate < today) {
+            // Compare calendar days against today in Eastern time; a UTC
+            // midnight "today" marked today's events as past after 7pm ET.
+            if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
               return 'completed'; // Past events are marked as completed
             }
           } catch (error) {

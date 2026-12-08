@@ -49,7 +49,7 @@ const notificationColors: Record<string, string> = {
   tasks: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
   message: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
   alert: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-  updates: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400',
+  updates: 'bg-brand-tint dark:bg-brand-ink/30 text-brand-primary dark:text-brand-light-blue',
   system: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400',
   social: 'bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400',
 };
@@ -162,7 +162,7 @@ export function MobileNotifications() {
               </div>
               <button
                 onClick={() => markAllRead.mutate()}
-                className="text-xs text-brand-primary font-medium"
+                className="text-sm text-brand-primary font-medium"
                 disabled={markAllRead.isPending}
               >
                 Mark all read
@@ -236,11 +236,11 @@ export function MobileNotifications() {
                           )}
                         </div>
                         {notification.message && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                             {notification.message}
                           </p>
                         )}
-                        <div className="flex items-center gap-1 mt-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-1 mt-2 text-sm text-slate-400">
                           <Clock className="w-3 h-3" />
                           <span>
                             {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}

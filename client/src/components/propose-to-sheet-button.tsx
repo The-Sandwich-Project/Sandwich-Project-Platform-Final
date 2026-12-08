@@ -53,8 +53,8 @@ const COLUMN_LABELS: Record<number, string> = {
   4: 'Event End Time',
   5: 'Pick Up Time',
   6: 'Pick Up Next Day?',
-  7: 'All Details',
-  8: 'Van Booked?',
+  7: 'Details',
+  8: 'Van time (AM / Mid Day / PM / All Day)',
   9: 'Van needed for?',
   10: 'Staffing',
   11: 'Estimate # Sandwiches',
@@ -62,7 +62,7 @@ const COLUMN_LABELS: Record<number, string> = {
   13: 'Final # Sandwiches',
   14: "#'s added to app",
   15: 'Follow-up email sent',
-  16: 'Sent Toolkit?',
+  16: 'Toolkit Sent',
   17: 'Contact Name',
   18: 'Email',
   19: 'Phone',
@@ -71,15 +71,17 @@ const COLUMN_LABELS: Record<number, string> = {
   22: 'Recipient/Host',
   23: 'After Event Notes',
   24: 'Cancelled',
-  25: 'Notes',
+  25: 'Blank column',
   26: 'sync_id',
-  27: '(unlabeled)',
+  27: 'Planning/Contact Notes',
+  28: 'TSP shopping',
 };
 
-// Columns the sheet owns (O, P, AA sync_id, AB). The server never writes them
-// and always keeps the sheet's value on update, so they aren't offered as
-// differences here. Mirrors SHEET_OWNED_COLUMNS in server/planning-sheet-sync-service.ts.
-const SHEET_OWNED_COLUMNS = new Set([14, 15, 26, 27]);
+// Columns the sheet owns ("#'s added to app", "Follow-up email sent",
+// "Toolkit Sent", the blank column, sync_id, Planning/Contact Notes). The
+// server never writes them, so they aren't offered as differences here.
+// Mirrors APP_WRITTEN_COLUMNS in server/services/planning-sheet-headers.ts.
+const SHEET_OWNED_COLUMNS = new Set([14, 15, 16, 25, 26, 27]);
 
 // Keep ProposeToSheetButton as an alias for backward compatibility
 export { PushToSheetButton as ProposeToSheetButton };
@@ -111,6 +113,13 @@ export function PushToSheetButton({
     enabled: showDialog,
   });
 
+  // A column is compared only if the push can write it: the app owns it, and
+  // the sheet has its header (an older sheet may not have "TSP Shopping" yet,
+  // and a difference there would never clear).
+  const writable: number[] | null = previewData?.writableColumns ?? null;
+  const isComparableColumn = (i: number) =>
+    !SHEET_OWNED_COLUMNS.has(i) && (!writable || writable.includes(i));
+
   const hasExistingRow = previewData?.existingSheetRow;
   const hasExistingRawData = previewData?.existingRawData;
   const hasPotentialDuplicates = previewData?.potentialMatches?.length > 0;
@@ -123,7 +132,7 @@ export function PushToSheetButton({
     // Sheet columns through AB/"Waiting On" (index 27).
     const columnCount = Object.keys(COLUMN_LABELS).length;
     for (let i = 0; i < columnCount; i++) {
-      if (SHEET_OWNED_COLUMNS.has(i)) continue;
+      if (!isComparableColumn(i)) continue;
       const appValue = (previewData.rawData[i] || '').trim();
       const sheetValue = (previewData.existingRawData[i] || '').trim();
       if (appValue !== sheetValue) {
@@ -136,7 +145,10 @@ export function PushToSheetButton({
       }
     }
     return result;
-  }, [previewData?.rawData, previewData?.existingRawData]);
+    // writableColumns: a header added or removed on the sheet changes which
+    // columns are compared, even when neither value array changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewData?.rawData, previewData?.existingRawData, previewData?.writableColumns]);
 
   // Initialize smart defaults when conflicts change
   useEffect(() => {
@@ -227,7 +239,7 @@ export function PushToSheetButton({
   };
 
   const unchangedCount = hasExistingRawData
-    ? Object.keys(COLUMN_LABELS).length - SHEET_OWNED_COLUMNS.size - conflicts.length
+    ? Object.keys(COLUMN_LABELS).map(Number).filter(isComparableColumn).length - conflicts.length
     : 0;
   const allMatch = hasExistingRow && hasExistingRawData && conflicts.length === 0;
 
@@ -322,7 +334,7 @@ export function PushToSheetButton({
                           {unchangedCount > 0 && (
                             <button
                               onClick={() => setShowUnchanged(!showUnchanged)}
-                              className="text-blue-600 hover:text-blue-700 hover:underline text-xs"
+                              className="text-blue-600 hover:text-blue-700 hover:underline text-sm"
                             >
                               {showUnchanged ? 'Hide unchanged' : 'Show unchanged'}
                             </button>
@@ -330,7 +342,7 @@ export function PushToSheetButton({
                         </div>
 
                         {/* Bulk actions */}
-                        <div className="flex gap-2 text-xs">
+                        <div className="flex gap-2 text-sm">
                           <button
                             onClick={() => {
                               const all: Record<number, MergeDecision> = {};
@@ -367,7 +379,7 @@ export function PushToSheetButton({
                                     <span className="font-medium text-sm text-gray-800">
                                       {conflict.columnLabel}
                                     </span>
-                                    <Badge className="text-[10px] bg-amber-100 text-amber-700 border-amber-200">
+                                    <Badge className="text-sm bg-amber-100 text-amber-700 border-amber-200">
                                       Changed
                                     </Badge>
                                   </div>
@@ -376,13 +388,13 @@ export function PushToSheetButton({
                                   <div className="grid grid-cols-2 gap-2 mb-2">
                                     <button
                                       onClick={() => setDecision(conflict.columnIndex, 'keep_sheet')}
-                                      className={`text-left p-2 rounded border text-xs transition-colors ${
+                                      className={`text-left p-2 rounded border text-sm transition-colors ${
                                         decision === 'keep_sheet'
                                           ? 'bg-blue-50 border-blue-400 ring-1 ring-blue-300'
                                           : 'border-gray-200 hover:border-blue-200 hover:bg-blue-50/50'
                                       }`}
                                     >
-                                      <div className="text-[10px] uppercase tracking-wide font-semibold text-blue-600 mb-1">
+                                      <div className="text-sm uppercase tracking-wide font-semibold text-blue-600 mb-1">
                                         Sheet value
                                       </div>
                                       <div className="text-gray-800 break-words">
@@ -391,13 +403,13 @@ export function PushToSheetButton({
                                     </button>
                                     <button
                                       onClick={() => setDecision(conflict.columnIndex, 'use_app')}
-                                      className={`text-left p-2 rounded border text-xs transition-colors ${
+                                      className={`text-left p-2 rounded border text-sm transition-colors ${
                                         decision === 'use_app'
                                           ? 'bg-green-50 border-green-400 ring-1 ring-green-300'
                                           : 'border-gray-200 hover:border-green-200 hover:bg-green-50/50'
                                       }`}
                                     >
-                                      <div className="text-[10px] uppercase tracking-wide font-semibold text-green-600 mb-1">
+                                      <div className="text-sm uppercase tracking-wide font-semibold text-green-600 mb-1">
                                         App value
                                       </div>
                                       <div className="text-gray-800 break-words">
@@ -410,7 +422,7 @@ export function PushToSheetButton({
                                   <div className="flex items-center gap-1">
                                     <button
                                       onClick={() => setDecision(conflict.columnIndex, 'keep_sheet')}
-                                      className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                                      className={`px-2 py-1 rounded text-sm font-medium transition-colors ${
                                         decision === 'keep_sheet'
                                           ? 'bg-blue-600 text-white'
                                           : 'bg-gray-100 text-gray-600 hover:bg-blue-100 hover:text-blue-700'
@@ -420,7 +432,7 @@ export function PushToSheetButton({
                                     </button>
                                     <button
                                       onClick={() => setDecision(conflict.columnIndex, 'use_app')}
-                                      className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                                      className={`px-2 py-1 rounded text-sm font-medium transition-colors ${
                                         decision === 'use_app'
                                           ? 'bg-green-600 text-white'
                                           : 'bg-gray-100 text-gray-600 hover:bg-green-100 hover:text-green-700'
@@ -431,10 +443,10 @@ export function PushToSheetButton({
                                     {bothHaveValues && (
                                       <button
                                         onClick={() => setDecision(conflict.columnIndex, 'append')}
-                                        className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                                        className={`px-2 py-1 rounded text-sm font-medium transition-colors ${
                                           decision === 'append'
-                                            ? 'bg-purple-600 text-white'
-                                            : 'bg-gray-100 text-gray-600 hover:bg-purple-100 hover:text-purple-700'
+                                            ? 'bg-brand-primary text-white'
+                                            : 'bg-gray-100 text-gray-600 hover:bg-brand-tint hover:text-brand-ink'
                                         }`}
                                       >
                                         Append
@@ -444,7 +456,7 @@ export function PushToSheetButton({
 
                                   {/* Append preview */}
                                   {decision === 'append' && bothHaveValues && (
-                                    <div className="mt-2 p-2 bg-purple-50 border border-purple-200 rounded text-xs text-purple-800">
+                                    <div className="mt-2 p-2 bg-brand-tint border border-brand-light-blue/50 rounded text-sm text-brand-ink">
                                       <span className="font-medium">Result: </span>
                                       {conflict.sheetValue} | {conflict.appValue}
                                     </div>
@@ -456,18 +468,18 @@ export function PushToSheetButton({
                             {/* Unchanged columns (collapsible) */}
                             {showUnchanged && previewData.existingRawData && (
                               <>
-                                <div className="px-3 py-2 bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wide">
+                                <div className="px-3 py-2 bg-gray-50 text-sm font-medium text-gray-500 uppercase tracking-wide">
                                   Unchanged columns
                                 </div>
                                 {Array.from({ length: Object.keys(COLUMN_LABELS).length }, (_, i) => i)
                                   .filter(i => {
-                                    if (SHEET_OWNED_COLUMNS.has(i)) return false;
+                                    if (!isComparableColumn(i)) return false;
                                     const appVal = (previewData.rawData[i] || '').trim();
                                     const sheetVal = (previewData.existingRawData[i] || '').trim();
                                     return appVal === sheetVal && (appVal || sheetVal);
                                   })
                                   .map(i => (
-                                    <div key={i} className="px-3 py-2 text-xs text-gray-500 flex items-center gap-2">
+                                    <div key={i} className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2">
                                       <Equal className="w-3 h-3 text-gray-400" />
                                       <span className="font-medium w-36">{COLUMN_LABELS[i] || `Column ${i}`}</span>
                                       <span className="text-gray-600 truncate">

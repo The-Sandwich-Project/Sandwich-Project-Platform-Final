@@ -198,7 +198,7 @@ export function TollFreeVerificationPanel() {
                   {result.verificationSid && (
                     <div className="space-y-1">
                       <p className="text-sm font-medium">Verification SID:</p>
-                      <code className="text-xs bg-white px-2 py-1 rounded border">
+                      <code className="text-sm bg-white px-2 py-1 rounded border">
                         {result.verificationSid}
                       </code>
                     </div>
@@ -207,7 +207,7 @@ export function TollFreeVerificationPanel() {
                   {result.status && (
                     <div className="flex items-center gap-2">
                       {getStatusIcon(result.status)}
-                      <span className={`px-2 py-1 text-xs rounded border ${getStatusColor(result.status)}`}>
+                      <span className={`px-2 py-1 text-sm rounded border ${getStatusColor(result.status)}`}>
                         {result.status.toUpperCase()}
                       </span>
                     </div>

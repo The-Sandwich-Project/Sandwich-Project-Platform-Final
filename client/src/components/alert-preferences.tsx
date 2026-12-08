@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -24,6 +24,8 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/hooks/useAuth';
 import { USER_ROLES } from '@shared/auth-utils';
 import { ALERT_TYPES } from '@shared/alert-catalog';
+import { Button } from '@/components/ui/button';
+import { SmsQuickSetupDialog } from '@/components/sms-quick-setup-dialog';
 
 /**
  * Alert Preferences
@@ -92,6 +94,7 @@ export default function AlertPreferences() {
   });
 
   const hasSmsOptIn = !!smsStatus?.hasConfirmedOptIn;
+  const [smsSetupOpen, setSmsSetupOpen] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: (args: UpdateArgs) =>
@@ -171,11 +174,21 @@ export default function AlertPreferences() {
         <CardContent className="space-y-4">
           {!hasSmsOptIn && !smsStatusLoading && (
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <span className="font-medium">SMS isn't set up yet.</span> You can
-              still choose SMS for any alert below, but you won't actually receive
-              text messages until you set up SMS in the section below.
+              <span className="font-medium">Text messages aren't turned on yet.</span>{' '}
+              Turn them on to choose SMS for any alert below.
+              <div>
+                <Button
+                  size="sm"
+                  className="mt-2 bg-[#007E8C] hover:bg-[#006570] text-white"
+                  onClick={() => setSmsSetupOpen(true)}
+                  data-testid="button-open-sms-setup-alerts"
+                >
+                  Set up text messages
+                </Button>
+              </div>
             </div>
           )}
+          <SmsQuickSetupDialog open={smsSetupOpen} onOpenChange={setSmsSetupOpen} />
 
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Loading your preferences…</p>
@@ -222,7 +235,7 @@ export default function AlertPreferences() {
       {/* SMS setup lives in its own tab now so users don't have to scroll
           past the entire alert list to find it. Show a one-line pointer here
           for anyone who lands on the Alerts tab looking for the SMS flow. */}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Need to {hasSmsOptIn ? 'update or unsubscribe from' : 'set up'} text alerts?{' '}
         <a
           href="?tab=sms"
@@ -275,21 +288,21 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-slate-900">{alert.name}</span>
             {!alert.implemented && (
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-sm">
                 Coming soon
               </Badge>
             )}
             {isLocked && (
               <Badge
                 variant="outline"
-                className="text-xs text-brand-primary border-brand-primary/40"
+                className="text-sm text-brand-primary border-brand-primary/40"
               >
                 <ShieldCheck className="h-3 w-3 mr-1" />
                 Always on
               </Badge>
             )}
             {!isLocked && alert.implemented && alert.hasSavedPreference && isOn && (
-              <Badge variant="outline" className="text-xs text-green-700 border-green-300">
+              <Badge variant="outline" className="text-sm text-green-700 border-green-300">
                 <CheckCircle className="h-3 w-3 mr-1" />
                 On
               </Badge>
@@ -297,7 +310,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
           </div>
           <p className="text-sm text-slate-600 mt-1">{alert.description}</p>
           {isLocked && (
-            <p className="text-xs text-slate-500 italic mt-1">{lockedOnReason}</p>
+            <p className="text-sm text-slate-500 italic mt-1">{lockedOnReason}</p>
           )}
         </div>
         <Switch
@@ -323,7 +336,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
           {alert.availableChannels.includes('sms') && (
             <label
               className={`flex items-center gap-2 text-sm ${hasSmsOptIn ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
-              title={hasSmsOptIn ? undefined : 'Set up SMS below to enable this channel'}
+              title={hasSmsOptIn ? undefined : 'Turn on text messages above to use this channel'}
             >
               <Checkbox
                 checked={alert.smsEnabled}
@@ -333,7 +346,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
               <Smartphone className="h-4 w-4 text-slate-500" />
               SMS
               {!hasSmsOptIn && (
-                <span className="text-xs text-slate-500">(not set up)</span>
+                <span className="text-sm text-slate-500">(not set up)</span>
               )}
             </label>
           )}
@@ -341,7 +354,7 @@ function AlertRow({ alert, hasSmsOptIn, lockedOnReason, onChange }: AlertRowProp
       )}
 
       {!alert.implemented && (
-        <p className="text-xs text-slate-500 italic flex items-center gap-1">
+        <p className="text-sm text-slate-500 italic flex items-center gap-1">
           <Clock className="h-3 w-3" />
           This alert isn't wired up yet — we'll turn it on in a future release.
         </p>

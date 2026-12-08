@@ -217,11 +217,11 @@ export default function CollectiveLearningAutoLogCard() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-slate-900">
               {config.hostName} weekly auto-log
-              <span className={`ml-2 text-xs font-normal ${config.enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+              <span className={`ml-2 text-sm font-normal ${config.enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
                 {config.enabled ? 'On' : 'Off'}
               </span>
             </p>
-            <p className="text-xs text-slate-600 truncate">
+            <p className="text-sm text-slate-600 truncate">
               Week of {formatWeek(status.currentWeekOf)}: {thisWeekText}
             </p>
           </div>
@@ -252,7 +252,7 @@ export default function CollectiveLearningAutoLogCard() {
             </div>
             <div className="flex items-end gap-2">
               <div>
-                <Label htmlFor="cl-default-count" className="text-xs">Default weekly count</Label>
+                <Label htmlFor="cl-default-count" className="text-sm">Default weekly count</Label>
                 <Input
                   id="cl-default-count"
                   type="number"
@@ -291,7 +291,7 @@ export default function CollectiveLearningAutoLogCard() {
             <p className="text-sm font-medium text-slate-900">Change a week</p>
             <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
               <div>
-                <Label htmlFor="cl-override-week" className="text-xs">Any day in the week</Label>
+                <Label htmlFor="cl-override-week" className="text-sm">Any day in the week</Label>
                 <Input
                   id="cl-override-week"
                   type="date"
@@ -345,7 +345,7 @@ export default function CollectiveLearningAutoLogCard() {
           <div className="rounded border border-slate-200 bg-white p-3 space-y-3">
             <div>
               <p className="text-sm font-medium text-slate-900">Fill in past weeks</p>
-              <p className="text-xs text-slate-600">
+              <p className="text-sm text-slate-600">
                 Logs the default count for every week in the range that's still missing. Weeks with a real
                 log, holiday weeks, and weeks marked "didn't collect" above are skipped, so mark any
                 intentional gaps first.
@@ -353,7 +353,7 @@ export default function CollectiveLearningAutoLogCard() {
             </div>
             <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
               <div>
-                <Label htmlFor="cl-backfill-from" className="text-xs">From</Label>
+                <Label htmlFor="cl-backfill-from" className="text-sm">From</Label>
                 <Input
                   id="cl-backfill-from"
                   type="date"
@@ -363,7 +363,7 @@ export default function CollectiveLearningAutoLogCard() {
                 />
               </div>
               <div>
-                <Label htmlFor="cl-backfill-through" className="text-xs">Through (blank = this week)</Label>
+                <Label htmlFor="cl-backfill-through" className="text-sm">Through (blank = this week)</Label>
                 <Input
                   id="cl-backfill-through"
                   type="date"
@@ -382,7 +382,7 @@ export default function CollectiveLearningAutoLogCard() {
               </Button>
             </div>
             {backfillResults && (
-              <ul className="text-xs text-slate-600 space-y-0.5 max-h-48 overflow-y-auto">
+              <ul className="text-sm text-slate-600 space-y-0.5 max-h-48 overflow-y-auto">
                 {backfillResults.map((r) => (
                   <li key={r.weekOf}>{describe(r)}</li>
                 ))}
@@ -424,7 +424,7 @@ export default function CollectiveLearningAutoLogCard() {
           {status.recentAutoEntries.length > 0 && (
             <div>
               <p className="text-sm font-medium text-slate-900 mb-1">Recent auto-logged weeks</p>
-              <p className="text-xs text-slate-600">
+              <p className="text-sm text-slate-600">
                 {status.recentAutoEntries
                   .map(
                     (e) =>

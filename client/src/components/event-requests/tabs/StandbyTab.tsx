@@ -11,6 +11,7 @@ import { DuplicateEventDialog } from '../dialogs/DuplicateEventDialog';
 import { EventListSkeleton } from '../EventCardSkeleton';
 import { EventListBatchProviders } from '../EventListBatchProviders';
 import type { EventRequest } from '@shared/schema';
+import { emailOrganizer } from '../lib/emailOrganizer';
 
 export const StandbyTab: React.FC = () => {
   const { toast } = useToast();
@@ -67,7 +68,7 @@ export const StandbyTab: React.FC = () => {
 
       {/* Info banner explaining standby status */}
       <div className="mb-4 px-4">
-        <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-sm text-purple-800">
+        <div className="bg-brand-tint border border-brand-light-blue/50 rounded-lg p-3 text-sm text-brand-ink">
           <strong>Standby events</strong> are waiting for the organizer to work out details on their end.
           Check back periodically to follow up, especially when expected response dates pass.
         </div>
@@ -102,10 +103,12 @@ export const StandbyTab: React.FC = () => {
                 deleteEventRequestMutation.mutate(request.id);
               }
             }}
-            onContact={() => {
-              setContactEventRequest(request);
-              openDialog('contactOrganizer');
-            }}
+            onContact={() =>
+              emailOrganizer(request, () => {
+                setContactEventRequest(request);
+                openDialog('contactOrganizer');
+              })
+            }
             onCall={() => handleCall(request)}
             onReactivate={() => {
               if (window.confirm('Do you want to move this event back to In Process?')) {
@@ -128,10 +131,6 @@ export const StandbyTab: React.FC = () => {
                   description: 'The event request has been marked as stalled due to no response.',
                 });
               }
-            }}
-            onDuplicate={() => {
-              setDuplicateSourceRequest(request);
-              setShowDuplicateDialog(true);
             }}
           />
           ))}

@@ -223,7 +223,7 @@ export function MobileCollectionEntry() {
                     onChange={(e) => setSandwichCount(Math.max(0, parseInt(e.target.value) || 0))}
                     className="w-full text-center text-4xl font-bold text-slate-900 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0"
                   />
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">sandwiches</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">sandwiches</p>
                 </div>
 
                 {/* Increment buttons */}

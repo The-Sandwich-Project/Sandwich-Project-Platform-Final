@@ -125,3 +125,9 @@ Thumbs.db
 
 # Claude Code personal/local settings (machine-specific, should not be tracked)
 .claude/settings.local.json
+
+# People-data audit reports (contain personal contact details)
+audit-output/
+
+# Event status review files (contain organization names)
+event-status-review*.json

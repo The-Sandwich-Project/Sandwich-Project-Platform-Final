@@ -142,7 +142,7 @@ export default function SMSOptInPrompt({ onDismiss }: SMSOptInPromptProps) {
           </Button>
         </div>
 
-        <div className="mt-3 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <div className="mt-3 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
           <CheckCircle className="h-3 w-3" />
           <span>Only sandwich collection reminders • Unsubscribe anytime • US numbers only</span>
         </div>

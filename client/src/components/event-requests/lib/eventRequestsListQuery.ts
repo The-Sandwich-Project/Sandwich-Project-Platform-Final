@@ -1,4 +1,6 @@
-export type EventRequestsQuickFilter = 'week' | 'today' | 'needsDriver' | 'needsVan' | 'corporatePriority' | null;
+import { NEEDS_REVIEW_TAB } from '@shared/event-status-counts';
+
+export type EventRequestsQuickFilter = 'week' | 'today' | 'needsDriver' | 'needsVan' | null;
 
 /** Monday–Sunday calendar week scope (matches dashboard pipeline cards). */
 export type EventRequestsWeekScope = 'current' | 'next' | '+2' | '+3' | null;
@@ -24,7 +26,7 @@ export type EventRequestsListFilterParams = {
   needsAction?: string;
   needsDriver?: string;
   needsVan?: string;
-  corporatePriority?: string;
+  readyForStaffing?: string;
 };
 
 function buildQueryString(filterParams: EventRequestsListFilterParams): string {
@@ -35,7 +37,7 @@ function buildQueryString(filterParams: EventRequestsListFilterParams): string {
   if (filterParams.needsAction) queryParams.set('needsAction', filterParams.needsAction);
   if (filterParams.needsDriver) queryParams.set('needsDriver', filterParams.needsDriver);
   if (filterParams.needsVan) queryParams.set('needsVan', filterParams.needsVan);
-  if (filterParams.corporatePriority) queryParams.set('corporatePriority', filterParams.corporatePriority);
+  if (filterParams.readyForStaffing) queryParams.set('readyForStaffing', filterParams.readyForStaffing);
   return queryParams.toString();
 }
 
@@ -83,10 +85,12 @@ export function buildEventRequestsListFilterParams(
   }
 
   if (quickFilter === 'needsDriver') {
-    // Dashboard "Need Drivers" tile: all active events that need drivers,
-    // matching eventsNeedingDrivers. The chip stays scheduled-scoped.
+    // Dashboard "Need Drivers" tile: scheduled events, today or later, with
+    // time, address and sandwich count/types filled in, that have open driver
+    // slots (matches eventsNeedingDrivers in /operational-stats). The chip on
+    // the Scheduled tab stays broader.
     if (activeTab === 'all') {
-      return { status: ALL_ACTIVE_STATUSES, needsDriver: 'true' };
+      return { status: 'scheduled,rescheduled', needsDriver: 'true', readyForStaffing: 'true' };
     }
     // Show ALL scheduled (or rescheduled) events that need drivers (no date restriction)
     return { status: 'scheduled,rescheduled', needsDriver: 'true' };
@@ -97,16 +101,12 @@ export function buildEventRequestsListFilterParams(
     return { status: 'scheduled,rescheduled', needsVan: 'true' };
   }
 
-  if (quickFilter === 'corporatePriority') {
-    // Show ALL corporate priority events across all active statuses
-    return { status: 'new,in_process,scheduled,rescheduled', corporatePriority: 'true' };
-  }
-
   // Status-based tabs (no date restrictions)
   if (activeTab === 'new') return { status: 'new' };
   if (activeTab === 'in_process') return { status: 'in_process' };
   if (activeTab === 'scheduled') return { status: 'scheduled,rescheduled' };
-  if (activeTab === 'rescheduled') return { status: 'rescheduled' };
+  // Rows whose status is blank, removed or unrecognized (server filters them).
+  if (activeTab === NEEDS_REVIEW_TAB) return { status: NEEDS_REVIEW_TAB };
 
   // Other status tabs (no date restrictions) - lazy load these on demand
   // "declined" tab shows both declined AND cancelled events

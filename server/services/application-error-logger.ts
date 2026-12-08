@@ -65,13 +65,14 @@ async function sendAdminNotification(
   logId: number
 ): Promise<boolean> {
   try {
-    const { sendEmail } = await import('./sendgrid');
+    const { sendEmailOrThrow: sendEmail } = await import('./email');
     const severity = input.severity || 'error';
     const detailsJson = input.details
       ? JSON.stringify(input.details, null, 2)
       : '';
 
     await sendEmail({
+      emailStream: 'operational',
       to: ADMIN_EMAIL,
       from: FROM_EMAIL,
       subject: `[TSP App ${severity.toUpperCase()}] ${input.source}: ${input.message.slice(0, 80)}`,
@@ -232,8 +233,9 @@ export async function sendDailyErrorDigest(): Promise<{
     .join('');
 
   try {
-    const { sendEmailWithResult } = await import('../sendgrid');
+    const { sendEmailWithResult } = await import('./email');
     const sendResult = await sendEmailWithResult({
+      emailStream: 'operational',
       to: ADMIN_EMAIL,
       from: FROM_EMAIL,
       subject: `[TSP App] Daily error digest — ${rows.length} errors, ${sorted.length} types${criticalCount ? `, ${criticalCount} critical` : ''}`,
@@ -263,7 +265,7 @@ export async function sendDailyErrorDigest(): Promise<{
         </div>
       `,
     });
-    // sendEmail resolves false (not throws) on a missing key or SendGrid
+    // sendEmail resolves false (not throws) on a missing key or a Twilio Email
     // rejection, so check the result explicitly — otherwise a failed delivery
     // would be recorded as a successful digest and that 24h window lost.
     if (!sendResult.success) {

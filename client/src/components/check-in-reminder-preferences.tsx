@@ -1,18 +1,18 @@
 /**
- * CheckInReminderPreferences
+ * Event alert settings (Profile → Alerts).
  *
- * Global "default reminder rules" configuration.  Users set this up once in
- * their profile → Alerts tab.  These defaults automatically apply to every
- * event they're the TSP contact for, unless they override per-event.
- *
- * Pattern: toggle on the rules you care about, set thresholds, pick a
- * channel → Save.  Per-event cards then just show a bell icon (on/off) with
- * an optional "Customize" escape hatch.
+ * One set of settings per person, applied to every event they're the TSP
+ * contact for. Everything due on a given day arrives in ONE daily email (see
+ * server/services/check-in-reminder-service.ts). Each alert's own days set its
+ * timing; there's no separate repeat setting:
+ *   No contact / No updates     after X days, then every X days
+ *   Requested date coming up    once at each chosen number of days before
+ *   Event coming up, missing    daily from X days before (pause one from the email)
  */
 
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { AlarmClock, Loader2, Save, Info, Building2 } from 'lucide-react';
+import { AlarmClock, Loader2, Save, Info, Smartphone, X, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -35,9 +35,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import type { DefaultReminderRule, CheckInReminderPreferences as Prefs } from '@shared/types';
+import { SmsQuickSetupDialog, useSmsStatus } from '@/components/sms-quick-setup-dialog';
 
 type ReminderChannel = Prefs['defaultChannel'];
-type ReminderFrequency = DefaultReminderRule['frequency'];
 
 // ---------------------------------------------------------------------------
 // Rule type definitions (mirrors the server-side RULE_TYPE_CONFIG)
@@ -46,79 +46,48 @@ type ReminderFrequency = DefaultReminderRule['frequency'];
 const RULE_TYPES = [
   {
     ruleType: 'no_contact',
-    label: 'No Contact Logged',
-    description: 'Alert when no contact has been logged for a set number of days',
+    label: 'No contact logged',
+    description: 'A New or In Process event with no contact attempt logged for a while.',
     defaultThreshold: 5,
-    thresholdPrefix: 'After',
-    thresholdLabel: 'days with no contact',
+    kind: 'repeat' as const,
+    before: 'After',
+    after: (n: number) => `days with no contact logged, then every ${n === 1 ? 'day' : `${n} days`} until one is logged`,
     category: 'in_process' as const,
   },
   {
     ruleType: 'stale_event',
-    label: 'Stale / No Updates',
-    description: 'Alert when no updates have been made for a set number of days',
+    label: 'No updates',
+    description: "A New or In Process event nobody has updated in the app for a while (the Google Sheet sync doesn't count).",
     defaultThreshold: 7,
-    thresholdPrefix: 'After',
-    thresholdLabel: 'days with no updates',
+    kind: 'repeat' as const,
+    before: 'After',
+    after: (n: number) => `days with no updates, then every ${n === 1 ? 'day' : `${n} days`} until someone updates it`,
     category: 'in_process' as const,
   },
   {
     ruleType: 'date_approaching_inprocess',
-    label: 'Desired Date Approaching',
-    description: 'Alert when the desired event date is coming up soon (while still in process)',
+    label: 'Requested date coming up',
+    description: "The requested date is getting close and the event still isn't scheduled. You get one alert at each point you pick.",
     defaultThreshold: 14,
-    thresholdPrefix: 'Within',
-    thresholdLabel: 'days of desired date',
+    kind: 'checkpoints' as const,
+    before: 'Alert me',
+    after: 'days before the requested date',
     category: 'in_process' as const,
   },
   {
     ruleType: 'date_approaching_scheduled',
-    label: 'Event Date Approaching',
-    description: 'Alert when a scheduled event date is coming up soon',
+    label: 'Event coming up, missing info',
+    description: "A scheduled event is getting close and is missing its time, address, sandwich count or types, or isn't on the planning sheet yet.",
     defaultThreshold: 7,
-    thresholdPrefix: 'Within',
-    thresholdLabel: 'days of event',
+    kind: 'daily' as const,
+    before: 'Starting',
+    after: "days before the event, every day until it's filled in",
     category: 'scheduled' as const,
-  },
-  {
-    ruleType: 'staffing_unmet',
-    label: 'Staffing Needs Unmet',
-    description: 'Alert if roles are still unfilled close to the event date',
-    defaultThreshold: 7,
-    thresholdPrefix: 'Within',
-    thresholdLabel: 'days of event',
-    category: 'scheduled' as const,
-  },
-  {
-    ruleType: 'missing_details',
-    label: 'Missing Key Details',
-    description: 'Alert if sandwich count/type, location, or pickup time are still missing within your specified number of days before the event',
-    defaultThreshold: 7,
-    thresholdPrefix: 'Within',
-    thresholdLabel: 'days of event',
-    category: 'scheduled' as const,
-  },
-  {
-    ruleType: 'general_checkin',
-    label: 'General Check-In',
-    description: 'Periodic reminder to check in on events',
-    defaultThreshold: 7,
-    thresholdLabel: '',
-    category: 'all' as const,
-    isFrequencyBased: true,
   },
 ] as const;
 
-// Tighter default thresholds for corporate priority events
-const CORPORATE_THRESHOLD_DEFAULTS: Record<string, number> = {
-  no_contact: 3,
-  stale_event: 3,
-  date_approaching_inprocess: 21,
-  date_approaching_scheduled: 14,
-  staffing_unmet: 14,
-  missing_details: 14,
-  general_checkin: 7,
-};
+const DEFAULT_CHECKPOINTS = [14, 7, 2];
+const MAX_DAYS = 90;
 
 const CHANNEL_OPTIONS = [
   { value: 'email', label: 'Email' },
@@ -126,12 +95,7 @@ const CHANNEL_OPTIONS = [
   { value: 'both', label: 'Email & SMS' },
 ] as const;
 
-const FREQUENCY_OPTIONS = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'every_3_days', label: 'Every 3 days' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'biweekly', label: 'Every 2 weeks' },
-] as const;
+const usesSms = (channel: ReminderChannel) => channel === 'sms' || channel === 'both';
 
 // ---------------------------------------------------------------------------
 // Component
@@ -153,41 +117,60 @@ export default function CheckInReminderPreferencesEditor() {
         const existing = serverPrefs?.rules?.find((r) => r.ruleType === rt.ruleType);
         return {
           ruleType: rt.ruleType,
-          enabled: existing?.enabled ?? false,
+          // Same rule as the server: a configured person missing an alert has it off.
+          enabled: existing?.enabled ?? !serverPrefs?.configured,
           thresholdDays: existing?.thresholdDays ?? rt.defaultThreshold,
-          frequency: existing?.frequency ?? 'weekly',
-        };
-      }),
-    [serverPrefs],
-  );
-
-  const defaultCorpRules: DefaultReminderRule[] = useMemo(
-    () =>
-      RULE_TYPES.map((rt) => {
-        const existing = serverPrefs?.corporateRules?.find((r) => r.ruleType === rt.ruleType);
-        return {
-          ruleType: rt.ruleType,
-          enabled: existing?.enabled ?? false,
-          thresholdDays: existing?.thresholdDays ?? (CORPORATE_THRESHOLD_DEFAULTS[rt.ruleType] ?? rt.defaultThreshold),
-          frequency: existing?.frequency ?? 'every_3_days',
+          ...(rt.kind === 'checkpoints'
+            ? { checkpointDays: existing?.checkpointDays?.length ? existing.checkpointDays : DEFAULT_CHECKPOINTS }
+            : {}),
         };
       }),
     [serverPrefs],
   );
 
   const [rules, setRules] = useState<DefaultReminderRule[]>(defaultRules);
-  const [corpRules, setCorpRules] = useState<DefaultReminderRule[]>(defaultCorpRules);
   const [channel, setChannel] = useState<ReminderChannel>(
     serverPrefs?.defaultChannel ?? 'email'
   );
 
+  // Text reminders only go out once the user has confirmed their number
+  // (the reminder job skips SMS otherwise). Until then, picking an SMS
+  // option shows a notice with a shortcut to the quick setup window.
+  // If the status can't be loaded, don't block the choice.
+  const { data: smsStatus, isError: smsStatusError } = useSmsStatus();
+  const smsReady = smsStatusError || !smsStatus || smsStatus.hasConfirmedOptIn;
+  const [blockedChannel, setBlockedChannel] = useState<ReminderChannel | null>(null);
+  const [smsSetupOpen, setSmsSetupOpen] = useState(false);
+  const [smsJustEnabled, setSmsJustEnabled] = useState(false);
+
+  const handleChannelChange = (value: ReminderChannel) => {
+    setSmsJustEnabled(false);
+    if (usesSms(value) && !smsReady) {
+      setBlockedChannel(value);
+      return;
+    }
+    setBlockedChannel(null);
+    setChannel(value);
+  };
+
+  const handleSmsEnabled = () => {
+    if (blockedChannel) {
+      setChannel(blockedChannel);
+      setBlockedChannel(null);
+      setSmsJustEnabled(true);
+    }
+  };
+
+  // A saved SMS choice from before texts were set up: those texts aren't sending.
+  const savedSmsNotSending =
+    !smsReady && !blockedChannel && usesSms(channel);
+
   // Reset local state when server data changes (e.g. after a reload or cache update).
-  // `defaultRules` and `defaultCorpRules` are useMemo values derived solely from
+  // `defaultRules` is a useMemo value derived solely from
   // `serverPrefs`, so they will always be in sync when `serverPrefs` changes.
   // Including them as effect dependencies would cause a double-run without benefit.
   useEffect(() => {
     setRules(defaultRules);
-    setCorpRules(defaultCorpRules);
     setChannel(serverPrefs?.defaultChannel ?? 'email');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverPrefs]);
@@ -202,13 +185,13 @@ export default function CheckInReminderPreferencesEditor() {
       toast({
         title: 'Preferences saved',
         description:
-          'Your default reminder rules will apply to all events unless overridden.',
+          'Your alert settings now apply to all your events, starting with your next daily email.',
       });
     },
-    onError: () => {
+    onError: (error: unknown) => {
       toast({
-        title: 'Error',
-        description: 'Failed to save reminder preferences.',
+        title: "Couldn't save",
+        description: error instanceof Error && error.message ? error.message : 'Failed to save alert settings.',
         variant: 'destructive',
       });
     },
@@ -225,35 +208,24 @@ export default function CheckInReminderPreferencesEditor() {
       prev.map((r) => (r.ruleType === ruleType ? { ...r, thresholdDays } : r)),
     );
   };
-  const handleFrequency = (ruleType: string, frequency: ReminderFrequency) => {
+  const handleCheckpoints = (ruleType: string, checkpointDays: number[]) => {
+    const clean = [...new Set(checkpointDays)].sort((a, b) => b - a);
     setRules((prev) =>
-      prev.map((r) => (r.ruleType === ruleType ? { ...r, frequency } : r)),
+      prev.map((r) =>
+        // thresholdDays mirrors the largest checkpoint but must stay >= 1: "day of" alone is [0].
+        r.ruleType === ruleType ? { ...r, checkpointDays: clean, thresholdDays: Math.max(1, clean[0] ?? r.thresholdDays) } : r,
+      ),
     );
   };
-
-  // Corporate rule handlers
-  const handleCorpToggle = (ruleType: string, enabled: boolean) => {
-    setCorpRules((prev) =>
-      prev.map((r) => (r.ruleType === ruleType ? { ...r, enabled } : r)),
-    );
-  };
-  const handleCorpThreshold = (ruleType: string, thresholdDays: number) => {
-    setCorpRules((prev) =>
-      prev.map((r) => (r.ruleType === ruleType ? { ...r, thresholdDays } : r)),
-    );
-  };
-  const handleCorpFrequency = (ruleType: string, frequency: ReminderFrequency) => {
-    setCorpRules((prev) =>
-      prev.map((r) => (r.ruleType === ruleType ? { ...r, frequency } : r)),
-    );
-  };
+  const checkpointsMissing = rules.some(
+    (r) => r.ruleType === 'date_approaching_inprocess' && r.enabled && !(r.checkpointDays?.length),
+  );
 
   const handleSave = () => {
     saveMutation.mutate({
       configured: true,
       defaultChannel: channel,
       rules,
-      corporateRules: corpRules,
     });
   };
 
@@ -267,19 +239,19 @@ export default function CheckInReminderPreferencesEditor() {
 
   const inProcessRules = RULE_TYPES.filter((rt) => rt.category === 'in_process');
   const scheduledRules = RULE_TYPES.filter((rt) => rt.category === 'scheduled');
-  const generalRules = RULE_TYPES.filter((rt) => rt.category === 'all');
 
   return (
     <Card data-tour="reminder-preferences">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <AlarmClock className="w-5 h-5 text-[#007E8C]" />
-          Event Check-In Reminders
+          Event Alerts
         </CardTitle>
         <CardDescription>
-          Set your default reminder rules here. They'll automatically apply to
-          every event you're assigned to as TSP contact. You can still customize
-          or snooze reminders on individual events.
+          Alerts about the events you're the TSP contact for. Everything that comes up on
+          a given day arrives together in one email (never more than one a day, and none
+          on days nothing comes up), with the group's contact info and links to act on
+          each one. Changes apply starting with your next daily email.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -290,7 +262,7 @@ export default function CheckInReminderPreferencesEditor() {
           </Label>
           <Select
             value={channel}
-            onValueChange={(value) => setChannel(value as ReminderChannel)}
+            onValueChange={(value) => handleChannelChange(value as ReminderChannel)}
           >
             <SelectTrigger className="w-40 h-8 text-sm">
               <SelectValue />
@@ -299,18 +271,58 @@ export default function CheckInReminderPreferencesEditor() {
               {CHANNEL_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
+                  {usesSms(opt.value) && !smsReady && (
+                    <span className="text-sm text-gray-500"> (needs setup)</span>
+                  )}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
 
+        {(blockedChannel || savedSmsNotSending) && (
+          <Alert className="border-amber-200 bg-amber-50" data-testid="sms-not-enabled-notice">
+            <Smartphone className="h-4 w-4 text-amber-700" />
+            <AlertDescription className="text-amber-900">
+              <p>
+                {blockedChannel
+                  ? "Text messages aren't turned on for your account yet, so we can't send reminders by text."
+                  : "Your reminders are set to text you, but text messages aren't turned on for your account yet, so no texts are being sent."}
+              </p>
+              <Button
+                size="sm"
+                className="mt-2 bg-[#007E8C] hover:bg-[#006570] text-white"
+                onClick={() => setSmsSetupOpen(true)}
+                data-testid="button-open-sms-setup"
+              >
+                Set up text messages
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {smsJustEnabled && (
+          <Alert className="border-green-200 bg-green-50">
+            <Info className="h-4 w-4 text-green-700" />
+            <AlertDescription className="text-green-900">
+              Text messages are on. Hit Save below to start getting reminders by text.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <SmsQuickSetupDialog
+          open={smsSetupOpen}
+          onOpenChange={setSmsSetupOpen}
+          onEnabled={handleSmsEnabled}
+          reason="Confirm your mobile number so we can text you event reminders."
+        />
+
         {!serverPrefs?.configured && (
           <Alert>
             <Info className="h-4 w-4" />
             <AlertDescription>
-              You haven't set up your default reminders yet. Toggle on the rules
-              below and hit Save — they'll apply to all your events automatically.
+              You're using the standard alerts shown below, which already
+              apply to all your events. Change anything and hit Save to make them your own.
             </AlertDescription>
           </Alert>
         )}
@@ -318,102 +330,44 @@ export default function CheckInReminderPreferencesEditor() {
         {/* In-process event rules */}
         <RuleSection
           title="While events are in process"
-          subtitle="These fire when an event is new or being coordinated"
+          subtitle="New and In Process events"
           ruleTypes={inProcessRules}
           rules={rules}
           onToggle={handleToggle}
           onThreshold={handleThreshold}
-          onFrequency={handleFrequency}
+          onCheckpoints={handleCheckpoints}
         />
 
         {/* Scheduled event rules */}
         <RuleSection
           title="Once events are scheduled"
-          subtitle="These fire as a confirmed event date approaches"
+          subtitle="Scheduled and Rescheduled events"
           ruleTypes={scheduledRules}
           rules={rules}
           onToggle={handleToggle}
           onThreshold={handleThreshold}
-          onFrequency={handleFrequency}
+          onCheckpoints={handleCheckpoints}
         />
 
-        {/* General */}
-        <RuleSection
-          title="General"
-          subtitle="Applies to events in any status"
-          ruleTypes={generalRules}
-          rules={rules}
-          onToggle={handleToggle}
-          onThreshold={handleThreshold}
-          onFrequency={handleFrequency}
-        />
 
-        {/* Corporate priority overrides */}
-        <div className="border-t pt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Building2 className="w-4 h-4 text-purple-600" />
-            <div>
-              <h3 className="text-sm font-semibold text-gray-800">
-                Corporate Priority Events
-              </h3>
-              <p className="text-xs text-gray-500">
-                Tighter thresholds for corporate events that need faster follow-up. Toggle individual rules on/off and customize their thresholds.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4 pl-1 border-l-2 border-purple-200 ml-2">
-            <div className="pl-4">
-              <RuleSection
-                title="In-process corporate events"
-                subtitle="Tighter cadence for high-priority corporate requests"
-                ruleTypes={inProcessRules}
-                rules={corpRules}
-                onToggle={handleCorpToggle}
-                onThreshold={handleCorpThreshold}
-                onFrequency={handleCorpFrequency}
-                accentColor="purple"
-              />
-            </div>
-            <div className="pl-4">
-              <RuleSection
-                title="Scheduled corporate events"
-                subtitle="Earlier warnings for corporate event dates"
-                ruleTypes={scheduledRules}
-                rules={corpRules}
-                onToggle={handleCorpToggle}
-                onThreshold={handleCorpThreshold}
-                onFrequency={handleCorpFrequency}
-                accentColor="purple"
-              />
-            </div>
-            <div className="pl-4">
-              <RuleSection
-                title="General (corporate)"
-                subtitle="Periodic check-in for corporate events"
-                ruleTypes={generalRules}
-                rules={corpRules}
-                onToggle={handleCorpToggle}
-                onThreshold={handleCorpThreshold}
-                onFrequency={handleCorpFrequency}
-                accentColor="purple"
-              />
-            </div>
-          </div>
-        </div>
+        {checkpointsMissing && (
+          <p className="text-sm text-amber-700">
+            Pick at least one day for "Requested date coming up", or turn it off.
+          </p>
+        )}
 
         {/* Save */}
         <Button
           className="w-full bg-[#007E8C] hover:bg-[#006570] text-white"
           onClick={handleSave}
-          disabled={saveMutation.isPending}
+          disabled={saveMutation.isPending || checkpointsMissing}
         >
           {saveMutation.isPending ? (
             <Loader2 className="w-4 h-4 animate-spin mr-2" />
           ) : (
             <Save className="w-4 h-4 mr-2" />
           )}
-          Save Default Reminder Rules
+          Save Alert Settings
         </Button>
       </CardContent>
     </Card>
@@ -431,8 +385,7 @@ function RuleSection({
   rules,
   onToggle,
   onThreshold,
-  onFrequency,
-  accentColor = 'teal',
+  onCheckpoints,
 }: {
   title: string;
   subtitle: string;
@@ -440,94 +393,117 @@ function RuleSection({
   rules: DefaultReminderRule[];
   onToggle: (ruleType: string, enabled: boolean) => void;
   onThreshold: (ruleType: string, days: number) => void;
-  onFrequency: (ruleType: string, freq: ReminderFrequency) => void;
-  accentColor?: 'teal' | 'purple';
+  onCheckpoints: (ruleType: string, days: number[]) => void;
 }) {
-  const enabledBorder = accentColor === 'purple' ? 'border-purple-300/30 bg-purple-50/50' : 'border-[#007E8C]/30 bg-[#007E8C]/5';
-
   return (
     <div className="space-y-3">
       <div>
         <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
-        <p className="text-xs text-gray-500">{subtitle}</p>
+        <p className="text-sm text-gray-500">{subtitle}</p>
       </div>
       {ruleTypes.map((rt) => {
         const rule = rules.find((r) => r.ruleType === rt.ruleType);
         if (!rule) return null;
-        const isFreqBased = 'isFrequencyBased' in rt && rt.isFrequencyBased;
-
         return (
           <div
             key={rt.ruleType}
             className={`border rounded-lg p-3 space-y-2 transition-colors ${
-              rule.enabled
-                ? enabledBorder
-                : 'border-gray-200 bg-gray-50'
+              rule.enabled ? 'border-[#007E8C]/30 bg-[#007E8C]/5' : 'border-gray-200 bg-gray-50'
             }`}
           >
             <div className="flex items-center gap-3">
               <Switch
                 checked={rule.enabled}
                 onCheckedChange={(checked) => onToggle(rt.ruleType, checked)}
+                aria-label={rt.label}
               />
               <div className="flex-1 min-w-0">
-                <p
-                  className={`text-sm font-medium ${
-                    rule.enabled ? 'text-gray-900' : 'text-gray-400'
-                  }`}
-                >
+                <p className={`text-sm font-medium ${rule.enabled ? 'text-gray-900' : 'text-gray-400'}`}>
                   {rt.label}
                 </p>
-                <p className="text-xs text-gray-500">{rt.description}</p>
+                <p className="text-sm text-gray-500">{rt.description}</p>
               </div>
             </div>
 
             {rule.enabled && (
-              <div className="flex items-center gap-2 pl-10">
-                {isFreqBased ? (
-                  <>
-                    <span className="text-xs text-gray-500">Remind me</span>
-                    <Select
-                      value={rule.frequency}
-                      onValueChange={(val) => onFrequency(rt.ruleType, val as ReminderFrequency)}
-                    >
-                      <SelectTrigger className="w-32 h-7 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FREQUENCY_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </>
+              <div className="flex flex-wrap items-center gap-2 pl-10 text-sm text-gray-600">
+                <span>{rt.before}</span>
+                {rt.kind === 'checkpoints' ? (
+                  <CheckpointEditor
+                    days={rule.checkpointDays ?? []}
+                    onChange={(d) => onCheckpoints(rt.ruleType, d)}
+                  />
                 ) : (
-                  <>
-                    <span className="text-xs text-gray-500">
-                      {'thresholdPrefix' in rt ? rt.thresholdPrefix : 'After'}
-                    </span>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={rule.thresholdDays}
-                      onChange={(e) =>
-                        onThreshold(rt.ruleType, parseInt(e.target.value) || 1)
-                      }
-                      className="w-16 h-7 text-sm text-center"
-                    />
-                    <span className="text-xs text-gray-500 whitespace-nowrap">
-                      {rt.thresholdLabel}
-                    </span>
-                  </>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={MAX_DAYS}
+                    value={rule.thresholdDays}
+                    onChange={(e) =>
+                      onThreshold(rt.ruleType, Math.min(MAX_DAYS, Math.max(1, parseInt(e.target.value) || 1)))
+                    }
+                    className="w-16 h-7 text-sm text-center"
+                    aria-label={`${rt.label}: days`}
+                  />
                 )}
+                <span>{typeof rt.after === 'function' ? rt.after(rule.thresholdDays) : rt.after}</span>
               </div>
             )}
           </div>
         );
       })}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// "Requested date coming up": the days before the date to alert on
+// ---------------------------------------------------------------------------
+
+function CheckpointEditor({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  const [draft, setDraft] = useState('');
+  const add = () => {
+    const n = parseInt(draft, 10);
+    if (Number.isInteger(n) && n >= 0 && n <= MAX_DAYS) onChange([...days, n]);
+    setDraft('');
+  };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {days.map((d) => (
+        <span
+          key={d}
+          className="inline-flex items-center gap-1 rounded-full bg-white border border-[#007E8C]/40 px-2 py-0.5 text-sm text-gray-800"
+        >
+          {d === 0 ? 'day of' : d}
+          <button
+            type="button"
+            onClick={() => onChange(days.filter((x) => x !== d))}
+            className="text-gray-400 hover:text-gray-700"
+            aria-label={`Remove ${d} days`}
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </span>
+      ))}
+      <Input
+        type="number"
+        min={0}
+        max={MAX_DAYS}
+        value={draft}
+        placeholder="add"
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add();
+          }
+        }}
+        className="w-16 h-7 text-sm text-center"
+        aria-label="Add a number of days before the requested date"
+      />
+      <Button type="button" size="sm" variant="outline" className="h-7 px-2" onClick={add} disabled={draft === ''}>
+        <Plus className="w-3 h-3" />
+      </Button>
+    </span>
   );
 }

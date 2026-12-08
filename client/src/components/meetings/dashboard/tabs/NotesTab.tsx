@@ -672,7 +672,7 @@ export function NotesTab({
             
             {/* Project metadata - smaller, less prominent */}
             {(parsed.priority || parsed.assignee || (parsed.status === 'tabled' && !parsed.reason)) && (
-              <div className="text-xs text-gray-500 flex flex-wrap gap-3 pt-2 border-t border-gray-200">
+              <div className="text-sm text-gray-500 flex flex-wrap gap-3 pt-2 border-t border-gray-200">
                 {parsed.priority && (
                   <span className="bg-gray-100 px-2 py-1 rounded">
                     Priority: {parsed.priority}
@@ -693,11 +693,11 @@ export function NotesTab({
 
             {/* Off-Agenda Content */}
             {parsed.type === 'off-agenda' && parsed.content && (
-              <div className="bg-purple-50 border-l-4 border-purple-400 p-4 rounded-r-lg">
+              <div className="bg-brand-tint border-l-4 border-brand-light-blue p-4 rounded-r-lg">
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-purple-600 mt-1 flex-shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-brand-primary mt-1 flex-shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-purple-800 mb-1">Off-Agenda Content</p>
+                    <p className="text-sm font-medium text-brand-ink mb-1">Off-Agenda Content</p>
                     <p className="text-gray-900 whitespace-pre-wrap leading-relaxed">{parsed.content}</p>
                   </div>
                 </div>
@@ -1053,7 +1053,7 @@ export function NotesTab({
                   </div>
                   
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4 text-xs text-gray-500">
+                    <div className="flex items-center gap-4 text-sm text-gray-500">
                       {note.createdByName && (
                         <div className="flex items-center gap-1">
                           <User className="w-3 h-3" />
@@ -1074,7 +1074,7 @@ export function NotesTab({
                           size="sm"
                           onClick={() => handleUseInAgenda(note)}
                           disabled={!projectExists}
-                          className="text-teal-600 border-teal-200 hover:bg-teal-50 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm whitespace-nowrap"
+                          className="text-teal-600 border-teal-200 hover:bg-teal-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-sm whitespace-nowrap"
                           data-testid={`button-use-in-agenda-${note.id}`}
                           title={!projectExists ? 'Project has been archived or deleted' : undefined}
                         >
@@ -1327,7 +1327,7 @@ export function NotesTab({
                 </div>
                 {taskFormData.createMultipleTasks && (
                   <div className="mt-3 space-y-3">
-                    <p className="text-xs text-gray-600 mb-2">
+                    <p className="text-sm text-gray-600 mb-2">
                       Configure each task individually (click X to remove tasks you don't want):
                     </p>
                     <div className="max-h-96 overflow-y-auto space-y-3">
@@ -1365,7 +1365,7 @@ export function NotesTab({
                             </div>
                             <div className="grid grid-cols-2 gap-2 ml-5">
                               <div>
-                                <Label htmlFor={`task-${index}-priority`} className="text-xs">Priority</Label>
+                                <Label htmlFor={`task-${index}-priority`} className="text-sm">Priority</Label>
                                 <Select
                                   value={settings.priority}
                                   onValueChange={(value: 'low' | 'medium' | 'high') => {
@@ -1374,7 +1374,7 @@ export function NotesTab({
                                     setIndividualTaskSettings(newSettings);
                                   }}
                                 >
-                                  <SelectTrigger id={`task-${index}-priority`} className="h-8 text-xs">
+                                  <SelectTrigger id={`task-${index}-priority`} className="h-8 text-sm">
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -1385,11 +1385,11 @@ export function NotesTab({
                                 </Select>
                               </div>
                               <div>
-                                <Label htmlFor={`task-${index}-due-date`} className="text-xs">Due Date</Label>
+                                <Label htmlFor={`task-${index}-due-date`} className="text-sm">Due Date</Label>
                                 <Input
                                   id={`task-${index}-due-date`}
                                   type="date"
-                                  className="h-8 text-xs"
+                                  className="h-8 text-sm"
                                   value={settings.dueDate}
                                   onChange={(e) => {
                                     const newSettings = [...individualTaskSettings];

@@ -581,7 +581,7 @@ export default function DonationTracking() {
                           )}
                         </div>
 
-                        <div className="text-xs text-gray-500">
+                        <div className="text-sm text-gray-500">
                           Logged by {distribution.createdByName} on{' '}
                           {format(
                             new Date(distribution.createdAt),

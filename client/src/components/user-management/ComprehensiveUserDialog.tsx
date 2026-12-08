@@ -30,7 +30,6 @@ import {
 import type { User, UserFormData } from '@/types/user';
 import CleanPermissionsEditor from '@/components/clean-permissions-editor';
 import { PasswordDialog } from './PasswordDialog';
-import { SMSDialog } from './SMSDialog';
 import { UserActivityTab } from './UserActivityTab';
 
 interface ComprehensiveUserDialogProps {
@@ -73,7 +72,6 @@ export function ComprehensiveUserDialog({
   const [formData, setFormData] = useState<UserFormData>(defaultFormData);
   const [activeTab, setActiveTab] = useState('profile');
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
-  const [showSMSDialog, setShowSMSDialog] = useState(false);
 
   useEffect(() => {
     if (mode === 'edit' && user) {
@@ -205,7 +203,7 @@ export function ComprehensiveUserDialog({
                 }
                 placeholder="Leave blank to let user set their own"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 If left blank, the user will be prompted to create a password on their first login.
               </p>
             </div>
@@ -247,15 +245,15 @@ export function ComprehensiveUserDialog({
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="profile" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="profile" className="flex items-center gap-1 text-sm">
                 <UserIcon className="h-3 w-3" />
                 Profile
               </TabsTrigger>
-              <TabsTrigger value="permissions" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="permissions" className="flex items-center gap-1 text-sm">
                 <Shield className="h-3 w-3" />
                 Permissions
               </TabsTrigger>
-              <TabsTrigger value="activity" className="flex items-center gap-1 text-xs">
+              <TabsTrigger value="activity" className="flex items-center gap-1 text-sm">
                 <BarChart3 className="h-3 w-3" />
                 Activity
               </TabsTrigger>
@@ -341,7 +339,7 @@ export function ComprehensiveUserDialog({
                     }
                     placeholder="123 Main St, City, State ZIP"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 mt-1">
                     Used to show location on the driver planning map
                   </p>
                 </div>
@@ -357,7 +355,7 @@ export function ComprehensiveUserDialog({
                   <Label htmlFor="vanApproved" className="text-sm flex items-center gap-1.5">
                     <Truck className="h-3.5 w-3.5" />
                     Approved Van Driver
-                    <span className="block text-xs text-slate-500 ml-1">
+                    <span className="block text-sm text-slate-500 ml-1">
                       Can be assigned to drive the van for events
                     </span>
                   </Label>
@@ -377,7 +375,7 @@ export function ComprehensiveUserDialog({
                   <Label htmlFor="driverApproved" className="text-sm flex items-center gap-1.5">
                     <Car className="h-3.5 w-3.5" />
                     Approved Driver
-                    <span className="block text-xs text-slate-500 ml-1">
+                    <span className="block text-sm text-slate-500 ml-1">
                       Vetted to drive for event pickups and deliveries
                     </span>
                   </Label>
@@ -440,15 +438,20 @@ export function ComprehensiveUserDialog({
                       <KeyRound className="h-4 w-4" />
                       Set Password
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowSMSDialog(true)}
-                      className="flex items-center gap-2"
-                    >
-                      <Phone className="h-4 w-4" />
-                      Manage SMS
-                    </Button>
+                    {onManageSMS && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        // Opens the page's Manage SMS dialog, which saves.
+                        // (This dialog used to open its own copy whose Save
+                        // threw the changes away.)
+                        onClick={() => onManageSMS(user as User)}
+                        className="flex items-center gap-2"
+                      >
+                        <Phone className="h-4 w-4" />
+                        Manage SMS
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -520,21 +523,6 @@ export function ComprehensiveUserDialog({
         />
       )}
 
-      {/* SMS Dialog */}
-      {user && (
-        <SMSDialog
-          user={user as User}
-          open={showSMSDialog}
-          onOpenChange={setShowSMSDialog}
-          onUpdateSMS={(userId, phoneNumber, enabled, campaignTypes) => {
-            if (onManageSMS) {
-              onManageSMS(user as User);
-            }
-            setShowSMSDialog(false);
-          }}
-          isPending={false}
-        />
-      )}
     </>
   );
 }

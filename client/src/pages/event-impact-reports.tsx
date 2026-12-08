@@ -1,3 +1,4 @@
+import { toDateOnlyString } from '@shared/date-utils';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -90,6 +91,14 @@ import {
 import { AIInsightsChat } from '@/components/ai-insights-chat';
 import { getReportableSandwichCount } from '@shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import {
+  NON_HAPPENING_EVENT_STATUSES,
+  normalizeOrgNameForMatch,
+  pairEventsWithCollections,
+  type ImpactCollection,
+  type ImpactGroupEntry,
+} from '@shared/event-impact-pairing';
+import { extractRegion, getImpactDateRange, isPlaceholderOrgName } from '@/lib/impact-report-data';
 
 import { usePageSession } from '@/hooks/usePageSession';
 // Helper to parse date strings in local timezone (avoids UTC midnight timezone shift)
@@ -102,13 +111,17 @@ function parseLocalDate(dateInput: string | Date | null | undefined): Date | nul
   }
   // If it's not a string at this point, bail
   if (typeof dateInput !== 'string') return null;
-  // If it's just a date (YYYY-MM-DD), parse in local time
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-    const [year, month, day] = dateInput.split('-').map(Number);
-    return new Date(year, month - 1, day);
+  // Every string this page parses is a date-only value: a plain YYYY-MM-DD
+  // (collection dates, date pickers) or an event date stored as a UTC-midnight
+  // timestamp ("2026-11-01T00:00:00.000Z"). Use the calendar day it names, at
+  // local midnight. Converting the timestamp to Eastern would make it the
+  // evening before (Nov 1 -> Oct 31) and drop it from the right month.
+  const dayMatch = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (dayMatch) {
+    return new Date(Number(dayMatch[1]), Number(dayMatch[2]) - 1, Number(dayMatch[3]));
   }
-  // For ISO datetime strings, use parseISO which handles timezone correctly
-  return parseISO(dateInput);
+  const parsed = parseISO(dateInput);
+  return isNaN(parsed.getTime()) ? null : parsed;
 }
 
 // Organization category labels for display
@@ -126,6 +139,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   cultural: 'Cultural Organization',
   government: 'Government',
   other: 'Other',
+  uncategorized: 'Uncategorized',
 };
 
 const CORPORATE_CATEGORY_VALUES = new Set([
@@ -145,7 +159,7 @@ const CORPORATE_CATEGORY_VALUES = new Set([
 ]);
 
 function normalizeOrganizationCategory(category?: string | null): string {
-  if (!category) return 'other';
+  if (!category || !category.trim()) return 'uncategorized';
 
   const normalized = category
     .trim()
@@ -188,87 +202,11 @@ const TIME_PRESETS = [
   { value: 'custom', label: 'Custom Range' },
 ];
 
-// Helper to calculate date ranges
-function getDateRange(preset: string): { start: Date; end: Date } {
-  const now = new Date();
-  const start = new Date();
-  const end = new Date();
+// Date ranges come from getImpactDateRange (client/src/lib/impact-report-data.ts).
+// The old version built the end date from today, so "This Week" on Dec 2 ran to Jan 4.
+const getDateRange = (preset: string) => getImpactDateRange(preset);
 
-  switch (preset) {
-    case 'this-week': {
-      const day = now.getDay();
-      start.setDate(now.getDate() - day);
-      start.setHours(0, 0, 0, 0);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'last-week': {
-      const day = now.getDay();
-      start.setDate(now.getDate() - day - 7);
-      start.setHours(0, 0, 0, 0);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'this-month':
-      start.setDate(1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(now.getMonth() + 1, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'last-month':
-      start.setMonth(now.getMonth() - 1, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(now.getMonth(), 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'this-quarter': {
-      const quarter = Math.floor(now.getMonth() / 3);
-      start.setMonth(quarter * 3, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(quarter * 3 + 3, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'last-quarter': {
-      const currentQuarter = Math.floor(now.getMonth() / 3);
-      const lastQuarter = currentQuarter === 0 ? 3 : currentQuarter - 1;
-      const year = currentQuarter === 0 ? now.getFullYear() - 1 : now.getFullYear();
-      start.setFullYear(year, lastQuarter * 3, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(year, lastQuarter * 3 + 3, 0);
-      end.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'this-year':
-      start.setMonth(0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setMonth(11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'last-year':
-      start.setFullYear(now.getFullYear() - 1, 0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(now.getFullYear() - 1, 11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    case 'all-time':
-      start.setFullYear(2000, 0, 1);
-      start.setHours(0, 0, 0, 0);
-      end.setFullYear(2100, 11, 31);
-      end.setHours(23, 59, 59, 999);
-      break;
-    default:
-      start.setMonth(now.getMonth() - 1);
-      start.setHours(0, 0, 0, 0);
-      end.setHours(23, 59, 59, 999);
-  }
-
-  return { start, end };
-}
-
-const COLORS = ['#236383', '#FBAD3F', '#47B3CB', '#007E8C', '#A31C41', '#6B7280', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B'];
+const COLORS = ['#236383', '#FBAD3F', '#47B3CB', '#007E8C', '#A31C41', '#6B7280', '#10B981', '#114154', '#EC4899', '#F59E0B'];
 
 // Helper to create histogram buckets for sandwich distribution
 // Uses fixed buckets optimized for typical event sizes (most under 1000, few over 3000)
@@ -309,23 +247,19 @@ function createSandwichBuckets(events: any[]): { range: string; count: number; m
   return bucketCounts.filter(b => b.count > 0);
 }
 
-// Helper to extract region from address (simplified - uses city or first part)
-function extractRegion(address: string | null | undefined): string {
-  if (!address) return 'Unknown';
+type SandwichTypeTotals = { deli: number; turkey: number; ham: number; pbj: number; generic: number };
 
-  // Try to extract city from address
-  // Common formats: "123 Main St, Atlanta, GA 30301" or "Atlanta, GA"
-  const parts = address.split(',').map(p => p.trim());
-
-  if (parts.length >= 2) {
-    // Usually city is second to last (before state/zip)
-    const cityPart = parts[parts.length - 2] || parts[0];
-    // Remove numbers (zip codes that might be in wrong position)
-    const city = cityPart.replace(/\d+/g, '').trim();
-    if (city && city.length > 1) return city;
-  }
-
-  return parts[0] || 'Unknown';
+/** Sum the type breakdown of collection-log group entries (zeros when none was logged). */
+function sumGroupTypes(groups: ImpactGroupEntry[]): SandwichTypeTotals {
+  const totals = { deli: 0, turkey: 0, ham: 0, pbj: 0, generic: 0 };
+  groups.forEach((g) => {
+    totals.deli += g.deli || 0;
+    totals.turkey += g.turkey || 0;
+    totals.ham += g.ham || 0;
+    totals.pbj += g.pbj || 0;
+    totals.generic += g.generic || 0;
+  });
+  return totals;
 }
 
 // Status badge colors
@@ -461,8 +395,11 @@ export default function EventImpactReports() {
         },
         credentials: 'include',
         body: JSON.stringify({
-          startDate: dateRange.start.toISOString(),
-          endDate: dateRange.end.toISOString(),
+          // Calendar days (inclusive), not instants: toISOString() of a local
+          // end-of-day is the next day in UTC, which put "December 6" on a
+          // report that ended Dec 5.
+          startDate: toDateOnlyString(dateRange.start),
+          endDate: toDateOnlyString(dateRange.end),
           reportType: 'custom',
         }),
       });
@@ -686,86 +623,114 @@ export default function EventImpactReports() {
   const processedData = useMemo(() => {
     if (!Array.isArray(eventRequests)) return null;
 
-    // Build a map of eventRequestId -> collection data for linked collections
-    // Track duplicates and orphans as data quality issues to surface to the user
-    const linkedCollectionsByEventId = new Map<number, any>();
-    const duplicateCollections: { eventRequestId: number; collections: any[] }[] = [];
-    const collectionsByEventId = new Map<number, any[]>(); // Temporary for duplicate detection
-    const trulyUnlinkedCollections: any[] = [];
-
-    // Build a set of valid event request IDs for orphan detection
-    const validEventIds = new Set(eventRequests.map((e: any) => e.id));
-
-    if (Array.isArray(unlinkedCollections)) {
-      // First pass: group collections by eventRequestId to detect duplicates
-      unlinkedCollections.forEach((c: any) => {
-        if (c.eventRequestId) {
-          const existing = collectionsByEventId.get(c.eventRequestId) || [];
-          existing.push(c);
-          collectionsByEventId.set(c.eventRequestId, existing);
-        } else {
-          // This collection has no linked event request - it's truly unlinked
-          trulyUnlinkedCollections.push({
-            ...c,
-            scheduledEventDate: c.scheduledEventDate || c.collectionDate,
-            desiredEventDate: c.collectionDate,
-            // organizationCategory is unknown for collections
-            organizationCategory: 'other',
-            status: 'completed',
-            isFromCollection: true, // Flag to identify collection-originated entries
-          });
-        }
-      });
-
-      // Second pass: identify duplicates, orphans, and keep first collection per event
-      collectionsByEventId.forEach((collections, eventRequestId) => {
-        linkedCollectionsByEventId.set(eventRequestId, collections[0]);
-        if (collections.length > 1) {
-          duplicateCollections.push({ eventRequestId, collections });
-        }
-      });
-    }
-
-    // Identify orphaned collections (eventRequestId points to non-existent event)
-    const orphanedCollections: { eventRequestId: number; collection: any }[] = [];
-    linkedCollectionsByEventId.forEach((collection, eventRequestId) => {
-      if (!validEventIds.has(eventRequestId)) {
-        orphanedCollections.push({ eventRequestId, collection });
-      }
+    // One event = one row = one count (shared/event-impact-pairing.ts).
+    // A collection pairs with its event request through the real link
+    // (eventRequestId); a collection with no link pairs on an exact group
+    // name with a single event request on the same day, or else the closest
+    // one within a week. Pairing runs on all dates before the period filter
+    // below, so a drop-off logged after the period ends still counts for its
+    // event (the server reports do the same). A paired event
+    // shows the collection's actual count and nothing else; unpaired
+    // collections stay as their own rows.
+    const collectionRows: any[] = Array.isArray(unlinkedCollections) ? unlinkedCollections : [];
+    const collectionRowById = new Map<number, any>();
+    const pairingInput: ImpactCollection[] = collectionRows.map((c: any) => {
+      collectionRowById.set(c.collectionId, c);
+      return {
+        collectionId: c.collectionId,
+        collectionDate: c.collectionDate ?? null,
+        eventRequestId: c.eventRequestId ?? null,
+        hostName: c.hostName ?? null,
+        groups: Array.isArray(c.groups)
+          ? c.groups
+          : [{ name: c.organizationName || '', count: c.actualSandwichCount || 0 }],
+      };
     });
 
-    // Convert orphaned collections to standalone entries (so data isn't lost)
-    const orphanedAsStandalone = orphanedCollections.map(({ collection }) => ({
-      ...collection,
-      scheduledEventDate: collection.scheduledEventDate || collection.collectionDate,
-      desiredEventDate: collection.collectionDate,
-      organizationCategory: 'other',
-      status: 'completed',
-      isOrphaned: true, // Flag for display
-      isFromCollection: true, // Flag to identify collection-originated entries
+    // Requests that didn't happen are left out of pairing, so a collection
+    // linked to one isn't attached to a row the default view hides: it stays
+    // as its own collection row and counts.
+    const pairableEvents = (eventRequests as any[]).filter(
+      (e: any) => !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status)),
+    );
+    const pairing = pairEventsWithCollections(pairableEvents, pairingInput);
+    // "Orphaned" means linked to a request that doesn't exist at all, not one
+    // left out above for its status.
+    const existingEventIds = new Set((eventRequests as any[]).map((e: any) => e.id));
+    const isTrulyOrphaned = (eventRequestId: number | null) =>
+      eventRequestId !== null && !existingEventIds.has(eventRequestId);
+
+    const toCollectionDisplay = (c: ImpactCollection) => ({
+      ...collectionRowById.get(c.collectionId),
+      groupLabel: c.groups.map((g) => g.name).filter(Boolean).join(', '),
+    });
+    const duplicateCollections = pairing.duplicateCollections.map((dup) => ({
+      ...dup,
+      collections: dup.collections.map(toCollectionDisplay),
+    }));
+    const orphanedCollections = pairing.orphanedCollections
+      .filter(({ eventRequestId }) => isTrulyOrphaned(eventRequestId))
+      .map(({ eventRequestId, collection }) => ({
+      eventRequestId,
+      collection: toCollectionDisplay(collection),
     }));
 
-    // Merge event requests with their linked collections (if any)
-    // IMPORTANT: Preserve event request metadata (status, category) but use collection's actual sandwich count
     const mergedEventRequests = eventRequests.map((event: any) => {
-      const linkedCollection = linkedCollectionsByEventId.get(event.id);
-      if (linkedCollection) {
-        return {
-          ...event,
-          // Use collection's actual sandwich count when available
-          actualSandwichCount: linkedCollection.actualSandwichCount || event.actualSandwichCount,
-          // Mark that this event has collection data
-          hasCollectionData: true,
-        };
-      }
-      return event;
+      const match = pairing.matchesByEventId.get(event.id);
+      if (!match) return event;
+      return {
+        ...event,
+        // The collection's count is the final count; the estimate is kept
+        // only for display (tooltip / CSV), never added to totals.
+        actualSandwichCount: match.actualCount,
+        estimatedCountBeforeCollection: getReportableSandwichCount({
+          estimatedSandwichCount: event.estimatedSandwichCount,
+          estimatedSandwichCountMin: event.estimatedSandwichCountMin,
+          estimatedSandwichCountMax: event.estimatedSandwichCountMax,
+        }, { ignoreSuspiciousEstimatedCounts: true }),
+        hasCollectionData: true,
+        collectionMatchedBy: match.matchedBy,
+        pairedCollectionIds: match.collectionIds,
+        collectionSandwichTypes: sumGroupTypes(match.groups || []),
+      };
     });
 
-    // Combine: merged event requests + truly unlinked collections + orphaned collections
-    const allEvents = [...mergedEventRequests, ...trulyUnlinkedCollections, ...orphanedAsStandalone];
+    // Category for collection-only rows: the org's most recent categorized event request
+    const categoryByOrg = new Map<string, { category: string; date: string }>();
+    (eventRequests as any[]).forEach((e: any) => {
+      const key = normalizeOrgNameForMatch(e.organizationName);
+      if (!key || !e.organizationCategory) return;
+      const date = String(getEffectiveEventDate(e) ?? '');
+      const existing = categoryByOrg.get(key);
+      if (!existing || date > existing.date) categoryByOrg.set(key, { category: e.organizationCategory, date });
+    });
+
+    const standaloneCollectionRows = pairing.standalone.map((s) => {
+      const raw = collectionRowById.get(s.collection.collectionId) || {};
+      const groupNames = s.groups.map((g) => g.name).filter(Boolean);
+      return {
+        ...raw,
+        organizationName: groupNames[0] || raw.hostName || raw.organizationName,
+        groupNames,
+        actualSandwichCount: s.count,
+        estimatedSandwichCount: s.count,
+        scheduledEventDate: raw.collectionDate,
+        desiredEventDate: raw.collectionDate,
+        organizationCategory:
+          categoryByOrg.get(normalizeOrgNameForMatch(groupNames[0] || raw.hostName))?.category ?? null,
+        status: 'completed',
+        isFromCollection: true,
+        isOrphaned: isTrulyOrphaned(s.orphanedEventRequestId),
+        collectionSandwichTypes: sumGroupTypes(s.groups),
+      };
+    });
+
+    const allEvents = [...mergedEventRequests, ...standaloneCollectionRows];
 
     // Statuses that should be excluded from statistics (events that didn't/won't happen)
     const EXCLUDED_STATUSES = ['cancelled', 'declined', 'non_event'];
+
+    const hiddenPlaceholderRows: any[] = [];
 
     // Filter events in the date range
     let filteredEvents = allEvents.filter((event: any) => {
@@ -792,7 +757,14 @@ export default function EventImpactReports() {
       const eventCategory = normalizeOrganizationCategory(event.organizationCategory);
       const matchesCategory = categoryFilter === 'all' || eventCategory === categoryFilter;
 
-      return inRange && matchesStatus && matchesCategory;
+      if (!inRange || !matchesStatus || !matchesCategory) return false;
+
+      // Test / placeholder rows are left out of every number (listed under Data Quality)
+      if (isPlaceholderOrgName(event.organizationName)) {
+        hiddenPlaceholderRows.push(event);
+        return false;
+      }
+      return true;
     });
 
     // Sort events
@@ -825,11 +797,20 @@ export default function EventImpactReports() {
 
     const completedEvents = filteredEvents.filter((e: any) => e.status === 'completed');
     const scheduledEvents = filteredEvents.filter((e: any) => isScheduledStatus(e.status));
+    // Everything else in the range (in process, new, standby, stalled, blank status)
+    const otherStatusCounts: Record<string, number> = {};
+    filteredEvents.forEach((e: any) => {
+      if (e.status === 'completed' || isScheduledStatus(e.status)) return;
+      const key = e.status || 'no status';
+      otherStatusCounts[key] = (otherStatusCounts[key] || 0) + 1;
+    });
+    const totalOtherStatus = Object.values(otherStatusCounts).reduce((a, b) => a + b, 0);
 
     // Calculate totals
     let totalSandwiches = 0;
-    let totalEstimatedSandwiches = 0;
-    let totalActualSandwiches = 0;
+    let totalEstimatedSandwiches = 0; // events with no count logged yet: their estimate
+    let totalActualSandwiches = 0; // counted (collections log, or the event's own actual count)
+    let estimatedOnlyEventCount = 0;
     let totalVolunteers = 0;
     let totalAdults = 0;
     let totalChildren = 0;
@@ -868,10 +849,21 @@ export default function EventImpactReports() {
 
       totalSandwiches += sandwichCount;
       totalActualSandwiches += actualSandwiches;
-      totalEstimatedSandwiches += estimatedSandwiches;
+      if (!actualSandwiches && estimatedSandwiches > 0) {
+        totalEstimatedSandwiches += estimatedSandwiches;
+        estimatedOnlyEventCount += 1;
+      }
 
-      // Aggregate sandwich types from actualSandwichTypes JSONB
-      if (event.actualSandwichTypes && Array.isArray(event.actualSandwichTypes)) {
+      // Sandwich types: from the collections log when it has a breakdown,
+      // otherwise from the event's actualSandwichTypes
+      const logged: SandwichTypeTotals | undefined = event.collectionSandwichTypes;
+      if (logged && Object.values(logged).some((v) => v > 0)) {
+        sandwichTypeBreakdown.deli += logged.deli;
+        sandwichTypeBreakdown.turkey += logged.turkey;
+        sandwichTypeBreakdown.ham += logged.ham;
+        sandwichTypeBreakdown.pbj += logged.pbj;
+        sandwichTypeBreakdown.generic += logged.generic;
+      } else if (event.actualSandwichTypes && Array.isArray(event.actualSandwichTypes)) {
         event.actualSandwichTypes.forEach((st: { type: string; quantity: number }) => {
           const type = (st.type || '').toLowerCase();
           const qty = st.quantity || 0;
@@ -900,8 +892,9 @@ export default function EventImpactReports() {
       totalVolunteers += event.volunteerCount || 0;
 
       // Organizations
+      // Organizations (same org spelled differently counts once)
       if (event.organizationName) {
-        organizations.add(event.organizationName);
+        organizations.add(normalizeOrgNameForMatch(event.organizationName) || event.organizationName);
       }
 
       // Category breakdown
@@ -984,7 +977,6 @@ export default function EventImpactReports() {
     });
 
     const avgSandwichesByCategory = Array.from(categoryStats.entries())
-      .filter(([category]) => category !== 'other') // Exclude "other" category
       .map(([category, stats]) => ({
         category: getCategoryLabel(category),
         rawCategory: category,
@@ -1062,6 +1054,7 @@ export default function EventImpactReports() {
 
     // NEW: Top organizations with more details (for enhanced leaderboard)
     const orgEventCounts = new Map<string, {
+      name: string;
       count: number;
       sandwiches: number;
       category: string;
@@ -1071,26 +1064,31 @@ export default function EventImpactReports() {
     filteredEvents.forEach((event: any) => {
       if (event.organizationName) {
         const eventDate = parseLocalDate(getEffectiveEventDate(event)) || new Date();
-        const existing = orgEventCounts.get(event.organizationName) || {
+        const orgKey = normalizeOrgNameForMatch(event.organizationName) || event.organizationName;
+        const existing = orgEventCounts.get(orgKey) || {
+          name: event.organizationName,
           count: 0,
           sandwiches: 0,
           category: normalizeOrganizationCategory(event.organizationCategory),
           lastEventDate: null,
           firstEventDate: null,
         };
-        orgEventCounts.set(event.organizationName, {
+        orgEventCounts.set(orgKey, {
+          name: existing.name,
           count: existing.count + 1,
           sandwiches: existing.sandwiches + getEventSandwichCount(event),
-          category: normalizeOrganizationCategory(event.organizationCategory),
+          // Keep a known category when this row has none (e.g. a collection-only row)
+          category: event.organizationCategory
+            ? normalizeOrganizationCategory(event.organizationCategory)
+            : existing.category,
           lastEventDate: !existing.lastEventDate || eventDate > existing.lastEventDate ? eventDate : existing.lastEventDate,
           firstEventDate: !existing.firstEventDate || eventDate < existing.firstEventDate ? eventDate : existing.firstEventDate,
         });
       }
     });
 
-    const topOrganizations = Array.from(orgEventCounts.entries())
-      .map(([name, data]) => ({
-        name,
+    const topOrganizations = Array.from(orgEventCounts.values())
+      .map((data) => ({
         ...data,
         avgPerEvent: data.count > 0 ? Math.round(data.sandwiches / data.count) : 0,
       }))
@@ -1126,7 +1124,6 @@ export default function EventImpactReports() {
 
     // Calculate averages and format for display
     const categoryRetentionData = Array.from(categoryRetentionMap.entries())
-      .filter(([category]) => category !== 'other') // Exclude "other" category
       .map(([category, data]) => ({
         category,
         categoryLabel: getCategoryLabel(category),
@@ -1137,14 +1134,13 @@ export default function EventImpactReports() {
         totalEvents: data.totalEvents,
         totalSandwiches: data.totalSandwiches,
       }))
-      .filter(d => d.totalOrgs >= 2) // Only show categories with at least 2 organizations
       .sort((a, b) => b.avgEventsPerOrg - a.avgEventsPerOrg); // Sort by avg events per org
 
     // Also get list of repeat organizations for display
     const repeatOrganizations = Array.from(orgEventCounts.entries())
       .filter(([_, data]) => data.count > 1)
-      .map(([name, data]) => ({
-        name,
+      .map(([_, data]) => ({
+        name: data.name,
         eventCount: data.count,
         sandwiches: data.sandwiches,
         category: data.category,
@@ -1181,6 +1177,10 @@ export default function EventImpactReports() {
       totalEvents: filteredEvents.length,
       totalCompleted: completedEvents.length,
       totalScheduled: scheduledEvents.length,
+      totalOtherStatus,
+      otherStatusCounts,
+      estimatedOnlyEventCount,
+      hiddenPlaceholderRows,
       totalSandwiches,
       totalActualSandwiches,
       totalEstimatedSandwiches,
@@ -1220,6 +1220,8 @@ export default function EventImpactReports() {
         categories.add(normalizeOrganizationCategory(event.organizationCategory));
       }
     });
+    // Events with no category, and collection-only rows whose org has none
+    categories.add('uncategorized');
     return Array.from(categories).sort((a, b) => getCategoryLabel(a).localeCompare(getCategoryLabel(b)));
   }, [eventRequests]);
 
@@ -1237,7 +1239,10 @@ export default function EventImpactReports() {
       ['Total Events', processedData.totalEvents],
       ['Completed Events', processedData.totalCompleted],
       ['Scheduled Events', processedData.totalScheduled],
+      ['Other Status Events', processedData.totalOtherStatus],
       ['Total Sandwiches', processedData.totalSandwiches],
+      ['  Counted (collections log or event actual)', processedData.totalActualSandwiches],
+      ['  Estimated (no count logged yet)', processedData.totalEstimatedSandwiches],
       ['Average Sandwiches per Event', processedData.avgSandwichesPerEvent],
       ['Unique Organizations', processedData.uniqueOrganizations],
       ['Total Volunteers', processedData.totalVolunteers],
@@ -1251,14 +1256,20 @@ export default function EventImpactReports() {
       ...processedData.topOrganizations.map(o => [o.name, o.count, o.sandwiches, getCategoryLabel(o.category)]),
       [''],
       ['EVENT DETAILS'],
-      ['Date', 'Organization', 'Category', 'Status', 'Sandwiches (Est)', 'Sandwiches (Actual)', 'Event Time', 'Address'],
+      ['Date', 'Organization', 'Category', 'Status', 'Sandwiches Counted', 'Sandwiches (Est)', 'Sandwiches (Actual)', 'Count Source', 'Event Time', 'Address'],
       ...processedData.filteredEvents.map((e: any) => [
         (parseLocalDate(getEffectiveEventDate(e)) || new Date()).toLocaleDateString(),
         e.organizationName || 'N/A',
         getCategoryLabel(e.organizationCategory),
         e.status || 'N/A',
-        e.estimatedSandwichCount || '',
+        getEventSandwichCount(e),
+        e.isFromCollection ? '' : (e.hasCollectionData ? e.estimatedCountBeforeCollection || '' : e.estimatedSandwichCount || ''),
         e.actualSandwichCount || '',
+        e.isFromCollection
+          ? 'Collection log only'
+          : e.hasCollectionData
+            ? (e.collectionMatchedBy === 'name_date' ? 'Collection log (matched by name + date)' : e.collectionMatchedBy === 'name_near_date' ? 'Collection log (matched by name, nearby date)' : 'Collection log (linked)')
+            : (e.actualSandwichCount ? 'Event request (actual)' : 'Event request (estimate)'),
         e.eventStartTime || '',
         e.eventAddress || '',
       ]),
@@ -1547,7 +1558,7 @@ export default function EventImpactReports() {
                       <SelectItem value="in_process">In Process</SelectItem>
                       <SelectItem value="new">New</SelectItem>
                       <SelectItem value="rescheduled">Rescheduled</SelectItem>
-                      <SelectItem disabled value="_separator" className="text-xs text-gray-400 font-medium">
+                      <SelectItem disabled value="_separator" className="text-sm text-gray-400 font-medium">
                         --- Excluded from stats ---
                       </SelectItem>
                       <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -1615,7 +1626,7 @@ export default function EventImpactReports() {
                     </p>
                   </div>
                   <Badge variant="secondary" className="text-lg px-3 py-1">
-                    {processedData?.categoryChartData?.find(c => c.rawCategory === 'other')?.events || 0} events
+                    {processedData?.categoryChartData?.filter(c => c.rawCategory === 'other' || c.rawCategory === 'uncategorized').reduce((sum, c) => sum + c.events, 0) || 0} events
                   </Badge>
                 </div>
               </div>
@@ -1726,7 +1737,7 @@ export default function EventImpactReports() {
                 </Button>
               </div>
 
-              <p className="mt-3 text-xs text-gray-500">
+              <p className="mt-3 text-sm text-gray-500">
                 <AlertCircle className="w-3 h-3 inline mr-1" />
                 This uses pattern matching first, then AI for remaining items. Results are saved automatically.
               </p>
@@ -1754,7 +1765,19 @@ export default function EventImpactReports() {
                 <span className="bg-blue-500/30 px-2 py-0.5 rounded text-sm">
                   {processedData?.totalScheduled || 0} scheduled
                 </span>
+                {(processedData?.totalOtherStatus || 0) > 0 && (
+                  <span className="bg-white/20 px-2 py-0.5 rounded text-sm">
+                    {processedData?.totalOtherStatus} other
+                  </span>
+                )}
               </div>
+              {(processedData?.totalOtherStatus || 0) > 0 && (
+                <p className="text-white/85 text-sm mt-2">
+                  Other: {Object.entries(processedData?.otherStatusCounts || {})
+                    .map(([status, count]) => `${count} ${status.replace(/_/g, ' ')}`)
+                    .join(', ')}
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -1772,6 +1795,13 @@ export default function EventImpactReports() {
               <p className="text-white/85 text-base mt-1">
                 ~{processedData?.avgSandwichesPerEvent || 0} avg per event
               </p>
+              {(processedData?.totalEstimatedSandwiches || 0) > 0 && (
+                <p className="text-white/85 text-sm mt-1">
+                  {processedData?.totalActualSandwiches?.toLocaleString()} counted +{' '}
+                  {processedData?.totalEstimatedSandwiches?.toLocaleString()} estimated
+                  ({processedData?.estimatedOnlyEventCount} events with no count logged yet)
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -1813,36 +1843,36 @@ export default function EventImpactReports() {
         {/* Tabs for different views */}
         <Tabs defaultValue="events" className="space-y-6">
           <TabsList className="print:hidden grid grid-cols-4 lg:grid-cols-7 h-auto gap-1">
-            <TabsTrigger value="events" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="events" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <ListFilter className="w-4 h-4" />
               <span className="hidden sm:inline">Event List</span>
               <span className="sm:hidden">Events</span>
             </TabsTrigger>
-            <TabsTrigger value="sandwiches" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="sandwiches" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <Sandwich className="w-4 h-4" />
               <span className="hidden sm:inline">Sandwich Analysis</span>
               <span className="sm:hidden">Sandwiches</span>
             </TabsTrigger>
-            <TabsTrigger value="categories" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="categories" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <BarChart3 className="w-4 h-4" />
               <span className="hidden sm:inline">By Category</span>
               <span className="sm:hidden">Categories</span>
             </TabsTrigger>
-            <TabsTrigger value="geographic" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="geographic" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <MapPin className="w-4 h-4" />
               <span className="hidden sm:inline">Geographic</span>
               <span className="sm:hidden">Regions</span>
             </TabsTrigger>
-            <TabsTrigger value="organizations" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="organizations" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <Building className="w-4 h-4" />
               <span className="hidden sm:inline">Organizations</span>
               <span className="sm:hidden">Orgs</span>
             </TabsTrigger>
-            <TabsTrigger value="trends" className="flex items-center gap-1 text-xs sm:text-sm py-2">
+            <TabsTrigger value="trends" className="flex items-center gap-1 text-sm sm:text-sm py-2">
               <TrendingUp className="w-4 h-4" />
               Trends
             </TabsTrigger>
-            <TabsTrigger value="ai-insights" className="flex items-center gap-1 text-xs sm:text-sm py-2 bg-gradient-to-r from-[#47B3CB]/10 to-[#236383]/10 data-[state=active]:from-[#47B3CB] data-[state=active]:to-[#236383] data-[state=active]:text-white">
+            <TabsTrigger value="ai-insights" className="flex items-center gap-1 text-sm sm:text-sm py-2 bg-gradient-to-r from-[#47B3CB]/10 to-[#236383]/10 data-[state=active]:from-[#47B3CB] data-[state=active]:to-[#236383] data-[state=active]:text-white">
               <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">AI Insights</span>
               <span className="sm:hidden">AI</span>
@@ -1937,7 +1967,7 @@ export default function EventImpactReports() {
                                 )}
                               </TableCell>
                               <TableCell>
-                                <Badge variant="outline" className="text-xs">
+                                <Badge variant="outline" className="text-sm">
                                   {getCategoryLabel(event.organizationCategory)}
                                 </Badge>
                               </TableCell>
@@ -1949,7 +1979,12 @@ export default function EventImpactReports() {
                               <TableCell className="text-right">
                                 <div>
                                   {event.actualSandwichCount ? (
-                                    <span className="font-bold text-green-600">
+                                    <span
+                                      className="font-bold text-green-600"
+                                      title={event.hasCollectionData
+                                        ? `Final count from collection log${event.pairedCollectionIds?.length ? ` #${event.pairedCollectionIds.join(', #')}` : ''}${event.collectionMatchedBy === 'name_date' ? ' (matched by group name and date)' : event.collectionMatchedBy === 'name_near_date' ? ' (matched by group name, logged within a week of the event)' : ''}${event.estimatedCountBeforeCollection ? `. Estimate was ~${event.estimatedCountBeforeCollection.toLocaleString()}` : ''}`
+                                        : undefined}
+                                    >
                                       {event.actualSandwichCount.toLocaleString()}
                                     </span>
                                   ) : event.estimatedSandwichCount ? (
@@ -1958,6 +1993,11 @@ export default function EventImpactReports() {
                                     </span>
                                   ) : (
                                     <span className="text-gray-400">-</span>
+                                  )}
+                                  {event.hasCollectionData && event.estimatedCountBeforeCollection > 0 && (
+                                    <div className="text-sm text-gray-500">
+                                      est. ~{event.estimatedCountBeforeCollection.toLocaleString()}
+                                    </div>
                                   )}
                                 </div>
                               </TableCell>
@@ -1995,17 +2035,17 @@ export default function EventImpactReports() {
                                     <div>
                                       <div className="text-sm font-medium text-gray-500 mb-1">Sandwich Details</div>
                                       <div className="text-sm">
-                                        {event.estimatedSandwichCount && (
+                                        {!!event.estimatedSandwichCount && (
                                           <div>Estimated: {event.estimatedSandwichCount.toLocaleString()}</div>
                                         )}
-                                        {event.actualSandwichCount && (
+                                        {!!event.actualSandwichCount && (
                                           <div className="text-green-600 font-medium">
                                             Actual: {event.actualSandwichCount.toLocaleString()}
                                           </div>
                                         )}
                                       </div>
                                     </div>
-                                    {event.volunteerCount && (
+                                    {!!event.volunteerCount && (
                                       <div>
                                         <div className="text-sm font-medium text-gray-500 mb-1">Volunteers</div>
                                         <div className="text-sm">{event.volunteerCount} expected</div>
@@ -2056,7 +2096,7 @@ export default function EventImpactReports() {
                               { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                               { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                               { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                               { name: 'Other', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                             ].filter(d => d.value > 0)}
                             dataKey="value"
@@ -2070,7 +2110,7 @@ export default function EventImpactReports() {
                               { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                               { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                               { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                              { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                               { name: 'Other', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                             ].filter(d => d.value > 0).map((entry, index) => (
                               <Cell key={`type-cell-${index}`} fill={entry.color} />
@@ -2087,7 +2127,7 @@ export default function EventImpactReports() {
                           { name: 'Deli', value: processedData.sandwichTypeBreakdown.deli, color: '#236383' },
                           { name: 'Turkey', value: processedData.sandwichTypeBreakdown.turkey, color: '#FBAD3F' },
                           { name: 'Ham', value: processedData.sandwichTypeBreakdown.ham, color: '#47B3CB' },
-                          { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#9333ea' },
+                          { name: 'PB&J', value: processedData.sandwichTypeBreakdown.pbj, color: '#114154' },
                           { name: 'Other/Generic', value: processedData.sandwichTypeBreakdown.generic, color: '#6B7280' },
                         ].map((type) => {
                           const total = Object.values(processedData.sandwichTypeBreakdown).reduce((a, b) => a + b, 0);
@@ -2119,10 +2159,10 @@ export default function EventImpactReports() {
                     <div className="h-[300px] flex flex-col items-center justify-center text-gray-500">
                       <Sandwich className="w-12 h-12 mb-4 opacity-30" />
                       <p className="font-medium">No sandwich type data available</p>
-                      <p className="text-sm mt-1">Type data comes from the "actualSandwichTypes" field on completed events</p>
+                      <p className="text-sm mt-1">Type data comes from the Collections Log type breakdown, or the "actualSandwichTypes" field on events</p>
                       {isAdmin && (
                         <Button
-                          className="mt-4 bg-purple-600 hover:bg-purple-700"
+                          className="mt-4 bg-brand-primary hover:bg-brand-primary-dark"
                           onClick={() => {
                             setShowBackfillTool(true);
                             fetchMissingTypesMutation.mutate();
@@ -2139,9 +2179,9 @@ export default function EventImpactReports() {
 
               {/* Smart Backfill Tool Card - Admin Only */}
               {isAdmin && (
-                <Card className="lg:col-span-2 border-2 border-purple-200 bg-purple-50/30">
+                <Card className="lg:col-span-2 border-2 border-brand-light-blue/50 bg-brand-tint/30">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-purple-900">
+                    <CardTitle className="flex items-center gap-2 text-brand-ink">
                       <Sparkles className="w-5 h-5" />
                       Smart Sandwich Type Backfill
                     </CardTitle>
@@ -2162,7 +2202,7 @@ export default function EventImpactReports() {
                             fetchMissingTypesMutation.mutate();
                           }}
                           disabled={fetchMissingTypesMutation.isPending}
-                          className="bg-purple-600 hover:bg-purple-700"
+                          className="bg-brand-primary hover:bg-brand-primary-dark"
                         >
                           {fetchMissingTypesMutation.isPending ? (
                             <>
@@ -2181,11 +2221,11 @@ export default function EventImpactReports() {
                       <div className="space-y-4">
                         {/* Step indicator */}
                         <div className="flex items-center gap-2 mb-4">
-                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'select' ? 'bg-purple-600 text-white' : 'bg-gray-200'}`}>
+                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'select' ? 'bg-brand-primary text-white' : 'bg-gray-200'}`}>
                             1. Select Events
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-400" />
-                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'review' ? 'bg-purple-600 text-white' : 'bg-gray-200'}`}>
+                          <div className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${backfillStep === 'review' ? 'bg-brand-primary text-white' : 'bg-gray-200'}`}>
                             2. Review Suggestions
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-400" />
@@ -2401,7 +2441,7 @@ export default function EventImpactReports() {
                                       </Button>
                                     </div>
                                   </div>
-                                  <p className="text-xs text-gray-500 mb-2">{suggestion.reasoning}</p>
+                                  <p className="text-sm text-gray-500 mb-2">{suggestion.reasoning}</p>
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                                     <div className="flex items-center gap-1">
                                       <label className="text-gray-600 whitespace-nowrap">Deli:</label>
@@ -2477,7 +2517,7 @@ export default function EventImpactReports() {
                                     </div>
                                   </div>
                                   {suggestion.edited && (
-                                    <p className="text-xs text-blue-600 mt-1">Manually edited</p>
+                                    <p className="text-sm text-blue-600 mt-1">Manually edited</p>
                                   )}
                                 </div>
                               ))}
@@ -3115,7 +3155,7 @@ export default function EventImpactReports() {
                           }}
                         />
                         <Legend />
-                        <Bar yAxisId="left" dataKey="events" fill="#236383" name="Events" label={{ position: 'top', fontSize: 10 }} />
+                        <Bar yAxisId="left" dataKey="events" fill="#236383" name="Events" label={{ position: 'top', fontSize: 14 }} />
                         <Bar yAxisId="right" dataKey="sandwiches" fill="#FBAD3F" name="Sandwiches" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -3273,7 +3313,7 @@ export default function EventImpactReports() {
                             <TableRow key={org.name}>
                               <TableCell className="font-medium">{org.name}</TableCell>
                               <TableCell>
-                                <Badge variant="outline" className="text-xs">
+                                <Badge variant="outline" className="text-sm">
                                   {org.categoryLabel}
                                 </Badge>
                               </TableCell>
@@ -3337,13 +3377,13 @@ export default function EventImpactReports() {
                                 <TableCell>
                                   <div className="font-medium">{org.name}</div>
                                   {isInactive && (
-                                    <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 mt-1">
+                                    <Badge variant="outline" className="text-sm text-amber-600 border-amber-300 mt-1">
                                       Re-engage?
                                     </Badge>
                                   )}
                                 </TableCell>
                                 <TableCell>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     {getCategoryLabel(org.category)}
                                   </Badge>
                                 </TableCell>
@@ -3420,14 +3460,14 @@ export default function EventImpactReports() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-red-700 mb-3">
-                The following event requests have multiple collections linked to them. This indicates a data issue that should be resolved in the Collections Log.
+                The following event requests have more than one collection log entry. The report adds them together as the event's final count; if one is a duplicate entry, fix it in the Collections Log.
               </p>
               <div className="space-y-2 max-h-48 overflow-y-auto">
                 {processedData.duplicateCollections.map((dup: any) => (
-                  <div key={dup.eventRequestId} className="text-sm bg-white p-2 rounded border border-red-200">
+                  <div key={`${dup.matchedBy}-${dup.eventRequestId}`} className="text-sm bg-white p-2 rounded border border-red-200">
                     <span className="font-medium text-red-900">Event Request #{dup.eventRequestId}</span>
                     <span className="text-red-700 ml-2">
-                      — {dup.collections.length} collections linked
+                      — {dup.collections.length} collections {dup.matchedBy === 'link' ? 'linked' : dup.matchedBy === 'name_near_date' ? 'matched by group name and nearby date' : 'matched by group name and date'}
                       (IDs: {dup.collections.map((c: any) => c.collectionId).join(', ')})
                     </span>
                   </div>
@@ -3458,6 +3498,31 @@ export default function EventImpactReports() {
                       — references deleted Event Request #{orphan.eventRequestId}
                       {orphan.collection.organizationName && ` (${orphan.collection.organizationName})`}
                     </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Test / placeholder rows left out of the numbers */}
+        {processedData?.hiddenPlaceholderRows && processedData.hiddenPlaceholderRows.length > 0 && (
+          <Card className="mt-4 border-gray-300 bg-gray-50 print:hidden">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-800 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                {processedData.hiddenPlaceholderRows.length} test or placeholder row(s) left out of this report
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-gray-700 mb-3">
+                These look like test data, so none of the numbers above include them. If one is real, rename the organization; to remove one, cancel it or mark it as not an event.
+              </p>
+              <div className="space-y-1 max-h-48 overflow-y-auto text-sm">
+                {processedData.hiddenPlaceholderRows.map((row: any) => (
+                  <div key={String(row.id)}>
+                    {formatEventDateSimple(getEffectiveEventDate(row))} — {row.organizationName}
+                    {row.isFromCollection ? ` (collection #${row.collectionId})` : ` (event request #${row.id})`}
                   </div>
                 ))}
               </div>
@@ -3556,7 +3621,7 @@ export default function EventImpactReports() {
                     <strong>AI Confidence: {importAnalysis.confidence}</strong>
                     {importAnalysis.notes && ` - ${importAnalysis.notes}`}
                   </p>
-                  <p className="text-xs text-blue-600 mt-1">
+                  <p className="text-sm text-blue-600 mt-1">
                     Found {importAnalysis.totalRows} rows to process
                   </p>
                 </div>
@@ -3671,7 +3736,7 @@ export default function EventImpactReports() {
                       <TableHeader>
                         <TableRow>
                           {importAnalysis.headers.map((h) => (
-                            <TableHead key={h} className="text-xs">{h}</TableHead>
+                            <TableHead key={h} className="text-sm">{h}</TableHead>
                           ))}
                         </TableRow>
                       </TableHeader>
@@ -3679,7 +3744,7 @@ export default function EventImpactReports() {
                         {importAnalysis.sampleRows.slice(0, 3).map((row, i) => (
                           <TableRow key={i}>
                             {importAnalysis.headers.map((h) => (
-                              <TableCell key={h} className="text-xs">{row[h]}</TableCell>
+                              <TableCell key={h} className="text-sm">{row[h]}</TableCell>
                             ))}
                           </TableRow>
                         ))}
@@ -3724,19 +3789,19 @@ export default function EventImpactReports() {
                 <div className="grid grid-cols-4 gap-4">
                   <div className="p-3 bg-gray-50 rounded-lg text-center">
                     <p className="text-2xl font-bold">{importResults.processed}</p>
-                    <p className="text-xs text-gray-600">Processed</p>
+                    <p className="text-sm text-gray-600">Processed</p>
                   </div>
                   <div className="p-3 bg-green-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-green-600">{importResults.updated}</p>
-                    <p className="text-xs text-green-700">Updated</p>
+                    <p className="text-sm text-green-700">Updated</p>
                   </div>
                   <div className="p-3 bg-amber-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-amber-600">{importResults.notFound}</p>
-                    <p className="text-xs text-amber-700">Not Found</p>
+                    <p className="text-sm text-amber-700">Not Found</p>
                   </div>
                   <div className="p-3 bg-red-50 rounded-lg text-center">
                     <p className="text-2xl font-bold text-red-600">{importResults.errors}</p>
-                    <p className="text-xs text-red-700">Errors</p>
+                    <p className="text-sm text-red-700">Errors</p>
                   </div>
                 </div>
 
@@ -3753,16 +3818,16 @@ export default function EventImpactReports() {
                       <TableBody>
                         {importResults.details.map((d, i) => (
                           <TableRow key={i}>
-                            <TableCell className="text-xs">{d.row}</TableCell>
+                            <TableCell className="text-sm">{d.row}</TableCell>
                             <TableCell>
                               <Badge
                                 variant={d.status === 'updated' ? 'default' : d.status === 'not_found' ? 'secondary' : 'destructive'}
-                                className="text-xs"
+                                className="text-sm"
                               >
                                 {d.status}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-xs">{d.message}</TableCell>
+                            <TableCell className="text-sm">{d.message}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>

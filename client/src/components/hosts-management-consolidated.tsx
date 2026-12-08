@@ -73,6 +73,7 @@ import type {
   Recipient,
 } from '@shared/schema';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface HostWithContacts extends Host {
   contacts: HostContact[];
@@ -1051,7 +1052,7 @@ export default function HostsManagementConsolidated() {
             {/* Display contacts */}
             {host.contacts && host.contacts.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-700">
+                <div className="text-sm font-medium text-slate-700">
                   Contacts:
                 </div>
                 {(() => {
@@ -1089,13 +1090,13 @@ export default function HostsManagementConsolidated() {
                                     className="w-3 h-3 text-green-600 fill-current"
                                     aria-label={`Available this week${contact.lastScraped ? ` (updated ${new Date(contact.lastScraped).toLocaleDateString()})` : ''}`}
                                   />
-                                  <span className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1 hidden group-hover:block group-focus:block bg-slate-800 text-white text-xs rounded px-2 py-1 z-10 whitespace-nowrap">
+                                  <span className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1 hidden group-hover:block group-focus:block bg-slate-800 text-white text-sm rounded px-2 py-1 z-10 whitespace-nowrap">
                                     {`Available this week${contact.lastScraped ? ` (updated ${new Date(contact.lastScraped).toLocaleDateString()})` : ''}`}
                                   </span>
                                 </span>
                               )}
                               {contact.role === 'lead' && (
-                                <Crown className="w-3 h-3 text-purple-600 fill-current" />
+                                <Crown className="w-3 h-3 text-brand-primary fill-current" />
                               )}
                               {contact.isPrimary && (
                                 <Star className="w-3 h-3 text-yellow-500 fill-current" />
@@ -1103,7 +1104,7 @@ export default function HostsManagementConsolidated() {
                             </div>
                           </div>
                           {contact.role && (
-                            <div className="text-xs text-slate-600">
+                            <div className="text-sm text-slate-600">
                               {roleLabel(contact.role)}
                               {contact.role === 'alternate' && contact.alternateForContactId && (() => {
                                 const altFor = hostsWithContacts.flatMap(h => h.contacts).find(c => c.id === contact.alternateForContactId);
@@ -1111,18 +1112,18 @@ export default function HostsManagementConsolidated() {
                               })()}
                             </div>
                           )}
-                          <div className="flex items-center text-xs text-slate-600">
+                          <div className="flex items-center text-sm text-slate-600">
                             <Phone className="w-3 h-3 mr-1" />
-                            {contact.phone}
+                            {formatPhoneDisplay(contact.phone)}
                           </div>
                           {contact.email && (
-                            <div className="flex items-center text-xs text-slate-600">
+                            <div className="flex items-center text-sm text-slate-600">
                               <Mail className="w-3 h-3 mr-1" />
                               {contact.email}
                             </div>
                           )}
                           {contact.address && (
-                            <div className="flex items-start text-xs text-slate-600">
+                            <div className="flex items-start text-sm text-slate-600">
                               <MapPin className="w-3 h-3 mr-1 mt-0.5 flex-shrink-0" />
                               <span>{contact.address}</span>
                             </div>
@@ -1132,7 +1133,7 @@ export default function HostsManagementConsolidated() {
                       {sortedContacts.length > 5 && (
                         <button
                           onClick={() => toggleContactExpansion(host.id)}
-                          className="text-xs text-brand-primary hover:text-brand-primary-dark hover:underline cursor-pointer"
+                          className="text-sm text-brand-primary hover:text-brand-primary-dark hover:underline cursor-pointer"
                         >
                           {isExpanded
                             ? 'Show less'
@@ -1148,7 +1149,7 @@ export default function HostsManagementConsolidated() {
             {host.notes && (
               <div className="flex items-start text-sm text-slate-600">
                 <AlertCircle className="w-4 h-4 mr-2 mt-0.5" />
-                <span className="text-xs">{host.notes}</span>
+                <span className="text-sm">{host.notes}</span>
               </div>
             )}
 
@@ -1438,7 +1439,7 @@ export default function HostsManagementConsolidated() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm text-slate-500 mt-1">
                   Used to group contacts by geographic area on the main view
                 </p>
               </div>
@@ -1472,7 +1473,7 @@ export default function HostsManagementConsolidated() {
                 />
                 <Label htmlFor="main-contact-van-approved">
                   Approved Van Driver
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-sm text-slate-500">
                     Can be assigned to drive the van for events
                   </span>
                 </Label>
@@ -1487,7 +1488,7 @@ export default function HostsManagementConsolidated() {
                 />
                 <Label htmlFor="main-contact-volunteer" className="text-sm">
                   Also a Volunteer
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-sm text-slate-500">
                     Lists this host in volunteer dropdowns so they can be assigned to events
                   </span>
                 </Label>
@@ -1611,7 +1612,7 @@ export default function HostsManagementConsolidated() {
         {showFilters && (
           <div className="flex flex-col md:flex-row gap-3 pt-3 border-t border-slate-200">
             <div className="flex flex-col space-y-2">
-              <Label className="text-xs font-medium text-slate-600">
+              <Label className="text-sm font-medium text-slate-600">
                 Status
               </Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -1627,7 +1628,7 @@ export default function HostsManagementConsolidated() {
             </div>
 
             <div className="flex flex-col space-y-2">
-              <Label className="text-xs font-medium text-slate-600">
+              <Label className="text-sm font-medium text-slate-600">
                 Location
               </Label>
               <Select value={locationFilter} onValueChange={setLocationFilter}>
@@ -1646,7 +1647,7 @@ export default function HostsManagementConsolidated() {
             </div>
 
             <div className="flex flex-col space-y-2">
-              <Label className="text-xs font-medium text-slate-600">Role</Label>
+              <Label className="text-sm font-medium text-slate-600">Role</Label>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
                 <SelectTrigger className="w-[140px]">
                   <SelectValue />
@@ -1661,7 +1662,7 @@ export default function HostsManagementConsolidated() {
             </div>
 
             <div className="flex flex-col space-y-2">
-              <Label className="text-xs font-medium text-slate-600">
+              <Label className="text-sm font-medium text-slate-600">
                 Contacts
               </Label>
               <Select value={contactFilter} onValueChange={setContactFilter}>
@@ -1788,25 +1789,25 @@ export default function HostsManagementConsolidated() {
                           </h3>
                           <div className="flex items-center gap-2 mt-1 flex-wrap">
                             {(contact as any).isFormerHost && (
-                              <Badge className="bg-gray-200 text-gray-700 border-gray-300 text-xs">
+                              <Badge className="bg-gray-200 text-gray-700 border-gray-300 text-sm">
                                 Former Host
                               </Badge>
                             )}
                             {(contact as any).isVolunteer && (
-                              <Badge className="bg-violet-100 text-violet-800 border-violet-200 text-xs">
+                              <Badge className="bg-brand-tint text-brand-ink border-brand-light-blue/50 text-sm">
                                 Volunteer
                               </Badge>
                             )}
                             {contact.weeklyActive && (
-                              <Badge className="bg-green-100 text-green-800 border-green-200 text-xs">
+                              <Badge className="bg-green-100 text-green-800 border-green-200 text-sm">
                                 <CheckCircle className="w-3 h-3 mr-1" />
                                 Available This Week
                               </Badge>
                             )}
                             <Badge
-                              className={`text-xs ${
+                              className={`text-sm ${
                                 contact.role === 'lead'
-                                  ? 'bg-purple-100 text-purple-800 border-purple-200'
+                                  ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                                   : contact.isPrimary
                                     ? 'bg-brand-primary-light text-brand-primary-dark border-brand-primary-border'
                                     : contact.role === 'primary'
@@ -1817,7 +1818,7 @@ export default function HostsManagementConsolidated() {
                               {roleLabel(contact.role)}
                             </Badge>
                             {contact.isPrimary && (
-                              <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary-border text-xs">
+                              <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary-border text-sm">
                                 <Star className="w-3 h-3 mr-1" />
                                 Primary
                               </Badge>
@@ -1840,7 +1841,7 @@ export default function HostsManagementConsolidated() {
                             href={`tel:${contact.phone}`}
                             className="text-brand-primary hover:underline truncate"
                           >
-                            {contact.phone}
+                            {formatPhoneDisplay(contact.phone)}
                           </a>
                         </div>
 
@@ -1859,7 +1860,7 @@ export default function HostsManagementConsolidated() {
                         {contact.address && (
                           <div className="flex items-start gap-2 text-sm text-gray-600">
                             <MapPin className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
-                            <span className="text-xs">{contact.address}</span>
+                            <span className="text-sm">{contact.address}</span>
                           </div>
                         )}
                       </div>
@@ -1867,7 +1868,7 @@ export default function HostsManagementConsolidated() {
                       {/* Notes */}
                       {contact.notes && (
                         <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded">
-                          <p className="text-xs italic">{contact.notes}</p>
+                          <p className="text-sm italic">{contact.notes}</p>
                         </div>
                       )}
 
@@ -1883,7 +1884,7 @@ export default function HostsManagementConsolidated() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="flex-1 text-xs"
+                                className="flex-1 text-sm"
                                 onClick={() =>
                                   setEditingContact(contact as ExtendedHostContact)
                                 }
@@ -2062,7 +2063,7 @@ export default function HostsManagementConsolidated() {
                           ))}
                         </SelectContent>
                       </Select>
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-sm text-slate-500 mt-1">
                         Used to group contacts by geographic area on the main
                         view
                       </p>
@@ -2105,7 +2106,7 @@ export default function HostsManagementConsolidated() {
                             className="text-sm"
                           >
                             Mark as Primary Contact
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Primary contacts are highlighted with a star icon
                             </span>
                           </Label>
@@ -2126,7 +2127,7 @@ export default function HostsManagementConsolidated() {
                             className="text-sm"
                           >
                             Available This Week (Manual Override)
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Will be reset on next Monday at 1pm when availability is auto-updated
                             </span>
                           </Label>
@@ -2147,7 +2148,7 @@ export default function HostsManagementConsolidated() {
                             className="text-sm"
                           >
                             Driver Agreement Signed
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Has this host signed the driver agreement form?
                             </span>
                           </Label>
@@ -2168,7 +2169,7 @@ export default function HostsManagementConsolidated() {
                             className="text-sm"
                           >
                             Approved Van Driver
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Can be assigned to drive the van for events
                             </span>
                           </Label>
@@ -2183,7 +2184,7 @@ export default function HostsManagementConsolidated() {
                           />
                           <Label htmlFor="edit-contact-volunteer" className="text-sm">
                             Also a Volunteer
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Lists this host in volunteer dropdowns so they can be assigned to events
                             </span>
                           </Label>
@@ -2217,7 +2218,7 @@ export default function HostsManagementConsolidated() {
                           <RadioGroupItem value="active" id="edit-contact-status-active" className="mt-0.5" />
                           <Label htmlFor="edit-contact-status-active" className="text-sm cursor-pointer font-normal">
                             Active
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Currently part of TSP. Appears in active rosters and event assignments.
                             </span>
                           </Label>
@@ -2226,7 +2227,7 @@ export default function HostsManagementConsolidated() {
                           <RadioGroupItem value="former" id="edit-contact-status-former" className="mt-0.5" />
                           <Label htmlFor="edit-contact-status-former" className="text-sm cursor-pointer font-normal">
                             Former Host
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               No longer with TSP (left, moved, etc.). Hidden from active views by default; record kept for reference.
                             </span>
                           </Label>
@@ -2485,7 +2486,7 @@ export default function HostsManagementConsolidated() {
                               ))}
                             </SelectContent>
                           </Select>
-                          <p className="text-xs text-slate-500 mt-1">
+                          <p className="text-sm text-slate-500 mt-1">
                             Used to group contacts by geographic area on the main view
                           </p>
                         </div>
@@ -2532,7 +2533,7 @@ export default function HostsManagementConsolidated() {
                           />
                           <Label htmlFor="contact-van-approved">
                             Approved Van Driver
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Can be assigned to drive the van for events
                             </span>
                           </Label>
@@ -2547,7 +2548,7 @@ export default function HostsManagementConsolidated() {
                           />
                           <Label htmlFor="contact-volunteer" className="text-sm">
                             Also a Volunteer
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-sm text-slate-500">
                               Lists this host in volunteer dropdowns so they can be assigned to events
                             </span>
                           </Label>
@@ -2604,7 +2605,7 @@ export default function HostsManagementConsolidated() {
                                 <h4 className="font-medium">{contact.name}</h4>
                                 <div className="flex items-center space-x-1">
                                   {contact.role === 'lead' && (
-                                    <Crown className="w-3 h-3 text-purple-600 fill-current" />
+                                    <Crown className="w-3 h-3 text-brand-primary fill-current" />
                                   )}
                                   {contact.isPrimary && (
                                     <Star className="w-3 h-3 text-yellow-500 fill-current" />
@@ -2618,7 +2619,7 @@ export default function HostsManagementConsolidated() {
                               )}
                               <div className="flex items-center text-sm text-slate-600">
                                 <Phone className="w-4 h-4 mr-2" />
-                                {contact.phone}
+                                {formatPhoneDisplay(contact.phone)}
                               </div>
                               {contact.email && (
                                 <div className="flex items-center text-sm text-slate-600">
@@ -2825,7 +2826,7 @@ export default function HostsManagementConsolidated() {
                                               ))}
                                             </SelectContent>
                                           </Select>
-                                          <p className="text-xs text-slate-500 mt-1">
+                                          <p className="text-sm text-slate-500 mt-1">
                                             Used to group contacts by geographic area on the main view
                                           </p>
                                         </div>
@@ -2870,7 +2871,7 @@ export default function HostsManagementConsolidated() {
                                                 className="text-sm"
                                               >
                                                 Mark as Primary Contact
-                                                <span className="block text-xs text-slate-500">
+                                                <span className="block text-sm text-slate-500">
                                                   Primary contacts are highlighted with a
                                                   star in the main view
                                                 </span>
@@ -2892,7 +2893,7 @@ export default function HostsManagementConsolidated() {
                                                 className="text-sm"
                                               >
                                                 Driver Agreement Signed
-                                                <span className="block text-xs text-slate-500">
+                                                <span className="block text-sm text-slate-500">
                                                   Has this host signed the driver agreement form?
                                                 </span>
                                               </Label>
@@ -2913,7 +2914,7 @@ export default function HostsManagementConsolidated() {
                                                 className="text-sm"
                                               >
                                                 Approved Van Driver
-                                                <span className="block text-xs text-slate-500">
+                                                <span className="block text-sm text-slate-500">
                                                   Can be assigned to drive the van for events
                                                 </span>
                                               </Label>
@@ -2928,7 +2929,7 @@ export default function HostsManagementConsolidated() {
                                               />
                                               <Label htmlFor="edit-contact-volunteer-hosts" className="text-sm">
                                                 Also a Volunteer
-                                                <span className="block text-xs text-slate-500">
+                                                <span className="block text-sm text-slate-500">
                                                   Lists this host in volunteer dropdowns so they can be assigned to events
                                                 </span>
                                               </Label>

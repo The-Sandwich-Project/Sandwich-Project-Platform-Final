@@ -368,8 +368,8 @@ export default function SmartSearchAdmin() {
     <div className="space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-purple-100">
-          <Sparkles className="w-6 h-6 text-purple-600" />
+        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-brand-tint">
+          <Sparkles className="w-6 h-6 text-brand-primary" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
@@ -429,10 +429,10 @@ export default function SmartSearchAdmin() {
                         {embeddingStatus.withEmbeddings}
                       </div>
                     </div>
-                    <div className="p-4 bg-purple-50 rounded-lg">
+                    <div className="p-4 bg-brand-tint rounded-lg">
                       <div className="text-sm text-gray-600 mb-1">Coverage</div>
                       <div className="flex items-center gap-2">
-                        <div className="text-2xl font-bold text-purple-600">
+                        <div className="text-2xl font-bold text-brand-primary">
                           {embeddingStatus.percentage}%
                         </div>
                         <Badge
@@ -539,7 +539,7 @@ export default function SmartSearchAdmin() {
                         <strong>Estimated cost:</strong> $
                         {costEstimate.estimatedCost.toFixed(4)} USD
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Model: {costEstimate.model}
                       </p>
                     </div>
@@ -572,7 +572,7 @@ export default function SmartSearchAdmin() {
                     value={(progressData.completed / progressData.total) * 100}
                     className="h-2"
                   />
-                  <div className="flex justify-between text-xs text-gray-600">
+                  <div className="flex justify-between text-sm text-gray-600">
                     <span>{progressData.currentFeature}</span>
                     {progressData.estimatedTimeRemaining && (
                       <span>
@@ -585,7 +585,7 @@ export default function SmartSearchAdmin() {
                     )}
                   </div>
                   {progressData.failed > 0 && (
-                    <p className="text-xs text-red-600">
+                    <p className="text-sm text-red-600">
                       {progressData.failed} failed
                     </p>
                   )}
@@ -600,12 +600,12 @@ export default function SmartSearchAdmin() {
                   <AlertDescription>
                     <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
                       {progressData.errors.slice(0, 5).map((error, i) => (
-                        <div key={i} className="text-xs">
+                        <div key={i} className="text-sm">
                           <strong>{error.featureTitle}:</strong> {error.error}
                         </div>
                       ))}
                       {progressData.errors.length > 5 && (
-                        <p className="text-xs italic">
+                        <p className="text-sm italic">
                           And {progressData.errors.length - 5} more...
                         </p>
                       )}
@@ -1020,7 +1020,7 @@ export default function SmartSearchAdmin() {
                               <Badge
                                 key={ki}
                                 variant="secondary"
-                                className="text-xs"
+                                className="text-sm"
                               >
                                 {kw}
                               </Badge>
@@ -1182,7 +1182,7 @@ function AddFeatureForm({
           }
           placeholder="e.g., user, manage, admin, people"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Enter keywords separated by commas
         </p>
       </div>

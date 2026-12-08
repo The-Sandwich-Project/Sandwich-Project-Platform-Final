@@ -3,7 +3,18 @@ import { extractNameFromAssignmentId } from '@shared/assignment-ids';
 import { parseDateOnly, toDateOnlyString } from '@shared/date-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
-import { estimateStateFromFields } from '@shared/sandwich-estimate';
+import { DELI_FAMILY_TYPES, estimateStateFromFields } from '@shared/sandwich-estimate';
+import { effectiveNextDayPickup, NEXT_DAY_PICKUP_LABELS, type NextDayPickup } from '@shared/next-day-pickup';
+import { formatAttendance, parseAttendanceText } from '@shared/attendance-estimate';
+import { effectiveVanTime, isVanTime, vanTimeOfDay, type VanTime } from '@shared/van-rules';
+import {
+  attendanceFromDetails,
+  parseNextDayCell,
+  parseNextDayPickupCell,
+  parseVanTimeCell,
+  splitContacts,
+  stripAttendeeLine,
+} from './planning-sheet-values';
 
 /**
  * Planning sheet → app UPDATE ("send row to app" on a row that already exists).
@@ -74,6 +85,20 @@ export interface RowUpdateEvent {
   message?: string | null;
   /** The push writes this into the sheet's Waiting On column. */
   nextAction?: string | null;
+  // Batch 7b: read back from the sheet
+  nextDayPickup?: string | null;
+  overnightHoldingLocation?: string | null;
+  overnightPickupTime?: string | null;
+  vanNeededFor?: string | null;
+  vanTimeOverride?: string | null;
+  isTspShopped?: boolean | null;
+  backupContactFirstName?: string | null;
+  backupContactLastName?: string | null;
+  backupContactEmail?: string | null;
+  backupContactPhone?: string | null;
+  estimatedAttendance?: number | null;
+  estimatedAttendanceMin?: number | null;
+  estimatedAttendanceMax?: number | null;
 }
 
 /** A sheet row as the Apps Script sends it (same keys as /import-from-sheets). */
@@ -99,6 +124,16 @@ export interface SheetRowData {
   'Contact Cell Number'?: string;
   Address?: string;
   'Planned Recipient/Host Home'?: string;
+  // Batch 7b keys (the script finds each column by header)
+  'Day of Week'?: string;
+  /** Column G: Y (next day planned) / O (next day is an option) / blank. */
+  'Pick up next day'?: string;
+  /** Column I: the van time of day (AM / Mid Day / PM / All Day). */
+  'Van Booked?'?: string;
+  /** Column J: Event Refrigeration / Just Transport. */
+  'Van Needed For'?: string;
+  /** "Yes" when TSP is buying the food. */
+  'TSP Shopping'?: string;
 }
 
 /** Which app directory a person comes from (the assignment picker's sections). */
@@ -148,6 +183,11 @@ export interface RowUpdatePlan {
   updatesByField: Record<string, Record<string, unknown>>;
   /** Things the person should know that we did NOT change. */
   notes: string[];
+  /**
+   * The van time of day the sheet picked (column I), so the override can be
+   * worked out against the times actually saved (selectUpdates).
+   */
+  sheetVanTime?: VanTime | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,10 +259,23 @@ export interface ParsedStaffing {
    * drivers as "VD: ..." on van events, so VD names ARE drivers.
    * `vanNames` is just the VD ones; `plainListed` is whether a plain "D" appeared.
    */
-  driver: { listed: boolean; names: string[]; van: boolean; vanNames: string[]; plainListed: boolean; slots: number };
+  driver: { listed: boolean; names: string[]; van: boolean; vanNames: string[]; plainListed: boolean; slots: number; open: number; emptySlots: number; countStated: boolean };
   /** Always empty: "S" is read as a volunteer. Kept so callers' shapes don't change. */
-  speaker: { listed: boolean; names: string[]; slots: number };
-  volunteer: { listed: boolean; names: string[]; slots: number };
+  speaker: { listed: boolean; names: string[]; slots: number; open: number; emptySlots: number; countStated: boolean };
+  /**
+   * The sheet's convention (what its Apps Scripts and the red "still needed"
+   * formatting read): a code with NO colon is an open need, its number is how
+   * many ("V2" = 2 volunteers still needed, a bare "V" = 1); a code WITH a
+   * colon lists who's filling the role ("V: Jane").
+   * - `open`: open spots from colon-less codes.
+   * - `emptySlots`: codes with a colon but nobody after it ("D1:", "V: "),
+   *   the older way of writing an open spot. Each is one open spot.
+   * - `countStated`: a colon-less code carried a number and the role has no
+   *   older-style slots ("D1:", "V2: Ann"), so the cell states the count
+   *   exactly. A bare "V", the old "V: Jane" form, or a mix of old and new
+   *   styles doesn't.
+   */
+  volunteer: { listed: boolean; names: string[]; slots: number; open: number; emptySlots: number; countStated: boolean };
   /** Parts of the cell that weren't under any role code (shown to the person, never applied). */
   unread: string[];
 }
@@ -245,9 +298,9 @@ export interface ParsedStaffing {
  */
 export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
   const out: ParsedStaffing = {
-    driver: { listed: false, names: [], van: false, vanNames: [], plainListed: false, slots: 0 },
-    speaker: { listed: false, names: [], slots: 0 },
-    volunteer: { listed: false, names: [], slots: 0 },
+    driver: { listed: false, names: [], van: false, vanNames: [], plainListed: false, slots: 0, open: 0, emptySlots: 0, countStated: false },
+    speaker: { listed: false, names: [], slots: 0, open: 0, emptySlots: 0, countStated: false },
+    volunteer: { listed: false, names: [], slots: 0, open: 0, emptySlots: 0, countStated: false },
     unread: [],
   };
   const s = clean(raw);
@@ -309,7 +362,11 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
     return (cut > 0 ? t.slice(0, cut) : t).trim();
   };
 
-  type Segment = { role: 'driver' | 'volunteer' | 'both'; van: boolean; names: string[]; head: string; fromParen: boolean };
+  // `open` > 0 only for a colon-less code ("V2" = 2 open, "V" = 1 open);
+  // `openNumbered` when that code carried a number.
+  // `colon`: written with a colon ("V: Jane", "D1:"), i.e. a filled or
+  // older-style slot rather than an open-need count.
+  type Segment = { role: 'driver' | 'volunteer' | 'both'; van: boolean; names: string[]; head: string; fromParen: boolean; open: number; openNumbered: boolean; colon: boolean };
   const segments: Segment[] = [];
   let current: Segment | null = null;
   const addTo = (seg: Segment, raw: string) => {
@@ -330,7 +387,17 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
     const head = colon >= 0 ? token.slice(0, colon) : token;
     const hit = roleFor(head);
     if (hit) {
-      current = { role: hit.role, van: hit.van, names: [], head: head.trim(), fromParen };
+      const digits = colon < 0 ? head.trim().match(/(\d+)$/) : null;
+      current = {
+        role: hit.role,
+        van: hit.van,
+        names: [],
+        head: head.trim(),
+        fromParen,
+        open: colon < 0 ? (digits ? parseInt(digits[1], 10) : 1) : 0,
+        openNumbered: !!digits,
+        colon: colon >= 0,
+      };
       segments.push(current);
       addTo(current, colon >= 0 ? token.slice(colon + 1) : '');
     } else if (colon > 0) {
@@ -354,11 +421,18 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
   });
   const rolesOf = (seg: Segment): Array<'driver' | 'volunteer'> =>
     seg.role === 'both' ? ['volunteer', 'driver'] : [seg.role];
+  // Older-style slots in a role ("D1:", "V2: Ann"): the cell mixes styles,
+  // so it can't be trusted to state the count exactly.
+  const legacySlots = { driver: false, volunteer: false };
   for (const seg of merged) {
     for (const role of rolesOf(seg)) {
       const r = out[role];
       r.listed = true;
       r.slots += 1;
+      r.open += seg.open;
+      if (seg.colon && seg.names.length === 0) r.emptySlots += 1;
+      if (seg.colon && (seg.names.length === 0 || /\d\s*$/.test(seg.head))) legacySlots[role] = true;
+      if (seg.openNumbered) r.countStated = true;
       r.names.push(...seg.names);
       if (role === 'driver') {
         if (seg.van) {
@@ -369,6 +443,9 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
         }
       }
     }
+  }
+  for (const role of ['driver', 'volunteer'] as const) {
+    if (legacySlots[role]) out[role].countStated = false;
   }
   // A code with nothing at all (a label merged away) still means the role is listed.
   for (const seg of segments) for (const role of rolesOf(seg)) out[role].listed = true;
@@ -402,6 +479,12 @@ export function parseSheetSandwichTypes(raw: unknown): string[] {
   return Array.from(new Set(keys));
 }
 
+
+/** "deli" for every deli-family type (deli, turkey, ham, chicken); otherwise the type itself. */
+export function sandwichTypeFamily(type: string): string {
+  const key = SANDWICH_TYPE_KEYS[type.trim().toLowerCase()] ?? type.trim().toLowerCase();
+  return DELI_FAMILY_TYPES.has(key) ? 'deli' : key;
+}
 
 const TYPE_LABELS: Record<string, string> = {
   pbj: 'PBJ',
@@ -616,6 +699,8 @@ export function buildRowUpdatePlan(
   for (const [field, col, label] of timeFields) {
     const rawSheet = clean(row[col]);
     if (!rawSheet) continue;
+    // "N/D" (+ time) in the pick-up column is a next-day pickup (read below).
+    if (field === 'pickupTime' && parseNextDayPickupCell(rawSheet)) continue;
     const sheetT = normalizeTime(rawSheet);
     if (!sheetT) {
       notes.push(`${label} "${rawSheet}" isn't a time the app can read, so it was left alone.`);
@@ -668,10 +753,15 @@ export function buildRowUpdatePlan(
   const sheetTypes = parseSheetSandwichTypes(row['Deli or PBJ?']);
   if (sheetTypes.length > 0) {
     // Compare named types the way the sheet lists them: once each, without
-    // "unknown" (the sheet export never writes it).
+    // "unknown" (the sheet export never writes it), and by family: the sheet
+    // export writes every deli-family type (older Turkey / Ham / Chicken) as
+    // "Deli", so an unchanged row coming back must not count as a type change
+    // (which would wipe the stored per-type amounts).
     const appTypes = Array.from(new Set(appEstimate.lines.map((l) => l.type).filter((t) => t !== 'unknown')));
+    const sheetFamilies = new Set(sheetTypes.map(sandwichTypeFamily));
+    const appFamilies = new Set(appTypes.map(sandwichTypeFamily));
     const same =
-      sheetTypes.length === appTypes.length && sheetTypes.every((t) => appTypes.includes(t));
+      sheetFamilies.size === appFamilies.size && Array.from(sheetFamilies).every((f) => appFamilies.has(f));
     if (!same) {
       set('sandwichTypes', 'sandwichTypes', sheetTypes.map((type) => ({ type, quantity: 0 })));
       changes.push({
@@ -716,14 +806,24 @@ export function buildRowUpdatePlan(
       notes.push(`${label} differs (app: "${appVal}", sheet: "${sheetVal}"). The app keeps its value. Change it in the app if the sheet is right.`);
     }
   };
-  const contact = clean(row['Contact Name']);
+  // The contact columns carry both contacts: "Primary; Backup".
+  const [contact, backupContact] = splitContacts(clean(row['Contact Name']));
   if (contact) {
     const [first, ...rest] = contact.split(/\s+/);
     fill('firstName', 'Contact first name', first);
     if (rest.length) fill('lastName', 'Contact last name', rest.join(' '));
   }
-  fill('email', 'Contact email', clean(row['Email Address']));
-  fill('phone', 'Contact phone', clean(row['Contact Cell Number']));
+  if (backupContact) {
+    const [first, ...rest] = backupContact.split(/\s+/);
+    fill('backupContactFirstName', 'Backup contact first name', first);
+    if (rest.length) fill('backupContactLastName', 'Backup contact last name', rest.join(' '));
+  }
+  const [email, backupEmail] = splitContacts(clean(row['Email Address']));
+  const [phone, backupPhone] = splitContacts(clean(row['Contact Cell Number']));
+  fill('email', 'Contact email', email);
+  fill('phone', 'Contact phone', phone);
+  fill('backupContactEmail', 'Backup contact email', backupEmail);
+  fill('backupContactPhone', 'Backup contact phone', backupPhone);
   fill('eventAddress', 'Address', clean(row.Address));
   fill('deliveryDestination', 'Recipient / host home', clean(row['Planned Recipient/Host Home']));
 
@@ -735,7 +835,7 @@ export function buildRowUpdatePlan(
     // Something is in the cell but no role code could be read from it. Never
     // treat that as "roles removed": leave staffing alone and say so.
     notes.push(
-      `Couldn't read the staffing cell ("${clean(staffingCell)}"), so drivers and volunteers were left alone. Use codes like D: / V: (numbered D1: / V2: is fine).`
+      `Couldn't read the staffing cell ("${clean(staffingCell)}"), so drivers and volunteers were left alone. Use codes like D: Katie / V: Ann, and D1 / V2 for spots still needed.`
     );
   } else if (staffingRead) {
     const staffing = staffingRead;
@@ -774,12 +874,26 @@ export function buildRowUpdatePlan(
           }
           return resolveSheetName(name, users, role);
         });
+        // Distinct people the sheet names. Two names that resolve to the same
+        // person ("Kim", "Kim Lee") are one; two different people who share a
+        // name were already matched to different IDs above.
         newIds = Array.from(new Set(newIds));
+        const sheetFilled = newIds.length;
         // Part of the cell couldn't be read: only add people, never drop
         // someone already assigned (they may be in the unread part).
         if (partlyUnread) newIds = Array.from(new Set([...appIds, ...newIds]));
-        // Numbered slots count too ("D1: Karen, D2:" = 2 drivers, 1 assigned).
-        newNeeded = Math.max(appNeeded, sheet.slots, newIds.length, 1);
+        // Numbered slots count too ("D1: Karen, D2:" = 2 drivers, 1 assigned),
+        // and open-need codes add to the people ("V: Jane, V2" = 3).
+        const sheetNeeded = staffingNeeded(sheet, sheetFilled);
+        // "V: Jane, V2" states the count exactly, so the sheet can lower it
+        // as well as raise it (someone changed V2 to V1). Anything else
+        // ("V: Jane" is how the push used to write ANY count, a bare "V",
+        // older "V1:/V2:" slots) can only raise it; same when part of the
+        // cell couldn't be read.
+        const sheetStatesCount = sheet.countStated && !partlyUnread;
+        newNeeded = sheetStatesCount
+          ? Math.max(sheetNeeded, newIds.length, 1)
+          : Math.max(appNeeded, sheetNeeded, newIds.length, 1);
       }
 
       const changeField = role === 'driver' ? 'drivers' : 'volunteers';
@@ -851,6 +965,121 @@ export function buildRowUpdatePlan(
     notes.push('The sheet says not cancelled, but the app has this event as cancelled. Change it in the app if the event is back on.');
   }
 
+  // --- Next-day pickup (G, and "N/D" in F) -----------------------------------
+  // A blank cell never changes anything ("not filled in").
+  {
+    const g = parseNextDayCell(row['Pick up next day']);
+    const f = parseNextDayPickupCell(row['Pick up time']);
+    if (g === 'unreadable') {
+      notes.push(`Next-day pickup "${clean(row['Pick up next day'])}" isn't Y or O, so it was left alone.`);
+    }
+    const sheetChoice: NextDayPickup | null = f ? 'planned' : g === 'planned' || g === 'option' ? g : null;
+    const appChoice = effectiveNextDayPickup(event);
+    if (sheetChoice && sheetChoice !== appChoice) {
+      changes.push({
+        field: 'nextDayPickup',
+        label: 'Next-day pickup',
+        from: NEXT_DAY_PICKUP_LABELS[appChoice],
+        to: NEXT_DAY_PICKUP_LABELS[sheetChoice],
+        kind: 'update',
+      });
+      set('nextDayPickup', 'nextDayPickup', sheetChoice);
+    }
+    if (f && f.timeText) {
+      const t = normalizeTime(f.timeText);
+      if (!t) {
+        notes.push(`Next-day pickup time "${f.timeText}" isn't a time the app can read, so it was left alone.`);
+      } else if (normalizeTime(event.overnightPickupTime) !== t) {
+        changes.push({
+          field: 'overnightPickupTime',
+          label: 'Next-day pickup time',
+          from: event.overnightPickupTime ? displayTime(event.overnightPickupTime) : '',
+          to: displayTime(t),
+          kind: event.overnightPickupTime ? 'update' : 'fill',
+        });
+        set('overnightPickupTime', 'overnightPickupTime', t);
+      }
+    }
+  }
+
+  // --- Van (I: time of day, J: what it's for) -------------------------------
+  let sheetVanTime: VanTime | null = null;
+  {
+    // I: a preset different from what the app works out from the times is
+    // kept as an override (it clears when the times change in the app). The
+    // same value as the worked-out one clears any old override. Free text is
+    // ignored.
+    const iCell = clean(row['Van Booked?']);
+    const sheetTime = parseVanTimeCell(iCell);
+    sheetVanTime = sheetTime;
+    if (sheetTime) {
+      // Compare with the times this row would save (the sheet's, when it
+      // changes them); selectUpdates recomputes for the changes actually ticked.
+      const computed = vanTimeOfDay(
+        (updates.eventStartTime as string | undefined) ?? event.eventStartTime,
+        (updates.eventEndTime as string | undefined) ?? event.eventEndTime,
+      );
+      const current = isVanTime(event.vanTimeOverride) ? (event.vanTimeOverride as VanTime) : null;
+      const nextOverride = sheetTime === computed ? null : sheetTime;
+      if (nextOverride !== current) {
+        changes.push({
+          field: 'vanTimeOverride',
+          label: 'Van time of day',
+          from: effectiveVanTime(event).value || '',
+          to: sheetTime,
+          kind: 'update',
+        });
+        set('vanTimeOverride', 'vanTimeOverride', nextOverride);
+      }
+    }
+    const jCell = clean(row['Van Needed For'] ?? (row as any)['Van needed for?']);
+    if (jCell) {
+      const v = jCell.toLowerCase();
+      const sheetFor = v.includes('refrig') ? 'refrigeration' : v.includes('transport') ? 'transport' : null;
+      if (!sheetFor) {
+        notes.push(`Van needed for "${jCell}" isn't Event Refrigeration or Just Transport, so it was left alone.`);
+      } else if (sheetFor !== event.vanNeededFor) {
+        const label = (x: string | null | undefined) => (x === 'refrigeration' ? 'Event Refrigeration' : x === 'transport' ? 'Just Transport' : '');
+        changes.push({ field: 'vanNeededFor', label: 'Van needed for', from: label(event.vanNeededFor), to: label(sheetFor), kind: event.vanNeededFor ? 'update' : 'fill' });
+        set('vanNeededFor', 'vanNeededFor', sheetFor);
+      }
+    }
+    // A van time or purpose on the sheet means the event needs the van. Offer
+    // that too, or the event wouldn't count as needing it (conflict checks
+    // skip it, and the next push would blank both cells).
+    const sheetWantsVan = !!sheetTime || (!!jCell && /refrig|transport/i.test(jCell));
+    if (sheetWantsVan && event.vanDriverNeeded !== true) {
+      changes.push({ field: 'vanDriverNeeded', label: 'Van needed', from: 'No', to: 'Yes', kind: 'update' });
+      set('vanDriverNeeded', 'vanDriverNeeded', true);
+      // Saving the van time or purpose alone also marks the van needed.
+      if (updatesByField.vanTimeOverride) updatesByField.vanTimeOverride.vanDriverNeeded = true;
+      if (updatesByField.vanNeededFor) updatesByField.vanNeededFor.vanDriverNeeded = true;
+    }
+  }
+
+  // --- TSP shopping ("Yes"; a blank never turns it off) ---------------------
+  if (['yes', 'y', 'true'].includes(lower(clean(row['TSP Shopping']))) && event.isTspShopped !== true) {
+    changes.push({ field: 'isTspShopped', label: 'TSP shopping', from: 'No (group shops)', to: 'Yes', kind: 'update' });
+    set('isTspShopped', 'isTspShopped', true);
+  }
+
+  // --- Expected attendees (the app's line in Details) -----------------------
+  {
+    const line = attendanceFromDetails(row['ALL DETAILS']);
+    if (line && line.text) {
+      const parsed = parseAttendanceText(line.text);
+      if (parsed.error) {
+        notes.push(`Expected attendees "${line.text}" isn't a number or a range, so it was left alone.`);
+      } else if (parsed.fields.estimatedAttendance && formatAttendance(parsed.fields) !== formatAttendance(event)) {
+        const from = formatAttendance(event);
+        changes.push({ field: 'estimatedAttendance', label: 'Expected attendees', from, to: formatAttendance(parsed.fields), kind: from ? 'update' : 'fill' });
+        set('estimatedAttendance', 'estimatedAttendance', parsed.fields.estimatedAttendance);
+        set('estimatedAttendance', 'estimatedAttendanceMin', parsed.fields.estimatedAttendanceMin);
+        set('estimatedAttendance', 'estimatedAttendanceMax', parsed.fields.estimatedAttendanceMax);
+      }
+    }
+  }
+
   // --- Planning notes (APPEND-ONLY) -----------------------------------------
   // Sheet notes are added to the end of planning notes, never replacing them.
   // Only text the event doesn't already have is added, and text the app itself
@@ -860,7 +1089,7 @@ export function buildRowUpdatePlan(
     [event.planningNotes, event.message, event.nextAction].filter(Boolean).join('\n')
   );
   const newParts = sheetNoteParts(row).filter((part) => {
-    const body = squash(part.replace(/^(Notes|Additional Notes|Waiting On): /, ''));
+    const body = squash(part.replace(/^(Notes|Additional Notes|Waiting On|Planning\/Contact Notes): /, ''));
     return body && !already.includes(body);
   });
   if (newParts.length) {
@@ -876,7 +1105,7 @@ export function buildRowUpdatePlan(
     set('planningNotes', 'planningNotes', appNotes ? `${appNotes}\n\n${added}` : added);
   }
 
-  return { changes, updates, updatesByField, notes };
+  return { changes, updates, updatesByField, notes, sheetVanTime };
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -916,14 +1145,17 @@ export function sheetNoteParts(row: {
     const t = clean(v);
     return isRowIdOnly(t) ? '' : t;
   };
-  const details = note(row['ALL DETAILS']);
+  // The app's own "Expected attendees:" line is read into the event above,
+  // not copied into planning notes.
+  const details = note(stripAttendeeLine(row['ALL DETAILS']));
   const notesCell = note(row.Notes);
   const addl = note(row["Add'l Notes"]);
   const waiting = note(row['Waiting On']);
   if (details) parts.push(details);
   if (notesCell) parts.push(`Notes: ${notesCell}`);
   if (addl) parts.push(`Additional Notes: ${addl}`);
-  if (waiting) parts.push(`Waiting On: ${waiting}`);
+  // Column AB, now "Planning/Contact Notes" (the script still sends it as "Waiting On").
+  if (waiting) parts.push(`Planning/Contact Notes: ${waiting}`);
   return parts;
 }
 
@@ -944,6 +1176,14 @@ export function selectUpdates(
   const chosen = new Set(fields);
   const updates: Record<string, unknown> = {};
   for (const f of chosen) Object.assign(updates, plan.updatesByField[f]);
+  // The van time override is worked out against the times actually being
+  // saved: the sheet's new times if those were ticked, else the app's.
+  if (chosen.has('vanTimeOverride') && plan.sheetVanTime && _event && typeof _event === 'object') {
+    const ev = _event as Partial<RowUpdateEvent>;
+    const start = chosen.has('eventStartTime') ? (updates.eventStartTime as string) : ev.eventStartTime;
+    const end = chosen.has('eventEndTime') ? (updates.eventEndTime as string) : ev.eventEndTime;
+    updates.vanTimeOverride = plan.sheetVanTime === vanTimeOfDay(start, end) ? null : plan.sheetVanTime;
+  }
   // Estimate fields that depend on each other (an estimate ticked without the
   // types, or the reverse) are reconciled by the shared estimate rule on save.
   return { changes: plan.changes.filter((c) => chosen.has(c.field)), updates };
@@ -1023,10 +1263,29 @@ export function staffingCellOf(row: {
  * an event created from a row and then updated from the same row shows no
  * staffing changes.
  */
+/**
+ * How many people a parsed role says are needed. With open-need codes
+ * ("V: Jane, V2") it's the people filling it plus the open spots, counting an
+ * older-style empty slot ("D1:") as one more. Otherwise (only
+ * "V: names", or older numbered slots like "V1: Ann, V2:") it's the larger of
+ * the slots and names, at least 1.
+ */
+export function staffingNeeded(
+  r: { listed: boolean; slots: number; names: string[]; open: number; emptySlots: number },
+  /** How many distinct people fill the role. Defaults to the names written; the
+   *  update passes its resolved, distinct assignees ("Kim" and "Kim Lee" can be
+   *  one person). */
+  filled: number = r.names.length
+): number {
+  if (!r.listed) return 0;
+  // Open-need codes plus any older-style empty slots ("D1:, VD1" = 2 open).
+  if (r.open > 0) return filled + r.open + r.emptySlots;
+  return Math.max(1, r.slots, filled);
+}
+
 export function staffingForNewEvent(raw: unknown) {
   const s = parsePlanningStaffing(raw);
-  const need = (r: { listed: boolean; slots: number; names: string[] }) =>
-    r.listed ? Math.max(1, r.slots, r.names.length) : 0;
+  const need = (r: ParsedStaffing['driver'] | ParsedStaffing['volunteer']) => staffingNeeded(r);
   return {
     driversNeeded: need(s.driver),
     speakersNeeded: 0, // retired role; "S" is counted under volunteers

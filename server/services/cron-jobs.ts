@@ -4,12 +4,13 @@
  * Manages scheduled background tasks for the application.
  */
 
+import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
 import cron from 'node-cron';
 import { scrapeHostAvailability } from './host-availability-scraper';
 import { createServiceLogger, logError } from '../utils/logger';
-import { db } from '../db';
-import { eventVolunteers, eventRequests, users, drivers } from '@shared/schema';
-import { and, eq, isNull, sql, or, inArray, lte, isNotNull } from 'drizzle-orm';
+import { db, executeRawSql } from '../db';
+import { eventVolunteers, eventRequests, users, drivers, passwordResetTokens } from '@shared/schema';
+import { and, eq, isNull, sql, or, inArray, lte, lt, isNotNull } from 'drizzle-orm';
 import { EmailNotificationService } from './email-notification-service';
 import { sendEventReminderSMS } from '../sms-service';
 import { getEventNotificationPreferences, getUserMetadata, getUserPhoneNumber } from '@shared/types';
@@ -19,13 +20,15 @@ import { processWeeklyDigests } from './weekly-digest-service';
 import { isNotificationSuppressed } from '../utils/notification-suppression';
 import { processAdminWeeklyDigest, processAdminWeeklySms } from './admin-weekly-digest-service';
 import { processPredictionAlerts } from './prediction-alert-service';
-import { processCheckInReminders } from './check-in-reminder-service';
+import { processCheckInReminders, isCheckInReminderDryRun } from './check-in-reminder-service';
 import { processStandbyFollowups } from './tsp-contact-followup-service';
 import { sendDailyErrorDigest } from './application-error-logger';
+import { sendDailySmsDigest } from './sms-log';
 import { ALERT_TYPES } from '@shared/alert-catalog';
 import { getEffectivePrefs } from './notifications/preferences';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
 import { runCollectiveLearningAutoLog } from './collections/collective-learning-auto-log';
+import { runScheduledVolunteerSheetSync } from './people/volunteer-sheet-sync';
 import { runDatabaseBackup } from './db-backup-service';
 
 const cronLogger = createServiceLogger('cron');
@@ -47,14 +50,15 @@ async function sendVolunteerReminders(): Promise<{
 
   try {
     // Get events happening in the next 48 hours (broad window)
-    const fortyEightHoursFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000);
     const upcomingEvents = await db
       .select()
       .from(eventRequests)
       .where(
         and(
-          sql`${eventRequests.scheduledEventDate} >= ${now}`,
-          sql`${eventRequests.scheduledEventDate} <= ${fortyEightHoursFromNow}`,
+          // Calendar days: tomorrow and the day after (Eastern). Comparing a
+          // date column to the instant `now` would also match today's events.
+          sql`${eventRequests.scheduledEventDate} > ${getTodayString(now)}::date`,
+          sql`${eventRequests.scheduledEventDate} <= ${addDaysToDateKey(getTodayString(now), 2)}::date`,
           // Include 'rescheduled' — rescheduled events still need reminders.
           inArray(eventRequests.status, ['scheduled', 'rescheduled']),
           isNull(eventRequests.deletedAt)
@@ -1075,6 +1079,28 @@ export async function transitionDriverAvailabilityStatuses(): Promise<{
 }
 
 /**
+ * Delete expired login sessions (the connect-pg-simple `sessions` table) and
+ * expired password-reset tokens. Run nightly by expiredRowsCleanupJob; the
+ * session store's own pruning timer is turned off in server/routes.ts.
+ */
+export async function runExpiredRowsCleanup(): Promise<{ sessionsDeleted: number; tokensDeleted: number }> {
+  // executeRawSql, not db.execute: on the Neon driver db.execute can't take a
+  // Drizzle sql`` object (it sends an empty query).
+  const deletedSessions = await executeRawSql<{ sid: string }>(
+    sql`DELETE FROM sessions WHERE expire < NOW() RETURNING sid`
+  );
+  const tokensResult: any = await db
+    .delete(passwordResetTokens)
+    .where(lt(passwordResetTokens.expiresAt, new Date()));
+  const result = {
+    sessionsDeleted: deletedSessions.length,
+    tokensDeleted: tokensResult?.rowCount ?? 0,
+  };
+  cronLogger.info('Expired sessions/tokens cleanup completed', result);
+  return result;
+}
+
+/**
  * Initialize all cron jobs
  */
 export function initializeCronJobs() {
@@ -1122,7 +1148,7 @@ export function initializeCronJobs() {
   // Cron format: minute hour day-of-month month day-of-week
   // '0 9,15 * * *' = At 9:00 AM and 3:00 PM every day
   // DISABLED: Automatic volunteer reminders replaced by user-controlled per-event
-  // check-in reminder rules (ReminderRulesManager component).
+  // check-in reminders, now the daily event-alert digest (check-in-reminder-service.ts).
   // TSP contacts can now enable/disable reminders individually per event.
   const volunteerReminderJob = cron.schedule('0 9,15 * * *', async () => {
     cronLogger.info('Volunteer reminder job DISABLED - using per-event check-in toggles instead');
@@ -1249,21 +1275,6 @@ export function initializeCronJobs() {
 
   cronLogger.info('TSP contact follow-up job DISABLED (replaced by check-in reminders)');
 
-  // Corporate priority event follow-up - runs daily at 9:00 AM and 2:00 PM
-  // Sends strict follow-up reminders to TSP contacts for corporate priority events
-  // that don't have successful contact logged
-  // Cron format: minute hour day-of-month month day-of-week
-  // '0 9,14 * * *' = At 9:00 AM and 2:00 PM every day
-  const corporateFollowupJob = cron.schedule('0 9,14 * * *', async () => {
-    // DISABLED: Replaced by user-controlled per-event check-in reminders
-    cronLogger.info('Corporate follow-up job is DISABLED - replaced by user-controlled check-in reminders');
-  }, {
-    scheduled: false,
-    timezone: 'America/New_York'
-  });
-
-  cronLogger.info('Corporate follow-up job DISABLED (replaced by check-in reminders)');
-
   // Driver availability status transition - runs daily at 12:10 AM
   // Transitions drivers to unavailable when unavailableStartDate arrives
   // Transitions drivers to pending_checkin when checkInDate arrives
@@ -1294,6 +1305,33 @@ export function initializeCronJobs() {
 
   cronLogger.info('Driver availability transition job scheduled successfully', {
     schedule: 'Daily at 12:10 AM',
+    timezone: 'America/New_York',
+  });
+
+  // Nightly cleanup of expired login sessions and password-reset tokens -
+  // daily at 12:07 AM, alongside the other just-after-midnight jobs so they
+  // share one database wake-up. These used to run on their own timers (the
+  // session store pruned every ~15 minutes, token cleanup hourly), which kept
+  // the production database from going idle. Expired rows are never used
+  // (session and token lookups already check expiry), so once a day is enough.
+  const expiredRowsCleanupJob = cron.schedule('7 0 * * *', async () => {
+    cronLogger.info('Running nightly cleanup of expired sessions and reset tokens...');
+    try {
+      await runExpiredRowsCleanup();
+    } catch (error) {
+      logError(
+        error as Error,
+        'Error running expired sessions/tokens cleanup cron job',
+        undefined,
+        { jobType: 'expired-rows-cleanup' }
+      );
+    }
+  }, {
+    timezone: 'America/New_York',
+  });
+
+  cronLogger.info('Expired sessions/tokens cleanup job scheduled successfully', {
+    schedule: 'Daily at 12:07 AM',
     timezone: 'America/New_York',
   });
 
@@ -1340,20 +1378,6 @@ export function initializeCronJobs() {
     schedule: 'Mondays at 8:00 AM',
     timezone: 'America/New_York',
   });
-
-  // Corporate 24-hour escalation SMS - runs 3x daily at 9 AM, 1 PM, and 5 PM
-  // Sends urgent SMS to TSP contacts for corporate events without successful contact after 24 hours
-  // Cron format: minute hour day-of-month month day-of-week
-  // '0 9,13,17 * * *' = At 9:00 AM, 1:00 PM, and 5:00 PM every day
-  // DISABLED: Replaced by user-controlled per-event check-in reminders
-  const corporate24hEscalationJob = cron.schedule('0 9,13,17 * * *', async () => {
-    cronLogger.info('Corporate 24h escalation job is DISABLED - replaced by user-controlled check-in reminders');
-  }, {
-    scheduled: false,
-    timezone: 'America/New_York'
-  });
-
-  cronLogger.info('Corporate 24h escalation job DISABLED (replaced by check-in reminders)');
 
   // DISABLED: Replaced by user-controlled per-event check-in reminders
   const eventApproachingJob = cron.schedule('0 9 * * *', async () => {
@@ -1493,26 +1517,34 @@ export function initializeCronJobs() {
     timezone: 'America/New_York',
   });
 
-  // User-controlled check-in reminders - runs every hour at :15
-  // Processes per-event reminder toggles set by TSP contacts
+  // Event alerts (formerly check-in reminders): ONE digest email per TSP
+  // contact per day. Checked hourly at :15 so a restart at 9:00 can't cost a
+  // day; the service sends on the first run at or after 9 AM ET and claims a
+  // once-per-day slot per person, so repeated runs never send twice.
+  // Dry run (CHECK_IN_REMINDERS_DRY_RUN=true) runs in any environment and
+  // sends nothing; logged once a day, not hourly.
+  let lastDryRunDay: string | null = null;
   const checkInReminderJob = cron.schedule('15 * * * *', async () => {
-    if (!isProduction) {
-      cronLogger.info('Skipping check-in reminders - not production environment');
-      return;
-    }
-    cronLogger.info('Running check-in reminder processing...');
+    const dryRun = isCheckInReminderDryRun();
+    if (!isProduction && !dryRun) return;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+    if (dryRun && lastDryRunDay === today) return;
     try {
       const result = await processCheckInReminders();
-      cronLogger.info('Check-in reminder processing completed', {
+      if (result.skipped) return; // before 9 AM ET
+      if (dryRun) lastDryRunDay = today;
+      cronLogger.info('Event alert digest run completed', {
         processed: result.processed,
         sent: result.sent,
         errors: result.errors,
+        dryRun: result.dryRun,
+        wouldSend: result.dryRun ? result.plan.length : undefined,
         timestamp: new Date(),
       });
     } catch (error) {
       logError(
         error as Error,
-        'Error running check-in reminder cron job',
+        'Error running event alert digest cron job',
         undefined,
         { jobType: 'check-in-reminders' }
       );
@@ -1522,8 +1554,8 @@ export function initializeCronJobs() {
     timezone: 'America/New_York'
   });
 
-  cronLogger.info('Check-in reminder job scheduled successfully', {
-    schedule: 'Every hour at :15',
+  cronLogger.info('Event alert digest job scheduled successfully', {
+    schedule: 'Hourly at :15; sends once a day from 9:00 AM',
     timezone: 'America/New_York',
   });
 
@@ -1630,6 +1662,37 @@ export function initializeCronJobs() {
     timezone: 'America/New_York',
   });
 
+  // Daily SMS digest — one email to the admin listing every text the app sent
+  // since the last digest (sms_send_log), replacing the old email-per-text.
+  // Nothing is sent on a day with no texts. A failed email leaves the texts
+  // unclaimed, so the next day's digest includes them.
+  // PRODUCTION ONLY, like the other admin digests.
+  const smsDigestJob = cron.schedule('10 7 * * *', async () => {
+    if (!isProduction) {
+      cronLogger.info('Skipping daily SMS digest - not production environment');
+      return;
+    }
+    cronLogger.info('Running daily SMS digest...');
+    try {
+      const result = await sendDailySmsDigest();
+      cronLogger.info('Daily SMS digest completed', { ...result, timestamp: new Date() });
+    } catch (error) {
+      logError(
+        error as Error,
+        'Error running daily SMS digest cron job',
+        undefined,
+        { jobType: 'sms-digest' }
+      );
+    }
+  }, {
+    timezone: 'America/New_York',
+  });
+
+  cronLogger.info('Daily SMS digest job scheduled successfully', {
+    schedule: 'Daily at 7:10 AM',
+    timezone: 'America/New_York',
+  });
+
   // Collective Learning weekly auto-log - runs daily at 6:20 PM
   // Records the standing weekly PBJ count for the current Wed–Tue collection
   // week (dated the Wednesday) unless that week has a "didn't collect" /
@@ -1659,6 +1722,33 @@ export function initializeCronJobs() {
 
   cronLogger.info('Collective Learning auto-log job scheduled successfully', {
     schedule: 'Daily at 6:20 PM',
+    timezone: 'America/New_York',
+  });
+
+  // Volunteer sheet sync - daily at 5:40 AM (people/places rebuild, step 7)
+  // Reads the volunteer Google Sheet into people / volunteer_profiles. Does
+  // nothing until the first sync has been run and checked by hand
+  // (npm run volunteers:sync, or "Sync now" on the People page).
+  // PRODUCTION ONLY: dev instances use the "Sync now" button.
+  const volunteerSheetSyncJob = cron.schedule('40 5 * * *', async () => {
+    if (!isProduction) {
+      cronLogger.info('Skipping volunteer sheet sync - not production environment');
+      return;
+    }
+    try {
+      const result = await runScheduledVolunteerSheetSync();
+      cronLogger.info('Volunteer sheet sync finished', result);
+    } catch (error) {
+      logError(error as Error, 'Error running volunteer sheet sync cron job', undefined, {
+        jobType: 'volunteer-sheet-sync',
+      });
+    }
+  }, {
+    timezone: 'America/New_York',
+  });
+
+  cronLogger.info('Volunteer sheet sync job scheduled successfully', {
+    schedule: 'Daily at 5:40 AM',
     timezone: 'America/New_York',
   });
 
@@ -1700,10 +1790,9 @@ export function initializeCronJobs() {
     autoCompleteJob,
     pastDateNotificationJob,
     tspFollowupJob,
-    corporateFollowupJob,
     driverAvailabilityJob,
+    expiredRowsCleanupJob,
     weeklyDigestJob,
-    corporate24hEscalationJob,
     eventApproachingJob,
     weeklyContactReminderJob,
     adminDigestJob,
@@ -1713,7 +1802,9 @@ export function initializeCronJobs() {
     standbyFollowupJob,
     integrationHealthJob,
     errorDigestJob,
+    smsDigestJob,
     collectiveLearningAutoLogJob,
+    volunteerSheetSyncJob,
     dbBackupJob,
   };
 }
@@ -1729,10 +1820,9 @@ export function stopAllCronJobs(jobs: ReturnType<typeof initializeCronJobs>) {
   jobs.autoCompleteJob.stop();
   jobs.pastDateNotificationJob.stop();
   jobs.tspFollowupJob.stop();
-  jobs.corporateFollowupJob.stop();
   jobs.driverAvailabilityJob.stop();
+  jobs.expiredRowsCleanupJob.stop();
   jobs.weeklyDigestJob.stop();
-  jobs.corporate24hEscalationJob.stop();
   jobs.eventApproachingJob.stop();
   jobs.weeklyContactReminderJob.stop();
   jobs.adminDigestJob.stop();
@@ -1742,7 +1832,9 @@ export function stopAllCronJobs(jobs: ReturnType<typeof initializeCronJobs>) {
   jobs.standbyFollowupJob.stop();
   jobs.integrationHealthJob.stop();
   jobs.errorDigestJob.stop();
+  jobs.smsDigestJob.stop();
   jobs.collectiveLearningAutoLogJob.stop();
+  jobs.volunteerSheetSyncJob.stop();
   jobs.dbBackupJob.stop();
   cronLogger.info('All cron jobs stopped successfully');
 }

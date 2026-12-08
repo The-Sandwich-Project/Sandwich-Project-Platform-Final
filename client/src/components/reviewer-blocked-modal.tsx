@@ -43,7 +43,7 @@ export function ReviewerBlockedModal() {
               <p className="text-sm font-medium text-amber-900">
                 {blockedAction || 'This action'} is available to full admin users.
               </p>
-              <p className="text-xs text-amber-700 mt-1">
+              <p className="text-sm text-amber-700 mt-1">
                 You're logged in as a reviewer, so all edit, create, and delete
                 actions are blocked. You can still explore all features and see
                 how they work.

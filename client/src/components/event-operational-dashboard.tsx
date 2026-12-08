@@ -40,7 +40,8 @@ import {
 import sandwichLogo from '@assets/LOGOS/Copy of TSP_transparent.png';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
-import { parseEventDate } from '@/lib/date-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
+import { parseEventDate, formatEventDay } from '@/lib/date-utils';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -88,6 +89,16 @@ const isThisWeek = (dateInput: string | Date | null | undefined): boolean => {
   const weekStart = getWeekStart();
   const weekEnd = getWeekEnd();
   return date >= weekStart && date <= weekEnd;
+};
+
+// Driver gaps for the "missing details" list, using the shared coverage rule.
+const driverGaps = (e: EventRequest): string[] => {
+  const c = getDriverCoverage(e);
+  const gaps: string[] = [];
+  if (c.needsDriverRecruitment) gaps.push('Driver');
+  else if (c.awaitingDriverConfirmation) gaps.push('Driver confirmation');
+  if (c.needsVanDriver) gaps.push('Van driver');
+  return gaps;
 };
 
 // Helper to check if date is within next N days
@@ -153,7 +164,7 @@ const SummaryCard: React.FC<{
           <p className="text-sm font-medium text-gray-600">{title}</p>
           <p className="text-3xl font-bold text-gray-900 mt-1">{value}</p>
           {subtitle && (
-            <p className="text-xs text-gray-500 mt-1">{subtitle}</p>
+            <p className="text-sm text-gray-500 mt-1">{subtitle}</p>
           )}
         </div>
         <div className={`p-3 rounded-full ${color.replace('border-l-4', 'bg').replace('border-', 'bg-')}/20`}>
@@ -265,17 +276,13 @@ function EventOperationalDashboardContent() {
       0
     );
 
-    // Drivers needed: events where total assigned drivers < drivers needed
-    // Include van driver and DHL van in the total assigned count
-    const driversNeeded = scheduledEvents.filter((e) => {
-      if (!e.driversNeeded || e.driversNeeded <= 0) return false;
-      if (e.driversArranged || e.selfTransport) return false;
-
-      const totalAssigned = (e.assignedDriverIds?.length || 0) +
-                           (e.assignedVanDriverId ? 1 : 0) +
-                           (e.isDhlVan ? 1 : 0);
-      return totalAssigned < e.driversNeeded;
-    }).length;
+    // Driver coverage uses the shared rule (shared/driver-coverage.ts):
+    // open regular-driver slots need recruiting; a tentative driver holds
+    // their slot; the van driver is a separate need.
+    const coverage = scheduledEvents.map((e) => getDriverCoverage(e));
+    const driversNeeded = coverage.filter((c) => c.needsDriverRecruitment).length;
+    const vanDriversNeeded = coverage.filter((c) => c.needsVanDriver).length;
+    const awaitingDriverConfirmation = coverage.filter((c) => c.awaitingDriverConfirmation).length;
 
     // Volunteers needed: events where volunteers needed > volunteers assigned
     const volunteersNeeded = scheduledEvents.filter((e) => {
@@ -284,7 +291,14 @@ function EventOperationalDashboardContent() {
       return needed > 0 && assigned < needed;
     }).length;
 
-    return { eventsCount, sandwichesExpected, driversNeeded, volunteersNeeded };
+    return {
+      eventsCount,
+      sandwichesExpected,
+      driversNeeded,
+      vanDriversNeeded,
+      awaitingDriverConfirmation,
+      volunteersNeeded,
+    };
   }, [events]);
 
   // Calculate attention needed items
@@ -326,15 +340,7 @@ function EventOperationalDashboardContent() {
         const missing: string[] = [];
         if (!e.eventAddress && !e.deliveryDestination) missing.push('Address');
         if (!e.estimatedSandwichCount) missing.push('Sandwich count');
-        if ((e.driversNeeded && e.driversNeeded > 0) && !e.driversArranged && !e.selfTransport) {
-          // Include van driver and DHL van in total assigned count
-          const totalDriversAssigned = (e.assignedDriverIds?.length || 0) +
-                                       (e.assignedVanDriverId ? 1 : 0) +
-                                       (e.isDhlVan ? 1 : 0);
-          if (totalDriversAssigned < e.driversNeeded) {
-            missing.push('Driver');
-          }
-        }
+        missing.push(...driverGaps(e));
 
         return missing.length > 0;
       })
@@ -342,21 +348,13 @@ function EventOperationalDashboardContent() {
         const missing: string[] = [];
         if (!e.eventAddress && !e.deliveryDestination) missing.push('Address');
         if (!e.estimatedSandwichCount) missing.push('Sandwich count');
-        if ((e.driversNeeded && e.driversNeeded > 0) && !e.driversArranged && !e.selfTransport) {
-          // Include van driver and DHL van in total assigned count
-          const totalDriversAssigned = (e.assignedDriverIds?.length || 0) +
-                                       (e.assignedVanDriverId ? 1 : 0) +
-                                       (e.isDhlVan ? 1 : 0);
-          if (totalDriversAssigned < e.driversNeeded) {
-            missing.push('Driver');
-          }
-        }
+        missing.push(...driverGaps(e));
 
         return {
           id: e.id,
           organizationName: e.organizationName || 'Unknown',
           eventDate: getEffectiveEventDate(e)
-            ? new Date(getEffectiveEventDate(e)!).toLocaleDateString()
+            ? formatEventDay(getEffectiveEventDate(e))
             : 'TBD',
           missingFields: missing,
         };
@@ -398,7 +396,7 @@ function EventOperationalDashboardContent() {
           id: e.id,
           organizationName: e.organizationName || 'Unknown',
           eventDate: getEffectiveEventDate(e)
-            ? new Date(getEffectiveEventDate(e)!).toLocaleDateString()
+            ? formatEventDay(getEffectiveEventDate(e))
             : 'Unknown',
           missingPostEvent: missing,
         };
@@ -552,7 +550,7 @@ function EventOperationalDashboardContent() {
             icon={<Calendar className="w-6 h-6 text-blue-600" />}
             color="border-l-4 border-blue-500 bg-white"
             onClick={() => navigateToEventRequests('this-week')}
-            subtitle="Scheduled events"
+            subtitle="Scheduled events, Mon–Sun"
           />
           <SummaryCard
             title="Sandwiches Expected"
@@ -568,13 +566,23 @@ function EventOperationalDashboardContent() {
             icon={<Car className="w-6 h-6 text-red-600" />}
             color="border-l-4 border-red-500 bg-white"
             onClick={() => navigateToEventRequests('needs-driver')}
-            subtitle="Events without drivers"
+            subtitle={[
+              'Scheduled this week with open driver slots',
+              thisWeekMetrics.vanDriversNeeded > 0
+                ? `+ ${thisWeekMetrics.vanDriversNeeded} need a van driver`
+                : null,
+              thisWeekMetrics.awaitingDriverConfirmation > 0
+                ? `${thisWeekMetrics.awaitingDriverConfirmation} awaiting a tentative driver`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <SummaryCard
             title="Volunteers Needed"
             value={thisWeekMetrics.volunteersNeeded}
-            icon={<Users className="w-6 h-6 text-purple-600" />}
-            color="border-l-4 border-purple-500 bg-white"
+            icon={<Users className="w-6 h-6 text-brand-primary" />}
+            color="border-l-4 border-brand-light-blue bg-white"
             onClick={() => navigateToEventRequests('needs-volunteers')}
             subtitle="Events needing help"
           />
@@ -680,7 +688,7 @@ function EventOperationalDashboardContent() {
                 reflects events someone might actually act on. Toggle to
                 all-time for periodic data clean-up sweeps. */}
             <div className="flex items-center justify-between pb-3 border-b border-teal-100 mb-3">
-              <div className="text-xs text-gray-600">
+              <div className="text-sm text-gray-600">
                 Showing:{' '}
                 <span className="font-semibold text-gray-800">
                   {postEventWindow === '90'
@@ -693,7 +701,7 @@ function EventOperationalDashboardContent() {
                 onValueChange={(v) => setPostEventWindow(v as '90' | 'all')}
               >
                 <SelectTrigger
-                  className="h-7 w-[140px] text-xs"
+                  className="h-7 w-[140px] text-sm"
                   data-testid="select-post-event-window"
                 >
                   <SelectValue />
@@ -713,7 +721,7 @@ function EventOperationalDashboardContent() {
               </p>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs text-gray-500 pb-1">
+                <p className="text-sm text-gray-500 pb-1">
                   Completed events still missing a social-media post or a final sandwich count.
                 </p>
                 {attentionItems.postEventFollowUp.slice(0, 10).map((item) => {
@@ -758,7 +766,7 @@ function EventOperationalDashboardContent() {
                               markFollowedUpMutation.mutate(item.id);
                             }}
                             disabled={markFollowedUpMutation.isPending}
-                            className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline disabled:opacity-50"
+                            className="text-sm font-medium text-teal-700 hover:text-teal-900 hover:underline disabled:opacity-50"
                             data-testid={`mark-followed-up-${item.id}`}
                           >
                             Social post done
@@ -846,12 +854,12 @@ function EventOperationalDashboardContent() {
                   <LineChart data={requestVolumeData.chartData}>
                     <XAxis
                       dataKey="week"
-                      tick={{ fontSize: 12 }}
+                      tick={{ fontSize: 14 }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      tick={{ fontSize: 12 }}
+                      tick={{ fontSize: 14 }}
                       tickLine={false}
                       axisLine={false}
                       allowDecimals={false}
@@ -879,7 +887,7 @@ function EventOperationalDashboardContent() {
                 No request data available for the {requestVolumeData.rangeLabel.toLowerCase()}
               </p>
             )}
-            <p className="text-xs text-gray-400 mt-4 text-center">
+            <p className="text-sm text-gray-400 mt-4 text-center">
               Based on form submission dates from Google Sheets
             </p>
           </CardContent>

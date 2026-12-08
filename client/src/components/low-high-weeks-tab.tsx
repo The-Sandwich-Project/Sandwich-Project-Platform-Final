@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLastCountableDay } from '@/hooks/useReportingCompleteness';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -94,11 +95,15 @@ interface PreparedData {
   lowThreshold: number;
   highThreshold: number;
   availableYears: number[]; // every year present in the unfiltered dataset
+  /** Recent weeks left out because they hadn't ended or were still missing host logs */
+  skippedRecentWeeks: number;
 }
 
 function prepareData(
   collections: SandwichCollection[],
   selectedYears: Set<number>,
+  /** YYYY-MM-DD; a week counts only if it ends (Thursday) on or before this */
+  lastCountableDay: string,
 ): PreparedData {
   // Bucket every collection into Friday-start weeks
   const buckets = new Map<string, WeekBucket>();
@@ -136,8 +141,23 @@ function prepareData(
     b.records += 1;
   }
 
+  // Leave out weeks that haven't ended or still have host logs missing (per
+  // the weekly monitor): a partly logged week would look like a low week and
+  // drag down that week-of-year's average and the low/high cutoffs.
+  const weekEndStr = (fridayKey: string) => {
+    const f = new Date(`${fridayKey}T12:00:00`);
+    f.setDate(f.getDate() + 6);
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+  };
+  let skippedRecentWeeks = 0;
+  const countable = Array.from(buckets.values()).filter((w) => {
+    if (weekEndStr(w.weekStart) <= lastCountableDay) return true;
+    skippedRecentWeeks++;
+    return false;
+  });
+
   // Treat very-thinly-recorded weeks (< 3 records) as incomplete and drop
-  const weeks = Array.from(buckets.values()).filter((w) => w.records >= 3);
+  const weeks = countable.filter((w) => w.records >= 3);
 
   // Stats across all included weeks
   const totals = weeks.map((w) => w.total).sort((a, b) => a - b);
@@ -198,6 +218,7 @@ function prepareData(
     lowThreshold,
     highThreshold,
     availableYears: Array.from(allYears).sort((a, b) => a - b),
+    skippedRecentWeeks,
   };
 }
 
@@ -225,7 +246,7 @@ function StatPill({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="text-center rounded-lg px-4 py-2 bg-white/15">
       <div className="text-xl font-bold">{value}</div>
-      <div className="text-xs opacity-80">{label}</div>
+      <div className="text-sm opacity-80">{label}</div>
     </div>
   );
 }
@@ -248,7 +269,7 @@ function WeekRow({ week, rank, variant }: WeekRowProps) {
         onClick={() => setExpanded((v) => !v)}
         className="w-full px-3 py-2 flex items-center gap-3 text-left hover:bg-slate-50 transition-colors"
       >
-        <span className="text-xs font-mono text-slate-400 w-6 shrink-0">
+        <span className="text-sm font-mono text-slate-400 w-6 shrink-0">
           #{rank}
         </span>
         <div className="flex-1 min-w-0">
@@ -256,9 +277,9 @@ function WeekRow({ week, rank, variant }: WeekRowProps) {
             <span className="font-semibold text-slate-900">
               Week {week.isoWeek}
             </span>
-            <span className="text-xs text-slate-500">{week.sampleDateRange}</span>
+            <span className="text-sm text-slate-500">{week.sampleDateRange}</span>
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">
+          <div className="text-sm text-slate-500 mt-0.5">
             Avg <span className="font-semibold text-slate-700">{week.avgTotal.toLocaleString()}</span>
             <span className="mx-1">·</span>
             Ind {week.avgIndividual.toLocaleString()}
@@ -269,7 +290,7 @@ function WeekRow({ week, rank, variant }: WeekRowProps) {
           </div>
         </div>
         <Badge
-          className="shrink-0 text-xs"
+          className="shrink-0 text-sm"
           style={{ color: risk.color, background: risk.bg, borderColor: risk.color }}
           variant="outline"
         >
@@ -278,7 +299,7 @@ function WeekRow({ week, rank, variant }: WeekRowProps) {
         <ChevronsUpDown className="w-3 h-3 text-slate-400" />
       </button>
       {expanded && (
-        <div className="border-t border-slate-200 px-3 py-2 bg-slate-50/50 text-xs">
+        <div className="border-t border-slate-200 px-3 py-2 bg-slate-50/50 text-sm">
           <div className="font-medium text-slate-600 mb-1">Per-year breakdown</div>
           <div className="space-y-1">
             {week.instances.map((i) => (
@@ -336,7 +357,7 @@ function Panel({ title, icon, weeks, variant, description }: PanelProps) {
             </span>
             <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
           </div>
-          <p className="text-xs text-slate-500">{description}</p>
+          <p className="text-sm text-slate-500">{description}</p>
         </div>
 
         {/* Stacked bar chart */}
@@ -344,8 +365,8 @@ function Panel({ title, icon, weeks, variant, description }: PanelProps) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} interval={0} />
-              <YAxis tick={{ fontSize: 10 }} />
+              <XAxis dataKey="label" tick={{ fontSize: 14 }} interval={0} />
+              <YAxis tick={{ fontSize: 14 }} />
               <Tooltip
                 formatter={(value: number, name: string) => [
                   value.toLocaleString(),
@@ -393,7 +414,7 @@ function YearPicker({ available, selected, onChange }: YearPickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="text-xs">
+        <Button variant="outline" size="sm" className="text-sm">
           {label}
           <ChevronsUpDown className="w-3 h-3 ml-1" />
         </Button>
@@ -418,7 +439,7 @@ function YearPicker({ available, selected, onChange }: YearPickerProps) {
             </label>
           ))}
           {available.length === 0 && (
-            <div className="text-xs text-slate-500 px-2 py-1">No years in data.</div>
+            <div className="text-sm text-slate-500 px-2 py-1">No years in data.</div>
           )}
         </div>
       </PopoverContent>
@@ -428,6 +449,7 @@ function YearPicker({ available, selected, onChange }: YearPickerProps) {
 
 export default function LowHighWeeksTab() {
   const { collections, isLoading } = useCollectionsData();
+  const { lastCountableDay } = useLastCountableDay();
 
   const [viewMode, setViewMode] = useState<ViewMode>('both');
   const [windowMode, setWindowMode] = useState<WindowMode>('2024-2025');
@@ -464,8 +486,8 @@ export default function LowHighWeeksTab() {
   };
 
   const prepared = useMemo(
-    () => prepareData(collections ?? [], selectedYears),
-    [collections, selectedYears],
+    () => prepareData(collections ?? [], selectedYears, lastCountableDay),
+    [collections, selectedYears, lastCountableDay],
   );
 
   if (isLoading) {
@@ -516,6 +538,10 @@ export default function LowHighWeeksTab() {
       ['Low threshold (33rd percentile)', prepared.lowThreshold],
       ['High threshold (67th percentile)', prepared.highThreshold],
       ['Note', 'Weeks with fewer than 3 records are excluded as incomplete.'],
+      [
+        'Note',
+        `Weeks ending after ${lastCountableDay} are excluded: not finished yet, or host logs still missing per the weekly monitor.`,
+      ],
       [],
     ];
 
@@ -599,7 +625,7 @@ export default function LowHighWeeksTab() {
               you decide when to recruit groups or where natural peaks already do the
               work.
             </p>
-            <p className="text-xs opacity-75 mt-2">Years included: {yearsLabel}</p>
+            <p className="text-sm opacity-75 mt-2">Years included: {yearsLabel}</p>
           </div>
           <div className="flex gap-3 flex-wrap">
             <StatPill
@@ -621,12 +647,12 @@ export default function LowHighWeeksTab() {
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
-          <span className="text-xs font-medium text-slate-600 mr-1">Window:</span>
+          <span className="text-sm font-medium text-slate-600 mr-1">Window:</span>
           <Button
             variant={windowMode === '2024-2025' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setWindowMode('2024-2025')}
-            className="text-xs"
+            className="text-sm"
           >
             2024–2025
           </Button>
@@ -634,7 +660,7 @@ export default function LowHighWeeksTab() {
             variant={windowMode === 'all' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setWindowMode('all')}
-            className="text-xs"
+            className="text-sm"
           >
             All-time
           </Button>
@@ -642,7 +668,7 @@ export default function LowHighWeeksTab() {
             variant={windowMode === 'custom' ? 'default' : 'outline'}
             size="sm"
             onClick={switchToCustom}
-            className="text-xs"
+            className="text-sm"
           >
             Custom
           </Button>
@@ -660,17 +686,17 @@ export default function LowHighWeeksTab() {
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            className="text-xs"
+            className="text-sm"
           >
             <Download className="w-3.5 h-3.5 mr-1" />
             Export CSV
           </Button>
-          <span className="text-xs font-medium text-slate-600 mr-1">View:</span>
+          <span className="text-sm font-medium text-slate-600 mr-1">View:</span>
           <Button
             variant={viewMode === 'both' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setViewMode('both')}
-            className="text-xs"
+            className="text-sm"
           >
             Both
           </Button>
@@ -678,7 +704,7 @@ export default function LowHighWeeksTab() {
             variant={viewMode === 'low' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setViewMode('low')}
-            className="text-xs"
+            className="text-sm"
           >
             Low only
           </Button>
@@ -686,7 +712,7 @@ export default function LowHighWeeksTab() {
             variant={viewMode === 'high' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setViewMode('high')}
-            className="text-xs"
+            className="text-sm"
           >
             High only
           </Button>
@@ -720,7 +746,7 @@ export default function LowHighWeeksTab() {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-2">
+      <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500 pt-2">
         <span className="flex items-center gap-1.5">
           <span
             className="w-3 h-3 rounded-sm inline-block flex-shrink-0"
@@ -737,6 +763,14 @@ export default function LowHighWeeksTab() {
         </span>
         <span className="ml-auto">
           Weeks with fewer than 3 records are treated as incomplete and excluded.
+          {prepared.skippedRecentWeeks > 0 && (
+            <>
+              {' '}
+              {prepared.skippedRecentWeeks} recent{' '}
+              {prepared.skippedRecentWeeks === 1 ? 'week is' : 'weeks are'} also left out (not
+              finished yet, or host logs still missing per the weekly monitor).
+            </>
+          )}
         </span>
       </div>
     </div>

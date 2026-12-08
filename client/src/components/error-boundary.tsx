@@ -112,10 +112,10 @@ export class ErrorBoundary extends Component<Props, State> {
                   </p>
                   {this.state.error.stack && (
                     <details className="mt-2">
-                      <summary className="text-xs text-red-600 cursor-pointer hover:underline">
+                      <summary className="text-sm text-red-600 cursor-pointer hover:underline">
                         Show technical details
                       </summary>
-                      <pre className="mt-2 text-xs text-red-700 overflow-auto max-h-40 whitespace-pre-wrap">
+                      <pre className="mt-2 text-sm text-red-700 overflow-auto max-h-40 whitespace-pre-wrap">
                         {this.state.error.stack}
                       </pre>
                     </details>

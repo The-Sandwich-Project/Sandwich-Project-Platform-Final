@@ -37,6 +37,8 @@ import {
 import { isDateInExcludedWeek } from '@/lib/excluded-weeks';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { parseEventDate, eventDayStart } from '@/lib/date-utils';
 
 export default function PredictiveForecasts() {
   // Week offset: 0 = current week, -1 = last week, 1 = next week, etc.
@@ -44,14 +46,7 @@ export default function PredictiveForecasts() {
   // Month offset: 0 = current month, -1 = last month, 1 = next month, etc.
   const [monthOffset, setMonthOffset] = useState(0);
 
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests for scheduled events forecast
   const { data: eventRequests } = useQuery<any[]>({
@@ -140,11 +135,11 @@ export default function PredictiveForecasts() {
 
     // Get all events this week with relevant statuses
     const allEventsThisWeek = (eventRequests || []).filter((event) => {
-      if (!event.desiredEventDate) return false;
       // Include in_process, scheduled, AND completed events for accurate weekly totals
       if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= targetWeekStart && eventDate <= targetWeekEnd;
     });
 
@@ -152,17 +147,14 @@ export default function PredictiveForecasts() {
     const todayStart = new Date(today);
     todayStart.setHours(0, 0, 0, 0);
 
-    const pastEventsThisWeek = allEventsThisWeek.filter((event) => {
-      const eventDate = new Date(event.desiredEventDate);
-      eventDate.setHours(0, 0, 0, 0);
-      return eventDate < todayStart;
-    });
+    // Events are noon on their day (parseEventDate), so today's count as upcoming.
+    const pastEventsThisWeek = allEventsThisWeek.filter(
+      (event) => parseEventDate(event.desiredEventDate)! < todayStart
+    );
 
-    const futureEventsThisWeek = allEventsThisWeek.filter((event) => {
-      const eventDate = new Date(event.desiredEventDate);
-      eventDate.setHours(0, 0, 0, 0);
-      return eventDate >= todayStart;
-    });
+    const futureEventsThisWeek = allEventsThisWeek.filter(
+      (event) => parseEventDate(event.desiredEventDate)! >= todayStart
+    );
 
     logger.log('🔍 ALL events this week:', allEventsThisWeek.map(e => ({
       org: e.organizationName,
@@ -365,8 +357,7 @@ export default function PredictiveForecasts() {
       const futureEventsThisMonth = (eventRequests || []).filter((e: any) => {
         const eventDate = getEffectiveEventDate(e);
         if (!eventDate || !['new', 'in_process', 'scheduled', 'completed'].includes(e.status)) return false;
-        const d = new Date(eventDate);
-        d.setHours(0, 0, 0, 0);
+        const d = eventDayStart(eventDate);
         return d >= todayStart && d >= monthStart && d <= monthEnd;
       });
       const scheduledMonthTotal = futureEventsThisMonth.reduce(
@@ -519,19 +510,19 @@ export default function PredictiveForecasts() {
               <CardTitle className="text-2xl flex items-center gap-2">
                 Weekly Forecast
                 {forecasts.weekly.isExcludedWeek ? (
-                  <Badge className="bg-blue-100 text-blue-800 text-xs">
+                  <Badge className="bg-blue-100 text-blue-800 text-sm">
                     {forecasts.weekly.excludedWeekReason}
                   </Badge>
                 ) : forecasts.weekly.isComplete ? (
-                  <Badge className="bg-gray-100 text-gray-800 text-xs">
+                  <Badge className="bg-gray-100 text-gray-800 text-sm">
                     Complete
                   </Badge>
                 ) : forecasts.weekly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-xs">
+                  <Badge className="bg-brand-tint text-brand-ink text-sm">
                     Future Week
                   </Badge>
                 ) : (
-                  <Badge className="bg-yellow-100 text-yellow-800 text-xs">
+                  <Badge className="bg-yellow-100 text-yellow-800 text-sm">
                     Week in Progress
                   </Badge>
                 )}
@@ -561,7 +552,7 @@ export default function PredictiveForecasts() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 text-xs ml-2"
+                    className="h-6 text-sm ml-2"
                     onClick={() => setWeekOffset(0)}
                   >
                     Today
@@ -585,7 +576,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-brand-primary">
                 {forecasts.weekly.current.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">From collection log</p>
+              <p className="text-sm text-gray-500 mt-1 italic">From collection log</p>
             </div>
             <div className={`text-center p-4 rounded-lg border-2 ${
               forecasts.weekly.vsAvg >= 10
@@ -605,7 +596,7 @@ export default function PredictiveForecasts() {
               }`}>
                 {forecasts.weekly.projected.toLocaleString()}
               </p>
-              <div className="text-xs text-gray-700 mt-2 space-y-0.5">
+              <div className="text-sm text-gray-700 mt-2 space-y-0.5">
                 <div>{forecasts.weekly.completed.toLocaleString()} completed collections (past)</div>
                 {forecasts.weekly.pastEventCount > 0 && (
                   <div>+ {forecasts.weekly.pastEventCount} past {forecasts.weekly.pastEventCount === 1 ? 'event' : 'events'} ({forecasts.weekly.pastEvents.toLocaleString()})</div>
@@ -620,7 +611,7 @@ export default function PredictiveForecasts() {
                   <div>+ {forecasts.weekly.expectedIndividual.toLocaleString()} expected individual</div>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mt-2 italic">Collections log + events + historical avg</p>
+              <p className="text-sm text-gray-500 mt-2 italic">Collections log + events + historical avg</p>
 
               {/* Clear status indicator */}
               <div className={`mt-3 px-3 py-2 rounded-md font-semibold text-sm ${
@@ -660,7 +651,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-gray-700">
                 {forecasts.weekly.average.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">Historical avg (all weeks)</p>
+              <p className="text-sm text-gray-500 mt-1 italic">Historical avg (all weeks)</p>
             </div>
           </div>
 
@@ -674,7 +665,7 @@ export default function PredictiveForecasts() {
                   This is a scheduled off-week with expected reduced or zero collections.
                   This week is excluded from performance averages and targets.
                 </p>
-                <p className="text-xs text-gray-500 mt-2 italic">
+                <p className="text-sm text-gray-500 mt-2 italic">
                   Enjoy the break! Regular collections resume next week.
                 </p>
               </div>
@@ -774,7 +765,7 @@ export default function PredictiveForecasts() {
                   Only {forecasts.weekly.coreHostsReported} of {forecasts.weekly.totalCoreHosts} core hosts ({Math.round(forecasts.weekly.reportingPercentage)}%) have reported this week.
                   Low count may be due to missing data rather than actual performance issues.
                 </p>
-                <p className="text-xs text-gray-600 mt-2 italic">
+                <p className="text-sm text-gray-600 mt-2 italic">
                   Check the Weekly Monitoring dashboard to see which hosts haven't reported yet.
                 </p>
               </div>
@@ -791,15 +782,15 @@ export default function PredictiveForecasts() {
               <CardTitle className="text-2xl flex items-center gap-2">
                 Monthly Forecast
                 {forecasts.monthly.isComplete ? (
-                  <Badge className="bg-gray-100 text-gray-800 text-xs">
+                  <Badge className="bg-gray-100 text-gray-800 text-sm">
                     Complete
                   </Badge>
                 ) : forecasts.monthly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-xs">
+                  <Badge className="bg-brand-tint text-brand-ink text-sm">
                     Future Month
                   </Badge>
                 ) : (
-                  <Badge className="bg-yellow-100 text-yellow-800 text-xs">
+                  <Badge className="bg-yellow-100 text-yellow-800 text-sm">
                     Month in Progress
                   </Badge>
                 )}
@@ -831,7 +822,7 @@ export default function PredictiveForecasts() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 text-xs ml-2"
+                    className="h-6 text-sm ml-2"
                     onClick={() => setMonthOffset(0)}
                   >
                     This Month
@@ -865,7 +856,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-brand-primary">
                 {forecasts.monthly.current.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">From collection log</p>
+              <p className="text-sm text-gray-500 mt-1 italic">From collection log</p>
             </div>
             <div className={`text-center p-4 rounded-lg border-2 ${
               forecasts.monthly.vsAvg >= 10
@@ -885,7 +876,7 @@ export default function PredictiveForecasts() {
               }`}>
                 {forecasts.monthly.projected.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-2 italic">Recorded + scheduled events + ~5k per remaining Wed</p>
+              <p className="text-sm text-gray-500 mt-2 italic">Recorded + scheduled events + ~5k per remaining Wed</p>
 
               {/* Clear status indicator */}
               <div className={`mt-3 px-3 py-2 rounded-md font-semibold text-sm ${
@@ -925,7 +916,7 @@ export default function PredictiveForecasts() {
               <p className="text-3xl font-bold text-gray-700">
                 {forecasts.monthly.average.toLocaleString()}
               </p>
-              <p className="text-xs text-gray-500 mt-1 italic">Historical avg (all months)</p>
+              <p className="text-sm text-gray-500 mt-1 italic">Historical avg (all months)</p>
             </div>
           </div>
 

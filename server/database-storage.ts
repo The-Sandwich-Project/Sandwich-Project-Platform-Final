@@ -1,7 +1,13 @@
 import { normalizeEventContacts } from './services/event-contact-directory';
+import {
+  noteUserActive,
+  claimLastActivePersist,
+  releaseLastActivePersist,
+} from './services/device-presence';
 import { ESTIMATE_FIELDS, resolveEstimatePatch, touchesEstimate } from '@shared/sandwich-estimate';
 import { hasEventContactPatch } from '@shared/event-contact-resolution';
 import { normalizeToolkitPatch } from '@shared/toolkit-state';
+import { normalizeVanPatch, touchesVanRules } from '@shared/van-rules';
 import {
   users,
   projects,
@@ -335,11 +341,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   // User activity tracking
+  // Throttled: the exact time is kept in memory and the column is written at
+  // most once per 10 minutes per user (see server/services/device-presence.ts).
   async updateUserLastActive(userId: string): Promise<void> {
-    await db
-      .update(users)
-      .set({ lastActiveAt: new Date() })
-      .where(eq(users.id, userId));
+    noteUserActive(userId);
+    if (!claimLastActivePersist(userId)) return;
+    try {
+      await db
+        .update(users)
+        .set({ lastActiveAt: new Date() })
+        .where(eq(users.id, userId));
+    } catch (error) {
+      releaseLastActivePersist(userId);
+      throw error;
+    }
   }
 
   async getOnlineUsers(sinceMinutes: number = 5): Promise<Pick<User, 'id' | 'firstName' | 'lastName' | 'displayName' | 'email' | 'profileImageUrl' | 'lastActiveAt'>[]> {
@@ -4380,6 +4395,14 @@ export class DatabaseStorage implements IStorage {
             });
         }
       }
+      // Van rules (shared/van-rules.ts): a new day clears the "team OK'd
+      // sharing the van", new times clear the sheet's van-time override, and
+      // leaving TSP's van clears the OK and the under-800 reason. Enforced here
+      // so every writer gets it (sheet imports and syncs, not only PATCH/PUT).
+      if (touchesVanRules(rawUpdateData as Record<string, unknown>)) {
+        const vanBefore = await this.getEventRequest(id);
+        rawUpdateData = normalizeVanPatch(rawUpdateData as Record<string, any>, vanBefore ?? null) as Partial<EventRequest>;
+      }
       const previousEvent = hasEventContactPatch(rawUpdateData) || (typeof rawUpdateData.toolkitSent === 'boolean' && !rawUpdateData.toolkitStatus)
         ? await this.getEventRequest(id)
         : undefined;
@@ -4606,13 +4629,6 @@ export class DatabaseStorage implements IStorage {
         isNull(eventRequests.deletedAt) // Exclude soft-deleted records
       ))
       .orderBy(desc(eventRequests.createdAt));
-  }
-
-  // Event reminders count - returns count of pending reminders for a user
-  async getEventRemindersCount(userId?: string): Promise<number> {
-    // For now, return 0 as there's no specific event reminders table structure
-    // This could be enhanced to count pending tasks, upcoming events, etc.
-    return 0;
   }
 
   async checkOrganizationDuplicates(

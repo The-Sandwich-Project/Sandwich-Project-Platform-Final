@@ -23,8 +23,9 @@ import {
   History,
 } from 'lucide-react';
 import { formatTime12Hour, formatEventDate } from '@/components/event-requests/utils';
-import { formatSandwichTypesDisplay } from '@/lib/sandwich-utils';
+import { formatSandwichTypesDisplay, formatEventEstimate } from '@/lib/sandwich-utils';
 import type { EventRequest } from '@shared/schema';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
 import { getMissingIntakeInfo } from '@/lib/event-request-validation';
@@ -35,6 +36,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ScheduledCardCompactProps {
   request: EventRequest;
@@ -75,7 +77,8 @@ export const ScheduledCardCompact: React.FC<ScheduledCardCompactProps> = ({
   const dateInfo = displayDate ? formatEventDate(displayDate.toString()) : null;
 
   // Calculate staffing
-const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (request.assignedVanDriverId ? 1 : 0) + (request.isDhlVan ? 1 : 0);
+  // Confirmed regular drivers only: the van driver is a separate slot
+  const driverAssigned = getDriverCoverage(request).confirmedDrivers;
   const volunteerAssigned = parsePostgresArray(request.assignedVolunteerIds).length;
 
   const driverNeeded = request.driversNeeded || 0;
@@ -104,10 +107,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
   const staffingNeededColor = isWithin7Days ? 'text-[#A31C41] font-semibold' : 'text-orange-700';
 
   // Get sandwich info
-  const sandwichInfo = formatSandwichTypesDisplay(
-    request.sandwichTypes,
-    request.estimatedSandwichCount ?? undefined
-  );
+  const sandwichInfo = formatEventEstimate(request);
 
   const missingInfo = getMissingIntakeInfo(request);
 
@@ -132,7 +132,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
               </h3>
               {/* Partner Organizations */}
               {request.partnerOrganizations && Array.isArray(request.partnerOrganizations) && request.partnerOrganizations.length > 0 && (
-                <div className="text-xs text-gray-600 mt-1">
+                <div className="text-sm text-gray-600 mt-1">
                   <span className="font-medium">Partner:</span>{' '}
                   {request.partnerOrganizations.map((partner, index) => (
                     <span key={index}>
@@ -254,7 +254,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
 
             {/* Staffing Status Bar */}
             {!request.selfTransport && totalNeeded > 0 && (
-              <div className="mt-3 flex items-center gap-4 text-xs">
+              <div className="mt-3 flex items-center gap-4 text-sm">
                 {/* Driver staffing status */}
                 {request.vanDriverNeeded ? (
                   // Van driver requirement exists - driverAssigned already includes van counts
@@ -384,7 +384,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Contact Details */}
             {(request.contactEmail || request.contactPhone) && (
               <div className="bg-[#47B3CB]/5 rounded-lg p-3 border border-[#47B3CB]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Contact Info</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Contact Info</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                   {request.contactEmail && (
                     <div className="flex items-center gap-2">
@@ -398,7 +398,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
                     <div className="flex items-center gap-2">
                       <Phone className="w-3 h-3 text-gray-500" />
                       <a href={`tel:${request.contactPhone}`} className="text-blue-600 hover:underline">
-                        {request.contactPhone}
+                        {formatPhoneDisplay(request.contactPhone)}
                       </a>
                     </div>
                   )}
@@ -417,7 +417,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Assignments */}
             {!request.selfTransport && totalNeeded > 0 && (
               <div className="bg-[#007E8C]/5 rounded-lg p-3 border border-[#007E8C]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Team Assignments</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Team Assignments</h4>
                 <div className="space-y-2 text-sm">
                   {driverNeeded > 0 && (
                     <div>
@@ -480,7 +480,7 @@ const driverAssigned = parsePostgresArray(request.assignedDriverIds).length + (r
             {/* Notes */}
             {(request.message || request.planningNotes || request.schedulingNotes) && (
               <div className="bg-[#FBAD3F]/5 rounded-lg p-3 border border-[#FBAD3F]/20">
-                <h4 className="text-xs font-semibold text-[#236383] mb-2 uppercase tracking-wide">Notes</h4>
+                <h4 className="text-sm font-semibold text-[#236383] mb-2 uppercase tracking-wide">Notes</h4>
                 <div className="space-y-2 text-sm">
                   {request.message && (
                     <div>

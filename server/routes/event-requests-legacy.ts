@@ -1,4 +1,19 @@
 import { normalizeToolkitPatch, isToolkitSent } from '@shared/toolkit-state';
+import { normalizeIncomingStatus, rescheduleMoveFields, scheduledDateMoveFields, statusTransitionEffects } from '../utils/status-transition-effects';
+import { strictBooleanFieldError } from '../utils/strict-boolean-fields';
+import { normalizeAttendancePatch, parseAttendanceText } from '@shared/attendance-estimate';
+import {
+  attendanceFromDetails,
+  parseNextDayCell,
+  parseNextDayPickupCell,
+  parseVanTimeCell,
+  splitContacts,
+  stripAttendeeLine,
+} from '../services/planning-sheet-values';
+import { normalizeNextDayPickupPatch } from '@shared/next-day-pickup';
+import { normalizeVanPatch, vanTimeOfDay } from '@shared/van-rules';
+import { getDriverCoverage } from '@shared/driver-coverage';
+import { isReadyForStaffing } from '../utils/staffing-ready';
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { storage } from '../storage-wrapper';
@@ -15,7 +30,15 @@ import {
 } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
-import { parseDateOnly, getTodayString, toDateOnlyString } from '@shared/date-utils';
+import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture } from '@shared/date-utils';
+
+/** Today through `days` days from now, as YYYY-MM-DD strings in Eastern time. */
+function upcomingDayRange(days: number): { start: string; end: string } {
+  const start = getTodayString();
+  const endDate = parseDateOnly(start)!;
+  endDate.setDate(endDate.getDate() + days);
+  return { start, end: toDateOnlyString(endDate) };
+}
 import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
@@ -75,9 +98,11 @@ import { geocodeEventInBackground } from '../utils/geocode-event';
 import { rateLimiter } from '../utils/rate-limiter';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
+import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
   normalizeGroupName,
+  normalizeTime,
   normalizeSheetDate,
   planToken,
   resolveSheetName,
@@ -116,6 +141,7 @@ const EVENT_REQUEST_TIMESTAMP_FIELDS = [
   'statusChangedAt',
   'standbyExpectedDate',
   'standbyMarkedAt',
+  'originalScheduledDate',
   'scheduledEventDate',
   'socialMediaPostRequestedDate',
   'socialMediaPostCompletedDate',
@@ -535,8 +561,31 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
     // Parse sandwich types
     const sandwichTypes = sandwichTypesForNewEvent(data['Deli or PBJ?']);
 
-    // Parse contact name
-    const contactNameParts = parseContactName(data['Contact Name']);
+    // Contact columns carry both contacts: "Primary; Backup".
+    const [primaryName, backupName] = splitContacts(data['Contact Name']);
+    const contactNameParts = parseContactName(primaryName);
+    const backupNameParts = backupName ? parseContactName(backupName) : { firstName: null, lastName: null };
+    const [primaryEmail, backupEmail] = splitContacts(data['Email Address']);
+    const [primaryPhone, backupPhone] = splitContacts(data['Contact Cell Number']);
+
+    // Next-day pickup: G (Y / O) and "N/D 9am" in the pick-up column.
+    const ndCell = parseNextDayPickupCell(data['Pick up time']);
+    const gChoice = parseNextDayCell(data['Pick up next day']);
+    const nextDayPickup = ndCell ? 'planned' : gChoice === 'planned' || gChoice === 'option' ? gChoice : null;
+    const overnightPickupTime = ndCell?.timeText ? normalizeTime(ndCell.timeText) : null;
+
+    // Van time of day (I): kept as an override only when it differs from the event times.
+    const sheetVanTime = parseVanTimeCell(data['Van Booked?']);
+    const computedVanTime = vanTimeOfDay(
+      data['Event Start time (MUST when volunteer needed)'],
+      data['Event end time (MUST when volunteer needed)'],
+    );
+    const vanTimeOverride = sheetVanTime && sheetVanTime !== computedVanTime ? sheetVanTime : null;
+
+    // Expected attendees: the "Expected attendees:" line in Details.
+    const attendanceLine = attendanceFromDetails(data['ALL DETAILS']);
+    const attendance = attendanceLine ? parseAttendanceText(attendanceLine.text) : null;
+    const attendanceFields = attendance && !attendance.error && attendance.fields.estimatedAttendance ? attendance.fields : null;
 
     // Batch match all staff names to user IDs (single DB query instead of N+1)
     const {
@@ -552,17 +601,18 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
 
     // Combine notes
     const planningNotes = combineNotesFields(
-      data['ALL DETAILS'],
+      stripAttendeeLine(data['ALL DETAILS']),
       data['Notes'],
       data["Add'l Notes"],
       data['Waiting On']
     );
 
-    const vanNeededForCell = (data['Van needed for?'] || '').trim().toLowerCase();
+    // The sheet's dropdown: "Event Refrigeration" / "Just Transport".
+    const vanNeededForCell = (data['Van Needed For'] || data['Van needed for?'] || '').trim().toLowerCase();
     const vanNeededFor =
-      vanNeededForCell.startsWith('refrig')
+      vanNeededForCell.includes('refrig')
         ? 'refrigeration' as const
-        : vanNeededForCell.startsWith('transport')
+        : vanNeededForCell.includes('transport')
           ? 'transport' as const
           : null;
 
@@ -594,13 +644,19 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
       // Contact info
       firstName: contactNameParts.firstName,
       lastName: contactNameParts.lastName,
-      email: data['Email Address']?.trim() || null,
-      phone: data['Contact Cell Number']?.trim() || null,
+      email: primaryEmail || null,
+      phone: primaryPhone || null,
+      backupContactFirstName: backupNameParts.firstName || null,
+      backupContactLastName: backupNameParts.lastName || null,
+      backupContactEmail: backupEmail || null,
+      backupContactPhone: backupPhone || null,
 
       // Event timing
       eventStartTime: data['Event Start time (MUST when volunteer needed)'] || null,
       eventEndTime: data['Event end time (MUST when volunteer needed)'] || null,
-      pickupTime: data['Pick up time'] || null,
+      pickupTime: ndCell ? null : data['Pick up time'] || null,
+      ...(nextDayPickup ? { nextDayPickup } : {}),
+      ...(overnightPickupTime ? { overnightPickupTime } : {}),
 
       // Location
       eventAddress: data['Address'] || null,
@@ -617,8 +673,17 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
       driversNeeded: staffing.driversNeeded,
       speakersNeeded: staffing.speakersNeeded,
       volunteersNeeded: staffing.volunteersNeeded,
-      vanDriverNeeded: staffing.vanDriverNeeded || !!vanNeededFor,
+      vanDriverNeeded: staffing.vanDriverNeeded || !!vanNeededFor || !!sheetVanTime,
       vanNeededFor,
+      vanTimeOverride,
+      isTspShopped: ['yes', 'y', 'true'].includes(String(data['TSP Shopping'] ?? '').trim().toLowerCase()),
+      ...(attendanceFields
+        ? {
+            estimatedAttendance: attendanceFields.estimatedAttendance,
+            estimatedAttendanceMin: attendanceFields.estimatedAttendanceMin,
+            estimatedAttendanceMax: attendanceFields.estimatedAttendanceMax,
+          }
+        : {}),
 
       // Staffing assignments
       assignedDriverIds: assignedDriverIds.length > 0 ? assignedDriverIds : null,
@@ -1002,6 +1067,31 @@ router.get('/drivers/available', isAuthenticated, async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch available drivers' });
   }
 });
+
+/**
+ * Confirmed volunteers on an event: the keys of volunteerDetails, minus anyone
+ * on the tentative list (a tentative person can have a details entry for a
+ * note, or after being marked tentative from the card).
+ */
+function confirmedVolunteerCount(event: any): number {
+  let details: Record<string, unknown> = {};
+  try {
+    details = typeof event.volunteerDetails === 'string'
+      ? JSON.parse(event.volunteerDetails || '{}')
+      : event.volunteerDetails || {};
+  } catch {
+    details = {};
+  }
+  const raw = event.tentativeVolunteerIds;
+  const tentative = new Set<string>(
+    Array.isArray(raw)
+      ? raw.map(String)
+      : typeof raw === 'string'
+        ? raw.replace(/^{|}$/g, '').split(',').map((x: string) => x.replace(/"/g, '').trim()).filter(Boolean)
+        : []
+  );
+  return Object.keys(details || {}).filter((id) => !tentative.has(id)).length;
+}
 
 // Get complete event details by organization and contact
 router.get(
@@ -1413,13 +1503,17 @@ router.get(
       // fallback returns the same set instead of silently broadening the data
       // (e.g. dropping the week scope). Keep the two handlers in sync.
       const needsDriverParam = req.query.needsDriver as string | undefined;
+      const readyForStaffingParam = req.query.readyForStaffing as string | undefined;
       const weekParam = req.query.week as string | undefined;
       const needsVanParam = req.query.needsVan as string | undefined;
-      const corporatePriorityParam = req.query.corporatePriority as string | undefined;
 
       // Use database-level filtering when status is specified (much faster than loading all rows)
       let eventRequests: Awaited<ReturnType<typeof storage.getAllEventRequests>>;
-      if (statusParam && statusParam !== 'all') {
+      if (statusParam === NEEDS_REVIEW_TAB) {
+        // "Needs review" tab: rows whose status is blank, removed or
+        // unrecognized (the needs_review number in /status-counts).
+        eventRequests = (await storage.getAllEventRequests()).filter(event => needsStatusReview(event.status));
+      } else if (statusParam && statusParam !== 'all') {
         const statuses = statusParam.split(',').map(s => s.trim()).filter(Boolean);
         if (statuses.length > 0) {
           eventRequests = await storage.getEventRequestsByStatuses(statuses);
@@ -1439,20 +1533,10 @@ router.get(
       if (daysParam) {
         const days = parseInt(daysParam, 10);
         if (!isNaN(days) && days > 0) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const futureDate = new Date(today);
-          futureDate.setDate(futureDate.getDate() + days);
-
+          const { start, end } = upcomingDayRange(days);
           eventRequests = eventRequests.filter(event => {
-            // Check both scheduledEventDate and desiredEventDate
-            const eventDate = getEffectiveEventDate(event);
-            if (!eventDate) return false;
-
-            const eventDateObj = new Date(eventDate);
-            eventDateObj.setHours(0, 0, 0, 0);
-
-            return eventDateObj >= today && eventDateObj <= futureDate;
+            const day = toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+            return !!day && day >= start && day <= end;
           });
         }
       }
@@ -1478,21 +1562,14 @@ router.get(
           if (eventDateObj > twoWeeksFromNow) return false;
           
           // Events needing drivers
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = event.assignedDriverIds 
-            ? (Array.isArray(event.assignedDriverIds) ? event.assignedDriverIds.length : 1)
-            : 0;
-          const needsDriver = driversNeeded > assignedDrivers;
+          // Open regular-driver slots only (shared/driver-coverage.ts).
+          const needsDriver = getDriverCoverage(event).needsDriverRecruitment;
 
           // (Speaker role retired — speaker needs no longer counted.)
 
           // Events needing volunteers
           const volunteersNeeded = event.volunteersNeeded || 0;
-          const assignedVolunteers = event.volunteerDetails
-            ? (typeof event.volunteerDetails === 'string'
-                ? Object.keys(JSON.parse(event.volunteerDetails || '{}')).length
-                : Object.keys(event.volunteerDetails || {}).length)
-            : 0;
+          const assignedVolunteers = confirmedVolunteerCount(event);
           const needsVolunteer = volunteersNeeded > assignedVolunteers;
 
           // Events needing van driver
@@ -1509,21 +1586,20 @@ router.get(
       // exactly so a client fallback (list -> this endpoint) returns the same
       // set instead of silently broadening it.
       if (needsDriverParam === 'true') {
-        eventRequests = eventRequests.filter(event => {
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = Array.isArray(event.assignedDriverIds)
-            ? event.assignedDriverIds.filter(Boolean).length
-            : 0;
-          return (driversNeeded - assignedDrivers) > 0 && !event.selfTransport;
-        });
+        eventRequests = eventRequests.filter(
+          event => getDriverCoverage(event).needsDriverRecruitment,
+        );
+      }
+
+      // Dashboard drill-down: only events ready to staff (scheduled, today or
+      // later, details complete), matching the Need Drivers tile.
+      if (readyForStaffingParam === 'true') {
+        const todayKey = getTodayString();
+        eventRequests = eventRequests.filter(event => isReadyForStaffing(event, todayKey));
       }
 
       if (needsVanParam === 'true') {
         eventRequests = eventRequests.filter(event => event.vanDriverNeeded === true);
-      }
-
-      if (corporatePriorityParam === 'true') {
-        eventRequests = eventRequests.filter(event => event.isCorporatePriority === true);
       }
 
       // DEBUG: Log details about what we're returning
@@ -1558,11 +1634,16 @@ router.get(
       const statusParam = req.query.status as string | undefined;
       const needsActionParam = req.query.needsAction as string | undefined;
       const needsDriverParam = req.query.needsDriver as string | undefined;
+      const readyForStaffingParam = req.query.readyForStaffing as string | undefined;
       const weekParam = req.query.week as string | undefined;
 
       // Use database-level filtering when status is specified (much faster than loading all rows)
       let eventRequests: Awaited<ReturnType<typeof storage.getAllEventRequests>>;
-      if (statusParam && statusParam !== 'all') {
+      if (statusParam === NEEDS_REVIEW_TAB) {
+        // "Needs review" tab: rows whose status is blank, removed or
+        // unrecognized (the needs_review number in /status-counts).
+        eventRequests = (await storage.getAllEventRequests()).filter(event => needsStatusReview(event.status));
+      } else if (statusParam && statusParam !== 'all') {
         const statuses = statusParam.split(',').map(s => s.trim()).filter(Boolean);
         if (statuses.length > 0) {
           eventRequests = await storage.getEventRequestsByStatuses(statuses);
@@ -1582,17 +1663,10 @@ router.get(
       if (daysParam) {
         const days = parseInt(daysParam, 10);
         if (!isNaN(days) && days > 0) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const futureDate = new Date(today);
-          futureDate.setDate(futureDate.getDate() + days);
-
+          const { start, end } = upcomingDayRange(days);
           eventRequests = eventRequests.filter(event => {
-            const eventDate = getEffectiveEventDate(event);
-            if (!eventDate) return false;
-            const eventDateObj = new Date(eventDate);
-            eventDateObj.setHours(0, 0, 0, 0);
-            return eventDateObj >= today && eventDateObj <= futureDate;
+            const day = toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+            return !!day && day >= start && day <= end;
           });
         }
       }
@@ -1612,20 +1686,13 @@ router.get(
           eventDateObj.setHours(0, 0, 0, 0);
           if (eventDateObj > twoWeeksFromNow) return false;
 
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = event.assignedDriverIds
-            ? (Array.isArray(event.assignedDriverIds) ? event.assignedDriverIds.length : 1)
-            : 0;
-          const needsDriver = driversNeeded > assignedDrivers;
+          // Open regular-driver slots only (shared/driver-coverage.ts).
+          const needsDriver = getDriverCoverage(event).needsDriverRecruitment;
 
           // (Speaker role retired — speaker needs no longer counted.)
 
           const volunteersNeeded = event.volunteersNeeded || 0;
-          const assignedVolunteers = event.volunteerDetails
-            ? (typeof event.volunteerDetails === 'string'
-                ? Object.keys(JSON.parse(event.volunteerDetails || '{}')).length
-                : Object.keys(event.volunteerDetails || {}).length)
-            : 0;
+          const assignedVolunteers = confirmedVolunteerCount(event);
           const needsVolunteer = volunteersNeeded > assignedVolunteers;
 
           const needsVanDriver = event.vanDriverNeeded && !event.assignedVanDriverId && !event.isDhlVan;
@@ -1636,30 +1703,27 @@ router.get(
       }
 
       // Filter for events that still need regular drivers. This intentionally
-      // mirrors eventsNeedingDrivers in /operational-stats exactly (regular
-      // drivers only, self-transport excluded, same assigned-count semantics)
-      // so the dashboard "Need Drivers" tile and the list it opens agree.
-      // Van-only needs are surfaced by the separate "Needs Van" filter.
+      // uses the same rule as eventsNeedingDrivers in /operational-stats
+      // (shared/driver-coverage.ts: open regular slots; tentative drivers hold
+      // their slot; van driver is a separate need) so the dashboard "Need
+      // Drivers" tile and the list it opens agree.
       if (needsDriverParam === 'true') {
-        eventRequests = eventRequests.filter(event => {
-          const driversNeeded = event.driversNeeded || 0;
-          const assignedDrivers = Array.isArray(event.assignedDriverIds)
-            ? event.assignedDriverIds.filter(Boolean).length
-            : 0;
-          return (driversNeeded - assignedDrivers) > 0 && !event.selfTransport;
-        });
+        eventRequests = eventRequests.filter(
+          event => getDriverCoverage(event).needsDriverRecruitment,
+        );
+      }
+
+      // Dashboard drill-down: only events ready to staff (scheduled, today or
+      // later, details complete), matching the Need Drivers tile.
+      if (readyForStaffingParam === 'true') {
+        const todayKey = getTodayString();
+        eventRequests = eventRequests.filter(event => isReadyForStaffing(event, todayKey));
       }
 
       // Filter for events that need a van (vanDriverNeeded is true)
       const needsVanParam = req.query.needsVan as string | undefined;
       if (needsVanParam === 'true') {
         eventRequests = eventRequests.filter(event => event.vanDriverNeeded === true);
-      }
-
-      // Filter for corporate priority events
-      const corporatePriorityParam = req.query.corporatePriority as string | undefined;
-      if (corporatePriorityParam === 'true') {
-        eventRequests = eventRequests.filter(event => event.isCorporatePriority === true);
       }
 
       // Return the full event records so cards, dialogs, and the scheduling
@@ -1686,18 +1750,11 @@ router.get(
       const userVolunteers = userId ? await storage.getEventVolunteersByUserId(userId) : [];
       const userVolunteerEventIds = new Set<number>(userVolunteers.map(v => v.eventRequestId));
 
+      // One set (getAllEventRequests: not soft-deleted) for All and every tab.
+      // Rows with a blank/removed/unrecognized status go in needs_review, so
+      // all === sum of status tabs + needs_review.
       const counts: Record<string, number> = {
-        all: eventRequests.length,
-        new: 0,
-        in_process: 0,
-        scheduled: 0,
-        rescheduled: 0,
-        completed: 0,
-        declined: 0,
-        cancelled: 0,
-        non_event: 0,
-        standby: 0,
-        stalled: 0,
+        ...computeEventStatusCounts(eventRequests),
         my_assignments: 0,
       };
 
@@ -1760,11 +1817,6 @@ router.get(
       };
 
       for (const event of eventRequests) {
-        const status = event.status as keyof typeof counts;
-        if (status && status in counts && status !== 'all' && status !== 'my_assignments') {
-          counts[status]++;
-        }
-
         // Count my_assignments for non-terminal events.
         // Keep behavior aligned with the previous frontend implementation:
         // include everything except completed/declined/cancelled/non_event.
@@ -2200,7 +2252,11 @@ router.patch(
         sql`contacted_at = ${new Date()}`,
         sql`completed_by_user_id = ${req.user?.id}`,
         sql`communication_method = ${validatedData.communicationMethod}`,
-        sql`status = 'contact_completed'`,
+        // A completed first contact moves a New request to In Process (see
+        // STATUS_DEFINITIONS). This used to write 'contact_completed', which is
+        // not a status: those rows were in "All" but in no tab.
+        sql`status = CASE WHEN er.status = 'new' THEN 'in_process' ELSE er.status END`,
+        sql`status_changed_at = CASE WHEN er.status = 'new' THEN NOW() ELSE er.status_changed_at END`,
         sql`last_contact_attempt = ${new Date()}`,
         sql`updated_at = NOW()`,
       ];
@@ -2562,6 +2618,11 @@ router.patch(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      const strictBooleanError = strictBooleanFieldError(updates);
+      if (strictBooleanError) {
+        return res.status(400).json({ message: strictBooleanError });
+      }
+
 
       // Strip optimistic locking field if accidentally included by client
       delete updates._expectedVersion;
@@ -2573,7 +2634,7 @@ router.patch(
       }
 
       // Process pickup time fields for data migration
-      const processedUpdates = normalizeToolkitPatch(processPickupTimeFields(updates, originalEvent), originalEvent);
+      const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch(processPickupTimeFields(updates, originalEvent))), originalEvent), originalEvent);
 
       // Automatically assign the current user as TSP contact if toolkit is being marked as sent
       // This auto-assignment happens silently (no email) since toolkit sending happens later in workflow
@@ -2725,6 +2786,11 @@ router.patch(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      const strictBooleanError = strictBooleanFieldError(updates);
+      if (strictBooleanError) {
+        return res.status(400).json({ message: strictBooleanError });
+      }
+
 
       if (isNaN(id)) {
         logger.error(`[PATCH /:id] Invalid ID: ${req.params.id}`);
@@ -2855,7 +2921,7 @@ router.patch(
       const pickupProcessedUpdates = processPickupTimeFields(updates, originalEvent);
 
       // Process timestamp fields to ensure they're proper Date objects
-      const processedUpdates = normalizeToolkitPatch({ ...pickupProcessedUpdates }, originalEvent);
+      const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch({ ...pickupProcessedUpdates })), originalEvent), originalEvent);
 
       // Convert timestamp fields that might come as strings to Date objects
       // (shared list — see EVENT_REQUEST_TIMESTAMP_FIELDS at the top of this file)
@@ -2891,6 +2957,20 @@ router.patch(
           processedUpdates[field] = null;
         }
       });
+
+      // "Rescheduled" was retired; treat it as "scheduled", but still record
+      // the date move (old clients): the "Rescheduled" history badge reads
+      // wasPostponed, and originalScheduledDate keeps the first date.
+      if (processedUpdates.status) {
+        Object.assign(
+          processedUpdates,
+          rescheduleMoveFields(processedUpdates.status, originalEvent, processedUpdates as Record<string, unknown>)
+        );
+        processedUpdates.status = normalizeIncomingStatus(processedUpdates.status);
+      }
+
+      // A Scheduled event moved to another day records the move (history badge).
+      Object.assign(processedUpdates, scheduledDateMoveFields(originalEvent as any, processedUpdates as Record<string, unknown>));
 
       // Check if status is changing and set statusChangedAt accordingly
       if (
@@ -3025,22 +3105,19 @@ router.patch(
           processedUpdates.nonEventBy = req.user?.id || null;
         }
 
-        // Track when the event entered standby. Drives the "since ..." badge on
-        // the standby card and lets the standby follow-up reminder treat each
-        // standby episode independently. Only set on the transition INTO
-        // standby, so re-saving an already-standby event keeps the original date.
-        if (processedUpdates.status === 'standby') {
-          processedUpdates.standbyMarkedAt = new Date();
-        }
+        // Standby (stamp + default check-back date) and the "needs new date"
+        // marker for a scheduled event going back to In Process. Shared with
+        // PUT and the admin status endpoint; see status-transition-effects.
+        Object.assign(
+          processedUpdates,
+          statusTransitionEffects({
+            fromStatus: originalEvent.status,
+            toStatus: processedUpdates.status,
+            updates: processedUpdates as Record<string, unknown>,
+          })
+        );
 
-        // Track metadata for rescheduled status
-        if (processedUpdates.status === 'rescheduled') {
-          // Preserve the original scheduled date if not already set
-          if (originalEvent.scheduledEventDate && !processedUpdates.originalScheduledDate) {
-            processedUpdates.originalScheduledDate = originalEvent.scheduledEventDate;
-          }
-          processedUpdates.wasPostponed = true;
-        }
+        // (A date move is recorded where 'rescheduled' is normalized, above.)
 
       }
 
@@ -3180,37 +3257,12 @@ router.patch(
       // DEBUG: Log department field specifically before save
       logger.info(`[PATCH /:id] DEPARTMENT DEBUG: Before save, processedUpdates.department = "${processedUpdates.department}", type = ${typeof processedUpdates.department}`);
 
-      // Track corporate priority changes with audit info
-      if (processedUpdates.isCorporatePriority !== undefined) {
-        // Check if corporate priority is being changed
-        if (processedUpdates.isCorporatePriority && !originalEvent.isCorporatePriority) {
-          // Being set to true
-          processedUpdates.corporatePriorityMarkedAt = new Date();
-          processedUpdates.corporatePriorityMarkedBy = req.user?.id || null;
-          logger.info(`[PATCH /:id] Corporate priority ENABLED by ${req.user?.email || 'unknown'} for event ${id}`);
-        } else if (!processedUpdates.isCorporatePriority && originalEvent.isCorporatePriority) {
-          // Being set to false - verify permissions
-          const userEmail = req.user?.email;
-          const allowedEmails = [
-            'admin@sandwich.project',
-            'katielong2316@gmail.com',
-            'katie@thesandwichproject.org',
-            'christine@thesandwichproject.org'
-          ];
-
-          if (!userEmail || !allowedEmails.includes(userEmail.toLowerCase())) {
-            // Silently ignore the change rather than blocking the entire save
-            // The corporate priority flag stays as-is; other edits proceed normally
-            logger.warn(`[PATCH /:id] User ${userEmail} attempted to remove corporate priority without permission - ignoring field, not blocking save`);
-            droppedFields.push({ field: 'isCorporatePriority', reason: 'Only specific admins can remove corporate priority flag' });
-            delete processedUpdates.isCorporatePriority;
-          } else {
-            processedUpdates.corporatePriorityMarkedAt = null;
-            processedUpdates.corporatePriorityMarkedBy = null;
-            logger.info(`[PATCH /:id] Corporate priority DISABLED by ${req.user?.email || 'unknown'} for event ${id}`);
-          }
-        }
-      }
+      // Corporate priority was retired; ignore it if an old client still sends it.
+      // The columns are kept in the database for history only.
+      delete processedUpdates.isCorporatePriority;
+      delete processedUpdates.corporatePriorityMarkedAt;
+      delete processedUpdates.corporatePriorityMarkedBy;
+      delete processedUpdates.corporateFollowUpProtocol;
 
       let updatedEventRequest;
       {
@@ -3422,6 +3474,11 @@ router.put(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      const strictBooleanError = strictBooleanFieldError(updates);
+      if (strictBooleanError) {
+        return res.status(400).json({ message: strictBooleanError });
+      }
+
 
 
       // Get original data for audit logging
@@ -3430,32 +3487,17 @@ router.put(
         return res.status(404).json({ message: 'Event request not found' });
       }
 
-      // Check permission for removing corporate priority - only Katie and Christine can do this
-      if (
-        originalEvent.isCorporatePriority === true &&
-        updates.isCorporatePriority === false
-      ) {
-        const userEmail = req.user?.email;
-        const allowedEmails = [
-          'admin@sandwich.project',
-          'katielong2316@gmail.com',
-          'katie@thesandwichproject.org',
-          'christine@thesandwichproject.org'
-        ];
-        
-        if (!userEmail || !allowedEmails.includes(userEmail.toLowerCase())) {
-          return res.status(403).json({
-            message: 'Only Christine and Katie can remove the corporate priority flag from an event.',
-            error: 'Insufficient permissions',
-          });
-        }
-      }
+      // Corporate priority was retired; ignore it if an old client still sends it.
+      delete updates.isCorporatePriority;
+      delete updates.corporatePriorityMarkedAt;
+      delete updates.corporatePriorityMarkedBy;
+      delete updates.corporateFollowUpProtocol;
 
       // Process pickup time fields for data migration
       const pickupProcessedUpdates = processPickupTimeFields(updates, originalEvent);
 
       // Process ALL date/timestamp fields to ensure they're proper Date objects
-      const processedUpdates = normalizeToolkitPatch({ ...pickupProcessedUpdates }, originalEvent);
+      const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch({ ...pickupProcessedUpdates })), originalEvent), originalEvent);
 
       // Convert timestamp fields that might come as strings to Date objects
       // (shared list — see EVENT_REQUEST_TIMESTAMP_FIELDS at the top of this file)
@@ -3529,12 +3571,10 @@ router.put(
           eventDate = new Date(originalEvent.desiredEventDate);
         }
 
+        // Day-string comparison against today in Eastern time (and no
+        // setHours, which used to mutate the date about to be saved).
         if (eventDate) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          eventDate.setHours(0, 0, 0, 0);
-
-          if (eventDate <= today) {
+          if (!isDateInFuture(eventDate)) {
             return res.status(400).json({
               message:
                 'Cannot set in_process status for events with past or current dates',
@@ -3667,6 +3707,20 @@ router.put(
 
       }
 
+      // "Rescheduled" was retired; treat it as "scheduled", but still record
+      // the date move (old clients): the "Rescheduled" history badge reads
+      // wasPostponed, and originalScheduledDate keeps the first date.
+      if (processedUpdates.status) {
+        Object.assign(
+          processedUpdates,
+          rescheduleMoveFields(processedUpdates.status, originalEvent, processedUpdates as Record<string, unknown>)
+        );
+        processedUpdates.status = normalizeIncomingStatus(processedUpdates.status);
+      }
+
+      // A Scheduled event moved to another day records the move (history badge).
+      Object.assign(processedUpdates, scheduledDateMoveFields(originalEvent as any, processedUpdates as Record<string, unknown>));
+
       // Check if status is changing and set statusChangedAt accordingly
       if (
         processedUpdates.status &&
@@ -3688,11 +3742,16 @@ router.put(
           }
         }
 
-        // Keep PUT behavior aligned with PATCH: stamp when the event entered
-        // standby (drives the "since ..." badge and per-episode reminder dedup).
-        if (toStatus === 'standby') {
-          processedUpdates.standbyMarkedAt = new Date();
-        }
+        // Same status side effects as PATCH (standby stamp + default check-back
+        // date, "needs new date" marker); see status-transition-effects.
+        Object.assign(
+          processedUpdates,
+          statusTransitionEffects({
+            fromStatus: originalEvent.status,
+            toStatus,
+            updates: processedUpdates as Record<string, unknown>,
+          })
+        );
       }
 
       // Track who marked the event as unresponsive
@@ -4845,11 +4904,13 @@ router.patch('/:id/tsp-contact', isAuthenticated, async (req, res) => {
     // Send tiered notification for TSP contact assignment:
     // URGENT tier: SMS-first, email fallback if no SMS opt-in
     // This reduces notification fatigue by not sending both email AND SMS
+    // Skip already-scheduled events (e.g. ones pulled in from the Google Sheet
+    // already scheduled): the "new event, you're assigned" alert is for intake.
+    const statusesWithoutAssignmentAlert = ['completed', 'declined', 'scheduled', 'rescheduled'];
     if (
       validatedData.tspContact &&
       originalEvent.tspContact !== validatedData.tspContact &&
-      originalEvent.status !== 'completed' &&
-      originalEvent.status !== 'declined'
+      !statusesWithoutAssignmentAlert.includes(originalEvent.status || '')
     ) {
       try {
         // Use the new tiered notification dispatcher (SMS-first, email fallback)
@@ -4858,33 +4919,12 @@ router.patch('/:id/tsp-contact', isAuthenticated, async (req, res) => {
           validatedData.tspContact!,
           id,
           originalEvent.organizationName || 'Unknown Organization',
-          getEffectiveEventDate(originalEvent),
-          originalEvent.isCorporatePriority || false
+          getEffectiveEventDate(originalEvent)
         );
         logger.log(`✅ TSP contact assignment notification sent (tiered) for event ${id}`);
       } catch (error) {
         // Log error but don't fail the request if notification fails
         logger.error('Failed to send TSP contact assignment notification:', error);
-      }
-
-      // Initialize corporate follow-up protocol if this is a corporate priority event
-      // BUT only for events that are not yet scheduled (new/in_progress) - scheduled/completed events don't need "call now" alerts
-      const statusesNeedingCallNotification = ['new', 'in_progress'];
-      if (originalEvent.isCorporatePriority && statusesNeedingCallNotification.includes(originalEvent.status || '')) {
-        try {
-          const { initializeCorporateProtocol } = await import('../services/corporate-followup-service');
-          await initializeCorporateProtocol(
-            id,
-            validatedData.tspContact!,
-            req.user?.id || 'system'
-          );
-          logger.log(`✅ Corporate follow-up protocol initialized for event ${id}`);
-        } catch (error) {
-          logger.error('Failed to initialize corporate follow-up protocol:', error);
-          // Don't fail the request if protocol initialization fails
-        }
-      } else if (originalEvent.isCorporatePriority) {
-        logger.log(`ℹ️ Skipping corporate protocol for event ${id} - already ${originalEvent.status}`);
       }
     }
 
@@ -4932,141 +4972,6 @@ router.patch('/:id/tsp-contact', isAuthenticated, async (req, res) => {
 
 // Audit Log Routes - MOVED to ./event-requests/audit.ts
 // Routes moved: GET /audit-logs
-
-// Toggle corporate priority status for an event request
-// When marked as corporate, notifies Christine and Katie that event needs core team attention
-router.patch('/:id/corporate-priority', isAuthenticated, async (req, res) => {
-  try {
-    const id = parseInt(req.params.id);
-    const { isCorporatePriority, coreTeamMemberNotes } = req.body;
-
-    if (!id || isNaN(id)) {
-      return res.status(400).json({ error: 'Valid event ID required' });
-    }
-
-    // Check permissions - admin or TSP contact assignment permissions
-    if (!hasPermission(req.user, PERMISSIONS.EVENT_REQUESTS_EDIT)) {
-      return res.status(403).json({
-        error: 'Insufficient permissions to update corporate priority status.',
-      });
-    }
-
-    // Get original data for comparison
-    const originalEvent = await storage.getEventRequestById(id);
-    if (!originalEvent) {
-      return res.status(404).json({ error: 'Event request not found' });
-    }
-
-    // Check permission for REMOVING corporate priority - only Katie and Christine can do this
-    if (originalEvent.isCorporatePriority === true && isCorporatePriority === false) {
-      const userEmail = req.user?.email;
-      const allowedEmails = [
-        'admin@sandwich.project',
-        'katielong2316@gmail.com',
-        'katie@thesandwichproject.org',
-        'christine@thesandwichproject.org'
-      ];
-      
-      if (!userEmail || !allowedEmails.includes(userEmail.toLowerCase())) {
-        return res.status(403).json({
-          error: 'Only Christine and Katie can remove the corporate priority flag from an event.',
-        });
-      }
-    }
-
-    // Prepare updates
-    const updates: Partial<EventRequest> = {
-      isCorporatePriority: isCorporatePriority ?? false,
-      requiresCoreTeamMember: isCorporatePriority ?? false,
-      updatedAt: new Date(),
-    };
-
-    // Track when it was marked/unmarked
-    if (isCorporatePriority && !originalEvent.isCorporatePriority) {
-      updates.corporatePriorityMarkedAt = new Date();
-      updates.corporatePriorityMarkedBy = req.user?.id || null;
-    } else if (!isCorporatePriority && originalEvent.isCorporatePriority) {
-      updates.corporatePriorityMarkedAt = null;
-      updates.corporatePriorityMarkedBy = null;
-    }
-
-    // Update core team member notes if provided
-    if (coreTeamMemberNotes !== undefined) {
-      updates.coreTeamMemberNotes = coreTeamMemberNotes;
-    }
-
-    await storage.updateEventRequest(id, updates);
-
-    // Fetch updated record
-    const updatedEventRequest = await storage.getEventRequestById(id);
-
-    if (!updatedEventRequest) {
-      return res.status(404).json({ error: 'Event request not found after update' });
-    }
-
-    // Send notification to Christine and Katie when marked as corporate
-    if (isCorporatePriority && !originalEvent.isCorporatePriority) {
-      try {
-        await EmailNotificationService.sendCorporatePriorityNotification(
-          id,
-          originalEvent.organizationName || 'Unknown Organization',
-          getEffectiveEventDate(originalEvent),
-          req.user?.email || 'Unknown user'
-        );
-      } catch (error) {
-        logger.error('Failed to send corporate priority notification:', error);
-        // Don't fail the request if notification fails
-      }
-
-      // If event already has a TSP contact assigned, initialize the corporate protocol
-      // and send immediate call notification to that contact
-      // BUT only for events that are not yet scheduled (new/in_progress) - scheduled/completed events don't need "call now" alerts
-      const statusesNeedingCallNotification = ['new', 'in_progress'];
-      if (originalEvent.tspContact && statusesNeedingCallNotification.includes(originalEvent.status || '')) {
-        try {
-          const { initializeCorporateProtocol } = await import('../services/corporate-followup-service');
-          await initializeCorporateProtocol(id, originalEvent.tspContact, req.user?.id || 'system');
-        } catch (error) {
-          logger.error('Failed to initialize corporate follow-up protocol:', error);
-          // Don't fail the request if protocol initialization fails
-        }
-      } else if (originalEvent.tspContact) {
-        logger.log(`Skipping corporate call notification for event ${id} - already ${originalEvent.status}`);
-      }
-    }
-
-    // Audit log
-    await AuditLogger.logEventRequestChange(
-      id.toString(),
-      originalEvent,
-      updatedEventRequest,
-      {
-        userId: req.user?.id,
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.get('User-Agent'),
-        sessionId: req.session?.id || req.sessionID,
-      }
-    );
-
-    await logActivity(
-      req,
-      res,
-      'EVENT_REQUESTS_EDIT',
-      `${isCorporatePriority ? 'Marked' : 'Unmarked'} event as corporate priority: ${id}`,
-      {
-        eventId: id,
-        isCorporatePriority,
-        organizationName: originalEvent.organizationName,
-        markedBy: req.user?.email,
-      }
-    );
-
-    res.json(updatedEventRequest);
-  } catch (error) {
-    logger.error('Error updating corporate priority status:', error);
-    res.status(500).json({ error: 'Failed to update corporate priority status' });
-  }
-});
 
 // Update recipient assignment for event requests
 router.patch('/:id/recipients', isAuthenticated, async (req, res) => {
@@ -5153,8 +5058,8 @@ router.post('/:id/send-email', isAuthenticated, async (req, res) => {
       return res.status(404).json({ error: 'Event request not found' });
     }
 
-    // Import SendGrid service and email footer
-    const { sendEmail } = await import('../sendgrid');
+    // Import the email helper and email footer
+    const { sendEmail } = await import('../services/email');
     const { EMAIL_FOOTER_TEXT, EMAIL_FOOTER_HTML } = await import('../utils/email-footer');
     const { FROM_EMAIL } = await import('../config/organization');
 
@@ -5163,10 +5068,14 @@ router.post('/:id/send-email', isAuthenticated, async (req, res) => {
     const emailBodyText = content + EMAIL_FOOTER_TEXT;
     const emailBodyHtml = content + EMAIL_FOOTER_HTML;
 
-    // Determine from and reply-to addresses
-    // Must be a verified SendGrid sender; the old gmail fallback was rejected.
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL || FROM_EMAIL;
-    const replyToEmail = req.user?.preferredEmail || req.user?.email || fromEmail;
+    // From: the sender's own address when it's on our Twilio-verified domain
+    // (replies go straight to them), otherwise the org address shown as
+    // "<Name> via The Sandwich Project" plus a "To reply, email ..." line.
+    // The sender also gets a copy. See server/utils/user-sender.ts.
+    const { buildUserSender } = await import('../utils/user-sender');
+    const sender = buildUserSender(req.user);
+    const replyToEmail =
+      sender.replyTo || process.env.EMAIL_FROM_ADDRESS || FROM_EMAIL;
 
     // Resolve attachments (incl. /objects/ storage paths) up front; refuse to
     // send if any selected file can't be loaded instead of dropping it.
@@ -5180,11 +5089,13 @@ router.post('/:id/send-email', isAuthenticated, async (req, res) => {
       });
     }
 
-    // Send email via SendGrid with actual file attachments
+    // Send the email (with actual file attachments)
     const emailSent = await sendEmail({
+      emailStream: 'operational',
       to: recipientEmail,
-      from: fromEmail,
-      replyTo: replyToEmail,
+      from: sender.from,
+      replyTo: sender.replyToName ? { email: replyToEmail, name: sender.replyToName } : replyToEmail,
+      ...(sender.senderCopyBcc ? { bcc: sender.senderCopyBcc } : {}),
       subject,
       text: emailBodyText,
       html: emailBodyHtml, // Use the styled HTML as-is, no wrapping
@@ -5192,7 +5103,7 @@ router.post('/:id/send-email', isAuthenticated, async (req, res) => {
     });
 
     if (!emailSent) {
-      return res.status(500).json({ error: 'Failed to send email via SendGrid' });
+      return res.status(500).json({ error: 'Failed to send email' });
     }
 
     // Log activity
@@ -5251,8 +5162,6 @@ router.get(
       const today = parseDateOnly(todayString)!;
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      const dayAfterTomorrow = new Date(today);
-      dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
 
       // Calculate start of this week (Monday)
       const startOfWeek = new Date(today);
@@ -5272,12 +5181,19 @@ router.get(
       endOfLastWeek.setMilliseconds(-1);
 
       // This week's events (active events happening this week)
+      // Compare calendar days as YYYY-MM-DD strings. Event dates are stored as
+      // UTC midnight, so comparing them to the noon-based Date bounds above
+      // dropped events on the first day of each range (and pulled in one extra
+      // day at the end).
+      const tomorrowString = toDateOnlyString(tomorrow);
+      const startOfWeekString = toDateOnlyString(startOfWeek);
+      const endOfWeekString = toDateOnlyString(endOfWeek);
+      const eventDayKey = (event: Parameters<typeof getEffectiveEventDate>[0]) =>
+        toDateOnlyString(getEffectiveEventDate(event) as Date | string | null);
+
       const thisWeekEvents = activeEvents.filter(event => {
-        const eventDate = getEffectiveEventDate(event);
-        if (!eventDate) return false;
-        const date = parseDateOnly(eventDate);
-        if (!date) return false;
-        return date >= startOfWeek && date <= endOfWeek;
+        const day = eventDayKey(event);
+        return !!day && day >= startOfWeekString && day <= endOfWeekString;
       });
 
       // Helper to get array length safely
@@ -5288,26 +5204,25 @@ router.get(
 
       // Events happening today or tomorrow (upcoming deadlines)
       const upcomingDeadlines = activeEvents.filter(event => {
-        const eventDate = getEffectiveEventDate(event);
-        if (!eventDate) return false;
-        const date = parseDateOnly(eventDate);
-        if (!date) return false;
-        return date >= today && date < dayAfterTomorrow;
+        const day = eventDayKey(event);
+        return day === todayString || day === tomorrowString;
       }).map(event => {
-        const driversNeeded = event.driversNeeded || 0;
-        const assignedDrivers = getAssignedCount(event.assignedDriverIds);
+        const coverage = getDriverCoverage(event);
         const volunteersNeeded = event.volunteersNeeded || 0;
         const assignedVolunteers = getAssignedCount(event.assignedVolunteerIds);
 
         return {
           id: event.id,
           organizationName: event.organizationName,
-          eventDate: getEffectiveEventDate(event),
+          // YYYY-MM-DD, not the raw UTC-midnight timestamp, so the client shows
+          // the right day instead of the evening before in Eastern.
+          eventDate: eventDayKey(event),
           status: event.status,
-          needsDriver: (driversNeeded - assignedDrivers) > 0 && !event.selfTransport,
+          needsDriver: coverage.needsDriverRecruitment,
+          needsVanDriver: coverage.needsVanDriver,
           needsSpeaker: false, // Speaker role retired — never a speaker need.
           needsVolunteer: (volunteersNeeded - assignedVolunteers) > 0,
-          isToday: toDateOnlyString(getEffectiveEventDate(event)) === todayString,
+          isToday: eventDayKey(event) === todayString,
         };
       }).sort((a, b) => {
         const dateA = parseDateOnly(a.eventDate)?.getTime() || 0;
@@ -5315,35 +5230,47 @@ router.get(
         return dateA - dateB;
       });
 
-      // Events needing drivers (active events that still need more drivers assigned)
-      const eventsNeedingDrivers = activeEvents.filter(event => {
-        const driversNeeded = event.driversNeeded || 0;
-        const assignedDrivers = getAssignedCount(event.assignedDriverIds);
-        const selfTransport = event.selfTransport || false;
-        return (driversNeeded - assignedDrivers) > 0 && !selfTransport;
-      });
+      // Driver coverage: one rule for every page (shared/driver-coverage.ts).
+      // Regular drivers and the van driver are separate needs; a tentative
+      // driver holds their slot (no recruiting) but doesn't fill it.
+      const coverageById = new Map(activeEvents.map(event => [event.id, getDriverCoverage(event)]));
+      const coverageOf = (event: (typeof activeEvents)[number]) => coverageById.get(event.id)!;
+
+      // Staffing counts only cover events that are ready to staff: scheduled,
+      // today or later, with time, address, sandwich count and types filled
+      // in (server/utils/staffing-ready.ts). Incomplete ones surface in the
+      // missing-info alert instead.
+      const readyEvents = activeEvents.filter(event => isReadyForStaffing(event, todayString));
+
+      // Events with open regular-driver slots (need recruiting)
+      const eventsNeedingDrivers = readyEvents.filter(event => coverageOf(event).needsDriverRecruitment);
+      // Events whose only driver gap is a tentative driver awaiting confirmation
+      const eventsAwaitingDriverConfirmation = readyEvents.filter(
+        event => coverageOf(event).awaitingDriverConfirmation,
+      );
+      // Events needing a van driver (separate from regular drivers)
+      const eventsNeedingVanDriver = readyEvents.filter(event => coverageOf(event).needsVanDriver);
 
       // Events needing speakers — speaker role retired, always empty.
       const eventsNeedingSpeakers: typeof activeEvents = [];
 
-      // Events needing volunteers
-      const eventsNeedingVolunteers = activeEvents.filter(event => {
+      // Events needing volunteers (ready events only, same as drivers)
+      const eventsNeedingVolunteers = readyEvents.filter(event => {
         const volunteersNeeded = event.volunteersNeeded || 0;
         const assignedVolunteers = getAssignedCount(event.assignedVolunteerIds);
         return (volunteersNeeded - assignedVolunteers) > 0;
       });
 
       // Calculate total staffing needs (remaining unfilled positions)
-      const totalDriversNeeded = activeEvents.reduce((sum, event) => {
-        if (event.selfTransport) return sum;
-        const needed = event.driversNeeded || 0;
-        const assigned = getAssignedCount(event.assignedDriverIds);
-        return sum + Math.max(0, needed - assigned);
-      }, 0);
+      // Open regular-driver slots across active events (tentative slots excluded)
+      const totalDriversNeeded = readyEvents.reduce(
+        (sum, event) => sum + coverageOf(event).openDriverSlots,
+        0,
+      );
 
       const totalSpeakersNeeded = 0; // Speaker role retired.
 
-      const totalVolunteersNeeded = activeEvents.reduce((sum, event) => {
+      const totalVolunteersNeeded = readyEvents.reduce((sum, event) => {
         const needed = event.volunteersNeeded || 0;
         const assigned = getAssignedCount(event.assignedVolunteerIds);
         return sum + Math.max(0, needed - assigned);
@@ -5477,7 +5404,6 @@ router.get(
             vanDriverNeeded: !!event.vanDriverNeeded,
             vanNeededLikely: !!event.vanNeededLikely,
             isLargeEvent,
-            isCorporatePriority: !!event.isCorporatePriority,
           };
         };
 
@@ -5571,6 +5497,8 @@ router.get(
       res.json({
         thisWeekEventsCount: thisWeekEvents.length,
         eventsNeedingDrivers: eventsNeedingDrivers.length,
+        eventsAwaitingDriverConfirmation: eventsAwaitingDriverConfirmation.length,
+        eventsNeedingVanDriver: eventsNeedingVanDriver.length,
         eventsNeedingSpeakers: eventsNeedingSpeakers.length,
         eventsNeedingVolunteers: eventsNeedingVolunteers.length,
         totalDriversNeeded,

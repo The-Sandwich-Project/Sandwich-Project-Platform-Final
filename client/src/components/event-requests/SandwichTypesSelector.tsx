@@ -110,7 +110,7 @@ const SandwichTypesSelector = ({
           size="sm"
           variant={mode === 'single' ? 'default' : 'outline'}
           onClick={() => setMode('single')}
-          className="text-xs"
+          className="text-sm"
         >
           All Same Type
         </Button>
@@ -119,7 +119,7 @@ const SandwichTypesSelector = ({
           size="sm"
           variant={mode === 'multiple' ? 'default' : 'outline'}
           onClick={() => setMode('multiple')}
-          className="text-xs"
+          className="text-sm"
         >
           Mixed Types
         </Button>
@@ -158,7 +158,7 @@ const SandwichTypesSelector = ({
                 Total: {totalQuantity} sandwiches
               </span>
             )}
-            {estimatedCount && totalQuantity !== estimatedCount && (
+            {!!estimatedCount && totalQuantity !== estimatedCount && (
               <span className="ml-2 text-brand-orange">
                 (Expected: {estimatedCount})
               </span>
@@ -189,7 +189,7 @@ const SandwichTypesSelector = ({
       )}
 
       {/* Summary */}
-      <div className="text-xs text-[#236383] bg-white p-2 rounded border-l-4 border-[#007E8C]/30">
+      <div className="text-sm text-[#236383] bg-white p-2 rounded border-l-4 border-[#007E8C]/30">
         <strong>Current Selection:</strong>{' '}
         {mode === 'single'
           ? `${estimatedCount || '?'} ${

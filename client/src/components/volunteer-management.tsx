@@ -45,13 +45,14 @@ import { apiRequest } from '@/lib/queryClient';
 import { ButtonTooltip } from '@/components/ui/button-tooltip';
 import { useResourcePermissions } from '@/hooks/useResourcePermissions';
 import { PermissionDenied } from '@/components/permission-denied';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 import { usePageSession } from '@/hooks/usePageSession';
 export default function VolunteerManagement() {
   // Track page session for activity logging
   usePageSession({
     section: 'Directory',
-    page: 'Volunteers Directory',
+    page: 'Old Volunteers List',
   });
 
   const { user } = useAuth();
@@ -536,7 +537,7 @@ export default function VolunteerManagement() {
                       {volunteer.hostContactId != null && (
                         <Badge
                           variant="outline"
-                          className="border-violet-500 text-violet-600"
+                          className="border-brand-light-blue text-brand-primary"
                           title="Linked to a host contact. Name, phone, email and host location update from the Hosts page."
                         >
                           Host{volunteer.hostLocation ? ` · ${volunteer.hostLocation}` : ''}
@@ -564,7 +565,7 @@ export default function VolunteerManagement() {
                             href={`tel:${volunteer.phone}`}
                             className="text-brand-primary hover:underline"
                           >
-                            {volunteer.phone}
+                            {formatPhoneDisplay(volunteer.phone)}
                           </a>
                         </div>
                       )}
@@ -764,7 +765,7 @@ export default function VolunteerManagement() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-sm text-gray-500">
                     New volunteers must be paired with an experienced volunteer when
                     assigned to an event.
                   </p>
@@ -832,8 +833,8 @@ export default function VolunteerManagement() {
                     </div>
 
                     {editingVolunteer.hostContactId != null ? (
-                      <div className="bg-violet-50 rounded-lg p-4">
-                        <p className="text-sm text-violet-800">
+                      <div className="bg-brand-tint rounded-lg p-4">
+                        <p className="text-sm text-brand-ink">
                           Already a host contact
                           {editingVolunteer.hostLocation
                             ? ` at ${editingVolunteer.hostLocation}`

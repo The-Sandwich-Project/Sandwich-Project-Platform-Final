@@ -2,6 +2,7 @@ import { Phone, Mail, Building, Calendar, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { EventContact } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface EventContactCardProps {
   contact: EventContact;
@@ -11,7 +12,7 @@ interface EventContactCardProps {
 export function EventContactCard({ contact, onClick }: EventContactCardProps) {
   const roleColors: Record<string, string> = {
     primary: 'bg-blue-100 text-blue-800 border-blue-200',
-    backup: 'bg-purple-100 text-purple-800 border-purple-200',
+    backup: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
     tsp: 'bg-green-100 text-green-800 border-green-200',
   };
 
@@ -44,7 +45,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
                 <Badge
                   key={role}
                   variant="outline"
-                  className={`text-xs capitalize ${roleColors[role] || ''}`}
+                  className={`text-sm capitalize ${roleColors[role] || ''}`}
                 >
                   {role === 'tsp' ? 'TSP Coordinator' : role}
                 </Badge>
@@ -61,7 +62,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
           {contact.phone && (
             <div className="flex items-center gap-2 text-sm text-slate-600">
               <Phone className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">{contact.phone}</span>
+              <span className="truncate">{formatPhoneDisplay(contact.phone)}</span>
             </div>
           )}
           {contact.email && (
@@ -100,7 +101,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
 
           {/* Status indicator */}
           {contact.hasOnlyIncompleteEvents && (
-            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
+            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-sm">
               In Progress
             </Badge>
           )}
@@ -108,7 +109,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
 
         {/* Last event date */}
         {contact.lastEventDate && (
-          <div className="text-xs text-slate-400">
+          <div className="text-sm text-slate-400">
             Last event: {formatDate(contact.lastEventDate)}
           </div>
         )}

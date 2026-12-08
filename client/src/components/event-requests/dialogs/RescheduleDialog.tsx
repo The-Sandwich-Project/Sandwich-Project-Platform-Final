@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -44,6 +45,8 @@ interface RescheduleDialogProps {
     status: string;
     scheduledEventDate: string;
     originalScheduledDate?: string | Date | null;
+    wasPostponed?: boolean;
+    postponementCount?: number;
     postponementNotes?: string;
   }) => Promise<void>;
 }
@@ -73,9 +76,14 @@ export const RescheduleDialog: React.FC<RescheduleDialogProps> = ({
     try {
       const formattedDate = format(data.newScheduledDate, 'yyyy-MM-dd');
       await onConfirm(request.id, {
-        status: 'rescheduled',
+        // "Rescheduled" was retired: a new date keeps the event Scheduled. The
+        // move is still recorded, so the card's "Rescheduled" history badge
+        // (wasPostponed) and "originally scheduled" date keep working.
+        status: 'scheduled',
         scheduledEventDate: formattedDate,
-        originalScheduledDate: request.scheduledEventDate || request.originalScheduledDate || null,
+        originalScheduledDate: request.originalScheduledDate || request.scheduledEventDate || null,
+        wasPostponed: true,
+        postponementCount: (request.postponementCount || 0) + 1,
         postponementNotes: data.rescheduleNotes || undefined,
       });
       form.reset();
@@ -88,13 +96,13 @@ export const RescheduleDialog: React.FC<RescheduleDialogProps> = ({
   if (!request) return null;
 
   const currentDate = request.scheduledEventDate
-    ? new Date(request.scheduledEventDate).toLocaleDateString('en-US', {
+    ? formatEventDay(request.scheduledEventDate, {
         month: 'long',
         day: 'numeric',
         year: 'numeric',
       })
     : request.originalScheduledDate
-    ? new Date(request.originalScheduledDate).toLocaleDateString('en-US', {
+    ? formatEventDay(request.originalScheduledDate, {
         month: 'long',
         day: 'numeric',
         year: 'numeric',

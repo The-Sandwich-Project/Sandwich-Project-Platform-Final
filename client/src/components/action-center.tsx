@@ -37,7 +37,7 @@ import {
 import { logger } from '@/lib/logger';
 import { REGULAR_THURSDAY_CAPACITY, SPECIAL_PLACEMENT_HIGH_THRESHOLD } from '@/lib/sandwich-utils';
 import { calculatePlacementTotals } from '@/lib/week-planning-utils';
-import { getTotalDriverCount } from '@/lib/assignment-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import LargeEventLogisticsModal from '@/components/modals/large-event-logistics-modal';
 import FollowUpEventsModal from '@/components/modals/follow-up-events-modal';
 import GrowthOpportunitiesModal from '@/components/modals/growth-opportunities-modal';
@@ -45,6 +45,8 @@ import MissingDriversModal from '@/components/modals/missing-drivers-modal';
 import WeekOutlookModal from '@/components/modals/week-outlook-modal';
 import NextMonthPlanningModal from '@/components/modals/next-month-planning-modal';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { parseEventDate, eventDayStart } from '@/lib/date-utils';
 
 interface ActionItem {
   id: string;
@@ -85,14 +87,7 @@ export default function ActionCenter() {
   const [isNextMonthPlanningModalOpen, setIsNextMonthPlanningModalOpen] = useState(false);
 
   // Fetch collections data
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests for forward-looking insights
   const { data: eventRequests } = useQuery<any[]>({
@@ -162,7 +157,8 @@ export default function ActionCenter() {
     const scheduledThisWeek = (eventRequests || []).filter((event) => {
       if (!event.desiredEventDate) return false;
       if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= currentWeekStart && eventDate <= currentWeekEnd;
     });
 
@@ -254,8 +250,10 @@ export default function ActionCenter() {
     // ============================================================
 
     // Find upcoming events (next 14 days) missing driver assignments
+    // End of day 14, inclusive. Event dates are noon on their day (parseEventDate).
     const twoWeeksFromNow = new Date(today);
     twoWeeksFromNow.setDate(today.getDate() + 14);
+    twoWeeksFromNow.setHours(23, 59, 59, 999);
 
     const upcomingEventsMissingDrivers = (eventRequests || []).filter((event) => {
       if (!['in_process', 'scheduled'].includes(event.status)) return false;
@@ -263,21 +261,18 @@ export default function ActionCenter() {
       if ((event.driversNeeded || 0) === 0) return false; // No drivers needed
       if (event.selfTransport) return false; // Self-transport events don't need TSP drivers
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       if (eventDate < today || eventDate > twoWeeksFromNow) return false;
 
-      // Check if drivers are assigned - include van driver and DHL van in total
-      const totalDriversAssigned = getTotalDriverCount(event);
-      const driversNeeded = event.driversNeeded || 0;
-
-      return totalDriversAssigned < driversNeeded;
+      // Open regular-driver slots (shared rule: van driver is a separate need,
+      // a tentative driver holds their slot)
+      return getDriverCoverage(event).needsDriverRecruitment;
     });
 
     if (upcomingEventsMissingDrivers.length > 0) {
       const totalDriversNeeded = upcomingEventsMissingDrivers.reduce((sum, e) => {
-        const assigned = getTotalDriverCount(e);
-        const needed = e.driversNeeded || 0;
-        return sum + (needed - assigned);
+        return sum + getDriverCoverage(e).openDriverSlots;
       }, 0);
 
       const atRiskSandwiches = upcomingEventsMissingDrivers.reduce((sum, e) => sum + (e.estimatedSandwichCount || 0), 0);
@@ -300,7 +295,8 @@ export default function ActionCenter() {
       if (!event.desiredEventDate) return false;
       if ((event.estimatedSandwichCount || 0) < 500) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= today && eventDate <= twoWeeksFromNow;
     });
 
@@ -335,7 +331,8 @@ export default function ActionCenter() {
         if (!event.desiredEventDate) return false;
         if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
 
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= weekStart && eventDate <= weekEnd;
       });
 
@@ -417,7 +414,8 @@ export default function ActionCenter() {
       const scheduledThisWeek = (eventRequests || []).filter((event) => {
         if (!event.desiredEventDate) return false;
         if (!['in_process', 'scheduled', 'completed'].includes(event.status)) return false;
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= currentWeekStart && eventDate <= currentWeekEnd;
       });
 
@@ -532,8 +530,7 @@ export default function ActionCenter() {
     const futureEventsThisMonth = (eventRequests || []).filter((e: any) => {
       const eventDate = getEffectiveEventDate(e);
       if (!eventDate || !['new', 'in_process', 'scheduled', 'completed'].includes(e.status)) return false;
-      const d = new Date(eventDate);
-      d.setHours(0, 0, 0, 0);
+      const d = eventDayStart(eventDate);
       return d >= todayStart && d >= monthStart && d <= monthEnd;
     });
     const scheduledMonthTotal = futureEventsThisMonth.reduce(
@@ -598,7 +595,8 @@ export default function ActionCenter() {
       if (event.status !== 'completed') return false;
       if (!event.desiredEventDate) return false;
 
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       const eventYear = eventDate.getFullYear();
       return eventYear >= twoYearsAgo && eventYear <= currentYear;
     });
@@ -659,11 +657,13 @@ export default function ActionCenter() {
       const nextMonthYear = nextMonth.getFullYear();
 
       // Check how many events are already scheduled for next month
-      const nextMonthEnd = new Date(nextMonthYear, nextMonth.getMonth() + 1, 0);
+      // End of the month's last day: event dates are noon on their day.
+      const nextMonthEnd = new Date(nextMonthYear, nextMonth.getMonth() + 1, 0, 23, 59, 59, 999);
       const scheduledNextMonth = (eventRequests || []).filter((event) => {
         if (!['in_process', 'scheduled'].includes(event.status)) return false;
         if (!event.desiredEventDate) return false;
-        const eventDate = new Date(event.desiredEventDate);
+        const eventDate = parseEventDate(event.desiredEventDate);
+        if (!eventDate) return false;
         return eventDate >= nextMonth && eventDate <= nextMonthEnd;
       });
 
@@ -824,7 +824,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-red-600/90">High Priority</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-red-600/90">High Priority</p>
                   <p className="text-xl sm:text-2xl font-bold text-red-600 mt-0.5">
                     {actionItems.filter((a) => a.priority === 'high').length}
                   </p>
@@ -838,7 +838,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-brand-primary/90">Recruitment</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-brand-primary/90">Recruitment</p>
                   <p className="text-xl sm:text-2xl font-bold text-brand-primary mt-0.5">
                     {actionItems.filter((a) => a.category === 'volunteer-recruitment').length}
                   </p>
@@ -852,7 +852,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-brand-teal/90">Scheduling</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-brand-teal/90">Scheduling</p>
                   <p className="text-xl sm:text-2xl font-bold text-brand-teal mt-0.5">
                     {actionItems.filter((a) => a.category === 'scheduling').length}
                   </p>
@@ -866,7 +866,7 @@ export default function ActionCenter() {
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6 px-3 sm:px-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-green-600/90">Recognition</p>
+                  <p className="text-sm sm:text-sm font-semibold uppercase tracking-wide text-green-600/90">Recognition</p>
                   <p className="text-xl sm:text-2xl font-bold text-green-600 mt-0.5">
                     {actionItems.filter((a) => a.category === 'recognition').length}
                   </p>

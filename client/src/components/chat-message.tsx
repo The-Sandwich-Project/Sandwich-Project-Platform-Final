@@ -71,9 +71,9 @@ export default function ChatMessageComponent({
       'bg-brand-primary',
       'bg-green-500',
       'bg-yellow-500',
-      'bg-purple-500',
+      'bg-brand-primary',
       'bg-pink-500',
-      'bg-indigo-500',
+      'bg-brand-primary',
       'bg-teal-500',
     ];
     const hash = userId.split('').reduce((a, b) => {
@@ -98,7 +98,7 @@ export default function ChatMessageComponent({
           <span className="font-semibold text-sm text-gray-900">
             {message.userName}
           </span>
-          <span className="text-xs text-gray-500">
+          <span className="text-sm text-gray-500">
             {formatDistanceToNow(message.timestamp, { addSuffix: true })}
             {message.edited && (
               <span className="ml-1 text-gray-400">(edited)</span>

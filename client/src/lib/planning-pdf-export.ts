@@ -5,6 +5,7 @@
 
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { eventDayStart, eventDateTime } from './date-utils';
 
 // Brand colors
 const COLORS = {
@@ -51,7 +52,7 @@ interface StaffingWeekData {
 const formatDate = (dateStr: string | null | undefined): string => {
   if (!dateStr) return 'TBD';
   try {
-    const date = new Date(dateStr);
+    const date = eventDayStart(dateStr);
     return date.toLocaleDateString('en-US', {
       weekday: 'short',
       month: 'short',
@@ -381,9 +382,9 @@ const generatePDFStyles = () => `
       color: ${COLORS.primary} !important;
     }
 
-    .badge-purple {
-      background-color: #F3E8FF !important;
-      color: #7C3AED !important;
+    .badge-van {
+      background-color: #E9EFF3 !important;
+      color: #114154 !important;
     }
 
     .no-events {
@@ -415,7 +416,7 @@ export function generateSandwichPlanningPDF(weekData: SandwichWeekData): string 
     if (!dateA && !dateB) return 0;
     if (!dateA) return 1;
     if (!dateB) return -1;
-    return new Date(dateA).getTime() - new Date(dateB).getTime();
+    return eventDateTime(dateA) - eventDateTime(dateB);
   });
 
   const weekTotal = sortedEvents.reduce((sum, e) => sum + getSandwichCount(e), 0);
@@ -507,7 +508,7 @@ export function generateStaffingPlanningPDF(weekData: StaffingWeekData): string 
     if (!dateA && !dateB) return 0;
     if (!dateA) return 1;
     if (!dateB) return -1;
-    return new Date(dateA).getTime() - new Date(dateB).getTime();
+    return eventDateTime(dateA) - eventDateTime(dateB);
   });
 
   const totalUnfulfilled = weekData.unfulfilled.drivers +
@@ -546,7 +547,7 @@ export function generateStaffingPlanningPDF(weekData: StaffingWeekData): string 
             <div class="badges">
               ${driversNeeded > 0 ? `<span class="badge badge-red">🚗 ${driversNeeded} Driver${driversNeeded > 1 ? 's' : ''} Needed</span>` : ''}
               ${volunteersNeeded > 0 ? `<span class="badge badge-blue">👤 ${volunteersNeeded} Volunteer${volunteersNeeded > 1 ? 's' : ''} Needed</span>` : ''}
-              ${vanDriverNeeded > 0 ? `<span class="badge badge-purple">🚐 Van Driver Needed</span>` : ''}
+              ${vanDriverNeeded > 0 ? `<span class="badge badge-van">🚐 Van Driver Needed</span>` : ''}
             </div>
           </div>
         `;

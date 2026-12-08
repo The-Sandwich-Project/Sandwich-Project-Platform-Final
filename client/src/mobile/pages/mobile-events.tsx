@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { MobileShell } from '../components/mobile-shell';
 import { cn } from '@/lib/utils';
-import { format, isToday, isTomorrow, isThisWeek } from 'date-fns';
+import { format, isToday, isTomorrow, isThisWeek, startOfDay } from 'date-fns';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 
 import { usePageSession } from '@/hooks/usePageSession';
@@ -67,7 +67,8 @@ export function MobileEvents() {
       case 'week':
         return isThisWeek(eventDate);
       case 'upcoming':
-        return eventDate >= new Date();
+        // Today's events stay in Upcoming all day.
+        return eventDate >= startOfDay(new Date());
       default:
         return true;
     }
@@ -220,7 +221,7 @@ function EventCard({
           </div>
 
           {needsDrivers && (
-            <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full font-medium">
+            <span className="text-sm bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full font-medium">
               Needs drivers
             </span>
           )}

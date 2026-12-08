@@ -40,6 +40,7 @@ import { smsTestingRoutes } from './sms-testing';
 import { smsAnnouncementRoutes } from './sms-announcement';
 import quickSmsRouter from './quick-sms';
 import monitoringRouter from './monitoring';
+import collectionRemindersRouter from './collection-reminders';
 import enhancedActivityRouter from './enhanced-user-activity';
 import { wishlistSuggestionsRouter, wishlistActivityRouter } from './wishlist';
 import { streamRoutes } from './stream';
@@ -55,7 +56,6 @@ import { createDashboardDocumentsRoutes } from './dashboard-documents';
 import { createDriversRouter } from './drivers';
 import { createVolunteersRouter } from './volunteers';
 import { createHostsRouter } from './hosts';
-import { createEventRemindersRouter } from './event-reminders';
 import eventCheckInRemindersRouter from './event-check-in-reminders';
 import { createEmailRouter } from './email-routes';
 import { createEmailDraftsRouter } from './email-drafts';
@@ -73,6 +73,7 @@ import { createSandwichDistributionsRouter } from './sandwich-distributions';
 import { createImportEventsRouter } from './import-events';
 import { createDataManagementRouter } from './data-management';
 import { createPasswordResetRouter } from './password-reset';
+import { createEmailPreferencesRouter } from '../services/email/preferences';
 import { createMessageNotificationsRouter } from './message-notifications';
 import { createAnnouncementsRouter } from './announcements';
 import { createPerformanceRouter } from './performance';
@@ -91,6 +92,8 @@ import { aiAnalystRouter } from './ai-analyst';
 import { createAlertRequestsRouter, createAIAlertRouter } from './alert-requests';
 import { createAppSettingsRouter } from './app-settings';
 import { createCollectiveLearningAutoLogRouter } from './collective-learning-auto-log';
+import { createPeopleRouter } from './people';
+import { createVolunteerDirectoryRouter } from './volunteer-directory';
 import { createDbBackupRouter } from './db-backup';
 import { createNavUserViewRouter } from './nav-user-view';
 import { createCollectionFavoritesRouter } from './collection-favorites';
@@ -230,6 +233,13 @@ export function createMainRoutes(deps: RouterDependencies) {
     ...createPublicMiddleware(),
     passwordResetRouter
   );
+
+  // ========================================================================
+  // EMAIL PREFERENCES / UNSUBSCRIBE - public (linked from every email).
+  // GET only shows the page; changes need a POST, so link scanners can't
+  // unsubscribe anyone. See server/services/email/preferences.ts.
+  // ========================================================================
+  router.use('/api', ...createPublicMiddleware(), createEmailPreferencesRouter());
 
   // ========================================================================
   // API KEY AUTHENTICATION - Extract API key from Authorization header
@@ -855,6 +865,15 @@ export function createMainRoutes(deps: RouterDependencies) {
   );
   router.use('/api/monitoring', createErrorHandler('monitoring'));
 
+  // Who gets weekly collection reminders + per-user text settings (admin)
+  router.use(
+    '/api/collection-reminders',
+    deps.isAuthenticated,
+    ...createStandardMiddleware(),
+    collectionRemindersRouter
+  );
+  router.use('/api/collection-reminders', createErrorHandler('collection-reminders'));
+
   // Wishlist routes - mount directly to match frontend expectations
   router.use(
     '/api/wishlist-suggestions',
@@ -1052,16 +1071,6 @@ export function createMainRoutes(deps: RouterDependencies) {
   router.use('/api/dashboard*', createErrorHandler('dashboard'));
   router.use('/api/activity*', createErrorHandler('activity'));
 
-  // Event reminders
-  const eventRemindersRouter = createEventRemindersRouter(deps);
-  router.use(
-    '/api/event-reminders',
-    deps.isAuthenticated,
-    ...createStandardMiddleware(),
-    eventRemindersRouter
-  );
-  router.use('/api/event-reminders', createErrorHandler('event-reminders'));
-
   // Event check-in reminders (per-event recurring notification toggle)
   router.use(
     '/api/event-check-in-reminders',
@@ -1102,6 +1111,16 @@ export function createMainRoutes(deps: RouterDependencies) {
     '/api/collective-learning-auto-log',
     createErrorHandler('collective-learning-auto-log')
   );
+
+  // People admin (people/places rebuild): super admins and admins only.
+  // Not /api/people: that prefix is the app-wide search (people-search.ts).
+  router.use('/api/people-admin', deps.isAuthenticated, ...createStandardMiddleware(), createPeopleRouter());
+  router.use('/api/people-admin', createErrorHandler('people-admin'));
+
+  // Volunteers directory from `people` (step 7c-1). Same access as the old
+  // Volunteers Directory; read-only.
+  router.use('/api/volunteer-directory', deps.isAuthenticated, ...createStandardMiddleware(), createVolunteerDirectoryRouter());
+  router.use('/api/volunteer-directory', createErrorHandler('volunteer-directory'));
 
   // Admin-only manual trigger for the weekly Google Drive DB backup
   router.use(
@@ -1452,7 +1471,7 @@ export function createMainRoutes(deps: RouterDependencies) {
 
       // Send admin email with full context
       try {
-        const { sendEmail } = await import('../services/sendgrid');
+        const { sendEmailOrThrow: sendEmail } = await import('../services/email');
 
         const userLine = userId
           ? `${escapeHtml(userName || userEmail || userId)}${userEmail ? ` &lt;${escapeHtml(userEmail)}&gt;` : ''}${userRole ? ` · ${escapeHtml(userRole)}` : ''}`
@@ -1504,6 +1523,7 @@ export function createMainRoutes(deps: RouterDependencies) {
           .join('\n');
 
         await sendEmail({
+          emailStream: 'operational',
           to: 'katie@thesandwichproject.org',
           from: 'noreply@thesandwichproject.org',
           subject: `[TSP App Error] ${message || 'Unknown error'} — ${url || 'unknown page'}`,
@@ -1611,7 +1631,7 @@ export function createMainRoutes(deps: RouterDependencies) {
     }
   );
 
-  // Admin-only: integration health check (OpenAI, Twilio, SendGrid, etc.)
+  // Admin-only: integration health check (OpenAI, Twilio SMS, Twilio Email, etc.)
   router.get(
     '/api/admin/system-health',
     deps.isAuthenticated,

@@ -1,3 +1,4 @@
+import { eventDayStart } from '@/lib/date-utils';
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ import {
 } from '@/components/ui/dialog';
 import { useMessageAboutEvent } from '@/components/chat/chat-dock-context';
 import { useEventCollaboration } from '@/hooks/use-event-collaboration';
-import { CommentThread, CompactPresenceBadge } from '@/components/collaboration';
+import { CompactPresenceBadge } from '@/components/collaboration';
 import { getDisplayName } from '@/lib/userHelpers';
 import { useAuth } from '@/hooks/useAuth';
 import { useState } from 'react';
@@ -45,6 +46,8 @@ import {
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { CardActionRow, ActionRowSpacer } from './card-ui';
+import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface DeclinedCardProps {
   request: EventRequest;
@@ -110,7 +113,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const isPast = (() => {
     if (!displayDate) return false;
     // Parse the event date as midnight local time (not UTC)
-    const eventDate = new Date(displayDate + 'T00:00:00');
+    const eventDate = eventDayStart(displayDate);
     // Get today's date at midnight local time
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -121,12 +124,12 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   // Calculate relative time
   const getRelativeTime = (dateString: string) => {
     // Fix timezone issue by treating both dates as local
-    const date = new Date(dateString + 'T00:00:00');
+    const date = eventDayStart(dateString);
     const today = new Date();
     today.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
     
     const diffTime = date.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Tomorrow';
@@ -164,7 +167,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const isEditingDate = isEditingThisCard && editingField === dateFieldToEdit;
 
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex items-start justify-between mb-3">
       <div className="flex items-start space-x-3 min-w-0 flex-1">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -216,7 +219,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {/* TSP Contact */}
@@ -227,7 +230,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                   {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
                 </span>
                 {request.tspContactAssignedDate && (
-                  <span className="ml-2 text-xs text-gray-500">
+                  <span className="ml-2 text-sm text-gray-500">
                     (assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()})
                   </span>
                 )}
@@ -269,7 +272,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => startEditing(dateFieldToEdit, formatDateForInput(displayDate?.toString() || ''))}
-                      className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:h-6"
                       title={`Edit ${dateLabel}`}
                       data-testid="button-edit-date"
                     >
@@ -300,7 +303,6 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
   resolveUserName,
 }) => {
   const messageAboutEvent = useMessageAboutEvent(request);
-  const [showComments, setShowComments] = React.useState(false);
   const { user } = useAuth();
   const collaboration = useEventCollaboration(request.id);
   const dateInfo = formatEventDate(request.desiredEventDate || '');
@@ -319,7 +321,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
         />
 
         {/* Decline Info */}
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3 mb-3">
           <div className="bg-red-50 rounded-lg p-3">
             <div className="flex items-center gap-2">
               <XCircle className="w-4 h-4 text-red-600" />
@@ -338,41 +340,44 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
               </p>
             )}
             {(request.declinedNotes || request.cancelledNotes) && (
-              <p className="text-xs text-red-500 mt-1 italic">
+              <p className="text-sm text-red-500 mt-1 italic">
                 {request.declinedNotes || request.cancelledNotes}
               </p>
             )}
           </div>
 
-          {/* Original Request Info */}
-          <div className="bg-white/70 rounded-lg p-3 space-y-2">
-            <div>
-              <p className="text-sm text-gray-500">Originally Requested Date</p>
-              <p className="font-medium flex items-center gap-1">
-                <Calendar className="w-4 h-4" />
-                {dateInfo.display}
-              </p>
+          {/* Request info and contact sit side by side on wide screens */}
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            {/* Original Request Info */}
+            <div className="min-w-0 break-words bg-white/70 rounded-lg p-3 space-y-2">
+              <div>
+                <p className="text-sm text-gray-500">Originally Requested Date</p>
+                <p className="font-medium flex items-center gap-1">
+                  <Calendar className="w-4 h-4" />
+                  {dateInfo.display}
+                </p>
+              </div>
+              {request.estimatedAttendance && (
+                <div>
+                  <p className="text-sm text-gray-500">Estimated Attendance</p>
+                  <p className="font-medium">{request.estimatedAttendance}</p>
+                </div>
+              )}
+              {!!request.estimatedSandwichCount && (
+                <div>
+                  <p className="text-sm text-gray-500">Sandwich Count Requested</p>
+                  <p className="font-medium">{request.estimatedSandwichCount}</p>
+                </div>
+              )}
             </div>
-            {request.estimatedAttendance && (
-              <div>
-                <p className="text-sm text-gray-500">Estimated Attendance</p>
-                <p className="font-medium">{request.estimatedAttendance}</p>
-              </div>
-            )}
-            {request.estimatedSandwichCount && (
-              <div>
-                <p className="text-sm text-gray-500">Sandwich Count Requested</p>
-                <p className="font-medium">{request.estimatedSandwichCount}</p>
-              </div>
-            )}
-          </div>
 
-          {/* Contact Info */}
-          <div className="bg-white/70 rounded-lg p-3">
-            <p className="text-sm font-medium mb-1">Contact:</p>
-            <p className="text-sm">{request.firstName} {request.lastName}</p>
-            <p className="text-sm text-gray-600">{request.email}</p>
-            {request.phone && <p className="text-sm text-gray-600">{request.phone}</p>}
+            {/* Contact Info */}
+            <div className="min-w-0 break-words bg-white/70 rounded-lg p-3">
+              <p className="text-sm font-medium mb-1">Contact:</p>
+              <p className="text-sm">{request.firstName} {request.lastName}</p>
+              <p className="text-sm text-gray-600">{request.email}</p>
+              {request.phone && <p className="text-sm text-gray-600">{formatPhoneDisplay(request.phone)}</p>}
+            </div>
           </div>
 
           {/* Notes */}
@@ -383,47 +388,14 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
           )}
         </div>
 
-        {/* Communication & Notes Section */}
-        {request.id && (
-          <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowComments(!showComments)}
-              className="w-full justify-between text-gray-700 hover:text-gray-700 hover:bg-gray-50 font-medium p-2 h-auto mb-2"
-            >
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-gray-600" />
-                <h3 className="text-sm font-semibold">Team Comments</h3>
-                {collaboration.comments && collaboration.comments.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">
-                    {collaboration.comments.length}
-                  </Badge>
-                )}
-              </div>
-              {showComments ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </Button>
-
-            {showComments && (
-              <div className="mt-3 max-h-[500px]">
-                <CommentThread
-                  comments={collaboration.comments || []}
-                  currentUserId={user?.id || ''}
-                  currentUserName={
-                    user?.displayName ||
-                    getDisplayName(user?.firstName ?? undefined, user?.lastName ?? undefined, user?.email ?? undefined)
-                  }
-                  eventId={request.id}
-                  onAddComment={collaboration.addComment}
-                  onEditComment={collaboration.updateComment}
-                  onDeleteComment={collaboration.deleteComment}
-                  isLoading={collaboration.commentsLoading || false}
-                />
-              </div>
-            )}
-
-          </div>
-        )}
+        {/* Notes: New Event Flags on New cards, read-only earlier comments elsewhere */}
+        <EventNotesSection
+          eventId={request.id}
+          mode="earlier"
+          collaboration={collaboration}
+          currentUserId={user?.id || ''}
+          currentUserName={(user as any)?.fullName || user?.email || ''}
+        />
 
         {/* Action Buttons */}
         <TooltipProvider>
@@ -434,7 +406,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
                   size="sm"
                   variant="default"
                   onClick={onReactivate}
-                  className="bg-[#FBAD3F] hover:bg-[#e89a2d] text-white h-8"
+                  className="bg-[#FBAD3F] hover:bg-[#e89a2d] text-white h-8 md:min-h-0 md:h-8"
                 >
                   <RefreshCw className="w-4 h-4 mr-1" />
                   Reactivate Request
@@ -447,7 +419,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onView} className="h-8">
+                <Button size="sm" variant="outline" onClick={onView} className="h-8 md:min-h-0 md:h-8">
                   <Eye className="w-4 h-4 mr-1" />
                   View Details
                 </Button>
@@ -459,7 +431,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onEdit} data-testid="button-edit" className="h-8">
+                <Button size="sm" variant="outline" onClick={onEdit} data-testid="button-edit" className="h-8 md:min-h-0 md:h-8">
                   <Edit2 className="w-4 h-4 mr-1" />
                   Edit Event
                 </Button>
@@ -472,7 +444,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
             {onDuplicate && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline" onClick={onDuplicate} data-testid="button-duplicate" className="h-8">
+                  <Button size="sm" variant="outline" onClick={onDuplicate} data-testid="button-duplicate" className="h-8 md:min-h-0 md:h-8">
                     <Copy className="w-4 h-4 mr-1" />
                     Duplicate
                   </Button>
@@ -486,7 +458,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
             {request.phone && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline" onClick={onCall} className="h-8">
+                  <Button size="sm" variant="outline" onClick={onCall} className="h-8 md:min-h-0 md:h-8">
                     <Phone className="w-4 h-4 mr-1" />
                     Call
                   </Button>
@@ -499,7 +471,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onContact} className="h-8">
+                <Button size="sm" variant="outline" onClick={onContact} className="h-8 md:min-h-0 md:h-8">
                   <Mail className="w-4 h-4 mr-1" />
                   Email
                 </Button>
@@ -515,7 +487,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
                   size="sm"
                   variant="outline"
                   onClick={onLogContact}
-                  className="border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10 h-8"
+                  className="border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10 h-8 md:min-h-0 md:h-8"
                 >
                   <FileText className="w-4 h-4 mr-1" />
                   Log Contact
@@ -534,7 +506,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
                   size="sm"
                   onClick={messageAboutEvent}
                   variant="ghost"
-                  className="text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 h-8"
+                  className="text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 h-8 md:min-h-0 md:h-8"
                   aria-label="Message about this event"
                 >
                   <MessageSquare className="w-4 h-4" aria-hidden="true" />
@@ -554,7 +526,7 @@ export const DeclinedCard: React.FC<DeclinedCardProps> = ({
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-red-600 hover:text-red-700 h-8"
+                          className="text-red-600 hover:text-red-700 h-8 md:min-h-0 md:h-8"
                           data-testid="button-delete-request"
                         >
                           <Trash2 className="w-4 h-4" />

@@ -137,12 +137,12 @@ export function RealTimeKudosNotifier() {
           <p className="text-sm bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded">
             "{kudos.content}"
           </p>
-          <p className="text-xs text-gray-500">{timeAgo}</p>
+          <p className="text-sm text-gray-500">{timeAgo}</p>
           <div className="flex gap-2 mt-3">
             <button
               data-testid={`kudos-toast-view-archive-${kudos.id}`}
               onClick={() => handleViewArchive()}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
             >
               <Eye className="w-3 h-3" />
               View Archive
@@ -167,12 +167,12 @@ export function RealTimeKudosNotifier() {
           <p className="text-sm">
             You have <strong>{remainingCount}</strong> more kudos waiting!
           </p>
-          <p className="text-xs text-gray-500">Total new: {totalCount} kudos</p>
+          <p className="text-sm text-gray-500">Total new: {totalCount} kudos</p>
           <div className="flex gap-2 mt-3">
             <button
               data-testid="kudos-toast-summary-view-archive"
               onClick={() => handleViewArchive()}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
+              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-teal-600 text-white rounded-md hover:bg-teal-700 transition-colors"
             >
               <Eye className="w-3 h-3" />
               View All in Archive
@@ -186,7 +186,7 @@ export function RealTimeKudosNotifier() {
 
   const handleViewArchive = () => {
     // Navigate to the kudos archive page
-    window.location.hash = '#/dashboard?section=kudos';
+    window.location.assign('/dashboard?section=kudos');
   };
 
   // This component doesn't render anything - it only manages notifications

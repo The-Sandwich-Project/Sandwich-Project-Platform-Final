@@ -609,7 +609,7 @@ export default function CompactCollectionForm({
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3" align="start" side="bottom">
         <div className="space-y-2">
-          <p className="text-xs text-gray-600">
+          <p className="text-sm text-gray-600">
             Calculate your count (e.g., 150 - 25 = 125)
           </p>
 
@@ -796,14 +796,14 @@ export default function CompactCollectionForm({
                   <p className="text-sm font-medium text-blue-800">
                     Did you collect these sandwiches on {formatDateForDisplay(previousWednesday)}?
                   </p>
-                  <p className="text-xs text-blue-700 mt-1">
+                  <p className="text-sm text-blue-700 mt-1">
                     Collections typically happen on Wednesdays. Setting the correct collection date helps keep our records accurate.
                   </p>
                   <div className="flex flex-wrap gap-2 mt-2">
                     <Button
                       type="button"
                       size="sm"
-                      className="bg-blue-600 hover:bg-blue-700 text-white h-8 text-xs"
+                      className="bg-blue-600 hover:bg-blue-700 text-white h-8 text-sm"
                       onClick={() => {
                         setDate(previousWednesday);
                         setWednesdaySuggestionDismissed(true);
@@ -816,7 +816,7 @@ export default function CompactCollectionForm({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="text-blue-700 hover:text-blue-800 hover:bg-blue-100 h-8 text-xs"
+                      className="text-blue-700 hover:text-blue-800 hover:bg-blue-100 h-8 text-sm"
                       onClick={() => setWednesdaySuggestionDismissed(true)}
                     >
                       No, keep current date
@@ -889,7 +889,7 @@ export default function CompactCollectionForm({
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-gray-300"></div>
               </div>
-              <span className="relative bg-gray-50 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <span className="relative bg-gray-50 px-4 text-sm font-medium text-gray-500 uppercase tracking-wider">
                 or break down by type
               </span>
             </div>
@@ -899,11 +899,11 @@ export default function CompactCollectionForm({
               <div className="flex flex-wrap justify-center items-center gap-3">
                 {[
                   { key: 'deli' as const, label: 'Deli', color: 'focus:border-green-400' },
-                  { key: 'pbj' as const, label: 'PB&J', color: 'focus:border-purple-400' },
+                  { key: 'pbj' as const, label: 'PB&J', color: 'focus:border-brand-light-blue' },
                   { key: 'other' as const, label: 'Generic', color: 'focus:border-gray-400' }
                 ].map(({ key, label, color }) => (
                   <div key={key} className="flex flex-col items-center">
-                    <label className="text-xs text-gray-600 mb-1 font-medium">{label}</label>
+                    <label className="text-sm text-gray-600 mb-1 font-medium">{label}</label>
                     <div className="relative">
                       <Input
                         type="number"
@@ -941,7 +941,7 @@ export default function CompactCollectionForm({
 
             {/* Mode indicator */}
             <div className="text-center mt-4">
-              <span className="text-xs text-gray-500">
+              <span className="text-sm text-gray-500">
                 {totalMode === 'simple'
                   ? hasDetails
                     ? "Start typing in any box above to switch modes"
@@ -1033,7 +1033,7 @@ export default function CompactCollectionForm({
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <div>
-                      <label className="text-xs font-medium text-gray-700">Deli</label>
+                      <label className="text-sm font-medium text-gray-700">Deli</label>
                       <div className="relative">
                         <Input
                           type="number"
@@ -1065,7 +1065,7 @@ export default function CompactCollectionForm({
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-gray-700">PBJ</label>
+                      <label className="text-sm font-medium text-gray-700">PBJ</label>
                       <div className="relative">
                         <Input
                           type="number"
@@ -1097,7 +1097,7 @@ export default function CompactCollectionForm({
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-gray-700">Generic</label>
+                      <label className="text-sm font-medium text-gray-700">Generic</label>
                       <div className="relative">
                         <Input
                           type="number"
@@ -1130,7 +1130,7 @@ export default function CompactCollectionForm({
                     </div>
                   </div>
                   {(newGroupDeli > 0 || newGroupPbj > 0 || newGroupOther > 0) && (
-                    <div className={`text-center text-xs rounded p-2 border-2 ${
+                    <div className={`text-center text-sm rounded p-2 border-2 ${
                       groupBreakdownError 
                         ? 'bg-red-50 border-red-400 text-red-800' 
                         : 'bg-green-50 border-green-400 text-green-800'
@@ -1152,9 +1152,9 @@ export default function CompactCollectionForm({
                     <div className="bg-red-50 border border-red-400 rounded-lg p-2">
                       <div className="flex items-start gap-2">
                         <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
-                        <div className="text-xs text-red-800">
+                        <div className="text-sm text-red-800">
                           <p className="font-medium">{groupBreakdownError}</p>
-                          <p className="text-xs mt-1">
+                          <p className="text-sm mt-1">
                             Please adjust the values so they add up to {newGroupCount}.
                           </p>
                         </div>
@@ -1166,7 +1166,7 @@ export default function CompactCollectionForm({
                   // Placeholder when not using breakdown - show disabled inputs
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pointer-events-none">
                     <div>
-                      <label className="text-xs font-medium text-gray-700">Deli</label>
+                      <label className="text-sm font-medium text-gray-700">Deli</label>
                       <Input
                         type="number"
                         value=""
@@ -1176,7 +1176,7 @@ export default function CompactCollectionForm({
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-gray-700">PBJ</label>
+                      <label className="text-sm font-medium text-gray-700">PBJ</label>
                       <Input
                         type="number"
                         value=""
@@ -1186,7 +1186,7 @@ export default function CompactCollectionForm({
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-gray-700">Generic</label>
+                      <label className="text-sm font-medium text-gray-700">Generic</label>
                       <Input
                         type="number"
                         value=""
@@ -1203,7 +1203,7 @@ export default function CompactCollectionForm({
                 <Button
                   onClick={addGroup}
                   disabled={!newGroupName || newGroupCount <= 0 || !!groupBreakdownError}
-                  className="flex-1 h-12 md:h-10 text-lg md:text-base bg-brand-light-blue hover:bg-brand-primary"
+                  className="flex-1 h-12 md:h-10 text-lg md:text-base bg-brand-primary hover:bg-brand-primary-dark"
                   data-testid="button-add-group"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -1236,7 +1236,7 @@ export default function CompactCollectionForm({
                         <p className="font-medium">
                           Group information incomplete
                         </p>
-                        <p className="text-xs mt-1">
+                        <p className="text-sm mt-1">
                           Please enter both group name and sandwich count before
                           adding.
                         </p>
@@ -1265,7 +1265,7 @@ export default function CompactCollectionForm({
                       {group.count}
                     </div>
                     {(group.deli || group.pbj || group.generic) && (
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-sm text-gray-600 mt-1">
                         {[
                           group.deli && `Deli: ${group.deli}`,
                           group.pbj && `PBJ: ${group.pbj}`,
@@ -1288,7 +1288,7 @@ export default function CompactCollectionForm({
                   <p className="font-medium">
                     "{newGroupName}" ({newGroupCount} sandwiches) will be included
                   </p>
-                  <p className="text-xs mt-1 text-blue-600">
+                  <p className="text-sm mt-1 text-blue-600">
                     This group will be automatically added when you save. Or click "Add This Group" first if you want to add more groups.
                   </p>
                 </div>

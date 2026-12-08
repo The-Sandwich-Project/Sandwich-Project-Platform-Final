@@ -10,7 +10,6 @@ import type {
 import { PERMISSIONS } from '@shared/auth-utils';
 import {
   aiAnalystRequestSchema,
-  aiAnalystResponseSchema,
   type AnalystDataset,
 } from '@shared/ai-analyst-contract';
 import { checkPermission } from '@shared/unified-auth-utils';
@@ -20,6 +19,7 @@ import {
   runAnalystQuery,
 } from '../services/ai-analyst-query-runner';
 import type { AnalystRelation } from '../services/ai-analyst-sql-guard';
+import { normalizeAnalystFinalResponse } from '../services/ai-analyst-response';
 import { logger } from '../utils/production-safe-logger';
 import type { AuthenticatedRequest } from '../types/express';
 
@@ -77,13 +77,13 @@ const aiAnalystRateLimiter = rateLimit({
 });
 
 function getOpenAIClient(): OpenAI {
-  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  // Uses our own OpenAI account (OPENAI_API_KEY), not the Replit AI Integrations proxy.
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    throw new Error('AI integrations are not configured.');
+    throw new Error('OPENAI_API_KEY is not configured.');
   }
   return new OpenAI({
     apiKey,
-    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     timeout: 45_000,
     maxRetries: 0,
   });
@@ -127,6 +127,8 @@ id, collection_date, host_name, individual_sandwiches, individual_deli, individu
 Query rules:
 - Use standard PostgreSQL SELECT or WITH queries. You can aggregate across the full relation history, use joins, date filtering, grouping, window functions, and follow-up queries.
 - The server permits at most ${MAX_ANALYST_QUERY_ITERATIONS} query calls per answer and caps returned rows. Aggregate in SQL when possible; use LIMIT/OFFSET for record listings.
+- Column types: analyst_collections.collection_date is a DATE (NULL when the stored value was not a valid date). desired_event_date, scheduled_event_date and effective_event_date are DATEs (calendar days, no time); created_at and status_changed_at are timestamps (UTC). group_collections is a jsonb array.
+- Only common read-only functions are allowed (aggregates, window functions, date_trunc, date_part, EXTRACT, to_char, now, make_date, age, generate_series, coalesce, round, jsonb_array_elements and similar). Use CURRENT_DATE for "today". If a query is rejected, the error names what to change: fix that and retry instead of giving up.
 - Never put a database command, credentials, or SQL text in the final answer. Query execution is server-mediated and read-only.
 - Every number or factual claim in the answer must be based on a query result from this conversation. State when there are no matching records or insufficient data.
 
@@ -137,22 +139,13 @@ Data semantics:
 - Exclude soft-deleted records automatically; both relations already do this.
 - For request lead time, only treat created_at as reliable for web-form records created on or after 2025-08-25 Eastern time. Exclude external_id beginning planning-sheet: or manual-, and non-null manual_entry_source. The schema has no separate actual-event-date field, so completed-event analysis uses effective_event_date.
 
-Use the available records and fields as needed. For any table or chart, return valid JSON only at the end with:
+Use the available records and fields as needed. Your final message must ALWAYS be a single JSON object and nothing else (no code fences, no text before or after it), even when the answer is plain text:
 {
   "analysis": "concise written answer",
-  "table": { "title": "optional", "columns": ["..."], "rows": [["...", 123]] },
-  "chart": { "type": "bar|line|pie", "title": "optional", "data": [{"name": "label", "value": 123}], "description": "optional" }
+  "table": { "title": "Table title", "columns": ["..."], "rows": [["...", 123]] },
+  "chart": { "type": "bar|line|pie", "title": "Chart title", "data": [{"name": "label", "value": 123}], "description": "optional" }
 }
-Omit table/chart when unnecessary. Never include raw SQL in the JSON.`;
-}
-
-function parseFinalResponse(content: string | null) {
-  if (!content) return { success: false as const };
-  try {
-    return aiAnalystResponseSchema.safeParse(JSON.parse(content));
-  } catch {
-    return { success: false as const };
-  }
+"table" and "chart" are optional; omit them when unnecessary. When included, each needs a title. Tables: at most 8 columns and 50 rows, every row the same length as columns, cells are strings or numbers (no nulls). Charts: at most 60 points, values are non-negative numbers. Never include raw SQL in the JSON.`;
 }
 
 function auditQueryMetadata(
@@ -245,9 +238,9 @@ aiAnalystRouter.post(
         { role: 'user', content: parsedRequest.data.message },
       ];
       const client = getOpenAIClient();
-      let finalResponse:
-        | ReturnType<typeof aiAnalystResponseSchema.safeParse>
-        | { success: false } = { success: false };
+      let finalResponse: ReturnType<typeof normalizeAnalystFinalResponse> =
+        null;
+      let lastFinishReason: string | null | undefined;
 
       let modelTurns = 0;
       while (modelTurns < MAX_ANALYST_MODEL_TURNS) {
@@ -262,10 +255,23 @@ aiAnalystRouter.post(
           reasoning_effort: 'minimal',
         });
         const assistantMessage = completion.choices[0]?.message;
+        lastFinishReason = completion.choices[0]?.finish_reason;
         if (!assistantMessage) break;
 
         if (!assistantMessage.tool_calls?.length) {
-          finalResponse = parseFinalResponse(assistantMessage.content);
+          // A reply cut off by the token limit is never a finished answer.
+          finalResponse =
+            lastFinishReason === 'length'
+              ? null
+              : normalizeAnalystFinalResponse(assistantMessage.content);
+          if (!finalResponse) {
+            // Empty or unusable answer (e.g. the token budget ran out):
+            // record it and let the forced final-answer call below retry.
+            messages.push({
+              role: 'assistant',
+              content: assistantMessage.content ?? '',
+            });
+          }
           break;
         }
 
@@ -325,21 +331,45 @@ aiAnalystRouter.post(
         });
       }
 
-      if (!finalResponse.success) {
+      if (!finalResponse) {
         const completion = await client.chat.completions.create({
           model: 'gpt-5',
-          messages,
+          messages: [
+            ...messages,
+            {
+              role: 'user',
+              content:
+                'Stop querying. Using only the query results above, reply now with the final JSON object described in the instructions. Keep the analysis concise.',
+            },
+          ],
           tools: ANALYST_TOOLS,
           tool_choice: 'none',
-          max_completion_tokens: 4_000,
+          max_completion_tokens: 6_000,
           reasoning_effort: 'minimal',
         });
-        finalResponse = parseFinalResponse(
-          completion.choices[0]?.message.content ?? null
-        );
+        lastFinishReason = completion.choices[0]?.finish_reason;
+        finalResponse =
+          lastFinishReason === 'length'
+            ? null
+            : normalizeAnalystFinalResponse(
+                completion.choices[0]?.message.content ?? null
+              );
       }
 
-      if (!finalResponse.success) {
+      if (finalResponse?.issues.length) {
+        logger.warn('AI Analyst final response needed repair', {
+          userId: req.user.id,
+          issues: finalResponse.issues,
+        });
+      }
+
+      if (!finalResponse) {
+        logger.error('AI Analyst produced no usable final response', {
+          userId: req.user.id,
+          modelTurns,
+          queryCount: queryLog.length,
+          finishReason: lastFinishReason,
+        });
         return res.status(502).json({
           error:
             'AI Analyst could not produce a valid final response. Please try a narrower question.',
@@ -375,12 +405,13 @@ aiAnalystRouter.post(
       );
 
       return res.json({
-        ...finalResponse.data,
+        ...finalResponse.response,
         datasets,
         unavailableDatasets: [],
         dataQualityNotes: [
           'Analysis used complete authorized non-deleted event and collection records through server-mediated read-only queries.',
           'Results may be bounded by query row limits; totals and grouped results can still use the full matching population.',
+          ...finalResponse.notes,
         ],
       });
     } catch (error) {

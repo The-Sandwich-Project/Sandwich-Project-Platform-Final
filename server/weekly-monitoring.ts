@@ -1,24 +1,24 @@
-import { MailService } from '@sendgrid/mail';
+import { sendEmailOrThrow, isEmailConfigured } from './services/email';
 import { db } from './db';
-import { sandwichCollections, hosts, hostContacts } from '@shared/schema';
+import {
+  sandwichCollections,
+  hosts,
+  hostContacts,
+  collectionReminderRecipients,
+} from '@shared/schema';
 import { eq, sql, and, gte, lte, like, or, isNull } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
 import { batchSendEmails } from './utils/batch-operations';
 import { FROM_EMAIL } from './config/organization';
 
-if (!process.env.SENDGRID_API_KEY) {
+if (!isEmailConfigured()) {
   logger.error(
-    'SENDGRID_API_KEY environment variable must be set for email notifications'
+    'Twilio Email is not configured (TWILIO_EMAIL_API_KEY / TWILIO_EMAIL_API_SECRET / EMAIL_FROM_ADDRESS) - weekly monitoring emails will not send'
   );
 }
 
-const mailService = new MailService();
-if (process.env.SENDGRID_API_KEY) {
-  mailService.setApiKey(process.env.SENDGRID_API_KEY);
-}
-
 // Expected host locations that should submit weekly
-const EXPECTED_HOST_LOCATIONS = [
+export const EXPECTED_HOST_LOCATIONS = [
   'East Cobb/Roswell',
   'Dunwoody/PTC',
   'Alpharetta',
@@ -31,7 +31,7 @@ const EXPECTED_HOST_LOCATIONS = [
 ];
 
 // Fallback email mapping for specific locations (when database lookup fails or for spam prevention)
-const LOCATION_CONTACT_EMAILS: Record<string, string> = {
+export const LOCATION_CONTACT_EMAILS: Record<string, string> = {
   'Alpharetta': 'atlantamillers@comcast.net', // Nancy Miller
   'East Cobb/Roswell': 'vickib@aol.com', // Vicki Tropauer
   'Intown/Druid Hills': 'jordan@thesandwichproject.org', // Jordan
@@ -229,7 +229,7 @@ function checkDunwoodyStatus(submissions: any[], location: string): any {
  * must be >= 4 chars) so "Dacula" matches "Dacula" without tiny names like
  * "UGA" matching unrelated hosts.
  */
-function locationMatchesHostName(location: string, hostName: string): boolean {
+export function locationMatchesHostName(location: string, hostName: string): boolean {
   const a = (location || '').toLowerCase().trim();
   const b = (hostName || '').toLowerCase().trim();
   if (!a || !b) return false;
@@ -506,9 +506,9 @@ export async function sendMissingSubmissionsEmail(
   isTest = false,
   weekLabel?: string
 ): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) {
+  if (!isEmailConfigured()) {
     logger.log(
-      'SendGrid not configured - would send email about missing submissions:',
+      'Twilio Email not configured - would send email about missing submissions:',
       missingSubmissions.map((s) => s.location)
     );
     return false;
@@ -644,7 +644,7 @@ Check the Collections Log in the platform for real-time updates.
   };
 
   try {
-    await mailService.send(emailContent);
+    await sendEmailOrThrow({ ...emailContent, emailStream: 'operational' });
     logger.log(
       `Missing submissions email sent successfully to ${WEEKLY_MONITORING_RECIPIENT}`
     );
@@ -684,9 +684,9 @@ export async function runWeeklyMonitoring(): Promise<void> {
     logger.error('Error in weekly monitoring:', error);
 
     // Send error notification email
-    if (process.env.SENDGRID_API_KEY) {
+    if (isEmailConfigured()) {
       try {
-        await mailService.send({
+        await sendEmailOrThrow({
           to: WEEKLY_MONITORING_RECIPIENT,
           from: FROM_EMAIL,
           subject: '🚨 Sandwich Monitoring System Error',
@@ -701,6 +701,7 @@ export async function runWeeklyMonitoring(): Promise<void> {
               </div>
             </div>
           `,
+          emailStream: 'operational',
         });
       } catch (emailError) {
         logger.error('Failed to send error notification email:', emailError);
@@ -739,6 +740,175 @@ export function scheduleWeeklyMonitoring(): NodeJS.Timeout[] {
   return intervals;
 }
 
+type HostContactRow = typeof hostContacts.$inferSelect;
+
+export interface ReminderContact {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  /** The host contact row, when the contact came from one */
+  hostContactId?: number | null;
+}
+
+/**
+ * Pick the Dunwoody/PTC contacts for the named submitter groups (Lisa Hiles,
+ * Stephanie, Marcy), falling back to the primary contact.
+ */
+function pickDunwoodyContacts(
+  allContacts: HostContactRow[],
+  targetGroups: string[],
+  // Email reminders need an address; text reminders can match by phone.
+  reachable: (c: HostContactRow) => boolean = (c) => !!c.email
+): HostContactRow[] {
+  const targetContacts: HostContactRow[] = [];
+
+  for (const group of targetGroups) {
+    let match: HostContactRow | undefined;
+    if (group === 'lisa') {
+      match = allContacts.find(
+        (c) =>
+          c.name?.toLowerCase().includes('lisa') &&
+          c.name?.toLowerCase().includes('hiles') &&
+          reachable(c)
+      );
+    } else if (group === 'stephanie') {
+      match = allContacts.find(
+        (c) => c.name?.toLowerCase().includes('stephanie') && reachable(c)
+      );
+    } else if (group === 'marcy') {
+      match = allContacts.find(
+        (c) => c.name?.toLowerCase().includes('marcy') && reachable(c)
+      );
+    }
+    if (match) targetContacts.push(match);
+  }
+
+  if (targetContacts.length === 0) {
+    const primaryContact =
+      allContacts.find((c) => c.isPrimary && reachable(c)) ||
+      allContacts.find(reachable);
+    if (primaryContact) targetContacts.push(primaryContact);
+  }
+
+  return targetContacts;
+}
+
+/**
+ * Who a location's weekly collection reminder goes to. Email and text
+ * reminders both use this, so pressing a location's reminder button only
+ * reaches that location's contact(s):
+ *   - Dunwoody/PTC: Lisa Hiles and Marcy
+ *   - a location in LOCATION_CONTACT_EMAILS: that address (e.g. Sandy
+ *     Springs → Jen Cohen), with name/phone from the matching host contact
+ *   - otherwise: the host's primary contact, or its first contact with an email
+ */
+export async function getReminderContacts(
+  location: string
+): Promise<{ contacts: ReminderContact[]; error?: string; source: 'picked' | 'default' }> {
+  const toReminderContact = (c: HostContactRow): ReminderContact => ({
+    name: c.name || location,
+    email: c.email || null,
+    phone: c.phone || null,
+    hostContactId: c.id,
+  });
+
+  // Contacts an admin picked for this location win over the defaults below.
+  const picked = await db
+    .select({ contact: hostContacts })
+    .from(collectionReminderRecipients)
+    .innerJoin(hostContacts, eq(collectionReminderRecipients.hostContactId, hostContacts.id))
+    .where(eq(collectionReminderRecipients.location, location));
+  if (picked.length > 0) {
+    const current = picked
+      .map((row) => row.contact)
+      .filter((c) => !c.isFormerHost && (c.email || c.phone));
+    return current.length
+      ? { contacts: current.map(toReminderContact), source: 'picked' }
+      : {
+          contacts: [],
+          source: 'picked',
+          error: `The contacts picked for ${location} are former hosts or have no email or phone`,
+        };
+  }
+
+  const fallback = await getDefaultReminderContacts(location, toReminderContact);
+  return { ...fallback, source: 'default' };
+}
+
+/** The built-in defaults, used for a location nobody has picked contacts for. */
+async function getDefaultReminderContacts(
+  location: string,
+  toReminderContact: (c: HostContactRow) => ReminderContact
+): Promise<{ contacts: ReminderContact[]; error?: string }> {
+
+  if (location === 'Dunwoody/PTC') {
+    const hostRecord = await db
+      .select()
+      .from(hosts)
+      .where(eq(hosts.name, 'Dunwoody/PTC'))
+      .limit(1);
+    if (hostRecord.length === 0) {
+      return { contacts: [], error: 'No Dunwoody/PTC host found' };
+    }
+    const allContacts = await db
+      .select()
+      .from(hostContacts)
+      .where(eq(hostContacts.hostId, hostRecord[0].id));
+    const picked = pickDunwoodyContacts(
+      allContacts,
+      ['lisa', 'marcy'],
+      (c) => !!(c.email || c.phone)
+    );
+    return picked.length
+      ? { contacts: picked.map(toReminderContact) }
+      : { contacts: [], error: 'No contacts found for Dunwoody/PTC' };
+  }
+
+  const mappedEmail = LOCATION_CONTACT_EMAILS[location];
+  if (mappedEmail) {
+    const [contactRow] = await db
+      .select()
+      .from(hostContacts)
+      .where(sql`lower(${hostContacts.email}) = ${mappedEmail.toLowerCase()}`)
+      .limit(1);
+    return {
+      contacts: [
+        {
+          name: contactRow?.name || location,
+          email: mappedEmail,
+          phone: contactRow?.phone || null,
+          hostContactId: contactRow?.id ?? null,
+        },
+      ],
+    };
+  }
+
+  const hostRecord = await db
+    .select()
+    .from(hosts)
+    .where(eq(hosts.name, location))
+    .limit(1);
+  if (hostRecord.length === 0) {
+    return {
+      contacts: [],
+      error: `No host found for location: ${location} and no fallback email configured`,
+    };
+  }
+
+  const allContacts = await db
+    .select()
+    .from(hostContacts)
+    .where(eq(hostContacts.hostId, hostRecord[0].id));
+  const contact =
+    allContacts.find((c) => c.isPrimary) ||
+    allContacts.find((c) => c.email) ||
+    allContacts[0];
+  if (!contact) {
+    return { contacts: [], error: `No contact person found for location: ${location}` };
+  }
+  return { contacts: [toReminderContact(contact)] };
+}
+
 /**
  * Send friendly email reminder to a specific host location
  */
@@ -746,10 +916,10 @@ export async function sendEmailReminder(
   location: string,
   appUrl?: string
 ): Promise<{ success: boolean; message: string }> {
-  if (!process.env.SENDGRID_API_KEY) {
+  if (!isEmailConfigured()) {
     return {
       success: false,
-      message: 'Email service not configured (SENDGRID_API_KEY missing)',
+      message: 'Email service not configured (Twilio Email env vars missing)',
     };
   }
 
@@ -770,79 +940,60 @@ export async function sendEmailReminder(
               'Dunwoody has 2+ collection logs with individual sandwich counts - no reminder needed',
           };
         }
-        // Otherwise, send reminder to all Dunwoody contacts
-        else {
+        // Otherwise remind Dunwoody's submitters: the contacts an admin
+        // picked, or by default Lisa Hiles and Marcy.
+        const resolvedDunwoody = await getReminderContacts(location);
+        if (resolvedDunwoody.source === 'default') {
           return await sendDunwoodyTargetedEmail(
-            ['lisa', 'stephanie', 'marcy'],
+            ['lisa', 'marcy'],
             appUrl
           );
         }
       }
     }
 
-    // Standard logic for other locations
-    // Try to get email from fallback mapping first (more reliable)
-    let contactEmail = LOCATION_CONTACT_EMAILS[location];
-    let contactName = location; // Default to location name
-    
-    // If no fallback mapping, try database lookup
-    if (!contactEmail) {
-      // Get host contact information for this location
-      // First find the host by name
-      const hostRecord = await db
-        .select()
-        .from(hosts)
-        .where(eq(hosts.name, location))
-        .limit(1);
-
-      if (hostRecord.length === 0) {
-        return {
-          success: false,
-          message: `No host found for location: ${location} and no fallback email configured`,
-        };
-      }
-
-      // Then get the primary contact for this host
-      const contacts = await db
-        .select()
-        .from(hostContacts)
-        .where(
-          and(
-            eq(hostContacts.hostId, hostRecord[0].id),
-            eq(hostContacts.isPrimary, true)
-          )
-        )
-        .limit(1);
-
-      // If no primary contact, get any contact with an email
-      let contact = contacts[0];
-      if (!contact) {
-        const allContacts = await db
-          .select()
-          .from(hostContacts)
-          .where(eq(hostContacts.hostId, hostRecord[0].id));
-
-        contact = allContacts.find((c) => c.email) || allContacts[0];
-      }
-
-      if (!contact) {
-        return {
-          success: false,
-          message: `No contact person found for location: ${location}`,
-        };
-      }
-
-      contactEmail = contact.email;
-      contactName = contact.name || location;
-      
-      if (!contactEmail) {
-        return {
-          success: false,
-          message: `No email address found for ${location} contact: ${contactName}`,
-        };
-      }
+    // The same contact(s) a text reminder goes to (see getReminderContacts).
+    // Contacts an admin picked all get it; the built-in default is one person.
+    const resolved = await getReminderContacts(location);
+    const withEmail = resolved.contacts.filter((c) => c.email);
+    if (withEmail.length === 0) {
+      return {
+        success: false,
+        message: resolved.error || `No email address found for ${location}`,
+      };
     }
+    const recipients = resolved.source === 'picked' ? withEmail : withEmail.slice(0, 1);
+    const results = [];
+    for (const recipient of recipients) {
+      results.push(
+        await sendReminderEmailTo(location, recipient.email!, recipient.name || location, appUrl)
+      );
+    }
+    const sent = results.filter((r) => r.success);
+    if (results.length === 1) return results[0];
+    return {
+      success: sent.length > 0,
+      message: results.map((r) => r.message).join('; '),
+    };
+  } catch (error) {
+    logger.error(`❌ Failed to send email reminder to ${location}:`, error);
+    return {
+      success: false,
+      message: `Failed to send email reminder: ${
+        error instanceof Error ? error.message : 'Unknown error'
+      }`,
+    };
+  }
+}
 
+/** Send the weekly collection reminder email to one person. */
+async function sendReminderEmailTo(
+  location: string,
+  contactEmail: string,
+  contactName: string,
+  appUrl?: string
+): Promise<{ success: boolean; message: string }> {
+  try {
     const loginUrl =
       appUrl ||
       'https://sandwich-project-platform-final-katielong2316.replit.app/';
@@ -909,14 +1060,25 @@ P.S. If you've already submitted or have any questions, feel free to reach out t
       </div>
     `;
 
-    await mailService.send({
+    const sendResult = await sendEmailOrThrow({
       to: contactEmail,
       from: FROM_EMAIL,
       bcc: WEEKLY_MONITORING_RECIPIENT, // BCC admin on all host reminder emails
       subject: emailSubject,
       text: emailText,
       html: emailHtml,
+      emailStream: 'operational',
     });
+
+    // sendEmailOrThrow doesn't throw when the recipient has unsubscribed; it
+    // resolves with suppressed: true and nothing is sent. Report that.
+    if (!sendResult.success) {
+      logger.warn(`Email reminder to ${location} not sent: ${sendResult.error}`);
+      return {
+        success: false,
+        message: `Email reminder not sent: ${sendResult.error}`,
+      };
+    }
 
     logger.log(
       `✅ Email reminder sent successfully to ${location} (${contactEmail})`
@@ -946,10 +1108,10 @@ async function sendDunwoodyTargetedEmail(
   targetGroups: string[],
   appUrl?: string
 ): Promise<{ success: boolean; message: string }> {
-  if (!process.env.SENDGRID_API_KEY) {
+  if (!isEmailConfigured()) {
     return {
       success: false,
-      message: 'Email service not configured (SENDGRID_API_KEY missing)',
+      message: 'Email service not configured (Twilio Email env vars missing)',
     };
   }
 
@@ -973,38 +1135,7 @@ async function sendDunwoodyTargetedEmail(
       .from(hostContacts)
       .where(eq(hostContacts.hostId, hostRecord[0].id));
 
-    // Find contacts based on target groups
-    const targetContacts = [];
-
-    for (const group of targetGroups) {
-      if (group === 'lisa') {
-        const lisaContact = allContacts.find(
-          (c) =>
-            c.name?.toLowerCase().includes('lisa') &&
-            c.name?.toLowerCase().includes('hiles') &&
-            c.email
-        );
-        if (lisaContact) targetContacts.push(lisaContact);
-      } else if (group === 'stephanie') {
-        const stephanieContact = allContacts.find(
-          (c) => c.name?.toLowerCase().includes('stephanie') && c.email
-        );
-        if (stephanieContact) targetContacts.push(stephanieContact);
-      } else if (group === 'marcy') {
-        const marcyContact = allContacts.find(
-          (c) => c.name?.toLowerCase().includes('marcy') && c.email
-        );
-        if (marcyContact) targetContacts.push(marcyContact);
-      }
-    }
-
-    // If no specific contacts found, fall back to primary contact
-    if (targetContacts.length === 0) {
-      const primaryContact =
-        allContacts.find((c) => c.isPrimary && c.email) ||
-        allContacts.find((c) => c.email);
-      if (primaryContact) targetContacts.push(primaryContact);
-    }
+    const targetContacts = pickDunwoodyContacts(allContacts, targetGroups);
 
     if (targetContacts.length === 0) {
       return {
@@ -1081,13 +1212,14 @@ P.S. If you've already submitted or have any questions, feel free to reach out t
         </div>
       `;
 
-      return await mailService.send({
+      return await sendEmailOrThrow({
         to: contact.email!,
         from: FROM_EMAIL,
         bcc: WEEKLY_MONITORING_RECIPIENT, // BCC admin on all Dunwoody reminder emails
         subject: emailSubject,
         text: emailText,
         html: emailHtml,
+        emailStream: 'operational',
       });
     });
 

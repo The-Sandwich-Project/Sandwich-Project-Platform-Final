@@ -62,12 +62,12 @@ interface AuditLogEntry {
 
 const TABLE_NAMES = {
   hosts: { label: 'Hosts', icon: MapPin, color: 'bg-blue-500' },
-  host_contacts: { label: 'Host Contacts', icon: Users, color: 'bg-indigo-500' },
+  host_contacts: { label: 'Host Contacts', icon: Users, color: 'bg-brand-primary' },
   recipients: { label: 'Recipients', icon: Heart, color: 'bg-pink-500' },
   recipient_tsp_contacts: {
     label: 'Recipient TSP Contacts',
     icon: Users,
-    color: 'bg-purple-500',
+    color: 'bg-brand-primary',
   },
   drivers: { label: 'Drivers', icon: Truck, color: 'bg-green-500' },
   volunteers: { label: 'Volunteers', icon: Users, color: 'bg-orange-500' },
@@ -202,7 +202,7 @@ export function ComprehensiveAuditLog() {
             ))}
           </ul>
           {metadata.summary && (
-            <p className="text-xs text-gray-500 mt-2 italic">
+            <p className="text-sm text-gray-500 mt-2 italic">
               Summary: {metadata.summary}
             </p>
           )}
@@ -376,7 +376,7 @@ export function ComprehensiveAuditLog() {
                           <Separator className="mb-4" />
                           {renderChangeDetails(log)}
                           {log.ipAddress && (
-                            <div className="mt-3 text-xs text-gray-500">
+                            <div className="mt-3 text-sm text-gray-500">
                               IP: {log.ipAddress}
                             </div>
                           )}

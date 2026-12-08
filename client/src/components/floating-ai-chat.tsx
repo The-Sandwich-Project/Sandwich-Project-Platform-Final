@@ -37,6 +37,7 @@ import {
 } from 'recharts';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime } from '@/lib/date-utils';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -490,7 +491,7 @@ export function FloatingAIChat({
             if (!aDate && !bDate) return 0;
             if (!aDate) return 1;
             if (!bDate) return -1;
-            return new Date(aDate).getTime() - new Date(bDate).getTime();
+            return eventDateTime(aDate) - eventDateTime(bDate);
           });
 
           limitedContext = {
@@ -902,7 +903,7 @@ export function FloatingAIChat({
           </ResponsiveContainer>
         </div>
         {chart.description && (
-          <p className="text-xs text-gray-500 mt-2 italic">{chart.description}</p>
+          <p className="text-sm text-gray-500 mt-2 italic">{chart.description}</p>
         )}
       </div>
     );
@@ -961,7 +962,7 @@ export function FloatingAIChat({
             <Sparkles className="h-5 w-5" />
             <div>
               <span className="font-semibold">{title}</span>
-              <p className="text-xs text-white/80">{subtitle}</p>
+              <p className="text-sm text-white/80">{subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -985,7 +986,7 @@ export function FloatingAIChat({
                   <Button
                     key={index}
                     variant="outline"
-                    className="w-full text-left justify-start items-start h-auto py-2 px-3 text-xs hover:bg-[#47B3CB]/10 hover:border-[#47B3CB]"
+                    className="w-full text-left justify-start items-start h-auto py-2 px-3 text-sm hover:bg-[#47B3CB]/10 hover:border-[#47B3CB]"
                     onClick={() => handleSuggestionClick(question)}
                     disabled={chatMutation.isPending}
                   >
@@ -1016,7 +1017,7 @@ export function FloatingAIChat({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-6 px-2 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                      className="h-6 px-2 text-sm text-gray-400 hover:text-gray-600 hover:bg-gray-100"
                       onClick={() => copyMessageToClipboard(message.content, index)}
                       title="Copy response"
                     >
@@ -1050,7 +1051,7 @@ export function FloatingAIChat({
         <div className="p-3 border-t bg-gray-50 rounded-b-lg flex-shrink-0">
           {/* Quick actions row */}
           {messages.length > 0 && (
-            <div className="flex items-center justify-between mb-2 text-xs">
+            <div className="flex items-center justify-between mb-2 text-sm">
               <button
                 onClick={toggleSuggestions}
                 className="text-[#47B3CB] hover:text-[#236383] hover:underline"

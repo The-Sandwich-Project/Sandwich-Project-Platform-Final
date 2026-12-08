@@ -42,6 +42,7 @@ import {
   RecipientDetailDrawer,
   RecipientWeeklyCalendar,
   RecipientScheduleMatrix,
+  RecipientDirectoryList,
 } from './recipients';
 import {
   WEEK_DAYS,
@@ -58,6 +59,7 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useResourcePermissions } from '@/hooks/useResourcePermissions';
 import { usePageSession } from '@/hooks/usePageSession';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getRegionFromCoordinates } from '@/lib/atlanta-regions';
 import { normalizeFocusArea } from '@/lib/focus-area-groups';
 import type { Recipient } from '@shared/schema';
@@ -93,6 +95,9 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
   const [sortColumn, setSortColumn] = useState<SortColumn>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [showFilters, setShowFilters] = useState(false);
+  // The plain directory list is the default view. The schedule-focused
+  // views (detailed table, calendar, matrix) live under "Detailed views".
+  const [topView, setTopView] = useState<'list' | 'detailed'>('list');
   const [viewMode, setViewMode] = useState<'table' | 'calendar' | 'matrix'>('table');
   const [inlineSavingId, setInlineSavingId] = useState<number | null>(null);
   const [selectedRecipient, setSelectedRecipient] = useState<Recipient | null>(null);
@@ -124,6 +129,21 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
       setServingFrequencyFilter('all');
     }
   }, [highlightRecipientId]);
+
+  // Count filters changed from their defaults. Status defaults to 'active',
+  // so it only counts once someone picks something else.
+  const activeFilterCount = [
+    statusFilter !== 'active',
+    contractFilter !== 'all',
+    regionFilter !== 'all',
+    tspContactFilter !== 'all',
+    sandwichTypeFilter !== 'all',
+    focusAreaFilter !== 'all',
+    collectionDayFilter !== 'all',
+    feedingDayFilter !== 'all',
+    cadenceFilter !== 'all',
+    servingFrequencyFilter !== 'all',
+  ].filter(Boolean).length;
 
   // Form state hooks for add and edit modes
   const addForm = useRecipientForm({ initialData: null, mode: 'add' });
@@ -246,6 +266,13 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
 
     return sortRecipients(filtered, sortColumn, sortDirection);
   }, [recipients, searchTerm, statusFilter, showInactive, contractFilter, regionFilter, tspContactFilter, sandwichTypeFilter, focusAreaFilter, collectionDayFilter, feedingDayFilter, cadenceFilter, servingFrequencyFilter, sortColumn, sortDirection]);
+
+  // The directory list has no sortable headers, so it's always A–Z by name
+  // regardless of the sort chosen in the detailed table.
+  const listRecipients = useMemo(
+    () => sortRecipients(filteredRecipients, 'name', 'asc'),
+    [filteredRecipients]
+  );
 
   // Scroll to highlighted card once data is loaded and rendered
   useEffect(() => {
@@ -621,9 +648,9 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
             <Button variant="outline" onClick={() => setShowFilters(!showFilters)} className="flex items-center gap-2">
               <Filter className="w-4 h-4" />
               Filters
-              {(statusFilter !== 'all' || contractFilter !== 'all' || regionFilter !== 'all' || tspContactFilter !== 'all' || sandwichTypeFilter !== 'all' || focusAreaFilter !== 'all' || collectionDayFilter !== 'all' || feedingDayFilter !== 'all') && (
+              {activeFilterCount > 0 && (
                 <Badge variant="secondary" className="ml-1">
-                  {[statusFilter !== 'all', contractFilter !== 'all', regionFilter !== 'all', tspContactFilter !== 'all', sandwichTypeFilter !== 'all', focusAreaFilter !== 'all', collectionDayFilter !== 'all', feedingDayFilter !== 'all'].filter(Boolean).length}
+                  {activeFilterCount}
                 </Badge>
               )}
             </Button>
@@ -633,7 +660,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
             <div className="space-y-3 pt-3 border-t border-slate-200">
               <div className="flex flex-col md:flex-row gap-3">
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-status" className="text-xs font-medium text-slate-600">Status</Label>
+                  <Label htmlFor="filter-status" className="text-sm font-medium text-slate-600">Status</Label>
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
                     <SelectTrigger id="filter-status" className="w-[140px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -644,7 +671,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-contract" className="text-xs font-medium text-slate-600">Contract</Label>
+                  <Label htmlFor="filter-contract" className="text-sm font-medium text-slate-600">Contract</Label>
                   <Select value={contractFilter} onValueChange={setContractFilter}>
                     <SelectTrigger id="filter-contract" className="w-[140px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -655,7 +682,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-region" className="text-xs font-medium text-slate-600">Region</Label>
+                  <Label htmlFor="filter-region" className="text-sm font-medium text-slate-600">Region</Label>
                   <Select value={regionFilter} onValueChange={setRegionFilter}>
                     <SelectTrigger id="filter-region" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -667,7 +694,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-tsp-contact" className="text-xs font-medium text-slate-600">TSP Contact</Label>
+                  <Label htmlFor="filter-tsp-contact" className="text-sm font-medium text-slate-600">TSP Contact</Label>
                   <Select value={tspContactFilter} onValueChange={setTspContactFilter}>
                     <SelectTrigger id="filter-tsp-contact" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -679,7 +706,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-sandwich-type" className="text-xs font-medium text-slate-600">Sandwich Type</Label>
+                  <Label htmlFor="filter-sandwich-type" className="text-sm font-medium text-slate-600">Sandwich Type</Label>
                   <Select value={sandwichTypeFilter} onValueChange={setSandwichTypeFilter}>
                     <SelectTrigger id="filter-sandwich-type" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -691,7 +718,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-focus-area" className="text-xs font-medium text-slate-600">Focus Area</Label>
+                  <Label htmlFor="filter-focus-area" className="text-sm font-medium text-slate-600">Focus Area</Label>
                   <Select value={focusAreaFilter} onValueChange={setFocusAreaFilter}>
                     <SelectTrigger id="filter-focus-area" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -703,7 +730,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-collection-day" className="text-xs font-medium text-slate-600">Collection Day</Label>
+                  <Label htmlFor="filter-collection-day" className="text-sm font-medium text-slate-600">Collection Day</Label>
                   <Select value={collectionDayFilter} onValueChange={setCollectionDayFilter}>
                     <SelectTrigger id="filter-collection-day" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -715,7 +742,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-feeding-day" className="text-xs font-medium text-slate-600">Feeding Day</Label>
+                  <Label htmlFor="filter-feeding-day" className="text-sm font-medium text-slate-600">Feeding Day</Label>
                   <Select value={feedingDayFilter} onValueChange={setFeedingDayFilter}>
                     <SelectTrigger id="filter-feeding-day" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -727,7 +754,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-cadence" className="text-xs font-medium text-slate-600">Cadence</Label>
+                  <Label htmlFor="filter-cadence" className="text-sm font-medium text-slate-600">Cadence</Label>
                   <Select value={cadenceFilter} onValueChange={setCadenceFilter}>
                     <SelectTrigger id="filter-cadence" className="w-[180px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -742,7 +769,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
                   </Select>
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <Label htmlFor="filter-serving-frequency" className="text-xs font-medium text-slate-600">
+                  <Label htmlFor="filter-serving-frequency" className="text-sm font-medium text-slate-600">
                     Serving frequency
                   </Label>
                   <Select value={servingFrequencyFilter} onValueChange={setServingFrequencyFilter}>
@@ -762,6 +789,17 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
             </div>
           )}
         </div>
+
+        <Tabs value={topView} onValueChange={(v) => setTopView(v as 'list' | 'detailed')}>
+          <TabsList>
+            <TabsTrigger value="list" data-testid="tab-recipients-list">
+              Directory
+            </TabsTrigger>
+            <TabsTrigger value="detailed" data-testid="tab-recipients-detailed">
+              Detailed views
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {/* Results Count + View Switcher */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -783,6 +821,7 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
               </label>
             )}
           </div>
+          {topView === 'detailed' && (
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
               <button
@@ -815,33 +854,35 @@ export default function RecipientsManagement({ highlightRecipientId }: { highlig
               </button>
             </div>
           </div>
+          )}
         </div>
 
-        {viewMode === 'table' ? (
-          <>
-            {filteredRecipients.length === 0 && recipients.length > 0 ? (
-              <div className="text-center py-12 text-slate-500 rounded-lg border border-dashed border-slate-300 bg-slate-50">
-                No recipients match your current filters. Try adjusting your search or filter criteria.
-              </div>
-            ) : filteredRecipients.length === 0 ? (
-              <div className="text-center py-12 text-slate-500 rounded-lg border border-dashed border-slate-300 bg-slate-50">
-                No recipients found. Add a new recipient to get started.
-              </div>
-            ) : (
-              <RecipientTable
-                recipients={filteredRecipients}
-                sortColumn={sortColumn}
-                sortDirection={sortDirection}
-                onSort={handleSortColumn}
-                onRowClick={handleOpenDrawer}
-                highlightedId={highlightedId}
-                highlightRowRef={highlightRowRef}
-                canEdit={canEdit}
-                savingId={inlineSavingId}
-                onUpdateRecipient={handleInlineUpdate}
-              />
-            )}
-          </>
+        {filteredRecipients.length === 0 && (topView === 'list' || viewMode === 'table') ? (
+          <div className="text-center py-12 text-slate-500 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+            {recipients.length > 0
+              ? 'No recipients match your current filters. Try adjusting your search or filter criteria.'
+              : 'No recipients found. Add a new recipient to get started.'}
+          </div>
+        ) : topView === 'list' ? (
+          <RecipientDirectoryList
+            recipients={listRecipients}
+            onRowClick={handleOpenDrawer}
+            highlightedId={highlightedId}
+            highlightRowRef={highlightRowRef}
+          />
+        ) : viewMode === 'table' ? (
+          <RecipientTable
+            recipients={filteredRecipients}
+            sortColumn={sortColumn}
+            sortDirection={sortDirection}
+            onSort={handleSortColumn}
+            onRowClick={handleOpenDrawer}
+            highlightedId={highlightedId}
+            highlightRowRef={highlightRowRef}
+            canEdit={canEdit}
+            savingId={inlineSavingId}
+            onUpdateRecipient={handleInlineUpdate}
+          />
         ) : viewMode === 'matrix' ? (
           <RecipientScheduleMatrix
             recipients={filteredRecipients}

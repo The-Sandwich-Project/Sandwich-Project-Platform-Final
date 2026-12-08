@@ -340,15 +340,15 @@ export default function ProjectList() {
     switch (status) {
       case 'waiting':
       case 'tabled':
-        return 'px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full';
+        return 'px-2 py-1 text-sm font-medium bg-green-100 text-green-800 rounded-full';
       case 'in_progress':
-        return 'px-2 py-1 text-xs font-medium bg-amber-100 text-amber-800 rounded-full';
+        return 'px-2 py-1 text-sm font-medium bg-amber-100 text-amber-800 rounded-full';
       case 'planning':
-        return 'px-2 py-1 text-xs font-medium bg-brand-primary-light text-brand-primary-dark rounded-full';
+        return 'px-2 py-1 text-sm font-medium bg-brand-primary-light text-brand-primary-dark rounded-full';
       case 'completed':
-        return 'px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full';
+        return 'px-2 py-1 text-sm font-medium bg-gray-100 text-gray-800 rounded-full';
       default:
-        return 'px-2 py-1 text-xs font-medium bg-brand-primary-light text-brand-primary-dark rounded-full';
+        return 'px-2 py-1 text-sm font-medium bg-brand-primary-light text-brand-primary-dark rounded-full';
     }
   };
 
@@ -422,7 +422,7 @@ export default function ProjectList() {
                         >
                           {project.title}
                         </h3>
-                        <span className="px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full">
+                        <span className="px-2 py-1 text-sm font-medium bg-green-100 text-green-800 rounded-full">
                           {getStatusText(project.status)}
                         </span>
                       </div>
@@ -431,7 +431,7 @@ export default function ProjectList() {
                           {project.description}
                         </p>
                       )}
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
                         {project.category &&
                           project.category !== project.milestone && (
                             <span className="bg-slate-100 px-2 py-1 rounded">
@@ -447,7 +447,7 @@ export default function ProjectList() {
                             {new Date(project.dueDate).toLocaleDateString()}
                           </span>
                         )}
-                        {project.estimatedHours && (
+                        {!!project.estimatedHours && (
                           <span>Est: {project.estimatedHours}h</span>
                         )}
                       </div>
@@ -930,7 +930,7 @@ export default function ProjectList() {
                         {project.description}
                       </p>
                     )}
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
                       {project.category &&
                         project.category !== project.milestone && (
                           <span className="bg-slate-100 px-2 py-1 rounded">
@@ -945,7 +945,7 @@ export default function ProjectList() {
                           Due: {new Date(project.dueDate).toLocaleDateString()}
                         </span>
                       )}
-                      {project.estimatedHours && (
+                      {!!project.estimatedHours && (
                         <span>Est: {project.estimatedHours}h</span>
                       )}
                     </div>
@@ -1342,7 +1342,7 @@ export default function ProjectList() {
                         {project.description}
                       </p>
                     )}
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
                       {project.category &&
                         project.category !== project.milestone && (
                           <span className="bg-slate-100 px-2 py-1 rounded">
@@ -1357,7 +1357,7 @@ export default function ProjectList() {
                           Due: {new Date(project.dueDate).toLocaleDateString()}
                         </span>
                       )}
-                      {project.estimatedHours && (
+                      {!!project.estimatedHours && (
                         <span>Est: {project.estimatedHours}h</span>
                       )}
                     </div>

@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
+import { differenceInCalendarDays } from 'date-fns';
+import { parseEventDate } from '@/lib/date-utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -310,7 +312,7 @@ const getFrequencyPatternColor = (pattern: string): string => {
   switch (pattern) {
     case 'monthly': return 'bg-green-100 text-green-700 border-green-200';
     case 'quarterly': return 'bg-blue-100 text-blue-700 border-blue-200';
-    case 'semi-annual': return 'bg-purple-100 text-purple-700 border-purple-200';
+    case 'semi-annual': return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
     case 'annual': return 'bg-amber-100 text-amber-700 border-amber-200';
     case 'irregular': return 'bg-gray-100 text-gray-700 border-gray-200';
     case 'one-time': return 'bg-gray-100 text-gray-600 border-gray-200';
@@ -332,9 +334,10 @@ const getDaysSinceLastEvent = (metrics: EngagementMetrics): number | null => {
     return metrics.daysSinceLastEvent;
   }
   if (metrics.lastEventDate) {
-    const last = new Date(metrics.lastEventDate);
-    const now = new Date();
-    const diff = Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
+    // Calendar days, so an event yesterday is 1 day ago all day today.
+    const last = parseEventDate(metrics.lastEventDate);
+    if (!last) return null;
+    const diff = differenceInCalendarDays(new Date(), last);
     return diff >= 0 ? diff : 0;
   }
   return null;
@@ -491,7 +494,7 @@ function OrganizationDetailDialog({
             )}
             {getEngagementLevelBadge(organization.engagementLevel)}
             {getPriorityBadge(organization.outreachPriority)}
-            <Badge variant="outline" className={cn("text-xs", getFrequencyPatternColor(organization.metrics.frequencyPattern))}>
+            <Badge variant="outline" className={cn("text-sm", getFrequencyPatternColor(organization.metrics.frequencyPattern))}>
               {getFrequencyPatternLabel(organization.metrics.frequencyPattern)}
             </Badge>
           </DialogDescription>
@@ -729,7 +732,7 @@ function OrganizationDetailDialog({
                             )}
                           </TableCell>
                           <TableCell>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-sm text-muted-foreground">
                               {event.source === 'event_request' ? 'Event Request' : 'Collection Log'}
                             </span>
                           </TableCell>
@@ -849,7 +852,7 @@ function OrganizationRow({
           <div className="min-w-0">
             <div className="font-medium truncate">{organization.organizationName}</div>
             {organization.category && (
-              <div className="text-xs text-muted-foreground">{getCategoryLabel(organization.category)}</div>
+              <div className="text-sm text-muted-foreground">{getCategoryLabel(organization.category)}</div>
             )}
           </div>
         </div>
@@ -872,13 +875,13 @@ function OrganizationRow({
       <TableCell>
         <div className="flex flex-col items-start gap-1">
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className={cn("text-xs", getFrequencyPatternColor(pattern))}>
+            <Badge variant="outline" className={cn("text-sm", getFrequencyPatternColor(pattern))}>
               {getFrequencyPatternLabel(pattern)}
             </Badge>
             {overdueIndicator}
           </div>
           {metrics.typicalEventInterval && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               every {formatInterval(metrics.typicalEventInterval)}
             </span>
           )}
@@ -894,7 +897,7 @@ function OrganizationRow({
         <TableCell className="max-w-[200px]">
           {topInsight && (
             <div className={cn(
-              "text-xs px-2 py-1 rounded truncate",
+              "text-sm px-2 py-1 rounded truncate",
               topInsight.type === 'warning' && 'bg-red-100 text-red-700',
               topInsight.type === 'opportunity' && 'bg-amber-100 text-amber-700',
               topInsight.type === 'positive' && 'bg-green-100 text-green-700',
@@ -928,7 +931,7 @@ const ambassadorStatusColors: Record<string, string> = {
   in_discussion: 'bg-amber-100 text-amber-700 border-amber-200',
   confirmed: 'bg-green-100 text-green-700 border-green-200',
   declined: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-purple-100 text-purple-700 border-purple-200',
+  on_hold: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
 };
 
 // Ambassador Candidates Tab Component
@@ -1091,7 +1094,7 @@ function AmbassadorCandidatesTab() {
                     <TableCell>
                       <div className="font-medium">{candidate.organizationName}</div>
                       {candidate.category && (
-                        <div className="text-xs text-muted-foreground">{getCategoryLabel(candidate.category)}</div>
+                        <div className="text-sm text-muted-foreground">{getCategoryLabel(candidate.category)}</div>
                       )}
                     </TableCell>
                     <TableCell>
@@ -1580,7 +1583,7 @@ export default function GroupsInsightsDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{summary.totalOrganizations}</div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Unique groups in catalog
                 </p>
               </CardContent>
@@ -1606,7 +1609,7 @@ export default function GroupsInsightsDashboard() {
                 <div className="text-2xl font-bold text-orange-500">
                   {summary.outreachPriorities.urgent + summary.outreachPriorities.high}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {summary.outreachPriorities.urgent} urgent, {summary.outreachPriorities.high} high priority
                 </p>
               </CardContent>
@@ -1621,7 +1624,7 @@ export default function GroupsInsightsDashboard() {
                 <div className="text-2xl font-bold text-blue-500">
                   {summary.newOpportunities.length}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   New orgs with completed events
                 </p>
               </CardContent>
@@ -1792,16 +1795,16 @@ export default function GroupsInsightsDashboard() {
                     <SelectContent>
                       <SelectItem value="all">All Patterns</SelectItem>
                       <SelectItem value="monthly">
-                        <Badge variant="outline" className="text-xs bg-green-100 text-green-700">Monthly</Badge>
+                        <Badge variant="outline" className="text-sm bg-green-100 text-green-700">Monthly</Badge>
                       </SelectItem>
                       <SelectItem value="quarterly">
-                        <Badge variant="outline" className="text-xs bg-blue-100 text-blue-700">Quarterly</Badge>
+                        <Badge variant="outline" className="text-sm bg-blue-100 text-blue-700">Quarterly</Badge>
                       </SelectItem>
                       <SelectItem value="semi-annual">
-                        <Badge variant="outline" className="text-xs bg-purple-100 text-purple-700">Semi-Annual</Badge>
+                        <Badge variant="outline" className="text-sm bg-brand-tint text-brand-ink">Semi-Annual</Badge>
                       </SelectItem>
                       <SelectItem value="annual">
-                        <Badge variant="outline" className="text-xs bg-amber-100 text-amber-700">Annual</Badge>
+                        <Badge variant="outline" className="text-sm bg-amber-100 text-amber-700">Annual</Badge>
                       </SelectItem>
                       <SelectItem value="irregular">Irregular</SelectItem>
                       <SelectItem value="one-time">One-Time</SelectItem>

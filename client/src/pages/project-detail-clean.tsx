@@ -653,7 +653,7 @@ export default function ProjectDetailClean({
       case 'in_progress':
         return 'text-brand-primary bg-brand-primary-lighter border-brand-primary-border';
       case 'tabled':
-        return 'text-purple-600 bg-purple-50 border-purple-200';
+        return 'text-brand-primary bg-brand-tint border-brand-light-blue/50';
       case 'waiting':
       case 'pending':
         // Not-started statuses share the same neutral styling
@@ -803,7 +803,7 @@ export default function ProjectDetailClean({
               project.createdByName ||
               'No owner assigned'}
           </p>
-          <p className="text-xs text-gray-500 font-roboto">Project owner</p>
+          <p className="text-sm text-gray-500 font-roboto">Project owner</p>
         </div>
 
         {/* Support People */}
@@ -819,7 +819,7 @@ export default function ProjectDetailClean({
           <p className="text-sm text-gray-900 font-roboto font-medium mb-2 leading-tight">
             {project.supportPeople || 'No support assigned'}
           </p>
-          <p className="text-xs text-gray-500 font-roboto">
+          <p className="text-sm text-gray-500 font-roboto">
             Supporting this project
           </p>
         </div>
@@ -839,7 +839,7 @@ export default function ProjectDetailClean({
               ? new Date(project.dueDate).toLocaleDateString()
               : '8/30/2025'}
           </p>
-          <p className="text-xs text-gray-500 font-roboto">
+          <p className="text-sm text-gray-500 font-roboto">
             About 1 month remaining
           </p>
         </div>
@@ -857,7 +857,7 @@ export default function ProjectDetailClean({
           <p className="text-sm text-gray-900 font-roboto font-medium mb-2 leading-tight">
             {progressPercentage}%
           </p>
-          <p className="text-xs text-gray-500 font-roboto mb-3">
+          <p className="text-sm text-gray-500 font-roboto mb-3">
             {completedTasks} of {totalTasks} tasks complete
           </p>
           <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -872,7 +872,7 @@ export default function ProjectDetailClean({
       {/* Milestone Section - Show if milestone exists or user can edit */}
       {(project.milestone && project.milestone.trim()) ||
       (user && canEditProject(user, project)) ? (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-brand-primary-border p-6">
+        <div className="bg-gradient-to-r from-blue-50 to-brand-tint rounded-lg border border-brand-primary-border p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center shrink-0">
@@ -909,7 +909,7 @@ export default function ProjectDetailClean({
                     variant="outline"
                     size="sm"
                     onClick={handleCancelMilestone}
-                    className="text-gray-600 text-xs sm:text-sm px-2 sm:px-3"
+                    className="text-gray-600 text-sm sm:text-sm px-2 sm:px-3"
                   >
                     Cancel
                   </Button>
@@ -917,7 +917,7 @@ export default function ProjectDetailClean({
                     size="sm"
                     onClick={handleSaveMilestone}
                     disabled={saveMilestoneMutation.isPending}
-                    className="bg-brand-primary hover:bg-brand-primary-dark text-white text-xs sm:text-sm px-2 sm:px-3"
+                    className="bg-brand-primary hover:bg-brand-primary-dark text-white text-sm sm:text-sm px-2 sm:px-3"
                   >
                     {saveMilestoneMutation.isPending
                       ? 'Saving...'
@@ -990,7 +990,7 @@ export default function ProjectDetailClean({
                 rows={3}
                 className="mt-1"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 Specify what needs to be discussed about this project in the
                 meeting
               </p>
@@ -1011,7 +1011,7 @@ export default function ProjectDetailClean({
                 rows={3}
                 className="mt-1"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 List specific decisions that the team needs to make
               </p>
             </div>
@@ -1308,13 +1308,13 @@ export default function ProjectDetailClean({
                                 <Badge
                                   key={index}
                                   variant="outline"
-                                  className="text-xs"
+                                  className="text-sm"
                                 >
                                   {name}
                                 </Badge>
                               ))
                             ) : task.assigneeName ? (
-                              <Badge variant="outline" className="text-xs">
+                              <Badge variant="outline" className="text-sm">
                                 {task.assigneeName}
                               </Badge>
                             ) : null}
@@ -1327,7 +1327,7 @@ export default function ProjectDetailClean({
                           {new Date(task.dueDate).toLocaleDateString()}
                         </div>
                       )}
-                      {task.estimatedHours && (
+                      {!!task.estimatedHours && (
                         <div className="flex items-center gap-1">
                           <Clock className="h-4 w-4" />
                           {task.estimatedHours}h estimated
@@ -1418,7 +1418,7 @@ export default function ProjectDetailClean({
                           {(!task.assigneeIds ||
                             task.assigneeIds.length === 0) &&
                             task.assigneeName && (
-                              <div className="text-xs text-orange-600 bg-orange-50 px-2 py-1 rounded border border-orange-200">
+                              <div className="text-sm text-orange-600 bg-orange-50 px-2 py-1 rounded border border-orange-200">
                                 ⚠️ Legacy assignment: {task.assigneeName}
                               </div>
                             )}
@@ -1448,10 +1448,10 @@ export default function ProjectDetailClean({
                 <div key={task.id} className="bg-gray-100 border border-gray-300 rounded p-3 flex items-center justify-between">
                   <div>
                     <span className="font-medium text-gray-700">{task.title}</span>
-                    {task.description && <span className="block text-xs text-gray-500 mt-1">{task.description}</span>}
+                    {task.description && <span className="block text-sm text-gray-500 mt-1">{task.description}</span>}
                   </div>
                   <div className="flex gap-2 items-center">
-                    <span className="text-xs text-[#646464] bg-gray-200 rounded px-2 py-1">archived</span>
+                    <span className="text-sm text-[#646464] bg-gray-200 rounded px-2 py-1">archived</span>
                     <Button
                       size="sm"
                       className="bg-[#236383] hover:bg-[#16425B] text-white rounded px-2 py-1"

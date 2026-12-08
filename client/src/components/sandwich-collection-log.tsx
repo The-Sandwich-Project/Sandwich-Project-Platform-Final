@@ -1,3 +1,8 @@
+import {
+  describeCollectionDateRange,
+  getCollectionQuickRange,
+  isCollectionDateInRange,
+} from '@/lib/collection-date-range';
 import React, {
   useState,
   useRef,
@@ -94,6 +99,24 @@ import {
 import { logger } from '@/lib/logger';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { getCollectionDefaults, getRoleViewDescription } from '@shared/role-view-defaults';
+
+/**
+ * Every non-deleted collection as full rows, newest collection date first,
+ * from one server query. (Paging the list endpoint could skip or repeat a row
+ * if one was deleted or restored between pages.)
+ */
+async function fetchAllCollectionRows(): Promise<SandwichCollection[]> {
+  const response = await fetch('/api/sandwich-collections/all-rows');
+  if (!response.ok) throw new Error('Failed to fetch all collections');
+  const data = await response.json();
+  return data.collections || [];
+}
+
+// Full rows backing the log's search/filters. Fetched once and reused while
+// the user changes filters; sits under ['/api/sandwich-collections'] so edits'
+// invalidations mark it stale and the next filter run refetches it.
+const ALL_COLLECTION_ROWS_KEY = ['/api/sandwich-collections', 'log-all-rows'] as const;
+
 
 interface ImportResult {
   totalRecords: number;
@@ -488,11 +511,17 @@ export default function SandwichCollectionLog() {
           'Fetching all data for filtering with filters:',
           debouncedSearchFilters
         );
-        const response = await fetch('/api/sandwich-collections?limit=5000');
-        if (!response.ok) throw new Error('Failed to fetch collections');
-        const data = await response.json();
+        // Every collection (this used to be one 5,000-row page, so searches
+        // missed anything older). Cached for a minute so changing a filter
+        // doesn't download the table again. Copied because the steps below
+        // sort in place.
+        const allRows = await queryClient.fetchQuery({
+          queryKey: ALL_COLLECTION_ROWS_KEY,
+          queryFn: fetchAllCollectionRows,
+          staleTime: 60_000,
+        });
 
-        let filteredCollections = data.collections || [];
+        let filteredCollections: SandwichCollection[] = [...allRows];
         logger.log('Initial collections count:', filteredCollections.length);
 
         // Apply filters using debounced values
@@ -508,9 +537,9 @@ export default function SandwichCollectionLog() {
         }
 
         if (debouncedSearchFilters.collectionDateFrom) {
-          const fromDate = new Date(debouncedSearchFilters.collectionDateFrom);
+          const from = debouncedSearchFilters.collectionDateFrom;
           filteredCollections = filteredCollections.filter(
-            (c: SandwichCollection) => new Date(c.collectionDate) >= fromDate
+            (c: SandwichCollection) => isCollectionDateInRange(c.collectionDate, from, null)
           );
           logger.log(
             `Date from filter '${debouncedSearchFilters.collectionDateFrom}' applied: ${filteredCollections.length} results`
@@ -518,11 +547,11 @@ export default function SandwichCollectionLog() {
         }
 
         if (debouncedSearchFilters.collectionDateTo) {
-          const toDate = new Date(debouncedSearchFilters.collectionDateTo);
-          // Add 23:59:59 to include the entire day
-          toDate.setHours(23, 59, 59, 999);
+          // Calendar-day comparison: "To Nov 30" used to include Dec 1 rows,
+          // because Dec 1 parsed as UTC midnight is still Nov 30 in Eastern.
+          const to = debouncedSearchFilters.collectionDateTo;
           filteredCollections = filteredCollections.filter(
-            (c: SandwichCollection) => new Date(c.collectionDate) <= toDate
+            (c: SandwichCollection) => isCollectionDateInRange(c.collectionDate, null, to)
           );
         }
 
@@ -664,37 +693,11 @@ export default function SandwichCollectionLog() {
             filteredCollections = filteredCollections.filter(
               (c: SandwichCollection) => getGroupCollections(c).length > 0
             );
-          } else if (quickFilter === 'thisMonth') {
-            // collectionDate within the current calendar month, in user's local time.
-            const now = new Date();
-            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-            filteredCollections = filteredCollections.filter(
-              (c: SandwichCollection) => {
-                if (!c.collectionDate) return false;
-                const dateStr = c.collectionDate;
-                const date = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-                  ? new Date(dateStr + 'T12:00:00')
-                  : new Date(dateStr);
-                if (isNaN(date.getTime())) return false;
-                return date >= monthStart && date <= monthEnd;
-              }
-            );
-          } else if (quickFilter === 'last30Days') {
-            // collectionDate within the past 30 days.
-            const cutoff = new Date();
-            cutoff.setDate(cutoff.getDate() - 30);
-            cutoff.setHours(0, 0, 0, 0);
-            filteredCollections = filteredCollections.filter(
-              (c: SandwichCollection) => {
-                if (!c.collectionDate) return false;
-                const dateStr = c.collectionDate;
-                const date = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-                  ? new Date(dateStr + 'T12:00:00')
-                  : new Date(dateStr);
-                if (isNaN(date.getTime())) return false;
-                return date >= cutoff;
-              }
+          } else if (quickFilter === 'thisMonth' || quickFilter === 'last30Days') {
+            // Calendar month / last 30 days (incl. today) in Eastern.
+            const { start, end } = getCollectionQuickRange(quickFilter);
+            filteredCollections = filteredCollections.filter((c: SandwichCollection) =>
+              isCollectionDateInRange(c.collectionDate, start, end)
             );
           } else if (quickFilter === 'mine') {
             // Records the current user submitted. Requires a logged-in user.
@@ -769,23 +772,12 @@ export default function SandwichCollectionLog() {
           }
         });
 
-        let dateRange = null;
+        // Span of the matching entries' dates (YYYY-MM-DD strings, compared as
+        // text). new Date('2026-11-01') is Oct 31 in Eastern, so don't parse them.
+        let dateRange: { earliest: string; latest: string } | null = null;
         if (dates.length > 0) {
           dates.sort();
-          const earliestDate = new Date(dates[0]);
-          const latestDate = new Date(dates[dates.length - 1]);
-          dateRange = {
-            earliest: earliestDate.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            latest: latestDate.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-          };
+          dateRange = { earliest: dates[0], latest: dates[dates.length - 1] };
         }
 
         const filteredStats = {
@@ -959,23 +951,12 @@ export default function SandwichCollectionLog() {
     });
 
     // Calculate date range
-    let dateRange = null;
+    // Span of the matching entries' dates (YYYY-MM-DD strings, compared as
+    // text). new Date('2026-11-01') is Oct 31 in Eastern, so don't parse them.
+    let dateRange: { earliest: string; latest: string } | null = null;
     if (dates.length > 0) {
       dates.sort();
-      const earliestDate = new Date(dates[0]);
-      const latestDate = new Date(dates[dates.length - 1]);
-      dateRange = {
-        earliest: earliestDate.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-        latest: latestDate.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-      };
+      dateRange = { earliest: dates[0], latest: dates[dates.length - 1] };
     }
 
     return {
@@ -1046,6 +1027,18 @@ export default function SandwichCollectionLog() {
       dateRange: null,
     };
   })();
+
+  // Label the range the user selected (date filters / This Month / Last 30
+  // Days), not just the span of the matching data.
+  const dateRangeLabel = describeCollectionDateRange({
+    from: debouncedSearchFilters.collectionDateFrom,
+    to: debouncedSearchFilters.collectionDateTo,
+    quickRange:
+      quickFilter === 'thisMonth' || quickFilter === 'last30Days' ? quickFilter : null,
+    dataDates: currentStats.dateRange
+      ? [currentStats.dateRange.earliest, currentStats.dateRange.latest]
+      : [],
+  });
 
   // When needsAllData is true, filtering and pagination are already handled in the queryFn
   // When needsAllData is false, server-side pagination and sorting are used
@@ -1722,11 +1715,9 @@ export default function SandwichCollectionLog() {
   // Export function
   const exportToCSV = async () => {
     try {
-      // Fetch all collections data for export
-      const response = await fetch('/api/sandwich-collections?limit=10000');
-      if (!response.ok) throw new Error('Failed to fetch all collections');
-      const allCollectionsData = await response.json();
-      const allCollections = allCollectionsData.collections || [];
+      // Fetch every collection for export, fresh. This used to be one request
+      // capped at 10,000 rows, which would silently leave out the oldest ones.
+      const allCollections = await fetchAllCollectionRows();
 
       if (allCollections.length === 0) {
         toast({
@@ -2263,7 +2254,7 @@ export default function SandwichCollectionLog() {
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3" align="start" side="bottom">
         <div className="space-y-2">
-          <p className="text-xs text-gray-600">
+          <p className="text-sm text-gray-600">
             Calculate your count (e.g., 150 - 25 = 125)
           </p>
 
@@ -2564,11 +2555,8 @@ export default function SandwichCollectionLog() {
       </div>
 
       <div className="px-3 sm:px-6 py-4">
-        {/* Weekly Collective Learning auto-log controls (admins only) */}
-        {user?.role &&
-          ['admin', 'super_admin', 'admin_coordinator'].includes(user.role) && (
-            <CollectiveLearningAutoLogCard />
-          )}
+        {/* Weekly Collective Learning auto-log controls (super admins only) */}
+        {user?.role === 'super_admin' && <CollectiveLearningAutoLogCard />}
 
         {/* Role-customized view indicator */}
         {user?.role && user.role !== 'super_admin' && user.role !== 'admin' && (
@@ -2641,11 +2629,11 @@ export default function SandwichCollectionLog() {
                 <p className="font-semibold text-[#236383] mb-2">
                   What can I search?
                 </p>
-                <p className="text-slate-600 mb-2 text-xs">
+                <p className="text-slate-600 mb-2 text-sm">
                   This search box matches any of the fields below — partial
                   matches work too.
                 </p>
-                <ul className="space-y-1 text-xs text-slate-700">
+                <ul className="space-y-1 text-sm text-slate-700">
                   <li>
                     <span className="font-semibold">Host name</span> &nbsp;
                     <span className="text-slate-500">e.g. Alpharetta</span>
@@ -2736,11 +2724,8 @@ export default function SandwichCollectionLog() {
                         : 'Filtered Statistics'}
                   </span>
                 </div>
-                {currentStats.dateRange && (
-                  <div className="text-brand-primary mt-1 text-sm">
-                    Date range: {currentStats.dateRange.earliest} -{' '}
-                    {currentStats.dateRange.latest}
-                  </div>
+                {dateRangeLabel && (
+                  <div className="text-brand-primary mt-1 text-sm">{dateRangeLabel}</div>
                 )}
               </div>
             )}
@@ -2773,7 +2758,7 @@ export default function SandwichCollectionLog() {
             <div
               className={`flex justify-center gap-4 sm:gap-8 rounded-xl py-4 px-4 sm:px-6 border shadow-sm ${
                 hasActiveFilters
-                  ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-brand-primary-border'
+                  ? 'bg-gradient-to-r from-blue-50 to-brand-tint border-brand-primary-border'
                   : 'bg-gradient-to-r from-teal-50 to-yellow-50 border-yellow-200'
               }`}
             >
@@ -2796,21 +2781,21 @@ export default function SandwichCollectionLog() {
               <div
                 className={`w-px bg-gradient-to-b ${
                   hasActiveFilters
-                    ? 'from-blue-300 to-indigo-300'
+                    ? 'from-blue-300 to-brand-light-blue'
                     : 'from-teal-300 to-yellow-300'
                 }`}
               ></div>
               <div className="text-center">
                 <div
                   className={`text-lg sm:text-xl font-bold drop-shadow-sm ${
-                    hasActiveFilters ? 'text-indigo-600' : 'text-[#FBAD3F]'
+                    hasActiveFilters ? 'text-brand-primary' : 'text-[#FBAD3F]'
                   }`}
                 >
                   {currentStats.groupSandwiches.toLocaleString()}
                 </div>
                 <div
                   className={`text-base font-semibold uppercase tracking-wide mt-1 ${
-                    hasActiveFilters ? 'text-indigo-600' : 'text-[#FBAD3F]'
+                    hasActiveFilters ? 'text-brand-primary' : 'text-[#FBAD3F]'
                   }`}
                 >
                   Groups
@@ -3178,22 +3163,12 @@ export default function SandwichCollectionLog() {
             const totalSandwiches = calculateTotal(collection);
             const isSelected = selectedCollections.has(collection.id);
 
-            // Check if the host is inactive
-            const hostData = hostsList.find(
-              (h) => h.name === collection.hostName
-            );
-            const isInactiveHost = hostData?.status === 'inactive';
-
             return (
               <div
                 key={collection.id}
                 // py-4 → py-3 trims 8px per card; gap reduced inside.
                 className={`border-b py-3 px-3 hover:bg-slate-50 transition-colors ${
-                  isSelected
-                    ? 'bg-brand-primary-lighter'
-                    : isInactiveHost
-                      ? 'bg-gray-50 opacity-70'
-                      : ''
+                  isSelected ? 'bg-brand-primary-lighter' : ''
                 }`}
               >
                 {/* Responsive layout: vertical stack for all rows.
@@ -3232,13 +3207,8 @@ export default function SandwichCollectionLog() {
                           {collection.hostName}
                         </span>
                         {collection.hostName === 'OG Sandwich Project' && (
-                          <span className="text-xs bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 px-2 py-1 rounded-full font-medium border border-amber-300 shrink-0">
+                          <span className="text-sm bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 px-2 py-1 rounded-full font-medium border border-amber-300 shrink-0">
                             👑
-                          </span>
-                        )}
-                        {isInactiveHost && (
-                          <span className="text-xs bg-gray-300 text-gray-800 px-2 py-1 rounded-full font-medium shrink-0">
-                            INACTIVE
                           </span>
                         )}
                       </div>
@@ -3255,7 +3225,7 @@ export default function SandwichCollectionLog() {
                     {/* Individual — render only when there's a value */}
                     {collection.individualSandwiches > 0 && (
                       <div className="w-full sm:min-w-[160px] sm:pl-3 md:pl-4">
-                        <div className="text-xs text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Individual</div>
+                        <div className="text-sm text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Individual</div>
                         <div className="text-base lg:text-lg font-bold">
                           {(() => {
                             const hasTypes = collection.individualDeli || collection.individualPbj || (collection as any).individualGeneric;
@@ -3286,7 +3256,7 @@ export default function SandwichCollectionLog() {
                     {/* Group Event — render only when there's data */}
                     {calculateGroupTotal(collection) > 0 && groupData.length > 0 && (
                       <div className="w-full sm:min-w-[200px] sm:pl-3 md:pl-4">
-                        <div className="text-xs text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Group Event</div>
+                        <div className="text-sm text-slate-500 mb-0.5 font-semibold uppercase tracking-wide">Group Event</div>
                         <div className="text-base lg:text-lg font-bold">
                           {(() => {
                             return (
@@ -3336,7 +3306,7 @@ export default function SandwichCollectionLog() {
                         without sacrificing legibility. text-xl on mobile,
                         text-xl on desktop (down from text-2xl). */}
                     <div className="shrink-0 flex items-center gap-2 lg:flex-col lg:items-end lg:gap-0 justify-self-end">
-                      <div className="text-xs text-slate-500 font-semibold">Total:</div>
+                      <div className="text-sm text-slate-500 font-semibold">Total:</div>
                       <div className="text-lg lg:text-xl font-bold">{totalSandwiches}</div>
                     </div>
 
@@ -3468,7 +3438,7 @@ export default function SandwichCollectionLog() {
                   </div>
 
                   {/* Submission info - small footer detail */}
-                  <div className="mt-1 ml-4 sm:ml-20 md:ml-28 lg:ml-32 text-xs text-slate-500 leading-snug">
+                  <div className="mt-1 ml-4 sm:ml-20 md:ml-28 lg:ml-32 text-sm text-slate-500 leading-snug">
                     Submitted {formatSubmittedAt(collection.submittedAt)}
                     {collection.createdByName && (
                       <span className="ml-1 font-medium">
@@ -4369,7 +4339,7 @@ export default function SandwichCollectionLog() {
                               Breakdown Total: {breakdownSum} / Expected: {individualSandwiches}
                             </div>
                             {!isValid && (
-                              <div className="text-xs text-red-600 mt-1">
+                              <div className="text-sm text-red-600 mt-1">
                                 {editIndividualBreakdownError}
                               </div>
                             )}
@@ -4501,7 +4471,7 @@ export default function SandwichCollectionLog() {
                         />
                         <label 
                           htmlFor={`group-${group.id}-breakdown`} 
-                          className="text-xs text-slate-600 cursor-pointer whitespace-nowrap"
+                          className="text-sm text-slate-600 cursor-pointer whitespace-nowrap"
                           title="Show sandwich types for this group"
                         >
                           Types
@@ -4526,7 +4496,7 @@ export default function SandwichCollectionLog() {
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-gray-50 p-2 rounded">
                           <div>
-                            <Label className="text-xs">Deli</Label>
+                            <Label className="text-sm">Deli</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4577,7 +4547,7 @@ export default function SandwichCollectionLog() {
                             </div>
                           </div>
                           <div>
-                            <Label className="text-xs">PBJ</Label>
+                            <Label className="text-sm">PBJ</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4628,7 +4598,7 @@ export default function SandwichCollectionLog() {
                             </div>
                           </div>
                           <div>
-                            <Label className="text-xs">Generic</Label>
+                            <Label className="text-sm">Generic</Label>
                             <div className="flex gap-1 items-center">
                               <Input
                                 type="number"
@@ -4705,11 +4675,11 @@ export default function SandwichCollectionLog() {
                                   <AlertCircle className="h-4 w-4 text-red-600" />
                                 )}
                                 <div className="flex-1">
-                                  <div className="text-xs font-medium">
+                                  <div className="text-sm font-medium">
                                     Breakdown Total: {breakdownSum} / Expected: {groupCount}
                                   </div>
                                   {!isValid && errorMsg && (
-                                    <div className="text-xs text-red-600 mt-1">
+                                    <div className="text-sm text-red-600 mt-1">
                                       {errorMsg}
                                     </div>
                                   )}

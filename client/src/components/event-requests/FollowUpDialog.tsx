@@ -17,6 +17,8 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { EventRequest } from '@shared/schema';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatEventDay } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Follow-up Dialog Component
 interface FollowUpDialogProps {
@@ -82,7 +84,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
                 // date and may be stale after the event was scheduled.
                 (() => {
                   const effective = getEffectiveEventDate(eventRequest as any);
-                  return effective ? new Date(effective).toLocaleDateString() : 'Not specified';
+                  return effective ? formatEventDay(effective) : 'Not specified';
                 })()
               }</span></div>
               <div><strong className="text-[#236383]">Address:</strong> <span className="text-gray-700">{eventRequest?.eventAddress || 'Not specified'}</span></div>
@@ -101,7 +103,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
               {eventRequest?.phone && (
                 <div className="flex items-center space-x-2">
                   <Phone className="w-4 h-4 text-[#007E8C]" aria-hidden="true" />
-                  <span className="text-gray-700">{eventRequest?.phone}</span>
+                  <span className="text-gray-700">{formatPhoneDisplay(eventRequest?.phone)}</span>
                   <Button
                     type="button"
                     size="sm"
@@ -115,7 +117,7 @@ const FollowUpDialog: React.FC<FollowUpDialogProps> = ({
                         navigator.clipboard.writeText(phoneNumber || '');
                       }
                     }}
-                    className="ml-auto text-xs border-[#007E8C]/30 text-[#007E8C] hover:bg-[#007E8C]/5"
+                    className="ml-auto text-sm border-[#007E8C]/30 text-[#007E8C] hover:bg-[#007E8C]/5"
                   >
                     {isMobile ? 'Call' : 'Copy'}
                   </Button>

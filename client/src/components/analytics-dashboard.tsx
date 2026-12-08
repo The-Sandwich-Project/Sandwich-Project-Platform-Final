@@ -36,7 +36,9 @@ import {
   calculateActualWeeklyAverage,
   getRecordWeek,
   calculateYearlyBreakdown,
+  compareRecentWeeks,
 } from '@/lib/analytics-utils';
+import { useLastCountableDay } from '@/hooks/useReportingCompleteness';
 import {
   VOLUNTEER_ENGAGEMENT_METHODOLOGY_NOTE,
   estimateVolunteerEngagement,
@@ -69,6 +71,33 @@ export default function AnalyticsDashboard() {
   } = useCollectionsData();
 
   const isLoading = authLoading || dataLoading;
+
+  // Recent trend: last 4 finished, fully logged weeks vs the 4 before them.
+  // Weeks still missing host logs (per the weekly monitor) aren't counted, so
+  // slow logging doesn't read as a drop.
+  const { lastCountableDay } = useLastCountableDay();
+  const recentTrend = useMemo(
+    () => (collections?.length ? compareRecentWeeks(collections, lastCountableDay, 4) : null),
+    [collections, lastCountableDay]
+  );
+  const trendThroughLabel = recentTrend
+    ? new Date(`${recentTrend.throughDate}T00:00:00`).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      })
+    : '';
+  const trendText = !recentTrend
+    ? null
+    : recentTrend.pct === null
+      ? null
+      : Math.abs(recentTrend.pct) < 0.05
+        ? `Level with prior 4 weeks (through ${trendThroughLabel})`
+        : `${recentTrend.pct > 0 ? '↑' : '↓'} ${Math.abs(recentTrend.pct).toFixed(1)}% vs prior 4 weeks (through ${trendThroughLabel})`;
+  const trendClass = !recentTrend || recentTrend.pct === null || Math.abs(recentTrend.pct) < 0.05
+    ? 'text-[#646464]'
+    : recentTrend.pct > 0
+      ? 'text-green-600'
+      : 'text-rose-600';
   const annualGoal = useAnnualSandwichGoal();
 
   const analyticsData = useMemo(() => {
@@ -359,6 +388,14 @@ export default function AnalyticsDashboard() {
       ['Weekly average', analyticsData.avgWeekly],
       ['Best week sandwiches', analyticsData.recordWeek.total],
       ['Best week', analyticsData.recordWeek.weekLabel],
+      ...(recentTrend
+        ? [
+            ['Last 4 fully logged weeks, avg per week', recentTrend.recentAvg],
+            ['Prior 4 weeks, avg per week', recentTrend.priorAvg],
+            ['Change', recentTrend.pct === null ? '' : `${recentTrend.pct.toFixed(1)}%`],
+            ['Recent weeks through', recentTrend.throughDate],
+          ]
+        : []),
       ['Total hosts', analyticsData.totalHosts],
       ['Active hosts', analyticsData.activeHosts],
       ['Estimated volunteer engagements', analyticsData.estimatedEngagements],
@@ -454,7 +491,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '3months' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('3months')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           3 Months
         </Button>
@@ -462,7 +499,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '6months' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('6months')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           6 Months
         </Button>
@@ -470,7 +507,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === '1year' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('1year')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           1 Year
         </Button>
@@ -478,7 +515,7 @@ export default function AnalyticsDashboard() {
           variant={selectedPeriod === 'all' ? 'default' : 'outline'}
           onClick={() => setSelectedPeriod('all')}
           size="sm"
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           All Time
         </Button>
@@ -486,7 +523,7 @@ export default function AnalyticsDashboard() {
           variant="outline"
           size="sm"
           onClick={handleExportCsv}
-          className="text-xs sm:text-sm"
+          className="text-sm sm:text-sm"
         >
           <Download className="w-4 h-4 mr-1.5" />
           Export CSV
@@ -520,7 +557,14 @@ export default function AnalyticsDashboard() {
             {analyticsData.avgWeekly.toLocaleString()}
           </div>
           <p className="text-[#646464] font-medium">Per Week</p>
-          <p className="text-sm text-green-600 mt-2">↑ vs last month</p>
+          {trendText && (
+            <p
+              className={`text-sm mt-2 ${trendClass}`}
+              title={`Average of the last 4 finished weeks with every host's log in (${recentTrend?.recentAvg.toLocaleString()}/week) vs the 4 weeks before (${recentTrend?.priorAvg.toLocaleString()}/week)`}
+            >
+              {trendText}
+            </p>
+          )}
         </div>
 
         <div className="bg-white rounded-lg p-4 lg:p-6 border-2 border-brand-primary/20 hover:shadow-lg transition-all">
@@ -534,7 +578,7 @@ export default function AnalyticsDashboard() {
             {analyticsData.recordWeek.total.toLocaleString()}
           </div>
           <p className="text-[#646464] font-medium">Best Week</p>
-          <p className="text-sm text-[#646464] mt-2">11/14/2023</p>
+          <p className="text-sm text-[#646464] mt-2">{analyticsData.recordWeek.weekLabel}</p>
         </div>
 
         <div className="bg-white rounded-lg p-4 lg:p-6 border-2 border-brand-primary/20 hover:shadow-lg transition-all">
@@ -716,7 +760,7 @@ export default function AnalyticsDashboard() {
             <p className="text-[#646464] mt-1">
               Monthly collection performance - Timeline & August data corrected
             </p>
-            <p className="text-xs text-brand-primary-muted mt-1">
+            <p className="text-sm text-brand-primary-muted mt-1">
               Debug: {debugKey} | Data points: {analyticsData?.trendData?.length || 0}
             </p>
           </div>
@@ -733,7 +777,7 @@ export default function AnalyticsDashboard() {
                     dataKey="month" 
                     stroke="var(--color-brand-primary)" 
                     fontSize={10}
-                    className="text-xs"
+                    className="text-sm"
                     angle={-45}
                     textAnchor="end"
                     height={60}

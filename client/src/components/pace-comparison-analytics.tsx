@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Card,
   CardContent,
@@ -12,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TrendingUp, TrendingDown, Target, Calendar, Pencil, Check, X, Minus, ArrowRight, Download } from 'lucide-react';
+import { TrendingUp, TrendingDown, Target, Calendar, Pencil, Check, X, ArrowRight, Download } from 'lucide-react';
 import { useAnnualSandwichGoal, useUpdateAppSetting } from '@/hooks/useAppSettings';
 import { useAuth } from '@/hooks/useAuth';
 import { ANNUAL_SANDWICH_GOAL_KEY } from '@shared/schema';
@@ -34,6 +33,10 @@ import {
   parseCollectionDate,
 } from '@/lib/analytics-utils';
 import { downloadCsv } from '@/lib/csv-download';
+import { useReportingCompleteness } from '@/hooks/useReportingCompleteness';
+import { periodNeedsGroupCaveat } from '@/lib/reporting-completeness';
+import { ReportingCompletenessNotice } from '@/components/reporting-completeness-notice';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 
 type PresetKey = 'ytd' | 'mtd' | 'qtd' | 'last7' | 'last30' | 'last90' | 'custom';
@@ -106,12 +109,14 @@ function fmtDelta(curr: number, prev: number): string {
   return `${sign}${fmtNum(Math.abs(diff))} vs last year`;
 }
 
-/** Min |YoY change| (percentage points; pct() returns e.g. 5 for 5%) before showing up/down vs flat. */
-const FLAT_TREND_THRESHOLD_PCT = 3;
-
+/**
+ * Any change that shows up at one decimal place counts as up or down: even a
+ * couple of percent is thousands of sandwiches, so it isn't called "flat".
+ * Only a change that rounds to 0.0% is.
+ */
 function trendTone(pctValue: number | null): 'up' | 'down' | 'flat' | 'unknown' {
   if (pctValue === null || !isFinite(pctValue)) return 'unknown';
-  if (Math.abs(pctValue) < FLAT_TREND_THRESHOLD_PCT) return 'flat';
+  if (Math.abs(pctValue) < 0.05) return 'flat';
   return pctValue > 0 ? 'up' : 'down';
 }
 function toISODate(d: Date): string {
@@ -241,6 +246,8 @@ export default function PaceComparisonAnalytics() {
     toISODate(new Date(new Date().getFullYear(), 0, 1))
   );
   const [customEnd, setCustomEnd] = useState<string>(toISODate(new Date()));
+  // Stop the comparison at the last fully logged date (see completeness below)
+  const [throughComplete, setThroughComplete] = useState(false);
   const ANNUAL_GOAL = useAnnualSandwichGoal();
   const { user } = useAuth();
   const canEditGoal = !!user && ['admin', 'super_admin', 'admin_coordinator'].includes((user as any).role);
@@ -249,17 +256,11 @@ export default function PaceComparisonAnalytics() {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
 
-  const { data, isLoading } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections', { all: true, limit: 10000 }],
-    queryFn: async () => {
-      const res = await fetch('/api/sandwich-collections?page=1&limit=10000');
-      if (!res.ok) throw new Error('Failed to load collections');
-      return res.json();
-    },
-  });
+  const { data, isLoading } = useAnalyticsCollections();
 
   const now = new Date();
-  const currentPeriod: Period = useMemo(() => {
+  // The window the user picked
+  const selectedPeriod: Period = useMemo(() => {
     if (preset === 'custom') {
       const s = fromISODate(customStart);
       const e = endOfDay(fromISODate(customEnd));
@@ -267,6 +268,26 @@ export default function PaceComparisonAnalytics() {
     }
     return getPresetPeriod(preset, now);
   }, [preset, customStart, customEnd, now]);
+
+  // Host logs the weekly monitor says are still missing from the recent part
+  // of the selected window. Last year's window is settled, so a window ending
+  // today looks low until they're entered; the page lists which are missing
+  // and offers to compare only through the last fully logged date.
+  const completeness = useReportingCompleteness(selectedPeriod.start, selectedPeriod.end);
+  const missingLogs = completeness?.missingLogs ?? 0;
+  const completeThrough = completeness?.completeThrough ?? null;
+  const cutoffActive = throughComplete && !!completeThrough;
+
+  // The window actually compared: the selection, or the selection cut off at
+  // the last fully logged date. Last-year and prior-period windows follow it.
+  const currentPeriod: Period = useMemo(() => {
+    if (!cutoffActive || !completeThrough) return selectedPeriod;
+    return {
+      start: selectedPeriod.start,
+      end: endOfDay(fromISODate(completeThrough)),
+      label: `${selectedPeriod.label}, fully logged weeks`,
+    };
+  }, [selectedPeriod, cutoffActive, completeThrough]);
 
   const priorYearPeriod: Period = useMemo(
     () => ({
@@ -299,12 +320,25 @@ export default function PaceComparisonAnalytics() {
     [collections, priorPeriod]
   );
 
+  const showGroupCaveat = periodNeedsGroupCaveat(currentPeriod.end, now);
+  const latestGroupEntry = useMemo(() => {
+    let latest: string | null = null;
+    for (const c of collections) {
+      if (calculateGroupSandwiches(c) <= 0) continue;
+      const d = String(c.collectionDate ?? '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!latest || d > latest)) latest = d;
+    }
+    return latest;
+  }, [collections]);
+
   // Year-end projection (only meaningful for YTD)
   const projection = useMemo(() => {
     if (preset !== 'ytd') return null;
+    // As of the compared window's end (today, or the last fully logged date)
+    const asOf = startOfDay(currentPeriod.end < now ? currentPeriod.end : now);
     const yearStart = new Date(now.getFullYear(), 0, 1);
     const dayOfYear =
-      Math.floor((now.getTime() - yearStart.getTime()) / (86400 * 1000)) + 1;
+      Math.round((asOf.getTime() - yearStart.getTime()) / (86400 * 1000)) + 1;
     const daysInYear =
       ((now.getFullYear() % 4 === 0 && now.getFullYear() % 100 !== 0) ||
       now.getFullYear() % 400 === 0
@@ -312,19 +346,20 @@ export default function PaceComparisonAnalytics() {
         : 365);
     const projected = Math.round((curr.total / dayOfYear) * daysInYear);
     return { projected, dayOfYear, daysInYear };
-  }, [curr.total, preset, now]);
+  }, [curr.total, preset, now, currentPeriod]);
 
   // Monthly chart data
   const monthly = useMemo(() => {
     if (preset !== 'ytd') return null;
+    const asOf = currentPeriod.end < now ? currentPeriod.end : now;
     return monthlyBreakdown(
       collections,
       now.getFullYear(),
       now.getFullYear() - 1,
-      now.getMonth(),
-      now.getDate()
+      asOf.getMonth(),
+      asOf.getDate()
     );
-  }, [collections, preset, now]);
+  }, [collections, preset, now, currentPeriod]);
 
   // Narrative
   const narrative = useMemo(() => {
@@ -338,6 +373,11 @@ export default function PaceComparisonAnalytics() {
           ? `You're ahead of this time last year by ${fmtNum(diff)} sandwiches (${fmtPct(yoyPct)}).`
           : `You're behind this time last year by ${fmtNum(Math.abs(diff))} sandwiches (${fmtPct(yoyPct)}).`
       );
+      if (missingLogs > 0 && !cutoffActive) {
+        lines.push(
+          `${missingLogs} recent host ${missingLogs === 1 ? "log hasn't" : "logs haven't"} been entered yet, so part of the gap vs last year is logs still to come in.`
+        );
+      }
     }
     const indivPct = pct(curr.individual, ly.individual);
     const groupPct = pct(curr.group, ly.group);
@@ -363,7 +403,7 @@ export default function PaceComparisonAnalytics() {
       );
     }
     return lines;
-  }, [curr, ly, projection, isLoading, ANNUAL_GOAL]);
+  }, [curr, ly, projection, isLoading, ANNUAL_GOAL, missingLogs, cutoffActive]);
 
   if (isLoading) {
     return (
@@ -386,10 +426,10 @@ export default function PaceComparisonAnalytics() {
     yoyPctTotal === null
       ? `Tracking ${fmtNum(curr.total)} sandwiches for ${currentPeriod.label.toLowerCase()}.`
       : yoyTone === 'flat'
-        ? `${fmtNum(curr.total)} sandwiches so far — about the same as this point last year.`
+        ? `${fmtNum(curr.total)} sandwiches so far — level with this point last year.`
         : yoyTone === 'up'
-          ? `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal)} ahead of this point last year.`
-          : `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal)} behind this point last year.`;
+          ? `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(yoyPctTotal, false)} ahead of this point last year.`
+          : `${fmtNum(curr.total)} sandwiches so far — ${fmtPct(Math.abs(yoyPctTotal), false)} behind this point last year.`;
 
   const currentRangeLabel = fmtDateRange(currentPeriod.start, currentPeriod.end);
   const lyRangeLabel = fmtDateRange(priorYearPeriod.start, priorYearPeriod.end);
@@ -444,6 +484,30 @@ export default function PaceComparisonAnalytics() {
       ],
       ['Collection entries', curr.entries, ly.entries, '', pp.entries, ''],
     ];
+
+    if (cutoffActive && completeThrough) {
+      rows.push([], [`Compared through ${completeThrough}, the last date every host's weekly log is in`]);
+    }
+    if (completeness && completeness.missingLogs > 0) {
+      rows.push(
+        [],
+        ['NOT ENTERED YET (weekly monitor)'],
+        ['Expected host logs checked', completeness.expectedLogs],
+        ['Missing host logs', completeness.missingLogs]
+      );
+      for (const w of completeness.byWeek) {
+        rows.push([`Week of ${w.startStr}`, w.missing.join('; ')]);
+      }
+    }
+    if (showGroupCaveat) {
+      rows.push(
+        [],
+        [
+          'Note: group event sandwich counts may not be entered up to today yet' +
+            (latestGroupEntry ? ` (latest group count on file: ${latestGroupEntry})` : ''),
+        ]
+      );
+    }
 
     if (projection) {
       rows.push(
@@ -528,7 +592,10 @@ export default function PaceComparisonAnalytics() {
                 size="sm"
                 variant={preset === k ? 'default' : 'outline'}
                 className={preset === k ? 'bg-[#236383] hover:bg-[#007e8c]' : ''}
-                onClick={() => setPreset(k)}
+                onClick={() => {
+                  setPreset(k);
+                  setThroughComplete(false);
+                }}
               >
                 {label}
               </Button>
@@ -542,7 +609,10 @@ export default function PaceComparisonAnalytics() {
                   id="pc-start"
                   type="date"
                   value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setThroughComplete(false);
+                  }}
                   className="w-44"
                 />
               </div>
@@ -552,7 +622,10 @@ export default function PaceComparisonAnalytics() {
                   id="pc-end"
                   type="date"
                   value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setThroughComplete(false);
+                  }}
                   className="w-44"
                 />
               </div>
@@ -575,7 +648,7 @@ export default function PaceComparisonAnalytics() {
               {curr.entries > 0 && (
                 <p className="text-sm text-slate-600">
                   Based on {curr.entries.toLocaleString()} collection{' '}
-                  {curr.entries === 1 ? 'entry' : 'entries'} through{' '}
+                  {curr.entries === 1 ? 'entry' : 'entries'} entered through{' '}
                   {fmtDate(currentPeriod.end)}.
                 </p>
               )}
@@ -593,6 +666,45 @@ export default function PaceComparisonAnalytics() {
               <TrendPill pct={yoyPctTotal} diff={curr.total - ly.total} />
             </div>
           </div>
+          <div className="mt-4">
+            {cutoffActive && completeThrough ? (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p>
+                  <strong className="font-medium">
+                    Comparing through {fmtDate(fromISODate(completeThrough))}
+                  </strong>{' '}
+                  — the last date every host&apos;s weekly log is in. Last year and the prior
+                  period are cut off to match. {missingLogs} host{' '}
+                  {missingLogs === 1 ? 'log' : 'logs'} after that{' '}
+                  {missingLogs === 1 ? "isn't" : "aren't"} entered yet.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 bg-white"
+                  onClick={() => setThroughComplete(false)}
+                >
+                  Include all dates
+                </Button>
+              </div>
+            ) : (
+              <ReportingCompletenessNotice
+                completeness={completeness}
+                showGroupCaveat={false}
+                latestGroupEntry={latestGroupEntry}
+                onCompareThrough={completeThrough ? () => setThroughComplete(true) : undefined}
+              />
+            )}
+            {showGroupCaveat && (
+              <div className="mt-2">
+                <ReportingCompletenessNotice
+                  completeness={null}
+                  showGroupCaveat
+                  latestGroupEntry={latestGroupEntry}
+                />
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -600,7 +712,7 @@ export default function PaceComparisonAnalytics() {
       <div>
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-semibold text-slate-800">Breakdown by type</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-500">
             Last year window: {lyRangeLabel}
             {ppPctTotal !== null && (
               <> · Prior {ppDayCount}-day window: {ppRangeLabel}</>
@@ -619,6 +731,7 @@ export default function PaceComparisonAnalytics() {
           <ComparisonCard
             title="Individual"
             current={curr.individual}
+            note={missingLogs > 0 && !cutoffActive ? 'Some recent host logs not entered yet' : undefined}
             comparisons={[
               {
                 shortLabel: 'Last year',
@@ -631,6 +744,7 @@ export default function PaceComparisonAnalytics() {
           <ComparisonCard
             title="Group events"
             current={curr.group}
+            note={showGroupCaveat ? 'Recent group counts may not be entered yet' : undefined}
             comparisons={[
               {
                 shortLabel: 'Last year',
@@ -671,7 +785,7 @@ export default function PaceComparisonAnalytics() {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   Projected total
                 </p>
                 <p className="mt-1 text-3xl font-bold text-slate-900">
@@ -679,7 +793,7 @@ export default function PaceComparisonAnalytics() {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   Annual goal
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
@@ -755,7 +869,7 @@ export default function PaceComparisonAnalytics() {
                 )}
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
                   % of goal
                 </p>
                 <p className="mt-1 text-3xl font-bold text-slate-900">
@@ -764,7 +878,7 @@ export default function PaceComparisonAnalytics() {
               </div>
             </div>
             <div>
-              <div className="mb-2 flex justify-between text-xs text-slate-600">
+              <div className="mb-2 flex justify-between text-sm text-slate-600">
                 <span>0</span>
                 <span>Goal: {fmtNum(ANNUAL_GOAL)}</span>
               </div>
@@ -795,6 +909,13 @@ export default function PaceComparisonAnalytics() {
             </CardTitle>
             <CardDescription>
               Each month only counts through the same day-of-month so the comparison stays fair.
+              {((missingLogs > 0 && !cutoffActive) || showGroupCaveat) && (
+                <span className="block mt-1 text-amber-700">
+                  Recent weeks are still filling in
+                  {missingLogs > 0 && !cutoffActive && <> — {missingLogs} host {missingLogs === 1 ? 'log' : 'logs'} not entered yet</>}
+                  {showGroupCaveat && <>{missingLogs > 0 && !cutoffActive ? ', plus' : ' —'} group counts that may lag</>}.
+                </span>
+              )}
               {monthlyYtdPct !== null && (
                 <span className="block mt-1 font-medium text-slate-700">
                   YTD total is {fmtPct(monthlyYtdPct)} vs the same point last year (
@@ -871,7 +992,7 @@ function SnapshotStat({
         emphasize ? 'border-[#236383]/30 bg-white shadow-sm' : 'border-slate-200 bg-white/80'
       }`}
     >
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-sm font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-0.5 font-bold text-slate-900 ${emphasize ? 'text-2xl' : 'text-xl'}`}>
         {fmtNum(value)}
       </p>
@@ -892,15 +1013,15 @@ function TrendPill({ pct, diff }: { pct: number | null; diff: number }) {
 
   return (
     <div className={`rounded-lg border px-4 py-3 min-w-[140px] ${classes}`}>
-      <p className="text-[11px] font-medium uppercase tracking-wide opacity-80">Change</p>
+      <p className="text-sm font-medium uppercase tracking-wide opacity-80">Change</p>
       <div className="mt-0.5 flex items-center gap-1.5">
         {tone === 'up' && <TrendingUp className="h-5 w-5 shrink-0" />}
         {tone === 'down' && <TrendingDown className="h-5 w-5 shrink-0" />}
-        {tone === 'flat' && <Minus className="h-5 w-5 shrink-0" />}
+        {/* No icon for a flat trend: a dash next to "+1.8%" reads as a minus sign */}
         <span className="text-xl font-bold">{pct === null ? '—' : fmtPct(pct)}</span>
       </div>
       {pct !== null && diff !== 0 && (
-        <p className="mt-1 text-xs opacity-90">
+        <p className="mt-1 text-sm opacity-90">
           {diff > 0 ? '+' : '−'}
           {fmtNum(Math.abs(diff))} sandwiches
         </p>
@@ -913,9 +1034,11 @@ function ComparisonCard({
   title,
   current,
   comparisons,
+  note,
 }: {
   title: string;
   current: number;
+  note?: string;
   comparisons: { shortLabel: string; detail?: string; value: number; pct: number | null }[];
 }) {
   return (
@@ -925,6 +1048,7 @@ function ComparisonCard({
       </CardHeader>
       <CardContent className="pt-4">
         <div className="text-3xl font-bold text-slate-900 tabular-nums">{fmtNum(current)}</div>
+        {note && <p className="mt-1 text-sm text-amber-700">{note}</p>}
         <div className="mt-4 space-y-2">
           {comparisons.map((c, i) => {
             const tone = trendTone(c.pct);
@@ -936,7 +1060,7 @@ function ComparisonCard({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-700">{c.shortLabel}</p>
                   {c.detail && (
-                    <p className="text-[11px] text-slate-500 truncate" title={c.detail}>
+                    <p className="text-sm text-slate-500 truncate" title={c.detail}>
                       {c.detail}
                     </p>
                   )}

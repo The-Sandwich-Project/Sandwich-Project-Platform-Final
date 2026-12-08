@@ -6,7 +6,7 @@
  * for any mismatches so missing migrations are caught immediately instead of
  * silently falling back to in-memory storage.
  */
-import { neon } from '@neondatabase/serverless';
+import { createSqlClient } from './sql-client';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import * as schema from '@shared/schema';
@@ -38,7 +38,7 @@ export async function checkSchemaDrift(): Promise<void> {
   }
 
   try {
-    const sql_client = neon(databaseUrl);
+    const sql_client = createSqlClient(databaseUrl);
 
     // Query all columns from all tables in the public schema
     const dbColumns = await sql_client(`
@@ -82,7 +82,7 @@ export async function checkSchemaDrift(): Promise<void> {
 
     if (missingTables.length > 0) {
       logger.error(
-        `SCHEMA DRIFT: ${missingTables.length} table(s) defined in schema but missing from database: ${missingTables.join(', ')}. Run migrations or db:push to fix.`
+        `SCHEMA DRIFT: ${missingTables.length} table(s) defined in schema but missing from database: ${missingTables.join(', ')}. Add a migration file in migrations/ (it runs on the next deploy). Never run db:push against production: it drops tables that aren't in the schema.`
       );
     }
 
@@ -94,7 +94,7 @@ export async function checkSchemaDrift(): Promise<void> {
         logger.error(`  - ${table}.${column}`);
       }
       logger.error(
-        'Create a migration in migrations/ or run npm run db:push to add these columns.'
+        'Add a migration file in migrations/ to create these columns (it runs on the next deploy). Never run db:push against production: it drops tables and data that aren\'t in the schema.'
       );
     }
 

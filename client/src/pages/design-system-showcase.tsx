@@ -53,8 +53,8 @@ export default function DesignSystemShowcase() {
                 style={{ background: '#236383' }}
               />
               <div className="font-semibold text-sm">Primary Navy</div>
-              <div className="text-xs text-gray-500 mt-1">#236383</div>
-              <div className="text-xs text-gray-400">Trust, Stability</div>
+              <div className="text-sm text-gray-500 mt-1">#236383</div>
+              <div className="text-sm text-gray-400">Trust, Stability</div>
             </div>
             <div className="premium-card p-6 text-center">
               <div
@@ -62,8 +62,8 @@ export default function DesignSystemShowcase() {
                 style={{ background: '#007E8C' }}
               />
               <div className="font-semibold text-sm">Teal</div>
-              <div className="text-xs text-gray-500 mt-1">#007E8C</div>
-              <div className="text-xs text-gray-400">Success, Active</div>
+              <div className="text-sm text-gray-500 mt-1">#007E8C</div>
+              <div className="text-sm text-gray-400">Success, Active</div>
             </div>
             <div className="premium-card p-6 text-center">
               <div
@@ -71,8 +71,8 @@ export default function DesignSystemShowcase() {
                 style={{ background: '#47B3CB' }}
               />
               <div className="font-semibold text-sm">Light Cyan</div>
-              <div className="text-xs text-gray-500 mt-1">#47B3CB</div>
-              <div className="text-xs text-gray-400">Hover, Secondary</div>
+              <div className="text-sm text-gray-500 mt-1">#47B3CB</div>
+              <div className="text-sm text-gray-400">Hover, Secondary</div>
             </div>
             <div className="premium-card p-6 text-center">
               <div
@@ -80,8 +80,8 @@ export default function DesignSystemShowcase() {
                 style={{ background: '#FBAD3F' }}
               />
               <div className="font-semibold text-sm">Orange</div>
-              <div className="text-xs text-gray-500 mt-1">#FBAD3F</div>
-              <div className="text-xs text-gray-400">Warning, Energy</div>
+              <div className="text-sm text-gray-500 mt-1">#FBAD3F</div>
+              <div className="text-sm text-gray-400">Warning, Energy</div>
             </div>
             <div className="premium-card p-6 text-center">
               <div
@@ -89,8 +89,8 @@ export default function DesignSystemShowcase() {
                 style={{ background: '#A31C41' }}
               />
               <div className="font-semibold text-sm">Burgundy</div>
-              <div className="text-xs text-gray-500 mt-1">#A31C41</div>
-              <div className="text-xs text-gray-400">Error, Premium</div>
+              <div className="text-sm text-gray-500 mt-1">#A31C41</div>
+              <div className="text-sm text-gray-400">Error, Premium</div>
             </div>
           </div>
         </section>

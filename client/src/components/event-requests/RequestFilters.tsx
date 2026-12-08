@@ -24,6 +24,7 @@ import {
   LayoutList,
   Hourglass,
   AlertCircle,
+  AlertTriangle,
   Ban,
   RefreshCw,
   Truck,
@@ -40,16 +41,16 @@ import { Info } from 'lucide-react';
  */
 const STATUS_TAB_TIPS: Record<string, string> = {
   new: 'Review the details and make first contact. Move to In Process once you’ve sent the toolkit, or Non-Event if it isn’t a real event request.',
-  in_process: 'Work with the contact to finalize event details. Move to Scheduled once a date is locked in, or Standby/Stalled if you’re waiting on them.',
-  scheduled: 'Assign drivers and volunteers. Confirm logistics. Move to Completed after the event date, or Cancelled/Rescheduled if plans change.',
-  rescheduled: 'Treat like a Scheduled event. Re-confirm assignments for the new date.',
+  in_process: 'Work with the contact to finalize event details. Move to Scheduled once a date is locked in, or Standby/Stalled if you’re waiting on them. “Needs new date” means it was scheduled and lost its date.',
+  scheduled: 'Assign drivers and volunteers. Confirm logistics. If the date moves, just change it; if it loses its date, move it back to In Process. Cancelled if it won’t happen.',
   completed: 'Finish 1-day and 1-month follow-ups, and request a social media post if applicable.',
   declined: 'Record the reason. Can be reactivated if they come back later.',
   cancelled: 'Make sure the cancellation reason is documented in the notes.',
   non_event: 'Terminal status — applies to requests that turned out not to be real events.',
-  standby: 'Follow up closely. Move back to In Process or Scheduled once they’re ready, or to Stalled/Declined if they don’t respond.',
+  standby: 'Waiting on something specific from the group (budget, date/time, volunteers, # of sandwiches…). Check back on the reminder date. Move to Scheduled or In Process once they’re ready, or Stalled/Declined if they don’t respond.',
   stalled: 'Continue periodic outreach. Move back to In Process if they respond, or Declined if they confirm they’re no longer interested.',
   all: 'All events across every status — useful for searching or auditing.',
+  needs_review: 'These events have a blank, retired or unrecognized status, so no other tab lists them. Open each one and set a current status.',
 };
 
 /**
@@ -69,8 +70,9 @@ const STATUS_TAB_COLOR: Record<string, string> = {
   completed: '#47B3CB',
   declined: '#A31C41',
   non_event: '#78716C',
-  standby: '#9333EA',
+  standby: '#114154',
   stalled: '#6B7280',
+  needs_review: '#B45309',
   my_assignments: '#236383',
 };
 
@@ -106,6 +108,8 @@ interface RequestFiltersProps {
     cancelled: number;
     standby: number;
     stalled: number;
+    /** Blank/retired/unrecognized statuses: in All but in no status tab. */
+    needs_review?: number;
     my_assignments: number;
   };
   statusCountsLoading?: boolean;
@@ -122,6 +126,7 @@ interface RequestFiltersProps {
     declined: ReactNode;
     standby: ReactNode;
     stalled: ReactNode;
+    needs_review?: ReactNode;
     my_assignments: ReactNode;
     admin_overview?: ReactNode;
     sandwich_overview?: ReactNode;
@@ -222,18 +227,18 @@ export default function RequestFilters({
       count: statusCounts.in_process,
     },
     {
+      value: 'standby',
+      label: 'Standby',
+      shortLabel: 'Standby',
+      icon: Hourglass,
+      count: statusCounts.standby,
+    },
+    {
       value: 'scheduled',
       label: 'Scheduled',
       shortLabel: 'Scheduled',
       icon: Calendar,
       count: statusCounts.scheduled + statusCounts.rescheduled,
-    },
-    {
-      value: 'rescheduled',
-      label: 'Rescheduled',
-      shortLabel: 'Resched',
-      icon: RefreshCw,
-      count: statusCounts.rescheduled,
     },
     {
       value: 'completed',
@@ -250,13 +255,6 @@ export default function RequestFilters({
       count: statusCounts.declined + statusCounts.cancelled,
     },
     {
-      value: 'standby',
-      label: 'Standby',
-      shortLabel: 'Standby',
-      icon: Hourglass,
-      count: statusCounts.standby,
-    },
-    {
       value: 'stalled',
       label: 'Stalled',
       shortLabel: 'Stalled',
@@ -271,6 +269,19 @@ export default function RequestFilters({
       count: statusCounts.non_event,
     }
   ];
+
+  // Every event in All is in exactly one tab: events whose status isn't a
+  // current one get their own tab, shown only while there are any (or while
+  // it's open), so the tab counts always add up to All.
+  if ((statusCounts.needs_review ?? 0) > 0 || activeTab === 'needs_review') {
+    tabConfig.push({
+      value: 'needs_review',
+      label: 'Needs Review',
+      shortLabel: 'Review',
+      icon: AlertTriangle,
+      count: statusCounts.needs_review ?? 0,
+    });
+  }
 
   // Get current tab info for mobile selector
   const currentTab = tabConfig.find(tab => tab.value === activeTab);
@@ -293,7 +304,7 @@ export default function RequestFilters({
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#007E8C] hover:text-[#004f57] font-semibold"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[#007E8C] hover:text-[#004f57] font-semibold"
               aria-label="Clear search"
             >
               Clear
@@ -340,7 +351,7 @@ export default function RequestFilters({
                 <>
                   <currentTab.icon className="w-3.5 h-3.5 text-[#007E8C] flex-shrink-0" />
                   <span className="truncate">{currentTab.shortLabel}</span>
-                  {currentTab.count !== undefined && <span className="text-gray-500 text-xs">({formatCount(currentTab.count)})</span>}
+                  {currentTab.count !== undefined && <span className="text-gray-500 text-sm">({formatCount(currentTab.count)})</span>}
                 </>
               )}
             </div>
@@ -361,7 +372,7 @@ export default function RequestFilters({
           </SelectContent>
         </Select>
         {STATUS_TAB_TIPS[activeTab] && (
-          <div className="flex items-start gap-2 px-3 py-2 mt-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-[13px] text-[#236383] leading-snug">
+          <div className="flex items-start gap-2 px-3 py-2 mt-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-sm text-[#236383] leading-snug">
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#007E8C]" aria-hidden="true" />
             <p>{STATUS_TAB_TIPS[activeTab]}</p>
           </div>
@@ -373,12 +384,12 @@ export default function RequestFilters({
         {/* Secondary navigation (pages/views) — visually distinct from status filters */}
         {navTabs.length > 0 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 uppercase tracking-wider font-semibold mr-1">Views:</span>
+            <span className="text-sm text-gray-400 uppercase tracking-wider font-semibold mr-1">Views:</span>
             {navTabs.map((tab) => (
               <button
                 key={tab.value}
                 onClick={() => onActiveTabChange(tab.value)}
-                className={`text-xs lg:text-sm whitespace-nowrap px-3 py-1.5 rounded-md font-medium transition-colors border ${
+                className={`text-sm lg:text-sm whitespace-nowrap px-3 py-1.5 rounded-md font-medium transition-colors border ${
                   activeTab === tab.value
                     ? 'bg-[#236383] text-white border-[#236383] shadow-sm'
                     : 'text-[#236383] border-[#236383]/20 bg-[#236383]/5 hover:bg-[#236383]/10 hover:border-[#236383]/40'
@@ -390,7 +401,7 @@ export default function RequestFilters({
                   <tab.icon className="w-3.5 h-3.5 flex-shrink-0" />
                   <span className="hidden lg:inline">{tab.label}</span>
                   <span className="lg:hidden">{tab.shortLabel}</span>
-                  {tab.count !== undefined && <span className="text-xs opacity-70">({formatCount(tab.count)})</span>}
+                  {tab.count !== undefined && <span className="text-sm opacity-70">({formatCount(tab.count)})</span>}
                 </div>
               </button>
             ))}
@@ -416,7 +427,7 @@ export default function RequestFilters({
                     key={tab.value}
                     value={tab.value}
                     data-state={isActive ? 'active' : 'inactive'}
-                    className="relative text-xs lg:text-sm whitespace-nowrap px-2 lg:px-4 border-2 transition-colors data-[state=active]:shadow-sm"
+                    className="relative text-sm lg:text-sm whitespace-nowrap px-2 lg:px-4 border-2 transition-colors data-[state=active]:shadow-sm"
                     style={
                       isActive
                         ? {
@@ -442,7 +453,7 @@ export default function RequestFilters({
                       <span className="lg:hidden">{tab.shortLabel}</span>
                       {tab.count !== undefined && (
                         <span
-                          className="text-xs"
+                          className="text-sm"
                           style={{ opacity: isActive ? 0.85 : 0.7 }}
                         >
                           ({formatCount(tab.count)})
@@ -463,7 +474,7 @@ export default function RequestFilters({
             stage. Hidden when the user is on a non-status filter (e.g.,
             navTabs like Planning) since those don't map to a workflow stage. */}
         {STATUS_TAB_TIPS[activeTab] && (
-          <div className="flex items-start gap-2 px-3 py-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-[13px] text-[#236383] leading-snug">
+          <div className="flex items-start gap-2 px-3 py-2 rounded-md bg-[#007E8C]/8 border border-[#007E8C]/20 text-sm text-[#236383] leading-snug">
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#007E8C]" aria-hidden="true" />
             <p>
               <span className="font-semibold">

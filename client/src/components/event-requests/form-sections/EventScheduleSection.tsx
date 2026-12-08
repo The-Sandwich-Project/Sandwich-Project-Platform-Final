@@ -13,6 +13,7 @@ import { EventConflictWarnings } from '../EventConflictWarnings';
 import { useEventRequestContext } from '../context/EventRequestContext';
 import type { EventFormData } from './types';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { withEventDate } from './VanDetailsPanel';
 
 interface EventScheduleSectionProps {
   formData: EventFormData;
@@ -20,7 +21,6 @@ interface EventScheduleSectionProps {
   isComplete: boolean;
   eventRequest: any | null;
   formatDateForInput: (date: any) => string;
-  onVanConflictReset: () => void;
   /** Called when user finishes editing the date on a scheduled event, to trigger confirmation dialog */
   onScheduledDateChange?: (newDate: string) => void;
 }
@@ -31,10 +31,17 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
   isComplete,
   eventRequest,
   formatDateForInput,
-  onVanConflictReset,
   onScheduledDateChange,
 }) => {
   const { setViewMode } = useEventRequestContext();
+  // The saved day and its "team OK'd sharing the van" (reset on a new date).
+  const savedVanDay = eventRequest
+    ? {
+        date: formatDateForInput(eventRequest.desiredEventDate || eventRequest.scheduledEventDate),
+        vanDay: formatDateForInput(eventRequest.scheduledEventDate || eventRequest.desiredEventDate),
+        vanTeamOk: eventRequest.vanTeamOk === true,
+      }
+    : null;
 
   return (
     <div className="space-y-4 border rounded-lg p-4 bg-white">
@@ -71,8 +78,8 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
             type="date"
             value={formData.eventDate}
             onChange={(e) => {
-              setFormData((prev: any) => ({ ...prev, eventDate: e.target.value }));
-              onVanConflictReset();
+              const newDate = e.target.value;
+              setFormData((prev: any) => withEventDate(prev, newDate, savedVanDay));
             }}
             onBlur={(e) => {
               const newDate = e.target.value;
@@ -87,38 +94,6 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
             }}
             data-testid="input-event-date"
           />
-          <div className="flex items-center gap-2 mt-2">
-            <Label className="text-sm font-normal text-gray-600">Date flexibility:</Label>
-            <div className="flex gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={formData.dateFlexible === null ? "default" : "outline"}
-                className={`h-7 px-2 text-xs ${formData.dateFlexible === null ? 'bg-gray-500 hover:bg-gray-600' : ''}`}
-                onClick={() => setFormData((prev: any) => ({ ...prev, dateFlexible: null }))}
-              >
-                Unknown
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={formData.dateFlexible === true ? "default" : "outline"}
-                className={`h-7 px-2 text-xs ${formData.dateFlexible === true ? 'bg-green-600 hover:bg-green-700' : ''}`}
-                onClick={() => setFormData((prev: any) => ({ ...prev, dateFlexible: true }))}
-              >
-                Flexible
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={formData.dateFlexible === false ? "default" : "outline"}
-                className={`h-7 px-2 text-xs ${formData.dateFlexible === false ? 'bg-red-600 hover:bg-red-700' : ''}`}
-                onClick={() => setFormData((prev: any) => ({ ...prev, dateFlexible: false }))}
-              >
-                Fixed
-              </Button>
-            </div>
-          </div>
         </div>
 
         {/* Backup Dates */}
@@ -136,7 +111,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
                     backupDates: [...prev.backupDates, '']
                   }));
                 }}
-                className="h-7 text-xs"
+                className="h-7 text-sm"
               >
                 + Add Backup Date
               </Button>
@@ -175,7 +150,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
               </div>
             )}
             {(!formData.backupDates || formData.backupDates.length === 0) && (
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Add alternate dates if the primary event date is not available
               </p>
             )}
@@ -244,7 +219,7 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
            formData.eventEndTime &&
            formData.pickupTimeSeparate &&
            formData.pickupTimeSeparate < formData.eventEndTime && (
-            <p className="text-xs text-amber-600 mt-1">
+            <p className="text-sm text-amber-600 mt-1">
               Note: Pickup time is before event ends ({formData.eventEndTime})
             </p>
           )}

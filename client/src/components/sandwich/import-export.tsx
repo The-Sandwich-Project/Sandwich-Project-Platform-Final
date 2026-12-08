@@ -170,7 +170,7 @@ export function ImportExportDialog({
                         ? 'Importing...'
                         : 'Click to select CSV file'}
                     </span>
-                    <span className="text-xs text-gray-500">
+                    <span className="text-sm text-gray-500">
                       Supports .csv files up to 10MB
                     </span>
                   </label>

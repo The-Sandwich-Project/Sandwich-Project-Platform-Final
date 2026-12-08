@@ -1,3 +1,4 @@
+import { parseTimestamp } from '@shared/date-utils';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -48,13 +49,13 @@ const ONLINE_TOAST_THRESHOLD_MS = 15 * 60 * 1000;
 /** True when lastActiveAt is within the online window (currently active). */
 function wasRecentlyActive(lastActiveAt: string | null): boolean {
   if (!lastActiveAt) return false;
-  return Date.now() - new Date(lastActiveAt).getTime() < ONLINE_TOAST_THRESHOLD_MS;
+  return Date.now() - (parseTimestamp(lastActiveAt)?.getTime() ?? 0) < ONLINE_TOAST_THRESHOLD_MS;
 }
 
 /** True when lastActiveAt is absent or older than the online window (was away). */
 function wasOfflineLongEnough(lastActiveAt: string | null | undefined): boolean {
   if (!lastActiveAt) return true;
-  return Date.now() - new Date(lastActiveAt).getTime() >= ONLINE_TOAST_THRESHOLD_MS;
+  return Date.now() - (parseTimestamp(lastActiveAt)?.getTime() ?? 0) >= ONLINE_TOAST_THRESHOLD_MS;
 }
 
 export function useOnlinePresenceNotifications() {
@@ -70,6 +71,10 @@ export function useOnlinePresenceNotifications() {
 
   const sendHeartbeat = useCallback(async () => {
     if (!currentUser) return;
+    // Only while the tab is visible: a background tab shouldn't keep the user
+    // "online" (or keep the server's database awake). A tab coming back to the
+    // front sends one right away (see the visibilitychange listener below).
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     try {
       await fetch('/api/users/heartbeat', {
         method: 'POST',
@@ -86,7 +91,14 @@ export function useOnlinePresenceNotifications() {
 
     sendHeartbeat();
     const heartbeatInterval = setInterval(sendHeartbeat, 2 * 60 * 1000);
-    return () => clearInterval(heartbeatInterval);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') sendHeartbeat();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(heartbeatInterval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [currentUser, sendHeartbeat]);
 
   useEffect(() => {

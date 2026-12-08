@@ -383,7 +383,7 @@ export default function CoolerTrackingPage() {
                 <p className="text-2xl font-bold">
                   {summary.reduce((sum, item) => sum + item.totalQuantity, 0)}
                 </p>
-                <p className="text-xs text-slate-600">Total Coolers</p>
+                <p className="text-sm text-slate-600">Total Coolers</p>
               </div>
             </div>
           </CardContent>
@@ -397,7 +397,7 @@ export default function CoolerTrackingPage() {
                 <p className="text-2xl font-bold">
                   {canViewCoolers ? new Set(fullInventory.map((i) => i.hostHomeId)).size : '—'}
                 </p>
-                <p className="text-xs text-slate-600">Host Locations</p>
+                <p className="text-sm text-slate-600">Host Locations</p>
               </div>
             </div>
           </CardContent>
@@ -421,7 +421,7 @@ export default function CoolerTrackingPage() {
                       ? 'Today'
                       : `${daysSinceLastReport}d ago`}
                 </p>
-                <p className="text-xs text-slate-600">Last Report</p>
+                <p className="text-sm text-slate-600">Last Report</p>
               </div>
             </div>
           </CardContent>
@@ -596,9 +596,9 @@ export default function CoolerTrackingPage() {
                         <div className="flex-1">
                           <p className="font-medium">{item.coolerTypeName}</p>
                           {item.notes && (
-                            <p className="text-slate-600 text-xs mt-1">{item.notes}</p>
+                            <p className="text-slate-600 text-sm mt-1">{item.notes}</p>
                           )}
-                          <p className="text-slate-500 text-xs mt-1">
+                          <p className="text-slate-500 text-sm mt-1">
                             Reported {new Date(item.reportedAt).toLocaleDateString()}
                           </p>
                         </div>

@@ -156,7 +156,7 @@ export function DynamicErrorMessageDisplay({
             <div>
               <CardTitle className="flex items-center gap-2">
                 {error.title}
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-sm">
                   {error.category.replace('_', ' ')}
                 </Badge>
               </CardTitle>
@@ -239,7 +239,7 @@ export function DynamicErrorMessageDisplay({
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2">
-                <code className="text-xs bg-gray-100 p-2 rounded block overflow-x-auto">
+                <code className="text-sm bg-gray-100 p-2 rounded block overflow-x-auto">
                   {error.technicalDetails}
                 </code>
               </CollapsibleContent>

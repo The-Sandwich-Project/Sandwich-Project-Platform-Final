@@ -157,11 +157,11 @@ export function AiDateSuggestionDialog({
         <div className="space-y-4 sm:space-y-6 mt-4">
           {/* Event Info */}
           <div className="bg-gray-50 dark:bg-gray-900 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-800">
-            <h3 className="font-semibold text-xs sm:text-sm mb-2 text-gray-700 dark:text-gray-300">Event Details</h3>
+            <h3 className="font-semibold text-sm sm:text-sm mb-2 text-gray-700 dark:text-gray-300">Event Details</h3>
             <p className="text-sm sm:text-base">
               <span className="font-medium">{eventRequest.organizationName}</span>
-              {eventRequest.estimatedSandwichCount && eventRequest.estimatedSandwichCount > 0 && (
-                <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm">
+              {!!eventRequest.estimatedSandwichCount && eventRequest.estimatedSandwichCount > 0 && (
+                <span className="text-gray-600 dark:text-gray-400 text-sm sm:text-sm">
                   {' '}• ~{eventRequest.estimatedSandwichCount.toLocaleString()} sandwiches
                 </span>
               )}
@@ -196,7 +196,7 @@ export function AiDateSuggestionDialog({
                       <span className="font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#236383]">
                         Can change day of the week
                       </span>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                         e.g., Move from Tuesday to Friday within the same week
                       </p>
                     </div>
@@ -214,7 +214,7 @@ export function AiDateSuggestionDialog({
                       <span className="font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#236383]">
                         Can change to a different week
                       </span>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                         e.g., Move from the 2nd week to the 4th week of the month
                       </p>
                     </div>
@@ -232,7 +232,7 @@ export function AiDateSuggestionDialog({
                       <span className="font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#236383]">
                         Can move to a different month
                       </span>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                         e.g., Move from November to December
                       </p>
                     </div>
@@ -260,7 +260,7 @@ export function AiDateSuggestionDialog({
                 <p className="text-gray-600 dark:text-gray-400 font-medium text-sm sm:text-base">
                   Analyzing dates and current schedule...
                 </p>
-                <p className="text-gray-500 dark:text-gray-500 text-xs sm:text-sm mt-2">
+                <p className="text-gray-500 dark:text-gray-500 text-sm sm:text-sm mt-2">
                   This may take a moment
                 </p>
               </div>
@@ -274,7 +274,7 @@ export function AiDateSuggestionDialog({
                 <div className="bg-gray-50 dark:bg-gray-900 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                   <div className="flex items-center gap-2 mb-1">
                     <Calendar className="h-4 w-4 text-gray-500" />
-                    <p className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400">Originally Requested Date</p>
+                    <p className="text-sm sm:text-sm font-semibold text-gray-600 dark:text-gray-400">Originally Requested Date</p>
                   </div>
                   <p className="text-sm sm:text-base font-medium text-gray-800 dark:text-gray-200 pl-6">
                     {formatDate(suggestion.originallyRequestedDate)}
@@ -428,18 +428,18 @@ export function AiDateSuggestionDialog({
                               </p>
                               <div className="flex gap-2 flex-wrap">
                                 {analysis.isOptimal && (
-                                  <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 text-xs">
+                                  <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 text-sm">
                                     Good Balance
                                   </Badge>
                                 )}
                                 {!analysis.isOptimal && analysis.eventCount > 3 && (
-                                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-xs">
+                                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-sm">
                                     Busy Week
                                   </Badge>
                                 )}
                               </div>
                             </div>
-                            <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 space-y-1">
+                            <div className="text-sm sm:text-sm text-gray-600 dark:text-gray-400 space-y-1">
                               <p>Week of {formatWeek(analysis.weekStarting)}</p>
                               <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
                                 <span className="whitespace-nowrap">
@@ -459,12 +459,12 @@ export function AiDateSuggestionDialog({
                         {/* Nearby Events */}
                         {analysis.nearbyEvents && analysis.nearbyEvents.length > 0 && (
                           <div className="pl-4 border-l-2 border-gray-300 dark:border-gray-600">
-                            <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">
+                            <p className="text-sm font-semibold text-gray-600 dark:text-gray-400 mb-2">
                               Events scheduled this week:
                             </p>
                             <div className="space-y-1">
                               {analysis.nearbyEvents.map((event, eventIdx) => (
-                                <div key={eventIdx} className="text-xs text-gray-600 dark:text-gray-400 flex items-start gap-2">
+                                <div key={eventIdx} className="text-sm text-gray-600 dark:text-gray-400 flex items-start gap-2">
                                   <span className="text-gray-400">•</span>
                                   <div className="flex-1">
                                     <span className="font-medium">{event.organizationName}</span>

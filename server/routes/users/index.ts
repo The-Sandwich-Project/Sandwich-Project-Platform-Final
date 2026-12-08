@@ -6,7 +6,12 @@ import { storage } from '../../storage';
 import { db } from '../../db';
 import { userActivityLogs } from '@shared/schema';
 import { sql, gte } from 'drizzle-orm';
-import { recordHeartbeat, getDevicesByUserId } from '../../services/device-presence';
+import {
+  recordHeartbeat,
+  getDevicesByUserId,
+  getLastActiveMs,
+  LAST_ACTIVE_PERSIST_INTERVAL_MS,
+} from '../../services/device-presence';
 
 const usersRouter = Router();
 
@@ -185,8 +190,11 @@ usersRouter.get('/online', async (req, res, next) => {
   try {
     const sinceMinutes = parseInt(req.query.minutes as string) || 15;
 
-    // Source 1: In-memory heartbeat map (populated by POST /heartbeat)
-    const heartbeatUsers = await storage.getOnlineUsers(sinceMinutes);
+    // Source 1: users.last_active_at (populated by POST /heartbeat). That column
+    // is written at most every 10 minutes per user, so look back that much
+    // further and apply the real cutoff below using the exact in-memory time.
+    const persistLagMinutes = Math.ceil(LAST_ACTIVE_PERSIST_INTERVAL_MS / 60000);
+    const heartbeatUsers = await storage.getOnlineUsers(sinceMinutes + persistLagMinutes);
 
     // Source 2: Persistent database activity logs
     const cutoff = new Date(Date.now() - sinceMinutes * 60 * 1000);
@@ -198,7 +206,7 @@ usersRouter.get('/online', async (req, res, next) => {
         displayName: sql<string | null>`(SELECT display_name FROM users WHERE id = ${userActivityLogs.userId})`,
         email: sql<string | null>`(SELECT email FROM users WHERE id = ${userActivityLogs.userId})`,
         profileImageUrl: sql<string | null>`(SELECT profile_image_url FROM users WHERE id = ${userActivityLogs.userId})`,
-        lastActivity: sql<string>`max(${userActivityLogs.createdAt})::text`,
+        lastActivity: sql<string>`to_char(max(${userActivityLogs.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       })
       .from(userActivityLogs)
       .where(gte(userActivityLogs.createdAt, cutoff))
@@ -220,8 +228,16 @@ usersRouter.get('/online', async (req, res, next) => {
       });
     }
 
-    // Heartbeat users override (fresher data)
+    // Heartbeat users override (fresher data), if they're inside the window
+    // once the in-memory last-active time is taken into account.
+    const cutoffMs = cutoff.getTime();
     for (const hbUser of heartbeatUsers) {
+      const storedMs = hbUser.lastActiveAt ? new Date(hbUser.lastActiveAt).getTime() : NaN;
+      const effectiveMs = Math.max(
+        Number.isFinite(storedMs) ? storedMs : -Infinity,
+        getLastActiveMs(hbUser.id) ?? -Infinity,
+      );
+      if (effectiveMs < cutoffMs && !userMap.has(hbUser.id)) continue;
       userMap.set(hbUser.id, hbUser);
     }
 
@@ -234,6 +250,15 @@ usersRouter.get('/online', async (req, res, next) => {
     const devicesByUser = getDevicesByUserId(sinceMinutes);
     for (const [userId, userObj] of userMap) {
       userObj.devices = devicesByUser.get(userId) || [];
+      // users.last_active_at is only written every 10 minutes per user; the
+      // exact time is in memory. Show whichever is later.
+      const inMemoryMs = getLastActiveMs(userId);
+      if (inMemoryMs !== undefined) {
+        const storedMs = userObj.lastActiveAt ? new Date(userObj.lastActiveAt).getTime() : NaN;
+        if (!(storedMs >= inMemoryMs)) {
+          userObj.lastActiveAt = new Date(inMemoryMs).toISOString();
+        }
+      }
     }
 
     res.json(Array.from(userMap.values()));
@@ -244,6 +269,8 @@ usersRouter.get('/online', async (req, res, next) => {
 
 // Heartbeat endpoint to update user's last active timestamp
 // Called periodically by the client to mark the user as still online.
+// The timestamp is kept in memory; updateUserLastActive only writes it to the
+// database once every 10 minutes per user.
 // Also records device-type (mobile vs desktop, sniffed from User-Agent) into
 // the in-memory device presence map so /online can show both icons when
 // someone has the app open on phone AND laptop simultaneously.

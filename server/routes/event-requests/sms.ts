@@ -89,8 +89,10 @@ router.post('/:id/send-details-sms', isAuthenticated, requirePermission('EVENT_R
         : event.firstName || 'Contact';
 
       const eventDate = event.scheduledEventDate
+        // Date-only value stored as UTC midnight: format in UTC so the day
+        // can't shift if the server's timezone ever isn't UTC.
         ? new Date(event.scheduledEventDate).toLocaleDateString('en-US', {
-            month: 'long', day: 'numeric', year: 'numeric'
+            month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'
           })
         : 'TBD';
 
@@ -127,6 +129,7 @@ Thank you for volunteering!`;
         const result = await smsProvider.sendSMS({
           to: phoneNumber,
           body: message,
+          purpose: `Event details - ${organizationName}`,
         });
 
         results.push({
@@ -238,6 +241,7 @@ We apologize for any confusion!`;
         const result = await smsProvider.sendSMS({
           to: phoneNumber,
           body: message,
+          purpose: `Event correction - ${event.organizationName || 'event'}`,
         });
 
         results.push({

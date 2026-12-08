@@ -396,7 +396,7 @@ export default function SignupPage() {
                           </>
                         )}
                       </Button>
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="text-sm text-muted-foreground mt-1">
                         We'll send a code to verify your phone number
                       </p>
                     </div>
@@ -427,13 +427,13 @@ export default function SignupPage() {
                           )}
                         </Button>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Check your phone for a 6-digit code
                       </p>
                       <button
                         type="button"
                         onClick={handleSendVerification}
-                        className="text-xs text-brand-primary hover:underline"
+                        className="text-sm text-brand-primary hover:underline"
                         disabled={sendVerificationMutation.isPending}
                       >
                         Resend code

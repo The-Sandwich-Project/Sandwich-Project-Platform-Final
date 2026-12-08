@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatEventDay, eventDayStart } from '@/lib/date-utils';
 import { Link } from 'wouter';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -16,8 +17,8 @@ import { CompletedTab } from './tabs/CompletedTab';
 import { DeclinedTab } from './tabs/DeclinedTab';
 import { StandbyTab } from './tabs/StandbyTab';
 import { StalledTab } from './tabs/StalledTab';
+import { NeedsReviewTab } from './tabs/NeedsReviewTab';
 import { NonEventTab } from './tabs/NonEventTab';
-import { RescheduledTab } from './tabs/RescheduledTab';
 import { MyAssignmentsTab } from './tabs/MyAssignmentsTab';
 import { AllEventsTab } from './tabs/AllEventsTab';
 import { AdminOverviewTab } from './tabs/AdminOverviewTab';
@@ -53,6 +54,9 @@ import RequestFilters from '@/components/event-requests/RequestFilters';
 import { VanConflictsButton } from '@/components/event-requests/VanConflictsButton';
 import { PlanningSheetImportDialog } from '@/components/event-requests/PlanningSheetImportDialog';
 import { PlanningSheetGapsDialog } from '@/components/event-requests/PlanningSheetGapsDialog';
+import { ReminderSettingsButton } from '@/components/event-requests/ReminderSettingsButton';
+import { AlertSnoozeFromLink } from '@/components/event-requests/AlertSnoozeFromLink';
+import { applyInProcessFilters, hasActiveInProcessFilters } from '@/components/event-requests/lib/inProcessFilters';
 import EventSchedulingForm from '@/components/event-requests/EventSchedulingForm';
 import EventCollectionLog from '@/components/event-requests/EventCollectionLog';
 import ToolkitSentDialog from '@/components/event-requests/ToolkitSentDialog';
@@ -82,13 +86,13 @@ import { usePageSession } from '@/hooks/usePageSession';
 // Import dialogs
 import { TspContactAssignmentDialog } from './dialogs/TspContactAssignmentDialog';
 import { AssignmentDialog } from './dialogs/AssignmentDialog';
+import { withoutPerson, finishReplacement, type AssignmentKind } from './lib/replace-assignment';
 import { EventDetailsDialog } from './dialogs/EventDetailsDialog';
 import { AiDateSuggestionDialog } from './dialogs/AiDateSuggestionDialog';
 import { AiIntakeAssistantDialog } from './dialogs/AiIntakeAssistantDialog';
 import { StatusReasonDialog } from './dialogs/StatusReasonDialog';
 import { NonEventDialog } from './dialogs/NonEventDialog';
 import { RescheduleDialog } from './dialogs/RescheduleDialog';
-import IntakeCallDialog from './IntakeCallDialog';
 import NextActionDialog from './NextActionDialog';
 import { StatusDefinitionsPanel } from './StatusDefinitionsPanel';
 import { OnboardingTooltip } from '@/components/ui/onboarding-tooltip';
@@ -163,6 +167,7 @@ const EventRequestsManagementContent: React.FC = () => {
     setQuickFilter,
     weekScope,
     setWeekScope,
+    inProcessFilters,
   } = useEventRequestContext();
 
   // Track page session for activity logging (once per visit, not per tab switch)
@@ -185,6 +190,8 @@ const EventRequestsManagementContent: React.FC = () => {
     setSelectedAssignees,
     isVanDriverAssignment,
     setIsVanDriverAssignment,
+    isEditingAssignment,
+    editingAssignmentPersonId,
     selectedEventRequest,
     setSelectedEventRequest,
     isEditing,
@@ -209,8 +216,6 @@ const EventRequestsManagementContent: React.FC = () => {
     setAiSuggestionEventRequest,
     aiIntakeAssistantEventRequest,
     setAiIntakeAssistantEventRequest,
-    intakeCallEventRequest,
-    setIntakeCallEventRequest,
     reasonDialogEventRequest,
     setReasonDialogEventRequest,
     nonEventDialogEventRequest,
@@ -276,12 +281,9 @@ const EventRequestsManagementContent: React.FC = () => {
   const { markViewedIfNew } = useMarkNewEventViewedOnOpen(user?.id);
 
   useEffect(() => {
-    const event =
-      activeDialog === 'intakeCall' ? intakeCallEventRequest : selectedEventRequest;
+    const event = selectedEventRequest;
     if (
-      (activeDialog === 'eventDetails' ||
-        activeDialog === 'eventDetailsPreview' ||
-        activeDialog === 'intakeCall') &&
+      (activeDialog === 'eventDetails' || activeDialog === 'eventDetailsPreview') &&
       event?.status === 'new'
     ) {
       markViewedIfNew(event);
@@ -289,7 +291,6 @@ const EventRequestsManagementContent: React.FC = () => {
   }, [
     activeDialog,
     selectedEventRequest,
-    intakeCallEventRequest,
     markViewedIfNew,
     user?.id,
   ]);
@@ -440,7 +441,7 @@ const EventRequestsManagementContent: React.FC = () => {
       standby: <StandbyTab />,
       stalled: <StalledTab />,
       non_event: <NonEventTab />,
-      rescheduled: <RescheduledTab />,
+      needs_review: <NeedsReviewTab />,
       my_assignments: <MyAssignmentsTab />,
     };
 
@@ -638,6 +639,7 @@ const EventRequestsManagementContent: React.FC = () => {
                 onOpenChange={setPlanningGapsOpen}
               />
               <VanConflictsButton isMobile={isMobile} />
+              <ReminderSettingsButton isMobile={isMobile} />
               {/* Export — available on any list-view tab. We export the same
                   rows the tab displays (via filterRequestsByStatus, skipping
                   pagination) rather than the raw eventRequests cache, because
@@ -661,7 +663,10 @@ const EventRequestsManagementContent: React.FC = () => {
                             ...filterRequestsByStatus('declined', { skipPagination: true }),
                             ...filterRequestsByStatus('cancelled', { skipPagination: true }),
                           ]
-                        : filterRequestsByStatus(activeTab, { skipPagination: true });
+                        : activeTab === 'in_process' && hasActiveInProcessFilters(inProcessFilters)
+                          // Match what the In Process tab is showing (filters + sort)
+                          ? applyInProcessFilters(filterRequestsByStatus('in_process', { skipPagination: true }), inProcessFilters)
+                          : filterRequestsByStatus(activeTab, { skipPagination: true });
                       if (rows.length === 0) {
                         toast({ title: 'Nothing to export', description: 'No events match the current view.' });
                         return;
@@ -720,7 +725,7 @@ const EventRequestsManagementContent: React.FC = () => {
               control reads as decoration and users miss the calendar/map
               options entirely. */}
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#236383] hidden sm:inline">
+            <span className="text-sm font-semibold uppercase tracking-wide text-[#236383] hidden sm:inline">
               View as:
             </span>
           <div className="flex items-center gap-1 bg-[#007E8C]/10 border border-[#007E8C]/20 rounded-lg p-0.5">
@@ -738,7 +743,7 @@ const EventRequestsManagementContent: React.FC = () => {
                   localStorage.setItem('scheduledTabViewMode', 'card');
                 }
               }}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && (activeTab !== 'scheduled' || scheduledViewMode === 'card') ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && (activeTab !== 'scheduled' || scheduledViewMode === 'card') ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <LayoutGrid className="w-4 h-4" />
               Cards
@@ -746,7 +751,7 @@ const EventRequestsManagementContent: React.FC = () => {
             {!isMobile && activeTab === 'scheduled' ? (
               <button
                 onClick={() => { setViewMode('list'); setScheduledViewMode('spreadsheet'); localStorage.setItem('scheduledTabViewMode', 'spreadsheet'); }}
-                className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && scheduledViewMode === 'spreadsheet' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+                className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' && scheduledViewMode === 'spreadsheet' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
               >
                 <Table2 className="w-4 h-4" />
                 Spreadsheet
@@ -758,7 +763,7 @@ const EventRequestsManagementContent: React.FC = () => {
                     <button
                       disabled
                       aria-disabled="true"
-                      className="min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 text-gray-400 opacity-60 cursor-not-allowed"
+                      className="min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 text-gray-400 opacity-60 cursor-not-allowed"
                     >
                       <Table2 className="w-4 h-4" />
                       {isMobile ? 'Sheet' : 'Spreadsheet'}
@@ -773,14 +778,14 @@ const EventRequestsManagementContent: React.FC = () => {
             <button
               data-tour="calendar-tab"
               onClick={() => setViewMode('calendar')}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <Calendar className="w-4 h-4" />
               {isMobile ? 'Cal' : 'Calendar'}
             </button>
             <button
               onClick={() => setViewMode('map')}
-              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'map' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`min-h-11 px-2 sm:px-3 py-1.5 rounded-md text-sm sm:text-sm font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'map' ? 'bg-white shadow-sm text-[#007E8C]' : 'text-gray-600 hover:text-gray-900'}`}
             >
               <MapPin className="w-4 h-4" />
               Map
@@ -815,7 +820,7 @@ const EventRequestsManagementContent: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+                className="bg-brand-primary border-brand-primary text-white hover:bg-brand-primary-dark hover:text-white"
               >
                 <MapPin className="w-4 h-4 mr-1.5" />
                 {!isMobile && 'Driver Planning Map'}
@@ -842,7 +847,6 @@ const EventRequestsManagementContent: React.FC = () => {
                   : quickFilter === 'needsVan' ? 'Needs Van'
                   : quickFilter === 'week' ? 'This Week'
                   : quickFilter === 'today' ? 'Today'
-                  : quickFilter === 'corporatePriority' ? 'Corporate'
                   : 'Filters'
                   : 'Filters'}
                 <ChevronDown className="w-3.5 h-3.5 ml-1" />
@@ -873,12 +877,6 @@ const EventRequestsManagementContent: React.FC = () => {
                   className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${quickFilter === 'today' ? 'bg-[#007E8C] text-white' : 'hover:bg-gray-100 text-gray-700'}`}
                 >
                   <Calendar className="w-4 h-4" /> Today
-                </button>
-                <button
-                  onClick={() => { setSearchQuery(''); setWeekScope(null); setQuickFilter(quickFilter === 'corporatePriority' ? null : 'corporatePriority'); }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${quickFilter === 'corporatePriority' ? 'bg-amber-600 text-white' : 'hover:bg-gray-100 text-amber-700'}`}
-                >
-                  <Shield className="w-4 h-4" /> Corporate Priority
                 </button>
                 {(quickFilter || weekScope) && (
                   <>
@@ -1210,11 +1208,6 @@ const EventRequestsManagementContent: React.FC = () => {
               setLogContactEventRequest(aiIntakeAssistantEventRequest);
               openDialog('logContact');
             }}
-            onScheduleCall={() => {
-              // Open contact organizer dialog for scheduling a call
-              setSelectedEventRequest(aiIntakeAssistantEventRequest);
-              openDialog('contactOrganizer');
-            }}
             onAddNote={() => {
               // Open edit dialog to add notes
               setSelectedEventRequest(aiIntakeAssistantEventRequest);
@@ -1293,18 +1286,6 @@ const EventRequestsManagementContent: React.FC = () => {
           />
         )}
 
-        {/* Intake Call Dialog */}
-        {intakeCallEventRequest && (
-          <IntakeCallDialog
-            isOpen={(activeDialog === 'intakeCall')}
-            onClose={() => {
-              closeDialog('intakeCall');
-              setIntakeCallEventRequest(null);
-            }}
-            eventRequest={intakeCallEventRequest}
-          />
-        )}
-
         {/* Next Action Dialog */}
         {nextActionEventRequest && (
           <NextActionDialog
@@ -1364,8 +1345,8 @@ const EventRequestsManagementContent: React.FC = () => {
             logger.log('Available users:', (users ?? []).map((u: any) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` })));
 
             // Get the current event to preserve existing assignments
-            const currentEvent = eventRequests.find(e => e.id === assignmentEventId);
-            if (!currentEvent) {
+            const storedEvent = eventRequests.find(e => e.id === assignmentEventId);
+            if (!storedEvent) {
               toast({
                 title: 'Error',
                 description: 'Event not found',
@@ -1373,6 +1354,20 @@ const EventRequestsManagementContent: React.FC = () => {
               });
               return;
             }
+
+            // "Change person" (edit mode): replace the person being edited with
+            // whoever is picked. The add logic below merges into the existing
+            // lists, so it gets a copy of the event with that person removed
+            // (see lib/replace-assignment.ts). Van driver edits already replace.
+            const replacingId =
+              isEditingAssignment && editingAssignmentPersonId && !isVanDriverAssignment &&
+              (assignmentType === 'driver' || assignmentType === 'volunteer')
+                ? editingAssignmentPersonId
+                : null;
+            const replacement = replacingId
+              ? withoutPerson(storedEvent as any, assignmentType as AssignmentKind, replacingId, assignees)
+              : null;
+            const currentEvent: any = replacement ? replacement.event : storedEvent;
 
             // Build the update data based on assignment type
             let updateData: any = {};
@@ -1538,6 +1533,11 @@ const EventRequestsManagementContent: React.FC = () => {
               }
             }
 
+            if (replacingId && replacement) {
+              // Also write the list it didn't add to, and keep the spot's note.
+              updateData = finishReplacement(updateData, replacement, assignmentType as AssignmentKind, replacingId, assignees, isTentative);
+            }
+
             try {
               logger.log('Update data:', updateData);
 
@@ -1556,9 +1556,11 @@ const EventRequestsManagementContent: React.FC = () => {
 
               toast({
                 title: 'Success',
-                description: isTentative
-                  ? `${assignmentType}s added as tentative (?)`
-                  : `${assignmentType}s assigned successfully`,
+                description: replacingId
+                  ? `${assignmentType === 'driver' ? 'Driver' : 'Volunteer'} updated${isTentative ? ' (tentative)' : ''}`
+                  : isTentative
+                    ? `${assignmentType}s added as tentative (?)`
+                    : `${assignmentType}s assigned successfully`,
               });
             } catch (error) {
               // onError on updateEventRequestMutation already shows a user-facing toast
@@ -1756,7 +1758,7 @@ const EventRequestsManagementContent: React.FC = () => {
               const thisWeekEvents = eventRequests.filter(e => {
                 const eventDate = getEffectiveEventDate(e);
                 if (!eventDate) return false;
-                const date = new Date(eventDate);
+                const date = eventDayStart(eventDate);
                 return date >= monday && date <= sunday && ['scheduled', 'in_process'].includes(e.status);
               });
 
@@ -1777,7 +1779,7 @@ const EventRequestsManagementContent: React.FC = () => {
                 thisWeekSandwichTotal: thisWeekSandwiches,
                 thisWeekEventsList: thisWeekEvents.map(e => ({
                   name: e.organizationName,
-                  date: new Date(getEffectiveEventDate(e)!).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+                  date: formatEventDay(getEffectiveEventDate(e), { weekday: 'short', month: 'short', day: 'numeric' }),
                   sandwiches: e.estimatedSandwichCount || e.actualSandwichCount || 0,
                   status: e.status,
                 })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
@@ -1850,6 +1852,8 @@ export default function EventRequestsManagementV2({
       initialEventId={initialEventId}
     >
       <EventRequestsManagementContent />
+      {/* "Remind me again in N days" links from the daily alert email */}
+      <AlertSnoozeFromLink />
     </EventRequestProvider>
   );
 }

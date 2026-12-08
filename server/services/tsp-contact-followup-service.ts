@@ -11,6 +11,7 @@
  * - Example: Friday toolkit → reminder comes Tuesday (2 business days later)
  */
 
+import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
 import { db } from '../db';
 import { eventRequests, users, tspContactFollowups } from '@shared/schema';
 import { and, eq, sql, gte, lte, isNull, notExists, or } from 'drizzle-orm';
@@ -159,7 +160,6 @@ async function recordNotification(
  */
 async function getApproachingInProgressEvents() {
   const now = new Date();
-  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   
   return db
     .select()
@@ -168,8 +168,10 @@ async function getApproachingInProgressEvents() {
       and(
         eq(eventRequests.status, 'in_progress'),
         isNull(eventRequests.deletedAt),
-        gte(eventRequests.scheduledEventDate, now),
-        lte(eventRequests.scheduledEventDate, sevenDaysFromNow),
+        // Tomorrow through today+7 (Eastern calendar days), as before the
+        // column became a date; see weekly-digest-service.
+        sql`${eventRequests.scheduledEventDate} > ${getTodayString(now)}::date`,
+        sql`${eventRequests.scheduledEventDate} <= ${addDaysToDateKey(getTodayString(now), 7)}::date`,
         or(
           sql`${eventRequests.tspContact} IS NOT NULL`,
           sql`${eventRequests.tspContactAssigned} IS NOT NULL`
@@ -481,6 +483,10 @@ async function runStandbyFollowups(result: FollowupResult): Promise<void> {
       const user = await getTspContactUser(tspContactId);
       if (!user) {
         serviceLogger.warn(`TSP contact user ${tspContactId} not found for standby event ${event.id}`);
+        continue;
+      }
+      if (user.isActive === false) {
+        serviceLogger.info(`Skipping standby event ${event.id} - TSP contact ${tspContactId} is deactivated`);
         continue;
       }
 

@@ -29,12 +29,11 @@ import {
 } from '@/components/ui/dialog';
 import { useMessageAboutEvent } from '@/components/chat/chat-dock-context';
 import { useEventCollaboration } from '@/hooks/use-event-collaboration';
-import { CommentThread, CompactPresenceBadge } from '@/components/collaboration';
+import { CompactPresenceBadge } from '@/components/collaboration';
 import { useAuth } from '@/hooks/useAuth';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { EventRequest } from '@shared/schema';
-import { ReminderRulesManager } from '@/components/event-requests/ReminderRulesManager';
 import {
   Tooltip,
   TooltipContent,
@@ -42,6 +41,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { CardActionRow, ActionRowSpacer } from './card-ui';
+import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface StalledCardProps {
   request: EventRequest;
@@ -84,7 +85,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const dateInfo = displayDate ? formatEventDate(displayDate.toString()) : null;
 
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex items-start justify-between mb-3">
       <div className="flex items-start space-x-3 min-w-0 flex-1">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -115,7 +116,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {(request.tspContact || request.customTspContact) && (
@@ -162,7 +163,6 @@ export const StalledCard: React.FC<StalledCardProps> = ({
   resolveUserName,
 }) => {
   const messageAboutEvent = useMessageAboutEvent(request);
-  const [showComments, setShowComments] = React.useState(false);
   const { user } = useAuth();
   const collaboration = useEventCollaboration(request.id);
   const lastOutreachInfo = request.stalledLastOutreachDate ? formatEventDate(request.stalledLastOutreachDate.toString()) : null;
@@ -191,7 +191,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
         />
 
         {/* Stalled Info - Prominent Display */}
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3 mb-3">
           <div className={`rounded-lg p-4 border-2 ${isNextOutreachDue ? 'bg-amber-100 border-amber-300' : 'bg-gray-100 border-gray-300'}`}>
             <div className="flex items-center gap-2 mb-2">
               <AlertCircle className={`w-5 h-5 ${isNextOutreachDue ? 'text-amber-700' : 'text-gray-700'}`} />
@@ -199,7 +199,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                 Stalled - No Response
               </span>
               {daysSinceStalled !== null && (
-                <Badge variant="outline" className="ml-2 text-xs">
+                <Badge variant="outline" className="ml-2 text-sm">
                   {daysSinceStalled} days
                 </Badge>
               )}
@@ -215,14 +215,14 @@ export const StalledCard: React.FC<StalledCardProps> = ({
             <div className="mt-3 grid grid-cols-2 gap-3">
               {request.stalledOutreachCount !== undefined && request.stalledOutreachCount > 0 && (
                 <div className="bg-white/50 rounded p-2">
-                  <p className="text-xs text-gray-500">Outreach Attempts</p>
+                  <p className="text-sm text-gray-500">Outreach Attempts</p>
                   <p className="text-lg font-semibold text-gray-800">{request.stalledOutreachCount}</p>
                 </div>
               )}
 
               {lastOutreachInfo && (
                 <div className="bg-white/50 rounded p-2">
-                  <p className="text-xs text-gray-500">Last Outreach</p>
+                  <p className="text-sm text-gray-500">Last Outreach</p>
                   <p className="text-sm font-medium text-gray-800">{lastOutreachInfo.text}</p>
                 </div>
               )}
@@ -237,7 +237,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   <Clock className="w-4 h-4" />
                   {nextOutreachInfo?.text}
                   {isNextOutreachDue && (
-                    <Badge variant="default" className="ml-2 text-xs bg-amber-600">
+                    <Badge variant="default" className="ml-2 text-sm bg-amber-600">
                       Time to Reach Out!
                     </Badge>
                   )}
@@ -253,60 +253,34 @@ export const StalledCard: React.FC<StalledCardProps> = ({
             )}
           </div>
 
-          {/* Contact Info */}
-          <div className="bg-white/70 rounded-lg p-3">
-            <p className="text-sm font-medium mb-1">Contact:</p>
-            <p className="text-sm">{request.firstName} {request.lastName}</p>
-            <p className="text-sm text-gray-600">{request.email}</p>
-            {request.phone && <p className="text-sm text-gray-600">{request.phone}</p>}
-          </div>
-
-          {/* Event Notes if any */}
-          {request.message && (
-            <div className="bg-gray-100 rounded-lg p-3">
-              <p className="text-sm font-medium mb-1">Original Request Notes:</p>
-              <p className="text-sm text-gray-600">{request.message}</p>
+          {/* Contact and request notes sit side by side on wide screens */}
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            {/* Contact Info */}
+            <div className="min-w-0 break-words bg-white/70 rounded-lg p-3">
+              <p className="text-sm font-medium mb-1">Contact:</p>
+              <p className="text-sm">{request.firstName} {request.lastName}</p>
+              <p className="text-sm text-gray-600">{request.email}</p>
+              {request.phone && <p className="text-sm text-gray-600">{formatPhoneDisplay(request.phone)}</p>}
             </div>
-          )}
-        </div>
 
-        {/* Communication & Notes Section */}
-        {request.id && (
-          <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowComments(!showComments)}
-              className="w-full justify-between text-gray-700 hover:text-gray-700 hover:bg-gray-50 font-medium p-2 h-auto mb-2"
-            >
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-gray-600" />
-                <h3 className="text-sm font-semibold">Team Comments</h3>
-                {collaboration.comments && collaboration.comments.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">
-                    {collaboration.comments.length}
-                  </Badge>
-                )}
-              </div>
-              {showComments ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </Button>
-
-            {showComments && (
-              <div className="mt-3 max-h-[500px]">
-                <CommentThread
-                  comments={collaboration.comments || []}
-                  currentUserId={user?.id || ''}
-                  currentUserName={user?.fullName || user?.email || ''}
-                  eventId={request.id}
-                  onAddComment={collaboration.addComment}
-                  onEditComment={collaboration.updateComment}
-                  onDeleteComment={collaboration.deleteComment}
-                  isLoading={collaboration.commentsLoading || false}
-                />
+            {/* Event Notes if any */}
+            {request.message && (
+              <div className="min-w-0 break-words bg-gray-100 rounded-lg p-3">
+                <p className="text-sm font-medium mb-1">Original Request Notes:</p>
+                <p className="text-sm text-gray-600">{request.message}</p>
               </div>
             )}
           </div>
-        )}
+        </div>
+
+        {/* Notes: New Event Flags on New cards, read-only earlier comments elsewhere */}
+        <EventNotesSection
+          eventId={request.id}
+          mode="earlier"
+          collaboration={collaboration}
+          currentUserId={user?.id || ''}
+          currentUserName={(user as any)?.fullName || user?.email || ''}
+        />
 
         {/* Action Buttons */}
         <TooltipProvider>
@@ -317,7 +291,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   size="sm"
                   variant="default"
                   onClick={onReactivate}
-                  className="bg-[#6B7280] hover:bg-[#4B5563] text-white h-8"
+                  className="bg-[#6B7280] hover:bg-[#4B5563] text-white h-8 md:min-h-0 md:h-8"
                   data-testid="button-reactivate"
                 >
                   <RefreshCw className="w-4 h-4 mr-1" />
@@ -335,7 +309,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   size="sm"
                   variant="outline"
                   onClick={onDecline}
-                  className="border-red-400 text-red-600 hover:bg-red-50 h-8"
+                  className="border-red-400 text-red-600 hover:bg-red-50 h-8 md:min-h-0 md:h-8"
                   data-testid="button-decline"
                 >
                   <XCircle className="w-4 h-4 mr-1" />
@@ -349,7 +323,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onView} data-testid="button-view" className="h-8">
+                <Button size="sm" variant="outline" onClick={onView} data-testid="button-view" className="h-8 md:min-h-0 md:h-8">
                   <Eye className="w-4 h-4 mr-1" />
                   View
                 </Button>
@@ -361,7 +335,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onEdit} data-testid="button-edit" className="h-8">
+                <Button size="sm" variant="outline" onClick={onEdit} data-testid="button-edit" className="h-8 md:min-h-0 md:h-8">
                   <Edit2 className="w-4 h-4 mr-1" />
                   Edit
                 </Button>
@@ -374,7 +348,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
             {onDuplicate && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline" onClick={onDuplicate} data-testid="button-duplicate" className="h-8">
+                  <Button size="sm" variant="outline" onClick={onDuplicate} data-testid="button-duplicate" className="h-8 md:min-h-0 md:h-8">
                     <Copy className="w-4 h-4 mr-1" />
                     Duplicate
                   </Button>
@@ -388,7 +362,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
             {request.phone && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline" onClick={onCall} data-testid="button-call" className="h-8">
+                  <Button size="sm" variant="outline" onClick={onCall} data-testid="button-call" className="h-8 md:min-h-0 md:h-8">
                     <Phone className="w-4 h-4 mr-1" />
                     Call
                   </Button>
@@ -401,7 +375,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="sm" variant="outline" onClick={onContact} data-testid="button-contact" className="h-8">
+                <Button size="sm" variant="outline" onClick={onContact} data-testid="button-contact" className="h-8 md:min-h-0 md:h-8">
                   <Mail className="w-4 h-4 mr-1" />
                   Email
                 </Button>
@@ -417,7 +391,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   size="sm"
                   variant="outline"
                   onClick={onLogContact}
-                  className="border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10 h-8"
+                  className="border-[#007E8C] text-[#007E8C] hover:bg-[#007E8C]/10 h-8 md:min-h-0 md:h-8"
                   data-testid="button-log-contact"
                 >
                   <FileText className="w-4 h-4 mr-1" />
@@ -429,11 +403,6 @@ export const StalledCard: React.FC<StalledCardProps> = ({
               </TooltipContent>
             </Tooltip>
 
-            <ReminderRulesManager
-              eventRequestId={request.id}
-              tspContactUserId={request.tspContact || request.tspContactAssigned}
-              eventStatus={request.status}
-            />
 
             <ActionRowSpacer />
 
@@ -443,7 +412,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                   size="sm"
                   onClick={messageAboutEvent}
                   variant="ghost"
-                  className="text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 h-8"
+                  className="text-[#007E8C] hover:text-[#007E8C] hover:bg-[#007E8C]/10 h-8 md:min-h-0 md:h-8"
                   data-testid="button-message"
                 >
                   <MessageSquare className="w-4 h-4" />
@@ -463,7 +432,7 @@ export const StalledCard: React.FC<StalledCardProps> = ({
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-red-600 hover:text-red-700 h-8"
+                          className="text-red-600 hover:text-red-700 h-8 md:min-h-0 md:h-8"
                           data-testid="button-delete-request"
                         >
                           <Trash2 className="w-4 h-4" />

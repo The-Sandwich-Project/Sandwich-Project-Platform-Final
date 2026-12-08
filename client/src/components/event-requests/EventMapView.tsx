@@ -24,6 +24,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue in bundled apps
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -417,7 +418,7 @@ function EventMapView({ onEventClick }: EventMapViewProps) {
               key={type}
               variant="outline"
               size="sm"
-              className={`h-8 text-xs ${active ? '' : 'opacity-40'}`}
+              className={`h-8 text-sm ${active ? '' : 'opacity-40'}`}
               style={active ? { borderColor: ENTITY_COLORS[type], color: ENTITY_COLORS[type] } : {}}
               onClick={() => setEntityFilters(prev => ({ ...prev, [type]: !prev[type] }))}
             >
@@ -426,7 +427,7 @@ function EventMapView({ onEventClick }: EventMapViewProps) {
               {count > 0 && (
                 <Badge
                   variant="secondary"
-                  className="ml-1 h-4 min-w-4 px-1 text-[10px]"
+                  className="ml-1 h-4 min-w-4 px-1 text-sm"
                   style={active ? { backgroundColor: ENTITY_COLORS[type], color: 'white' } : {}}
                 >
                   {count}
@@ -442,11 +443,11 @@ function EventMapView({ onEventClick }: EventMapViewProps) {
         {/* Event status filter */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 text-xs">
+            <Button variant="outline" size="sm" className="h-8 text-sm">
               <Filter className="w-3.5 h-3.5 mr-1" />
               Event Status
               {eventStatusFilters.length < ALL_EVENT_STATUSES.length && (
-                <Badge variant="secondary" className="ml-1 h-4 min-w-4 px-1 text-[10px]">
+                <Badge variant="secondary" className="ml-1 h-4 min-w-4 px-1 text-sm">
                   {eventStatusFilters.filter(s => s !== 'rescheduled').length}
                 </Badge>
               )}
@@ -672,37 +673,37 @@ function EntityPopup({
         <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
         <span className="font-semibold text-gray-900 text-base leading-tight">{name}</span>
       </div>
-      <div className="text-xs text-gray-500 uppercase tracking-wide">{ENTITY_LABELS[type].label.slice(0, -1)}</div>
-      {address && <p className="text-gray-600 text-xs">{address}</p>}
+      <div className="text-sm text-gray-500 uppercase tracking-wide">{ENTITY_LABELS[type].label.slice(0, -1)}</div>
+      {address && <p className="text-gray-600 text-sm">{address}</p>}
 
       {type === 'event' && (
-        <div className="space-y-0.5 text-xs text-gray-600">
+        <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.status && <p>Status: <span className="font-medium capitalize">{metadata.status}</span></p>}
           {metadata.date && <p>Date: {new Date(metadata.date).toLocaleDateString()}</p>}
-          {metadata.sandwichCount && <p>Sandwiches: {metadata.sandwichCount}</p>}
+          {!!metadata.sandwichCount && <p>Sandwiches: {metadata.sandwichCount}</p>}
         </div>
       )}
 
       {type === 'host' && (
-        <div className="space-y-0.5 text-xs text-gray-600">
+        <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.hostLocation && <p>{metadata.hostLocation}</p>}
           {metadata.role && <p>Role: {metadata.role}</p>}
-          {metadata.phone && <p>{metadata.phone}</p>}
+          {metadata.phone && <p>{formatPhoneDisplay(metadata.phone)}</p>}
         </div>
       )}
 
       {type === 'recipient' && (
-        <div className="space-y-0.5 text-xs text-gray-600">
+        <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.region && <p>Region: {metadata.region}</p>}
           {metadata.contact && <p>Contact: {metadata.contact}</p>}
-          {metadata.sandwiches && <p>Est. sandwiches: {metadata.sandwiches}</p>}
+          {!!metadata.sandwiches && <p>Est. sandwiches: {metadata.sandwiches}</p>}
         </div>
       )}
 
       {(type === 'driver' || type === 'volunteer') && (
-        <div className="space-y-0.5 text-xs text-gray-600">
+        <div className="space-y-0.5 text-sm text-gray-600">
           {metadata.area && <p>Area: {metadata.area}</p>}
-          {metadata.phone && <p>{metadata.phone}</p>}
+          {metadata.phone && <p>{formatPhoneDisplay(metadata.phone)}</p>}
           {metadata.email && <p>{metadata.email}</p>}
         </div>
       )}
@@ -710,7 +711,7 @@ function EntityPopup({
       <div className="flex gap-1.5 pt-1 border-t border-gray-100">
         <button
           onClick={onSelectForRoute}
-          className={`text-xs px-2 py-1 rounded ${
+          className={`text-sm px-2 py-1 rounded ${
             isSelected
               ? 'bg-blue-600 text-white'
               : 'bg-gray-100 text-gray-700 hover:bg-blue-50 hover:text-blue-700'
@@ -721,7 +722,7 @@ function EntityPopup({
         {onEventClick && (
           <button
             onClick={onEventClick}
-            className="text-xs px-2 py-1 rounded bg-[#007E8C]/10 text-[#007E8C] hover:bg-[#007E8C]/20"
+            className="text-sm px-2 py-1 rounded bg-[#007E8C]/10 text-[#007E8C] hover:bg-[#007E8C]/20"
           >
             View Event
           </button>

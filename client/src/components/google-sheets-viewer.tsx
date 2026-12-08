@@ -63,7 +63,7 @@ export function GoogleSheetsViewer({
               <p className="text-sm font-medium text-gray-700">
                 Sandwich Totals Spreadsheet
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Complete collection data from 2023-2025
               </p>
             </div>

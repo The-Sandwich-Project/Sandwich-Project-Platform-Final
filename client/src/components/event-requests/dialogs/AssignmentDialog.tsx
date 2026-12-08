@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +35,8 @@ import { useEventDialogState } from '../context/EventDialogContext';
 import type { AvailabilitySlot } from '@shared/schema';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { eventDateKey } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ComprehensivePersonSelectorProps {
   selectedPeople: string[];
@@ -115,6 +117,16 @@ function ComprehensivePersonSelector({
       type: 'host-contact'
     }))
   );
+
+  // Create lookup map for ALL team members (allPeople is search-filtered, so a
+  // selected user who doesn't match the current search would otherwise show as a raw id)
+  const userNameLookup = new Map<string, string>();
+  users.forEach((user: any) => {
+    userNameLookup.set(
+      String(user.id),
+      `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.displayName || user.email || 'Unknown User'
+    );
+  });
 
   // Create lookup map for ALL drivers (for name resolution of already-assigned drivers)
   const driverNameLookup = new Map<string, string>();
@@ -256,6 +268,9 @@ function ComprehensivePersonSelector({
     // First check allPeople (for available/selectable people)
     const person = allPeople.find(p => p.id === personId);
     if (person?.displayName) return person.displayName;
+    // Fall back to team member lookup (selected users hidden by the search filter)
+    const userName = userNameLookup.get(personId);
+    if (userName) return userName;
     // Fall back to driver lookup (for already-assigned unavailable drivers)
     const driverName = driverNameLookup.get(personId);
     if (driverName) return driverName;
@@ -353,7 +368,7 @@ function ComprehensivePersonSelector({
                   className={isCustom ? "bg-[#FBAD3F]/10 text-[#FBAD3F] border border-[#FBAD3F]/30 font-medium" : "bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 font-medium"}
                 >
                   {getPersonDisplayName(personId)}
-                  {isCustom && <span className="ml-1 text-xs">(custom)</span>}
+                  {isCustom && <span className="ml-1 text-sm">(custom)</span>}
                   <button
                     onClick={() => removeSelectedPerson(personId)}
                     className="ml-2 hover:bg-[#007E8C]/20 rounded-full w-4 h-4 flex items-center justify-center"
@@ -406,19 +421,19 @@ function ComprehensivePersonSelector({
                                 {!isLoadingAvailability && person.type === 'user' && (
                                   <>
                                     {availabilityStatus === 'available' && (
-                                      <Badge variant="outline" className="bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-[#007E8C]/10 text-[#007E8C] border border-[#007E8C]/30 text-sm font-medium">
                                         <CheckCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Available
                                       </Badge>
                                     )}
                                     {availabilityStatus === 'unavailable' && (
-                                      <Badge variant="outline" className="bg-[#A31C41]/10 text-[#A31C41] border border-[#A31C41]/30 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-[#A31C41]/10 text-[#A31C41] border border-[#A31C41]/30 text-sm font-medium">
                                         <XCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Unavailable
                                       </Badge>
                                     )}
                                     {availabilityStatus === 'not_set' && (
-                                      <Badge variant="outline" className="bg-gray-50 text-gray-600 border border-gray-300 text-xs font-medium">
+                                      <Badge variant="outline" className="bg-gray-50 text-gray-600 border border-gray-300 text-sm font-medium">
                                         <HelpCircle className="w-3 h-3 mr-1" aria-hidden="true" />
                                         Not Set
                                       </Badge>
@@ -433,7 +448,7 @@ function ComprehensivePersonSelector({
                                 <div className="text-sm text-gray-500">{person.email}</div>
                               )}
                               {person.phone && (
-                                <div className="text-sm text-gray-500">{person.phone}</div>
+                                <div className="text-sm text-gray-500">{formatPhoneDisplay(person.phone)}</div>
                               )}
                               {person.hostName && (
                                 <div className="text-sm text-gray-500">Host: {person.hostName}</div>
@@ -487,12 +502,34 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
   // Get context to find the event date
   const { eventRequests } = useEventRequestContext();
-  const { assignmentEventId } = useEventDialogState();
+  const { assignmentEventId, isEditingAssignment, editingAssignmentPersonId } = useEventDialogState();
 
   // Find the current event request
   const currentEvent = useMemo(() => {
     return eventRequests.find(e => e.id === assignmentEventId);
   }, [eventRequests, assignmentEventId]);
+
+  // "Change person" mode: start the tentative box at the person's current status,
+  // so saving without touching it keeps them confirmed or tentative as they were.
+  const isEditMode = isEditingAssignment && !!editingAssignmentPersonId && !isVanDriverAssignment;
+  // Set on every opening: the dialog stays mounted, and Cancel/Save close it
+  // without resetting, so a value left by one assignment must not carry into
+  // the next. Add mode always starts unchecked.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!isEditMode || !currentEvent) {
+      setIsTentative(false);
+      return;
+    }
+    const raw = assignmentType === 'driver' ? currentEvent.tentativeDriverIds : currentEvent.tentativeVolunteerIds;
+    const rawValue: unknown = raw;
+    const list: string[] = Array.isArray(rawValue)
+      ? rawValue.map(String)
+      : typeof rawValue === 'string'
+        ? rawValue.replace(/^{|}$/g, '').split(',').map((x: string) => x.replace(/"/g, '').trim())
+        : [];
+    setIsTentative(list.includes(String(editingAssignmentPersonId)));
+  }, [isOpen, isEditMode, editingAssignmentPersonId, assignmentType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Extract event date (use scheduledEventDate if available, otherwise desiredEventDate)
   const eventDate = useMemo(() => {
@@ -502,8 +539,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
     if (!dateToUse) return null;
 
     // Format as YYYY-MM-DD for the API
-    const date = new Date(dateToUse);
-    return date.toISOString().split('T')[0];
+    return eventDateKey(dateToUse);
   }, [currentEvent]);
 
   // Fetch availability data for the event date
@@ -533,7 +569,9 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
         <DialogHeader className="border-b border-[#007E8C]/10 pb-4">
           <DialogTitle className="flex items-center gap-2 text-[#236383] text-xl">
             <UserPlus className="w-5 h-5 text-[#007E8C]" aria-hidden="true" />
-            Assign {assignmentType ? assignmentType.charAt(0).toUpperCase() + assignmentType.slice(1) + 's' : 'People'}
+            {isEditMode
+              ? `Change ${assignmentType || 'person'}`
+              : `Assign ${assignmentType ? assignmentType.charAt(0).toUpperCase() + assignmentType.slice(1) + 's' : 'People'}`}
           </DialogTitle>
           <DialogDescription className="text-gray-600 mt-2">
             {assignmentType === 'driver' && isVanDriverAssignment ? (
@@ -541,6 +579,8 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
                 <Truck className="w-4 h-4 text-amber-600" />
                 Van driver assignment - only showing van-approved drivers. Select a van-approved driver to assign.
               </span>
+            ) : isEditMode ? (
+              `Pick who should take this spot (for example, swap a typed-in name for the person in the database), or tick/untick "Mark as tentative". Saving replaces the current ${assignmentType || 'person'} and keeps their note.`
             ) : (
               `Select people to assign as ${assignmentType ? assignmentType + 's' : 'people'} for this event. You can choose from team members, drivers, volunteers, and host contacts.`
             )}
@@ -564,7 +604,13 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
         <ComprehensivePersonSelector
           selectedPeople={selectedAssignees}
-          onSelectionChange={setSelectedAssignees}
+          onSelectionChange={(next: string[]) => {
+            // Changing one person is a single choice: picking someone new
+            // replaces the current pick instead of adding a second person.
+            if (!isEditMode) return setSelectedAssignees(next);
+            const added = next.filter((id) => !selectedAssignees.includes(id));
+            setSelectedAssignees(added.length ? [added[added.length - 1]] : next);
+          }}
           assignmentType={assignmentType}
           availabilitySlots={availabilitySlots}
           isLoadingAvailability={isLoadingAvailability}
@@ -586,7 +632,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             >
               <CircleHelp className="w-4 h-4 text-amber-500" aria-hidden="true" />
               Mark as tentative
-              <span className="text-xs text-gray-500">(shown with ? badge)</span>
+              <span className="text-sm text-gray-500">(shown with ? badge)</span>
             </Label>
           </div>
 
@@ -611,8 +657,14 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
               ) : (
                 <UserPlus className="w-4 h-4 mr-2" aria-hidden="true" />
               )}
-              {isTentative ? 'Add Tentative' : 'Assign'} {selectedAssignees.length} {assignmentType}
-              {selectedAssignees.length !== 1 ? 's' : ''}
+              {isEditMode ? (
+                'Save change'
+              ) : (
+                <>
+                  {isTentative ? 'Add Tentative' : 'Assign'} {selectedAssignees.length} {assignmentType}
+                  {selectedAssignees.length !== 1 ? 's' : ''}
+                </>
+              )}
             </Button>
           </div>
         </div>

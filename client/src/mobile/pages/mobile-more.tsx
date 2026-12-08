@@ -139,7 +139,7 @@ export function MobileMore() {
             <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
               {user?.email || 'No email'}
             </p>
-            <p className="text-xs text-brand-primary mt-0.5 capitalize">
+            <p className="text-sm text-brand-primary mt-0.5 capitalize">
               {user?.role || 'Volunteer'}
             </p>
           </div>
@@ -184,7 +184,7 @@ export function MobileMore() {
         </div>
 
         {/* Switch to Desktop - Prominent placement */}
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
+        <div className="bg-gradient-to-br from-blue-50 to-brand-tint dark:from-blue-900/20 dark:to-brand-ink/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
           <button
             onClick={handleSwitchToDesktop}
             className={cn(
@@ -200,7 +200,7 @@ export function MobileMore() {
               <div className="font-semibold text-slate-900 dark:text-slate-100">
                 Switch to Desktop View
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400">
+              <div className="text-sm text-slate-600 dark:text-slate-400">
                 Use the full desktop interface
               </div>
             </div>
@@ -211,7 +211,7 @@ export function MobileMore() {
         {/* Menu sections */}
         {menuSections.map((section) => (
           <div key={section.title}>
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 px-1">
+            <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 px-1">
               {section.title}
             </h3>
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden divide-y divide-slate-100 dark:divide-slate-700">
@@ -242,7 +242,7 @@ export function MobileMore() {
                       {item.label}
                     </span>
                     {item.badge && (
-                      <span className="text-xs bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded-full">
+                      <span className="text-sm bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded-full">
                         {item.badge}
                       </span>
                     )}
@@ -274,7 +274,7 @@ export function MobileMore() {
         </button>
 
         {/* App version */}
-        <p className="text-center text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-center text-sm text-slate-400 dark:text-slate-500">
           Sandwich Project Mobile v1.0.0
         </p>
       </div>

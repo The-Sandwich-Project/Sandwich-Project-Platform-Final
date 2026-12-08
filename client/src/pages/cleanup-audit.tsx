@@ -145,10 +145,10 @@ export default function CleanupAudit() {
                       <span className="ml-2 font-semibold">{record.total}</span>
                     </div>
                   </div>
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className="text-sm text-gray-500 mt-2">
                     Submitted: {new Date(record.submittedAt).toLocaleString()} by {record.createdBy}
                   </div>
-                  <div className="text-xs text-orange-600 mt-1 italic">
+                  <div className="text-sm text-orange-600 mt-1 italic">
                     {record.note}
                   </div>
                 </div>
@@ -195,10 +195,10 @@ export default function CleanupAudit() {
                       <span className="ml-2 font-semibold">{record.groupTotal}</span>
                     </div>
                   </div>
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className="text-sm text-gray-500 mt-2">
                     Submitted: {new Date(record.submittedAt).toLocaleString()}
                   </div>
-                  <div className="text-xs text-green-600 mt-1 italic font-semibold">
+                  <div className="text-sm text-green-600 mt-1 italic font-semibold">
                     ✓ {record.note}
                   </div>
                 </div>
@@ -212,7 +212,7 @@ export default function CleanupAudit() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-purple-500" />
+            <AlertCircle className="w-5 h-5 text-brand-primary" />
             "Groups" Entries Status
           </CardTitle>
           <CardDescription>
@@ -244,7 +244,7 @@ export default function CleanupAudit() {
                     <span>ID: {record.id}</span>
                     <span>Individual: {record.individual} | Group: {record.groupTotal}</span>
                   </div>
-                  <div className="text-xs text-red-600 mt-1">{record.note}</div>
+                  <div className="text-sm text-red-600 mt-1">{record.note}</div>
                 </div>
               ))}
             </div>
@@ -275,7 +275,7 @@ export default function CleanupAudit() {
             </p>
           </div>
           <div>
-            <h4 className="font-semibold mb-1">Groups Entries (Purple)</h4>
+            <h4 className="font-semibold mb-1">Groups Entries (Teal)</h4>
             <p className="text-gray-700">
               Fix #2 (still active) ensures "Groups" entries don't have individual counts. If any are found,
               they should be corrected by running the cleanup again (only Fix #2 will execute).

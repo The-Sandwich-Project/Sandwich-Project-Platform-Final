@@ -61,7 +61,7 @@ const meetingTypes = [
   {
     value: 'marketing_committee',
     label: 'Marketing Committee',
-    color: 'bg-purple-100 text-purple-800',
+    color: 'bg-brand-tint text-brand-ink',
   },
   {
     value: 'grant_committee',
@@ -598,7 +598,7 @@ export default function MeetingsCalendar() {
                           return (
                             <div
                               key={meeting.id}
-                              className={`text-xs p-1 rounded truncate cursor-pointer hover:shadow-sm transition-shadow ${typeConfig.color}`}
+                              className={`text-sm p-1 rounded truncate cursor-pointer hover:shadow-sm transition-shadow ${typeConfig.color}`}
                               title={`${meeting.title} at ${meeting.time}`}
                               onClick={() => {
                                 setSelectedMeeting(meeting);
@@ -608,14 +608,14 @@ export default function MeetingsCalendar() {
                               <div className="font-medium truncate">
                                 {meeting.title}
                               </div>
-                              <div className="text-xs opacity-75">
+                              <div className="text-sm opacity-75">
                                 {meeting.time}
                               </div>
                             </div>
                           );
                         })}
                         {dayMeetings.length > 3 && (
-                          <div className="text-xs text-slate-500 pl-1">
+                          <div className="text-sm text-slate-500 pl-1">
                             +{dayMeetings.length - 3} more
                           </div>
                         )}
@@ -675,7 +675,7 @@ export default function MeetingsCalendar() {
                               {meeting.title}
                             </CardTitle>
                             <Badge
-                              className={`${typeConfig.color} text-xs mb-2`}
+                              className={`${typeConfig.color} text-sm mb-2`}
                             >
                               {typeConfig.label}
                             </Badge>
@@ -746,7 +746,7 @@ export default function MeetingsCalendar() {
                               Upload Agenda
                             </Button>
                             {meeting.finalAgenda && (
-                              <Badge variant="secondary" className="text-xs">
+                              <Badge variant="secondary" className="text-sm">
                                 <FileText className="w-3 h-3 mr-1" />
                                 Agenda Ready
                               </Badge>
@@ -781,7 +781,7 @@ export default function MeetingsCalendar() {
                             <CardTitle className="text-base font-semibold text-slate-900 mb-1">
                               {meeting.title}
                             </CardTitle>
-                            <Badge className={`${typeConfig.color} text-xs`}>
+                            <Badge className={`${typeConfig.color} text-sm`}>
                               {typeConfig.label}
                             </Badge>
                           </div>
@@ -801,7 +801,7 @@ export default function MeetingsCalendar() {
                             {meeting.time}
                           </div>
                           {meeting.finalAgenda && (
-                            <Badge variant="outline" className="text-xs mt-2">
+                            <Badge variant="outline" className="text-sm mt-2">
                               <FileText className="w-3 h-3 mr-1" />
                               Agenda Available
                             </Badge>
@@ -855,7 +855,7 @@ export default function MeetingsCalendar() {
                     </label>
                     <p className="pl-1">or drag and drop</p>
                   </div>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-sm text-gray-500">
                     PDF, DOC, DOCX, TXT up to 10MB
                   </p>
                 </div>

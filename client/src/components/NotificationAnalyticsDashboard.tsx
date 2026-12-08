@@ -113,7 +113,7 @@ export function NotificationAnalyticsDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalStats.totalSent.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               Last {period}
             </p>
           </CardContent>
@@ -126,7 +126,7 @@ export function NotificationAnalyticsDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{openRate}%</div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               {totalStats.totalOpened} opened
             </p>
           </CardContent>
@@ -139,7 +139,7 @@ export function NotificationAnalyticsDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{clickRate}%</div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               {totalStats.totalClicked} clicked
             </p>
           </CardContent>
@@ -152,7 +152,7 @@ export function NotificationAnalyticsDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{dismissRate}%</div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               {totalStats.totalDismissed} dismissed
             </p>
           </CardContent>
@@ -188,15 +188,15 @@ export function NotificationAnalyticsDashboard({
                   <div className="flex items-center gap-4 text-sm">
                     <div className="text-right">
                       <div className="font-medium">{channel.sent}</div>
-                      <div className="text-xs text-muted-foreground">sent</div>
+                      <div className="text-sm text-muted-foreground">sent</div>
                     </div>
                     <div className="text-right">
                       <div className="font-medium">{channelOpenRate}%</div>
-                      <div className="text-xs text-muted-foreground">open</div>
+                      <div className="text-sm text-muted-foreground">open</div>
                     </div>
                     <div className="text-right">
                       <div className="font-medium">{channelClickRate}%</div>
-                      <div className="text-xs text-muted-foreground">click</div>
+                      <div className="text-sm text-muted-foreground">click</div>
                     </div>
                     <Badge variant="outline" className="ml-2">
                       ML: {(channel.avgMlScore * 100).toFixed(0)}
@@ -237,7 +237,7 @@ export function NotificationAnalyticsDashboard({
                   <div className="flex items-center gap-4 text-sm">
                     <div className="text-right">
                       <div className="font-medium">{type.sent}</div>
-                      <div className="text-xs text-muted-foreground">sent</div>
+                      <div className="text-sm text-muted-foreground">sent</div>
                     </div>
                     <div className="text-right">
                       <div className="flex items-center gap-1">
@@ -248,7 +248,7 @@ export function NotificationAnalyticsDashboard({
                         )}
                         <span className="font-medium">{typeOpenRate}%</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">open</div>
+                      <div className="text-sm text-muted-foreground">open</div>
                     </div>
                     <div className="text-right">
                       <div className="flex items-center gap-1">
@@ -259,7 +259,7 @@ export function NotificationAnalyticsDashboard({
                         )}
                         <span className="font-medium">{typeClickRate}%</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">click</div>
+                      <div className="text-sm text-muted-foreground">click</div>
                     </div>
                   </div>
                 </div>

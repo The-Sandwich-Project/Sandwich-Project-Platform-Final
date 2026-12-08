@@ -1,7 +1,7 @@
-import sgMail from '@sendgrid/mail';
+import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { users, eventRequests, eventCollaborationComments } from '@shared/schema';
-import { eq, or, like, sql, inArray } from 'drizzle-orm';
+import { and, eq, or, like, sql, inArray } from 'drizzle-orm';
 import { EMAIL_FOOTER_HTML } from '../utils/email-footer';
 import { logger } from '../utils/production-safe-logger';
 import { getUserMetadata } from '@shared/types';
@@ -11,13 +11,10 @@ import { ALERT_TYPES } from '@shared/alert-catalog';
 import { getEffectivePrefs } from './notifications/preferences';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
 
-// Initialize SendGrid
-if (!process.env.SENDGRID_API_KEY) {
+if (!isEmailConfigured()) {
   logger.warn(
-    'SENDGRID_API_KEY not found - email notifications will be disabled'
+    'Twilio Email is not configured (TWILIO_EMAIL_API_KEY / TWILIO_EMAIL_API_SECRET / EMAIL_FROM_ADDRESS) - email notifications will be disabled'
   );
-} else {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
 export interface ChatMentionNotification {
@@ -115,9 +112,9 @@ export class EmailNotificationService {
       return false;
     }
 
-    const shouldSendEmail = prefs.emailEnabled && !!process.env.SENDGRID_API_KEY;
-    if (prefs.emailEnabled && !process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping chat mention email');
+    const shouldSendEmail = prefs.emailEnabled && !!isEmailConfigured();
+    if (prefs.emailEnabled && !isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping chat mention email');
     }
 
     let anySent = false;
@@ -166,7 +163,7 @@ export class EmailNotificationService {
                 <div class="footer">
                   <p>This notification was sent because you were mentioned in a chat message.</p>
                   <p>The Sandwich Project - Building community through food assistance</p>
-                  <p style="font-size: 11px; color: #888;">To unsubscribe from these emails, please contact us at <a href="mailto:katie@thesandwichproject.org" style="color: #236383;">katie@thesandwichproject.org</a> or reply STOP.</p>
+                  <p style="font-size: 11px; color: #888;">To unsubscribe from these emails, please contact us at <a href="mailto:katie@thesandwichproject.org" style="color: #236383;">katie@thesandwichproject.org</a>.</p>
                 </div>
               </div>
             </div>
@@ -187,12 +184,12 @@ Join the conversation: ${this.getChatUrl(notification.channel)}
 ---
 The Sandwich Project - Building community through food assistance
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
         `.trim(),
       };
 
       try {
-        await sgMail.send(msg);
+        await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
         logger.log(
           `Chat mention notification sent to ${notification.mentionedUserEmail}`
         );
@@ -246,8 +243,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     organizationName: string,
     eventDate: Date | string | null
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping TSP contact assignment notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping TSP contact assignment notification');
       return false;
     }
 
@@ -335,11 +332,11 @@ View event details: ${eventUrl}
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
         `.trim(),
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`TSP contact assignment notification sent to ${userEmail} for event ${eventId}`);
 
       // Send SMS notification if user has opted in
@@ -380,8 +377,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     role: string,
     instructions?: string | null
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping volunteer reminder notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping volunteer reminder notification');
       return false;
     }
 
@@ -496,11 +493,11 @@ Thank you for your commitment to fighting food insecurity!
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
         `.trim(),
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`24-hour volunteer reminder sent to ${volunteerEmail} for event ${eventId}`);
       return true;
     } catch (error) {
@@ -575,8 +572,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     itemType: string,
     assignedBy: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping Holding Zone assignment notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping Holding Zone assignment notification');
       return false;
     }
 
@@ -688,11 +685,11 @@ View Holding Zone: ${holdingZoneUrl}
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
           `.trim(),
         };
 
-        await sgMail.send(msg);
+        await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
         logger.log(`Holding Zone assignment notification sent to ${userEmail} for item ${itemId}`);
       }
 
@@ -735,126 +732,6 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
   }
 
   /**
-   * Send notification to Christine and Katie when an event is marked as corporate priority
-   * Corporate events require immediate attention and core team member assignment
-   */
-  static async sendCorporatePriorityNotification(
-    eventId: number,
-    organizationName: string,
-    eventDate: Date | string | null,
-    markedByEmail: string
-  ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping corporate priority notification');
-      return false;
-    }
-
-    try {
-      // Send to Katie only
-      const recipients = [
-        'katie@thesandwichproject.org'
-      ];
-
-      const formattedEventDate = eventDate
-        ? new Date(eventDate).toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-          })
-        : 'Date to be determined';
-
-      const eventUrl = this.getEventUrl(eventId);
-
-      const msg = {
-        to: recipients,
-        from: 'katie@thesandwichproject.org',
-        subject: `🏢 NEW CORPORATE PRIORITY: ${organizationName} - Action Required`,
-        html: `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <style>
-              body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-              .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-              .header { background: linear-gradient(135deg, #B8860B 0%, #DAA520 100%); color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
-              .content { background: #f9f9f9; padding: 20px; border-radius: 0 0 8px 8px; }
-              .event-details { background: white; padding: 15px; border-left: 4px solid #B8860B; margin: 15px 0; }
-              .priority-box { background: #FFF8DC; padding: 15px; border: 2px solid #B8860B; border-radius: 8px; margin: 15px 0; }
-              .action-items { background: #fff4e6; padding: 15px; border-radius: 8px; margin: 15px 0; }
-              .btn { display: inline-block; background: #B8860B; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 15px 0; }
-              .footer { text-align: center; color: #666; font-size: 12px; margin-top: 20px; }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <h1>🏢 Corporate Priority Event</h1>
-                <p style="margin: 0; opacity: 0.9;">Requires Immediate Attention</p>
-              </div>
-              <div class="content">
-                <div class="priority-box">
-                  <p style="margin: 0;"><strong>⚡ This event has been marked as CORPORATE PRIORITY</strong></p>
-                  <p style="margin: 5px 0 0 0; font-size: 0.9em;">Corporate events require immediate contact and core team member attendance.</p>
-                </div>
-
-                <div class="event-details">
-                  <strong>Organization:</strong> ${organizationName}<br>
-                  <strong>Event Date:</strong> ${formattedEventDate}<br>
-                  <strong>Marked By:</strong> ${markedByEmail}
-                </div>
-
-                <div class="action-items">
-                  <h3 style="margin-top: 0; color: #B8860B;">📋 Required Actions:</h3>
-                  <ol style="margin: 0; padding-left: 20px;">
-                    <li><strong>Assign TSP Contact immediately</strong> - Corporate events need same-day initial contact</li>
-                    <li><strong>Assign a Core Team Member</strong> - This event needs relationship building</li>
-                    <li><strong>Follow Corporate Protocol</strong> - Call first day, send toolkit if no answer, follow up daily</li>
-                  </ol>
-                </div>
-
-                <p>Click below to view and manage this event:</p>
-                <a href="${eventUrl}" class="btn">View Corporate Event</a>
-
-                <p style="font-size: 0.85em; color: #666; margin-top: 20px;">
-                  <em>Corporate events may use platforms like Deed or Benevity - be sure to note any donation matching opportunities!</em>
-                </p>
-              </div>
-            </div>
-          </body>
-          </html>
-        `,
-        text: `
-🏢 CORPORATE PRIORITY EVENT - ACTION REQUIRED
-
-This event has been marked as CORPORATE PRIORITY and requires immediate attention.
-
-Organization: ${organizationName}
-Event Date: ${formattedEventDate}
-Marked By: ${markedByEmail}
-
-📋 REQUIRED ACTIONS:
-1. Assign TSP Contact immediately - Corporate events need same-day initial contact
-2. Assign a Core Team Member - This event needs relationship building
-3. Follow Corporate Protocol - Call first day, send toolkit if no answer, follow up daily
-
-View event: ${eventUrl}
-
-Note: Corporate events may use platforms like Deed or Benevity - be sure to note any donation matching opportunities!
-        `.trim(),
-      };
-
-      await sgMail.send(msg);
-      logger.log(`Corporate priority notification sent for event ${eventId} (${organizationName})`);
-
-      return true;
-    } catch (error) {
-      logger.error('Error sending corporate priority notification:', error);
-      return false;
-    }
-  }
-
-  /**
    * Generate event URL for the notification
    */
   private static getEventUrl(eventId: number): string {
@@ -882,8 +759,8 @@ Note: Corporate events may use platforms like Deed or Benevity - be sure to note
     itemContent: string,
     commentContent: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping Holding Zone comment mention notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping Holding Zone comment mention notification');
       return false;
     }
 
@@ -963,11 +840,11 @@ View Holding Zone: ${holdingZoneUrl}
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
         `.trim(),
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`Holding Zone comment mention notification sent to ${mentionedUserEmail}`);
       return true;
     } catch (error) {
@@ -1038,8 +915,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     commentCreatedAt: Date,
     parentCommentId?: number
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping event comment notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping event comment notification');
       return false;
     }
 
@@ -1095,11 +972,12 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
         return false;
       }
 
-      // Fetch user details for all TSP contacts
+      // Fetch user details for all TSP contacts (deactivated users are still
+      // listed on old events, so skip them here)
       const tspUsers = await db
         .select()
         .from(users)
-        .where(inArray(users.id, uniqueContactIds));
+        .where(and(inArray(users.id, uniqueContactIds), eq(users.isActive, true)));
 
       if (tspUsers.length === 0) {
         logger.warn(`No valid TSP contact users found for event ${eventId}`);
@@ -1155,11 +1033,16 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
 
         // Determine subject and header based on whether it's a reply
         const isReply = !!originalComment;
-        const emailSubject = isReply
+        // On New requests the thread is "New Event Flags": notes from intake
+        // for the TSP contact. A flag added after assignment arrives here.
+        const isFlag = event.status === 'new';
+        const emailSubject = isFlag
+          ? `New flag on ${organizationName} - The Sandwich Project`
+          : isReply
           ? `${commenterFirstName} replied to a comment on ${organizationName} - The Sandwich Project`
           : `New comment on ${organizationName} event - The Sandwich Project`;
-        const emailHeader = isReply ? '↩️ New Reply on Event' : '💬 New Comment on Event';
-        const commentAction = isReply ? 'replied' : 'commented';
+        const emailHeader = isFlag ? '🚩 New Event Flag' : isReply ? '↩️ New Reply on Event' : '💬 New Comment on Event';
+        const commentAction = isFlag ? 'added a flag' : isReply ? 'replied' : 'commented';
 
         // Build original comment HTML section (only shown for replies)
         const originalCommentHtml = isReply ? `
@@ -1178,7 +1061,7 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
 In reply to ${originalComment.userName}'s comment:
 "${displayOriginalComment}"
 
-${commenterFirstName} replied on ${formattedCommentTime}:` : `${commenterFirstName} commented on ${formattedCommentTime}:`;
+${commenterFirstName} replied on ${formattedCommentTime}:` : `${commenterFirstName} ${commentAction} on ${formattedCommentTime}:`;
 
         const msg = {
           to: userEmail,
@@ -1207,7 +1090,7 @@ ${commenterFirstName} replied on ${formattedCommentTime}:` : `${commenterFirstNa
                 </div>
                 <div class="content">
                   <p>Hello ${userName}!</p>
-                  <p>${isReply ? `<strong>${commenterFirstName}</strong> replied to a comment on an event you're assigned to:` : 'A new comment has been added to an event you\'re assigned to:'}</p>
+                  <p>${isFlag ? 'A new flag was added to an event you\'re assigned to. Please read it before you reach out:' : isReply ? `<strong>${commenterFirstName}</strong> replied to a comment on an event you're assigned to:` : 'A new comment has been added to an event you\'re assigned to:'}</p>
 
                   <div class="event-details">
                     <strong>Organization:</strong> ${organizationName}<br>
@@ -1235,7 +1118,7 @@ ${commenterFirstName} replied on ${formattedCommentTime}:` : `${commenterFirstNa
           text: `
 Hello ${userName}!
 
-${isReply ? `${commenterFirstName} replied to a comment on an event you're assigned to:` : 'A new comment has been added to an event you\'re assigned to:'}
+${isFlag ? 'A new flag was added to an event you\'re assigned to. Please read it before you reach out:' : isReply ? `${commenterFirstName} replied to a comment on an event you're assigned to:` : 'A new comment has been added to an event you\'re assigned to:'}
 
 Organization: ${organizationName}
 Event Date: ${formattedEventDate}
@@ -1248,7 +1131,7 @@ View event details and respond: ${eventUrl}
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
           `.trim(),
         };
 
@@ -1273,12 +1156,12 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
           } catch (smsError) {
             // If SMS fails, fall back to email
             logger.error(`Failed to send event comment SMS to user ${user.id}, falling back to email:`, smsError);
-            await sgMail.send(msg);
+            await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
             logger.log(`Event comment notification sent to ${userEmail} for event ${eventId} (SMS fallback)`);
           }
         } else {
           // Send email notification
-          await sgMail.send(msg);
+          await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
           logger.log(`Event comment notification sent to ${userEmail} for event ${eventId}`);
         }
       }
@@ -1349,6 +1232,11 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     itemContent: string,
     itemId: number
   ): Promise<void> {
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping Holding Zone item mention notification');
+      return;
+    }
+
     try {
       const subject = `${mentionerName} mentioned you in a Holding Zone item`;
       const itemPreview = itemContent.length > 100
@@ -1375,11 +1263,13 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
         </div>
       `;
 
-      await sendEmail({
+      await sendEmailOrThrow({
         to: recipientEmail,
+        from: 'katie@thesandwichproject.org',
         subject,
         text: `${mentionerName} mentioned you in a Holding Zone item:\n\n${itemPreview}\n\nView it in the Holding Zone section.`,
         html: htmlBody,
+        emailStream: 'operational',
       });
 
       logger.info('Holding Zone item mention notification sent', {
@@ -1402,8 +1292,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     organizationName: string,
     eventDate: Date | string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping past date notification');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping past date notification');
       return false;
     }
 
@@ -1504,11 +1394,11 @@ Review event: ${eventUrl}
 ---
 The Sandwich Project - Fighting food insecurity one sandwich at a time
 
-To unsubscribe from these emails, please contact us at katie@thesandwichproject.org or reply STOP.
+To unsubscribe from these emails, please contact us at katie@thesandwichproject.org.
         `.trim(),
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`Past date notification sent to ${tspContactEmail} for event ${eventId}`);
       return true;
     } catch (error) {
@@ -1529,8 +1419,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     eventDate: Date | null,
     eventId: number
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping TSP follow-up reminder email');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping TSP follow-up reminder email');
       return false;
     }
 
@@ -1613,7 +1503,7 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
         }\n\nView event: ${eventUrl}\n\n---\nThe Sandwich Project`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`TSP follow-up reminder email sent to ${email} for ${reminderType}`);
       return true;
     } catch (error) {
@@ -1633,8 +1523,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
     eventId: number,
     eventLink: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping escalation email');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping escalation email');
       return false;
     }
 
@@ -1688,7 +1578,7 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
         text: `ESCALATION NEEDED\n\nEvent: ${organizationName} (#${eventId})\nAssigned to: ${tspContactName}\n\nThis event hasn't had any activity despite automated reminders. Please review and follow up.\n\nView event: ${eventLink}\n\n---\nThe Sandwich Project`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`Escalation email sent to ${adminEmail} for event ${eventId}`);
       return true;
     } catch (error) {
@@ -1710,8 +1600,8 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
       userMessage?: string;
     }
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
-      logger.log('SendGrid not configured - skipping permission request email');
+    if (!isEmailConfigured()) {
+      logger.log('Twilio Email not configured - skipping permission request email');
       return false;
     }
 
@@ -1771,7 +1661,7 @@ To unsubscribe from these emails, please contact us at katie@thesandwichproject.
         text: `Permission Request\n\nUser: ${request.userName} (${request.userEmail})\nRequested Action: ${request.requestedAction}\n${request.requiredPermission ? `Permission Needed: ${request.requiredPermission}\n` : ''}${request.userMessage ? `\nUser's Message: "${request.userMessage}"\n` : ''}\nManage permissions at: ${appUrl}/admin-settings?tab=permissions\n\n---\nThe Sandwich Project`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       logger.log(`Permission request email sent to ${adminEmails.length} admin(s) for user ${request.userEmail}`);
       return true;
     } catch (error) {

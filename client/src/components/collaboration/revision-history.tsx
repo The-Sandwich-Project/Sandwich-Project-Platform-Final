@@ -105,7 +105,7 @@ function RevisionItem({
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <Badge className={cn("text-xs font-medium", getChangeTypeColor(revision.changeType))}>
+            <Badge className={cn("text-sm font-medium", getChangeTypeColor(revision.changeType))}>
               {revision.changeType}
             </Badge>
             <span className="text-sm font-semibold text-foreground">
@@ -113,7 +113,7 @@ function RevisionItem({
             </span>
           </div>
           
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span>{revision.changedByName}</span>
             <span>•</span>
             <span title={format(new Date(revision.createdAt), 'PPpp')}>
@@ -145,7 +145,7 @@ function RevisionItem({
         <div className="mt-3">
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors w-full"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-full"
             data-testid={`toggle-details-${revision.id}`}
           >
             <ArrowRight className={cn("h-3 w-3 transition-transform", isExpanded && "rotate-90")} />
@@ -155,10 +155,10 @@ function RevisionItem({
           {isExpanded && (
             <div className="mt-3 space-y-2">
               <div className="rounded bg-muted/50 p-3">
-                <div className="text-xs font-medium text-muted-foreground mb-1">
+                <div className="text-sm font-medium text-muted-foreground mb-1">
                   Old value:
                 </div>
-                <pre className="text-xs text-foreground whitespace-pre-wrap break-words font-mono">
+                <pre className="text-sm text-foreground whitespace-pre-wrap break-words font-mono">
                   {formatValue(revision.oldValue, revision.fieldName)}
                 </pre>
               </div>
@@ -168,10 +168,10 @@ function RevisionItem({
               </div>
 
               <div className="rounded bg-primary/10 p-3">
-                <div className="text-xs font-medium text-muted-foreground mb-1">
+                <div className="text-sm font-medium text-muted-foreground mb-1">
                   New value:
                 </div>
-                <pre className="text-xs text-foreground whitespace-pre-wrap break-words font-mono">
+                <pre className="text-sm text-foreground whitespace-pre-wrap break-words font-mono">
                   {formatValue(revision.newValue, revision.fieldName)}
                 </pre>
               </div>
@@ -182,10 +182,10 @@ function RevisionItem({
 
       {revision.changeType === 'create' && (
         <div className="mt-3 rounded bg-green-50 dark:bg-green-950/20 p-3">
-          <div className="text-xs font-medium text-muted-foreground mb-1">
+          <div className="text-sm font-medium text-muted-foreground mb-1">
             Initial value:
           </div>
-          <pre className="text-xs text-foreground whitespace-pre-wrap break-words font-mono">
+          <pre className="text-sm text-foreground whitespace-pre-wrap break-words font-mono">
             {formatValue(revision.newValue, revision.fieldName)}
           </pre>
         </div>
@@ -193,10 +193,10 @@ function RevisionItem({
 
       {revision.changeType === 'delete' && (
         <div className="mt-3 rounded bg-red-50 dark:bg-red-950/20 p-3">
-          <div className="text-xs font-medium text-muted-foreground mb-1">
+          <div className="text-sm font-medium text-muted-foreground mb-1">
             Deleted value:
           </div>
-          <pre className="text-xs text-foreground whitespace-pre-wrap break-words font-mono">
+          <pre className="text-sm text-foreground whitespace-pre-wrap break-words font-mono">
             {formatValue(revision.oldValue, revision.fieldName)}
           </pre>
         </div>
@@ -282,7 +282,7 @@ export function RevisionHistoryDrawer({
               <p className="text-sm text-muted-foreground">
                 No revision history available
               </p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Changes will appear here once edits are made
               </p>
             </div>
@@ -303,7 +303,7 @@ export function RevisionHistoryDrawer({
                 <div key={field}>
                   <h4 className="text-sm font-semibold mb-3 sticky top-0 bg-background py-2 z-10">
                     {field}
-                    <span className="ml-2 text-xs text-muted-foreground font-normal">
+                    <span className="ml-2 text-sm text-muted-foreground font-normal">
                       ({fieldRevisions.length} {fieldRevisions.length === 1 ? 'change' : 'changes'})
                     </span>
                   </h4>

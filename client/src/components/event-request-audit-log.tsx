@@ -42,7 +42,7 @@ import {
   Calendar,
   Activity,
 } from 'lucide-react';
-import { format, parseISO, isValid } from 'date-fns';
+import { formatDateOnly, formatDateTimeInAppTz, isDateOnlyField } from '@shared/date-utils';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
 import { usePageSession } from '@/hooks/usePageSession';
 import { useAuth } from '@/hooks/useAuth';
@@ -243,7 +243,7 @@ export function EventRequestAuditLog({
         return 'bg-orange-50 text-orange-700 border-orange-200';
       case 'STATUS_CHANGED':
       case 'EVENT_SCHEDULED':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
       case 'FOLLOW_UP_RECORDED':
         return 'bg-cyan-50 text-cyan-700 border-cyan-200';
       case 'MARKED_UNRESPONSIVE':
@@ -251,7 +251,7 @@ export function EventRequestAuditLog({
       case 'DELETE':
         return 'bg-red-50 text-red-700 border-red-200';
       case 'EVENT_REQUEST_SIGNIFICANT_CHANGE':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        return 'bg-brand-tint text-brand-ink border-brand-light-blue/50';
       default:
         return 'bg-gray-50 text-gray-700 border-gray-200';
     }
@@ -397,7 +397,8 @@ export function EventRequestAuditLog({
   };
   
   // Helper function to format values based on type and content
-  const formatValue = (value: any, fieldName?: string): string => {
+  // fieldKey: the raw field name (desiredEventDate); fieldName may be a display label.
+  const formatValue = (value: any, fieldName?: string, fieldKey?: string): string => {
     if (value === null || value === undefined) {
       return '(not set)';
     }
@@ -460,29 +461,29 @@ export function EventRequestAuditLog({
       return 'No';
     }
     
-    // Handle dates and times (but NOT numeric counter fields like "Contact Attempts")
+    // Date-only fields (event date, desired date…) are a calendar day stored
+    // at midnight UTC. Show the day as stored; formatting the instant in
+    // Eastern turned "2027-02-17T00:00:00Z" into "February 16, 2027 at 7:00 PM".
+    if (isDateOnlyField(fieldKey) || isDateOnlyField(fieldName)) {
+      const day = formatDateOnly(stringValue, { month: 'long', day: 'numeric', year: 'numeric' });
+      if (day) return day;
+    }
+
+    // Other dates and times (but NOT numeric counter fields like "Contact Attempts")
     if (!isNumericCounter && fieldName && (fieldName.includes('Time') || fieldName.includes('Date') || fieldName.includes('At'))) {
-      try {
-        // Try parsing as ISO date first
-        if (stringValue.includes('T') || stringValue.includes('-')) {
-          const date = parseISO(stringValue);
-          if (isValid(date)) {
-            return format(date, 'MMMM d, yyyy \'at\' h:mm a');
-          }
-        }
-        
-        // Try parsing as regular date (but only if it looks like a date string, not a number)
-        if (!/^\d+$/.test(stringValue)) {
-          const date = new Date(stringValue);
-          if (isValid(date) && !isNaN(date.getTime())) {
-            return format(date, 'MMMM d, yyyy \'at\' h:mm a');
-          }
-        }
-      } catch (error) {
-        // If date parsing fails, fall through to other formatting
+      // Only real date strings; a bare number or a time like "10:00" falls through.
+      if (/^\d{4}-\d{2}-\d{2}/.test(stringValue)) {
+        const formatted = formatDateTimeInAppTz(stringValue, {
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        if (formatted) return formatted;
       }
     }
-    
+
     // Handle phone numbers (basic formatting)
     if (fieldName && fieldName.toLowerCase().includes('phone')) {
       const cleaned = stringValue.replace(/\D/g, '');
@@ -611,11 +612,12 @@ export function EventRequestAuditLog({
               <div className="max-h-64 overflow-y-auto space-y-2 pr-2">
               {metadataChanges.map((change: any, index: number) => {
                 // Get human-readable field name
-                const fieldName = change.fieldDisplayName || getHumanReadableFieldName(change.field || change.fieldName || 'Unknown Field');
+                const fieldKey = change.field || change.fieldName;
+                const fieldName = change.fieldDisplayName || getHumanReadableFieldName(fieldKey || 'Unknown Field');
                 
-                // Format old and new values
-                const oldValueFormatted = formatValue(change.oldValue, fieldName);
-                const newValueFormatted = formatValue(change.newValue, fieldName);
+                // Format old and new values (the raw key decides date-only handling)
+                const oldValueFormatted = formatValue(change.oldValue, fieldName, fieldKey);
+                const newValueFormatted = formatValue(change.newValue, fieldName, fieldKey);
                 
                 // For cleaner display, check if this is a CREATE operation (no old value or old value is "Not set")
                 const isCreate = change.oldValue === null ||
@@ -632,14 +634,14 @@ export function EventRequestAuditLog({
                       </div>
                       <div className="space-y-1">
                         {!isCreate && (
-                          <div className="flex items-center text-xs text-gray-600">
+                          <div className="flex items-center text-sm text-gray-600">
                             <span className="font-medium mr-2">Previous:</span>
                             <span className="px-2 py-1 bg-red-50 text-red-700 rounded border border-red-200 line-through">
                               {oldValueFormatted}
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center text-xs">
+                        <div className="flex items-center text-sm">
                           <span className="font-medium mr-2 text-gray-600">
                             {isCreate ? 'Set to:' : 'Updated to:'}
                           </span>
@@ -688,7 +690,7 @@ export function EventRequestAuditLog({
                 {log.details.updatedFields.map((fieldName: string, index: number) => (
                   <span 
                     key={index}
-                    className="inline-flex items-center px-2 py-1 text-xs bg-brand-primary-light text-brand-primary rounded border border-brand-primary-border font-medium"
+                    className="inline-flex items-center px-2 py-1 text-sm bg-brand-primary-light text-brand-primary rounded border border-brand-primary-border font-medium"
                   >
                     {getHumanReadableFieldName(fieldName)}
                   </span>
@@ -935,7 +937,7 @@ export function EventRequestAuditLog({
                       {/* Action Badge - More Compact */}
                       <div className={`inline-flex items-center px-2 py-1 rounded-md border ${getActionStyle(log.action)} flex-shrink-0 max-w-[150px]`}>
                         {getActionIcon(log.action)}
-                        <span className="ml-1 font-medium text-[11px] truncate">
+                        <span className="ml-1 font-medium text-sm truncate">
                           {getHumanReadableActionName(log.action)}
                         </span>
                       </div>
@@ -950,11 +952,11 @@ export function EventRequestAuditLog({
                             </h3>
                             {log.eventId && (
                               <div className="flex items-center gap-2 mt-1">
-                                <Badge variant="outline" className="text-xs text-teal-700 border-teal-300 bg-teal-50">
+                                <Badge variant="outline" className="text-sm text-teal-700 border-teal-300 bg-teal-50">
                                   Event #{log.eventId}
                                 </Badge>
                                 {log.statusChange && (
-                                  <Badge variant="outline" className="text-xs text-purple-700 border-purple-300 bg-purple-50">
+                                  <Badge variant="outline" className="text-sm text-brand-ink border-brand-light-blue/50 bg-brand-tint">
                                     {log.statusChange}
                                   </Badge>
                                 )}
@@ -969,7 +971,7 @@ export function EventRequestAuditLog({
                             <div className="flex items-center">
                               <Calendar className="h-4 w-4 mr-1" />
                               <span>
-                                {format(new Date(log.timestamp), 'MMM d, yyyy h:mm a')}
+                                {formatDateTimeInAppTz(log.timestamp)}
                               </span>
                             </div>
                           </div>
@@ -1060,7 +1062,7 @@ export function EventRequestAuditLog({
                                     </div>
                                   )}
                                   {followUpContext.updatedEmail && (
-                                    <div className="flex items-center text-sm text-purple-700">
+                                    <div className="flex items-center text-sm text-brand-ink">
                                       <Mail className="h-4 w-4 mr-2" />
                                       Updated Email: {followUpContext.updatedEmail}
                                     </div>

@@ -12,6 +12,7 @@ import type {
   InsertEventRequest,
   InsertEmailTemplateSection,
   UpdateEmailTemplateSection,
+  InsertUserActivityLog,
 } from '@shared/schema';
 
 class StorageWrapper implements IStorage {
@@ -1715,41 +1716,6 @@ class StorageWrapper implements IStorage {
     );
   }
 
-  async getEventRemindersCount(userId?: string) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.getEventRemindersCount(userId),
-      () => this.fallbackStorage.getEventRemindersCount(userId)
-    );
-  }
-
-  async getAllEventReminders(userId?: string) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.getAllEventReminders(userId),
-      () => this.fallbackStorage.getAllEventReminders(userId)
-    );
-  }
-
-  async createEventReminder(reminderData: any) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.createEventReminder(reminderData),
-      () => this.fallbackStorage.createEventReminder(reminderData)
-    );
-  }
-
-  async updateEventReminder(id: number, updates: any) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.updateEventReminder(id, updates),
-      () => this.fallbackStorage.updateEventReminder(id, updates)
-    );
-  }
-
-  async deleteEventReminder(id: number) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.deleteEventReminder(id),
-      () => this.fallbackStorage.deleteEventReminder(id)
-    );
-  }
-
   async getEventRequestsByOrganization(organizationName: string) {
     return this.executeWithFallback(
       () =>
@@ -2178,7 +2144,14 @@ class StorageWrapper implements IStorage {
   }
 
   async acquireEventFieldLock(data: InsertEventFieldLock) {
-    // acquireEventFieldLock is a convenience method that wraps createEventFieldLock
+    // acquireEventFieldLock is a convenience method that wraps createEventFieldLock.
+    // Clear expired locks first (there is no cleanup timer): an expired row for
+    // this field would otherwise violate the one-lock-per-field constraint.
+    try {
+      await this.cleanupExpiredLocks();
+    } catch (error) {
+      logger.warn('Failed to clean up expired field locks before acquiring:', error);
+    }
     return this.createEventFieldLock(data);
   }
 

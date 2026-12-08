@@ -4,6 +4,7 @@ import { useDashboardNavigation } from '@/contexts/dashboard-navigation-context'
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useQuery } from '@tanstack/react-query';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 import { usePageSession } from '@/hooks/usePageSession';
 interface PersonSearchResult {
@@ -55,9 +56,9 @@ export default function TSPNetwork() {
 
   const getSourceColor = (sourceType: string) => {
     switch (sourceType) {
-      case 'user': return 'bg-indigo-100 text-indigo-700';
+      case 'user': return 'bg-brand-tint text-brand-ink';
       case 'driver': return 'bg-green-100 text-green-700';
-      case 'volunteer': return 'bg-purple-100 text-purple-700';
+      case 'volunteer': return 'bg-brand-tint text-brand-ink';
       case 'host': return 'bg-blue-100 text-blue-700';
       case 'hostContact': return 'bg-blue-50 text-blue-600';
       case 'recipient': return 'bg-orange-100 text-orange-700';
@@ -93,10 +94,10 @@ export default function TSPNetwork() {
       title: 'Volunteers',
       description: 'Manage volunteer team members',
       icon: Users,
-      iconBg: 'bg-purple-100',
-      iconColor: 'text-purple-600',
-      borderColor: 'border-purple-200',
-      hoverBg: 'hover:bg-purple-50',
+      iconBg: 'bg-brand-tint',
+      iconColor: 'text-brand-primary',
+      borderColor: 'border-brand-light-blue/50',
+      hoverBg: 'hover:bg-brand-tint',
     },
     {
       id: 'recipients',
@@ -165,7 +166,7 @@ export default function TSPNetwork() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-medium text-gray-900 truncate">{result.name}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getSourceColor(result.sourceType)}`}>
+                        <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${getSourceColor(result.sourceType)}`}>
                           {result.sourceLabel}
                         </span>
                       </div>
@@ -179,12 +180,12 @@ export default function TSPNetwork() {
                         {result.phone && (
                           <span className="flex items-center gap-1">
                             <Phone className="w-3.5 h-3.5" />
-                            {result.phone}
+                            {formatPhoneDisplay(result.phone)}
                           </span>
                         )}
                       </div>
                       {(result.organization || result.role) && (
-                        <div className="text-xs text-gray-400 mt-1">
+                        <div className="text-sm text-gray-400 mt-1">
                           {result.role && <span>{result.role}</span>}
                           {result.role && result.organization && <span> at </span>}
                           {result.organization && <span>{result.organization}</span>}

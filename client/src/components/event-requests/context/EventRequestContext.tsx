@@ -9,6 +9,8 @@ import { buildEventRequestsListQuery, EVENT_REQUEST_LIST_FRESHNESS, type EventRe
 import { EventDialogProvider, useEventDialogState } from './EventDialogContext';
 import { useIssueReport } from '@/contexts/issue-report-context';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { readEventDeepLink, clearEventDeepLinkAction } from '../lib/eventDeepLink';
+import { EMPTY_IN_PROCESS_FILTERS, type InProcessFilters } from '../lib/inProcessFilters';
 import {
   computeUnviewedNewCount,
   markEventRequestsViewed,
@@ -16,13 +18,21 @@ import {
   subscribeEventRequestViewedChanges,
 } from '@/lib/event-request-viewed';
 
+/**
+ * Tabs that were retired, mapped to where old links should land. The
+ * Rescheduled tab is gone: a moved event is simply Scheduled.
+ */
+function retiredTabRedirect<T extends string | null | undefined>(tab: T): T {
+  return (tab === 'rescheduled' ? 'scheduled' : tab) as T;
+}
+
 interface EventRequestContextType {
   // Event requests data
   eventRequests: EventRequest[];
   isLoading: boolean;
   isPlaceholderData?: boolean;
-  quickFilter: 'week' | 'today' | 'needsDriver' | 'needsVan' | 'corporatePriority' | null;
-  setQuickFilter: (filter: 'week' | 'today' | 'needsDriver' | 'needsVan' | 'corporatePriority' | null) => void;
+  quickFilter: 'week' | 'today' | 'needsDriver' | 'needsVan' | null;
+  setQuickFilter: (filter: 'week' | 'today' | 'needsDriver' | 'needsVan' | null) => void;
   weekScope: EventRequestsWeekScope;
   setWeekScope: (scope: EventRequestsWeekScope) => void;
 
@@ -44,6 +54,9 @@ interface EventRequestContextType {
   setConfirmationFilter: (filter: 'all' | 'confirmed' | 'requested') => void;
   sortBy: 'event_date_desc' | 'event_date_asc' | 'organization_asc' | 'organization_desc' | 'created_date_desc' | 'created_date_asc';
   setSortBy: (sort: any) => void;
+  /** In Process tab filters/sort (shared so Export can match the visible rows) */
+  inProcessFilters: InProcessFilters;
+  setInProcessFilters: (filters: InProcessFilters) => void;
 
   // Pagination
   currentPage: number;
@@ -70,6 +83,7 @@ interface EventRequestContextType {
     non_event: number;
     standby: number;
     stalled: number;
+    needs_review: number;
     my_assignments: number;
   };
   statusCountsLoading: boolean;
@@ -130,7 +144,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   }, [user?.role, user?.id]);
 
   // Quick filter state for special date ranges (This Week, Today, etc.)
-  const [quickFilter, setQuickFilter] = useState<'week' | 'today' | 'needsDriver' | 'needsVan' | 'corporatePriority' | null>(null);
+  const [quickFilter, setQuickFilter] = useState<'week' | 'today' | 'needsDriver' | 'needsVan' | null>(null);
   const [weekScope, setWeekScope] = useState<EventRequestsWeekScope>(null);
 
   // View state - use role-based defaults if no initialTab provided
@@ -141,8 +155,10 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   });
   // Default to 'new' tab if no initialTab is provided, otherwise use initialTab or role default
   const getDefaultTab = () => {
-    if (initialTab && ['new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview'].includes(initialTab)) {
-      return initialTab;
+    // The Rescheduled tab was retired; old links land on Scheduled.
+    const initial = retiredTabRedirect(initialTab);
+    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview'].includes(initial)) {
+      return initial;
     }
     // Default to 'new' for event requests when no tab is specified
     return 'new';
@@ -211,6 +227,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     non_event: number;
     standby: number;
     stalled: number;
+    needs_review: number;
     my_assignments: number;
   }>({
     queryKey: ['/api/event-requests/status-counts'],
@@ -238,10 +255,11 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
 
   // Update activeTab when initialTab prop changes (for navigation)
   useEffect(() => {
-    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview', 'sandwich_overview'];
-    if (initialTab && validTabs.includes(initialTab)) {
-      logger.log('[EventRequestContext] Setting activeTab from initialTab:', initialTab);
-      setActiveTab(initialTab);
+    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview', 'sandwich_overview'];
+    const tab = retiredTabRedirect(initialTab);
+    if (tab && validTabs.includes(tab)) {
+      logger.log('[EventRequestContext] Setting activeTab from initialTab:', tab);
+      setActiveTab(tab);
     } else if (!initialTab) {
       // Reset to 'new' when initialTab is cleared/null (but only if we're not already on a valid tab)
       if (!validTabs.includes(activeTab)) {
@@ -254,9 +272,9 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   // Also listen to URL changes directly in case the component doesn't remount
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    const tabFromUrl = urlParams.get('tab');
+    const tabFromUrl = retiredTabRedirect(urlParams.get('tab'));
     const sectionFromUrl = urlParams.get('section');
-    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview', 'sandwich_overview'];
+    const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview', 'sandwich_overview'];
 
     // Only update if we're on the event-requests section and there's a valid tab in the URL
     if (sectionFromUrl === 'event-requests' && tabFromUrl && validTabs.includes(tabFromUrl)) {
@@ -299,6 +317,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
 
   const [confirmationFilter, setConfirmationFilter] = useState<'all' | 'confirmed' | 'requested'>(roleDefaults.defaultConfirmationFilter);
   const [sortBy, setSortBy] = useState<'event_date_desc' | 'event_date_asc' | 'organization_asc' | 'organization_desc' | 'created_date_desc' | 'created_date_asc'>(roleDefaults.defaultSort);
+  const [inProcessFilters, setInProcessFilters] = useState<InProcessFilters>(EMPTY_IN_PROCESS_FILTERS);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -412,6 +431,8 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     non_event: serverStatusCounts?.non_event ?? 0,
     standby: serverStatusCounts?.standby ?? 0,
     stalled: serverStatusCounts?.stalled ?? 0,
+    // Blank/removed/unrecognized statuses: in All but in no status tab.
+    needs_review: serverStatusCounts?.needs_review ?? 0,
     // my_assignments count is calculated server-side to include TSP contacts, drivers, speakers
     my_assignments: serverStatusCounts?.my_assignments ?? 0,
   };
@@ -520,8 +541,8 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
           myAssignmentsStatuses?: string[];
         };
         sessionStorage.removeItem('eventRequests.pendingFilter');
-        const validTabs = ['all', 'new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments'];
-        const validFilters = ['week', 'today', 'needsDriver', 'needsVan', 'corporatePriority'];
+        const validTabs = ['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments'];
+        const validFilters = ['week', 'today', 'needsDriver', 'needsVan'];
         const validWeekScopes: EventRequestsWeekScope[] = ['current', 'next', '+2', '+3'];
         if (parsed.tab && validTabs.includes(parsed.tab)) setActiveTab(parsed.tab);
         if (parsed.weekScope && validWeekScopes.includes(parsed.weekScope)) {
@@ -549,7 +570,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
   // Synchronize statusFilter with activeTab (only for status-based tabs)
   useEffect(() => {
     // Only sync statusFilter for tabs that correspond to status values
-    if (['all', 'new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments'].includes(activeTab)) {
+    if (['all', 'new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments'].includes(activeTab)) {
       setStatusFilter(activeTab);
     }
     // For admin_overview and sandwich_overview, don't change statusFilter
@@ -596,17 +617,54 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     }
   }, [initialEventId, lastHandledEventId]);
 
+  // Open a linked event, honoring the email deep-link action (see lib/eventDeepLink.ts):
+  // log a contact attempt, mark the toolkit sent, edit details, or just open it.
+  // Snooze links are handled by <AlertSnoozeFromLink /> (it asks to confirm first),
+  // so they don't open the details dialog here.
+  const openFromLink = useCallback((event: EventRequest) => {
+    const link = readEventDeepLink();
+    const action = link?.eventId === event.id ? link.action : null;
+    if (action === 'snooze') return;
+    if (action === 'log-contact') {
+      dialog.setLogContactEventRequest(event);
+      dialog.openDialog('logContact');
+    } else if (action === 'toolkit') {
+      dialog.setSelectedEventRequest(event);
+      dialog.setToolkitEventRequest(event);
+      dialog.openDialog('toolkitSent');
+    } else {
+      dialog.openEventDetails(event, { isEditing: action === 'edit' });
+    }
+    if (action) clearEventDeepLinkAction();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Handle initial event ID - auto-open event details if specified
   useEffect(() => {
-    if (initialTab && ['new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'my_assignments', 'admin_overview'].includes(initialTab)) {
-      setActiveTab(initialTab);
+    const initial = retiredTabRedirect(initialTab);
+    if (initial && ['new', 'in_process', 'scheduled', 'completed', 'declined', 'standby', 'stalled', 'non_event', 'needs_review', 'my_assignments', 'admin_overview'].includes(initial)) {
+      setActiveTab(initial);
     }
 
-    if (initialEventId && eventRequests.length > 0 && !hasHandledInitialEvent) {
-      const targetEvent = eventRequests.find(req => req.id === initialEventId);
-      if (targetEvent) {
-        // Open the details dialog via the new EventDialogContext helper.
-        dialog.openEventDetails(targetEvent, { isEditing: false });
+    if (initialEventId && !hasHandledInitialEvent && (eventRequests.length > 0 || !isLoading)) {
+      const loaded = eventRequests.find(req => req.id === initialEventId);
+      if (!loaded) {
+        // Not in the current page/tab of results (e.g. a link from the daily
+        // alert email to an older event): fetch it directly instead of
+        // silently doing nothing.
+        setHasHandledInitialEvent(true);
+        setLastHandledEventId(initialEventId);
+        fetch(`/api/event-requests/${initialEventId}`, { credentials: 'include' })
+          .then(r => (r.ok ? r.json() : null))
+          .then((ev: EventRequest | null) => {
+            if (ev?.id) openFromLink(ev);
+          })
+          .catch(err => logger.warn('[EventRequestContext] Could not load linked event', err));
+        return;
+      }
+      const targetEvent = loaded;
+      {
+        openFromLink(targetEvent);
         setHasHandledInitialEvent(true); // Mark as handled to prevent reopening
         setLastHandledEventId(initialEventId); // Track which event was handled
 
@@ -631,7 +689,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
-  }, [initialTab, initialEventId, eventRequests, hasHandledInitialEvent]);
+  }, [initialTab, initialEventId, eventRequests, hasHandledInitialEvent, isLoading, openFromLink]);
 
   // Memoize context value. This context now owns ONLY data / view / pagination
   // state — dialog and inline-editing state lives on EventDialogContext and is
@@ -670,6 +728,8 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     confirmationFilter,
     setConfirmationFilter,
     sortBy,
+    inProcessFilters,
+    setInProcessFilters,
     setSortBy,
 
     // Pagination
@@ -684,7 +744,7 @@ const EventRequestProviderInner: React.FC<EventRequestProviderProps> = ({
     requestsByStatus, statusCounts, unviewedNewCount,
     // View state this context owns
     quickFilter, weekScope, viewMode, scheduledViewMode, activeTab, searchQuery, debouncedSearchQuery,
-    statusFilter, myAssignmentsStatusFilter, confirmationFilter, sortBy,
+    statusFilter, myAssignmentsStatusFilter, confirmationFilter, sortBy, inProcessFilters,
     // Pagination
     currentPage, itemsPerPage,
   ]);

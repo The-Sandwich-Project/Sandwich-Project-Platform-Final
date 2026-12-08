@@ -117,7 +117,7 @@ export function MobileProfile() {
                 <field.icon className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                <p className="text-sm text-slate-500 dark:text-slate-400 uppercase tracking-wide">
                   {field.label}
                 </p>
                 <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">

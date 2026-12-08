@@ -12,13 +12,14 @@ import { DuplicateEventDialog } from '../dialogs/DuplicateEventDialog';
 import { EventListSkeleton } from '../EventCardSkeleton';
 import { EventListBatchProviders } from '../EventListBatchProviders';
 import type { EventRequest } from '@shared/schema';
+import { emailOrganizer } from '../lib/emailOrganizer';
 
 export const NewRequestsTab: React.FC = () => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const { confirm, ConfirmationDialogComponent } = useConfirmation();
   const { filterRequestsByStatus } = useEventFilters();
-  const { deleteEventRequestMutation, updateEventRequestMutation, toggleCorporatePriorityMutation, createEventRequestMutation } = useEventMutations();
+  const { deleteEventRequestMutation, updateEventRequestMutation, createEventRequestMutation } = useEventMutations();
   const { handleStatusChange } = useEventAssignments();
 
   const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
@@ -44,7 +45,6 @@ export const NewRequestsTab: React.FC = () => {
     setLogContactEventRequest,
     setAiSuggestionEventRequest,
     setAiIntakeAssistantEventRequest,
-    setIntakeCallEventRequest,
     setNextActionEventRequest,
     setNextActionMode,
     setReasonDialogEventRequest,
@@ -242,14 +242,12 @@ export const NewRequestsTab: React.FC = () => {
               }}
               onDelete={() => deleteEventRequestMutation.mutate(request.id)}
               onCall={() => handleCall(request)}
-              onIntakeCall={() => {
-                setIntakeCallEventRequest(request);
-                openDialog('intakeCall');
-              }}
-              onContact={() => {
-                setContactEventRequest(request);
-                openDialog('contactOrganizer');
-              }}
+              onContact={() =>
+                emailOrganizer(request, () => {
+                  setContactEventRequest(request);
+                  openDialog('contactOrganizer');
+                })
+              }
               onToolkit={() => {
                 setSelectedEventRequest(request);
                 setToolkitEventRequest(request);
@@ -259,10 +257,6 @@ export const NewRequestsTab: React.FC = () => {
                 setSelectedEventRequest(request);
                 setToolkitEventRequest(request);
                 openDialog('sendToolkit');
-              }}
-              onScheduleCall={() => {
-                setSelectedEventRequest(request);
-                openDialog('scheduleCall');
               }}
               onAssignTspContact={() => {
                 setTspContactEventRequest(request);
@@ -280,33 +274,9 @@ export const NewRequestsTab: React.FC = () => {
                   openDialog('decline');
                 }
               }}
-              onNonEvent={async () => {
-                const result = await handleStatusChange(request.id, 'non_event');
-                if (result === 'needs_reason') {
-                  setNonEventDialogEventRequest(request);
-                  openDialog('nonEvent');
-                }
-              }}
               onLogContact={() => {
                 setLogContactEventRequest(request);
                 openDialog('logContact');
-              }}
-              onDuplicate={() => {
-                setDuplicateSourceRequest(request);
-                setShowDuplicateDialog(true);
-              }}
-              onAiSuggest={() => {
-                setAiSuggestionEventRequest(request);
-                openDialog('aiDateSuggestion');
-              }}
-              onAiIntakeAssist={() => {
-                setAiIntakeAssistantEventRequest(request);
-                openDialog('aiIntakeAssistant');
-              }}
-              onAddNextAction={() => {
-                setNextActionEventRequest(request);
-                setNextActionMode('add');
-                openDialog('nextAction');
               }}
               onEditNextAction={() => {
                 setNextActionEventRequest(request);
@@ -317,12 +287,6 @@ export const NewRequestsTab: React.FC = () => {
                 setNextActionEventRequest(request);
                 setNextActionMode('complete');
                 openDialog('nextAction');
-              }}
-              onToggleCorporatePriority={(isCorporatePriority) => {
-                toggleCorporatePriorityMutation.mutate({
-                  id: request.id,
-                  isCorporatePriority
-                });
               }}
               // Inline editing props
               startEditing={(field, value) => startEditing(request.id, field, value)}

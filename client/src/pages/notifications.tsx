@@ -69,12 +69,12 @@ const notificationIcons: Record<string, typeof Bell> = {
 const notificationColors: Record<string, string> = {
   events: 'bg-blue-100 text-blue-600',
   event: 'bg-blue-100 text-blue-600',
-  event_status_change: 'bg-purple-100 text-purple-600',
+  event_status_change: 'bg-brand-tint text-brand-primary',
   driver: 'bg-amber-100 text-amber-600',
   tasks: 'bg-green-100 text-green-600',
   message: 'bg-green-100 text-green-600',
   alert: 'bg-red-100 text-red-600',
-  updates: 'bg-purple-100 text-purple-600',
+  updates: 'bg-brand-tint text-brand-primary',
   system: 'bg-slate-100 text-slate-600',
   social: 'bg-pink-100 text-pink-600',
 };
@@ -307,7 +307,7 @@ export default function NotificationsPage() {
                                 {notification.title}
                               </h3>
                               {notification.priority && notification.priority !== 'medium' && (
-                                <Badge variant="outline" className={cn("text-xs", priorityColors[notification.priority])}>
+                                <Badge variant="outline" className={cn("text-sm", priorityColors[notification.priority])}>
                                   {notification.priority}
                                 </Badge>
                               )}
@@ -322,14 +322,14 @@ export default function NotificationsPage() {
                             </p>
                           )}
                           <div className="flex items-center gap-3 mt-2">
-                            <div className="flex items-center gap-1 text-xs text-slate-400">
+                            <div className="flex items-center gap-1 text-sm text-slate-400">
                               <Clock className="w-3 h-3" />
                               <span>
                                 {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                               </span>
                             </div>
                             {notification.category && (
-                              <Badge variant="outline" className="text-xs capitalize">
+                              <Badge variant="outline" className="text-sm capitalize">
                                 {notification.category}
                               </Badge>
                             )}

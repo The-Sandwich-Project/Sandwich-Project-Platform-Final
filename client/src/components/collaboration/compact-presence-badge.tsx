@@ -30,9 +30,9 @@ function getAvatarColor(userId: string): string {
   const colors = [
     "bg-blue-500",
     "bg-green-500",
-    "bg-purple-500",
+    "bg-brand-primary",
     "bg-pink-500",
-    "bg-indigo-500",
+    "bg-brand-primary",
     "bg-orange-500",
     "bg-teal-500",
     "bg-cyan-500",
@@ -78,7 +78,7 @@ export function CompactPresenceBadge({
                   )}
                   data-testid={`compact-presence-avatar-${user.userId}`}
                 >
-                  <AvatarFallback className="text-white text-[8px] font-medium">
+                  <AvatarFallback className="text-white text-sm font-medium">
                     {getInitials(user.userName)}
                   </AvatarFallback>
                 </Avatar>
@@ -88,25 +88,25 @@ export function CompactPresenceBadge({
                   className="h-5 w-5 border border-white bg-gray-400"
                   data-testid="compact-presence-overflow"
                 >
-                  <AvatarFallback className="text-white text-[8px] font-medium">
+                  <AvatarFallback className="text-white text-sm font-medium">
                     +{remainingCount}
                   </AvatarFallback>
                 </Avatar>
               )}
             </div>
-            <span className="text-xs font-medium text-[#007E8C]">
+            <span className="text-sm font-medium text-[#007E8C]">
               {otherUsers.length}
             </span>
           </div>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="max-w-[200px]">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#007E8C]">
+            <p className="text-sm font-semibold text-[#007E8C]">
               {otherUsers.length} {otherUsers.length === 1 ? 'person' : 'people'} viewing
             </p>
             <ul className="space-y-0.5">
               {otherUsers.map(user => (
-                <li key={user.userId} className="text-xs text-muted-foreground flex items-center gap-1">
+                <li key={user.userId} className="text-sm text-muted-foreground flex items-center gap-1">
                   <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
                   {user.userName}
                 </li>

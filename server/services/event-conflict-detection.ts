@@ -566,6 +566,11 @@ export interface SameDayVanRequest {
   vanDriverNeeded: boolean;
   vanNeededLikely: boolean;
   eventStartTime: string | null;
+  eventEndTime: string | null;
+  vanNeededFor: string | null;
+  /** "Events team OK'd sharing the van" (shared/van-rules.ts). */
+  vanTeamOk: boolean;
+  vanTimeOverride: string | null;
 }
 
 /**
@@ -575,7 +580,9 @@ export interface SameDayVanRequest {
  */
 export async function getOtherVanRequestsOnDate(
   date: Date,
-  excludeEventId?: number
+  excludeEventId?: number,
+  /** Throw instead of returning an empty list when the lookup fails (callers that must not guess). */
+  options: { throwOnError?: boolean } = {}
 ): Promise<{ otherEvents: SameDayVanRequest[] }> {
   const dateStr = getDateString(date);
   const startOfDay = new Date(dateStr + 'T00:00:00.000Z');
@@ -609,6 +616,10 @@ export async function getOtherVanRequestsOnDate(
         vanDriverNeeded: eventRequests.vanDriverNeeded,
         vanNeededLikely: eventRequests.vanNeededLikely,
         eventStartTime: eventRequests.eventStartTime,
+        eventEndTime: eventRequests.eventEndTime,
+        vanNeededFor: eventRequests.vanNeededFor,
+        vanTeamOk: eventRequests.vanTeamOk,
+        vanTimeOverride: eventRequests.vanTimeOverride,
         selfTransport: eventRequests.selfTransport,
         isDhlVan: eventRequests.isDhlVan,
       })
@@ -625,6 +636,7 @@ export async function getOtherVanRequestsOnDate(
     return { otherEvents };
   } catch (error) {
     logger.error('Error getting other van requests for date:', error);
+    if (options.throwOnError) throw error;
     return { otherEvents: [] };
   }
 }

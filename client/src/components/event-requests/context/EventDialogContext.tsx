@@ -61,7 +61,6 @@ export type ActiveDialog =
   | 'editContact'
   | 'aiDateSuggestion'
   | 'aiIntakeAssistant'
-  | 'intakeCall'
   | 'decline'
   | 'cancel'
   | 'nonEvent'
@@ -111,8 +110,6 @@ export interface EventDialogContextType {
   setAiSuggestionEventRequest: (event: EventRequest | null) => void;
   aiIntakeAssistantEventRequest: EventRequest | null;
   setAiIntakeAssistantEventRequest: (event: EventRequest | null) => void;
-  intakeCallEventRequest: EventRequest | null;
-  setIntakeCallEventRequest: (event: EventRequest | null) => void;
   reasonDialogEventRequest: EventRequest | null;
   setReasonDialogEventRequest: (event: EventRequest | null) => void;
   nonEventDialogEventRequest: EventRequest | null;
@@ -166,19 +163,8 @@ export interface EventDialogContextType {
   editingValue: string;
   setEditingValue: (value: string) => void;
 
-  // Inline + modal sandwich count editing scratch state
-  inlineSandwichMode: 'total' | 'types' | 'range';
-  setInlineSandwichMode: (mode: 'total' | 'types' | 'range') => void;
-  inlineTotalCount: number;
-  setInlineTotalCount: (count: number) => void;
-  inlineSandwichTypes: Array<{ type: string; quantity: number }>;
-  setInlineSandwichTypes: (types: Array<{ type: string; quantity: number }>) => void;
-  inlineRangeMin: number;
-  setInlineRangeMin: (value: number) => void;
-  inlineRangeMax: number;
-  setInlineRangeMax: (value: number) => void;
-  inlineRangeType: string;
-  setInlineRangeType: (value: string) => void;
+  // Modal sandwich count editing scratch state (the inline quick edit keeps
+  // its own state: CardSandwichEstimateEdit)
   modalSandwichMode: 'total' | 'types';
   setModalSandwichMode: (mode: 'total' | 'types') => void;
   modalTotalCount: number;
@@ -238,7 +224,6 @@ export const EventDialogProvider: React.FC<{ children: ReactNode }> = ({
   const [editContactAttemptData, setEditContactAttemptData] = useState<any | null>(null);
   const [aiSuggestionEventRequest, setAiSuggestionEventRequest] = useState<EventRequest | null>(null);
   const [aiIntakeAssistantEventRequest, setAiIntakeAssistantEventRequest] = useState<EventRequest | null>(null);
-  const [intakeCallEventRequest, setIntakeCallEventRequest] = useState<EventRequest | null>(null);
   const [reasonDialogEventRequest, setReasonDialogEventRequest] = useState<EventRequest | null>(null);
   const [nonEventDialogEventRequest, setNonEventDialogEventRequest] = useState<EventRequest | null>(null);
   const [rescheduleDialogEventRequest, setRescheduleDialogEventRequest] = useState<EventRequest | null>(null);
@@ -271,12 +256,6 @@ export const EventDialogProvider: React.FC<{ children: ReactNode }> = ({
   const [editingValue, setEditingValue] = useState<string>('');
 
   // Sandwich-count editing
-  const [inlineSandwichMode, setInlineSandwichMode] = useState<'total' | 'types' | 'range'>('total');
-  const [inlineTotalCount, setInlineTotalCount] = useState(0);
-  const [inlineSandwichTypes, setInlineSandwichTypes] = useState<Array<{ type: string; quantity: number }>>([]);
-  const [inlineRangeMin, setInlineRangeMin] = useState(0);
-  const [inlineRangeMax, setInlineRangeMax] = useState(0);
-  const [inlineRangeType, setInlineRangeType] = useState('');
   const [modalSandwichMode, setModalSandwichMode] = useState<'total' | 'types'>('total');
   const [modalTotalCount, setModalTotalCount] = useState(0);
   const [modalSandwichTypes, setModalSandwichTypes] = useState<Array<{ type: string; quantity: number }>>([]);
@@ -331,8 +310,6 @@ export const EventDialogProvider: React.FC<{ children: ReactNode }> = ({
       setAiSuggestionEventRequest,
       aiIntakeAssistantEventRequest,
       setAiIntakeAssistantEventRequest,
-      intakeCallEventRequest,
-      setIntakeCallEventRequest,
       reasonDialogEventRequest,
       setReasonDialogEventRequest,
       nonEventDialogEventRequest,
@@ -377,18 +354,6 @@ export const EventDialogProvider: React.FC<{ children: ReactNode }> = ({
       setEditingValue,
 
       // Sandwich editing
-      inlineSandwichMode,
-      setInlineSandwichMode,
-      inlineTotalCount,
-      setInlineTotalCount,
-      inlineSandwichTypes,
-      setInlineSandwichTypes,
-      inlineRangeMin,
-      setInlineRangeMin,
-      inlineRangeMax,
-      setInlineRangeMax,
-      inlineRangeType,
-      setInlineRangeType,
       modalSandwichMode,
       setModalSandwichMode,
       modalTotalCount,
@@ -411,15 +376,13 @@ export const EventDialogProvider: React.FC<{ children: ReactNode }> = ({
       schedulingEventRequest, toolkitEventRequest, collectionLogEventRequest,
       contactEventRequest, tspContactEventRequest, logContactEventRequest,
       editContactEventRequest, editContactAttemptData, aiSuggestionEventRequest,
-      aiIntakeAssistantEventRequest, intakeCallEventRequest,
+      aiIntakeAssistantEventRequest,
       reasonDialogEventRequest, nonEventDialogEventRequest, rescheduleDialogEventRequest,
       nextActionEventRequest, nextActionMode,
       assignmentType, assignmentEventId, selectedAssignees, isEditingAssignment,
       editingAssignmentPersonId, isVanDriverAssignment, customPersonData,
       scheduleCallDate, scheduleCallTime, followUpNotes,
       editingScheduledId, editingField, editingValue,
-      inlineSandwichMode, inlineTotalCount, inlineSandwichTypes,
-      inlineRangeMin, inlineRangeMax, inlineRangeType,
       modalSandwichMode, modalTotalCount, modalSandwichTypes,
       editingCompletedId, completedEdit,
       openEventDetails,

@@ -14,10 +14,47 @@ import {
   primaryKey,
   time,
   date,
+  check,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+import { sql, relations } from 'drizzle-orm';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { toDateOnlyKey } from './date-utils';
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * A date-only string → Date at midnight UTC on that calendar day ('' → null).
+ * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; other
+ * strings JS can parse ("12/05/2026") use the day as written. Anything else
+ * (e.g. "2027-02-31", "2027-02-17garbage", "soon") is a validation error, not a silent null that would clear the date.
+ */
+
+function dateOnlyStringToUtcDate(str: string, ctx: z.RefinementCtx): Date | null {
+  if (!str || !str.trim()) return null;
+  const s = str.trim();
+  let key: string | null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // Starts with a day: only a bare day or a full ISO date-time is accepted
+    // ("2027-02-17garbage" is rejected, not read as Feb 17).
+    const validTime = ISO_DATETIME_RE.test(s) && !isNaN(Date.parse(s.replace(' ', 'T')));
+    key = DATE_ONLY_RE.test(s) || validTime ? toDateOnlyKey(s) : null;
+  } else {
+    // Non-ISO strings ("12/05/2026") parse as local midnight, so take the
+    // local calendar day (the UTC day can be the day before east of UTC).
+    const d = new Date(s);
+    key = isNaN(d.getTime())
+      ? null
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  if (!key) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid date: "${str}"` });
+    return z.NEVER;
+  }
+  return new Date(`${key}T00:00:00.000Z`);
+}
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -49,6 +86,11 @@ export const migrations = pgTable('_migrations', {
 // the normalization we do in app code via shared/email-utils.ts.
 export const users = pgTable('users', {
   id: varchar('id').primaryKey().notNull(),
+  // The person this login belongs to (people/places rebuild). Null until the
+  // backfill links it. Several logins may point at one person.
+  personId: integer('person_id').references((): AnyPgColumn => people.id, {
+    onDelete: 'restrict',
+  }),
   email: varchar('email'),
   password: varchar('password'), // For custom auth system
   firstName: varchar('first_name'),
@@ -1143,6 +1185,424 @@ export const driverAgreements = pgTable('driver_agreements', {
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
 });
 
+// Places collections are logged under: today's areas (Alpharetta, ...),
+// partner sites (Collective Learning), chapters (UGA), and historic names
+// that only appear on old collection rows. Replaces the misnamed `hosts`
+// table, which actually holds regions. See docs/data-model.md, "Collection
+// sites and regions". `sandwich_collections.host_name` keeps the text it was
+// logged with; reporting maps it to a region by name (case-insensitive).
+export const REGION_KINDS = ['region', 'site', 'chapter'] as const;
+export const REGION_STATUSES = ['active', 'historic'] as const;
+export type RegionKind = (typeof REGION_KINDS)[number];
+export type RegionStatus = (typeof REGION_STATUSES)[number];
+
+export const regions = pgTable(
+  'regions',
+  {
+    id: serial('id').primaryKey(),
+    // Exactly as it appears in sandwich_collections.host_name
+    name: text('name').notNull(),
+    kind: text('kind').$type<RegionKind>().notNull().default('region'),
+    status: text('status').$type<RegionStatus>().notNull().default('active'),
+    // Historic only: the current region whose history includes this one.
+    // Null for a retired name with no current home.
+    rollsUpIntoRegionId: integer('rolls_up_into_region_id').references(
+      (): AnyPgColumn => regions.id,
+      { onDelete: 'restrict' }
+    ),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    nameLowerUnique: uniqueIndex('regions_name_lower_unique').on(sql`lower(${table.name})`),
+    kindCheck: check('regions_kind_check', sql`${table.kind} IN ('region', 'site', 'chapter')`),
+    statusCheck: check('regions_status_check', sql`${table.status} IN ('active', 'historic')`),
+    rollupCheck: check(
+      'regions_rollup_check',
+      sql`${table.rollsUpIntoRegionId} IS NULL OR (${table.status} = 'historic' AND ${table.rollsUpIntoRegionId} <> ${table.id})`
+    ),
+  })
+);
+
+export const regionsRelations = relations(regions, ({ one, many }) => ({
+  rollsUpInto: one(regions, {
+    fields: [regions.rollsUpIntoRegionId],
+    references: [regions.id],
+    relationName: 'region_rollup',
+  }),
+  historicNames: many(regions, { relationName: 'region_rollup' }),
+  chapterMembers: many(people),
+}));
+
+export type Region = typeof regions.$inferSelect;
+export type InsertRegion = typeof regions.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// People (people/places rebuild, step 4). One row per human TSP knows; roles
+// are flags. See docs/data-model.md section 1, including its Rules (the flag
+// is the switch, people are deactivated not deleted, names only upgrade).
+// Nothing reads these tables yet; the backfill script fills them.
+// ---------------------------------------------------------------------------
+
+/** Where a person's canonical name came from, most trusted first. */
+// admin_entered: typed or corrected by an admin on the People page.
+export const NAME_SOURCES = ['self_verified', 'self_reported', 'admin_entered', 'sheet', 'legacy_import'] as const;
+export type NameSource = (typeof NAME_SOURCES)[number];
+
+export const people = pgTable(
+  'people',
+  {
+    id: serial('id').primaryKey(),
+    firstName: text('first_name').notNull(),
+    // Empty string when only one name is known
+    lastName: text('last_name').notNull().default(''),
+    nameSource: text('name_source').$type<NameSource>().notNull().default('legacy_import'),
+    email: text('email'),
+    phone: text('phone'),
+    address: text('address'),
+    latitude: decimal('latitude'),
+    longitude: decimal('longitude'),
+    geocodedAt: timestamp('geocoded_at'),
+    isVolunteer: boolean('is_volunteer').notNull().default(false),
+    isDriver: boolean('is_driver').notNull().default(false),
+    isVanDriver: boolean('is_van_driver').notNull().default(false),
+    isHost: boolean('is_host').notNull().default(false),
+    // On the TSP team. Everyone with an app login is, apart from the odd
+    // guest. Informational only: it doesn't change what anyone can do.
+    isTeamMember: boolean('is_team_member').notNull().default(false),
+    // On TSP's board. Set by hand on the People page.
+    isBoardMember: boolean('is_board_member').notNull().default(false),
+    isAdvisoryBoardMember: boolean('is_advisory_board_member').notNull().default(false),
+    // On the event intake team (works event requests). Informational only;
+    // what someone can do in the app is still set by their login's permissions.
+    isIntakeTeam: boolean('is_intake_team').notNull().default(false),
+    // Deactivate instead of deleting: past events and collections must
+    // always resolve to a person.
+    isActive: boolean('is_active').notNull().default(true),
+    // Chapter membership (e.g. UGA students). Must point at a regions row
+    // with kind = 'chapter'; enforced by the app, not the database.
+    chapterRegionId: integer('chapter_region_id').references(() => regions.id, {
+      onDelete: 'set null',
+    }),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    nameSourceCheck: check(
+      'people_name_source_check',
+      sql`${table.nameSource} IN ('self_verified', 'self_reported', 'admin_entered', 'sheet', 'legacy_import')`
+    ),
+    // Matching looks people up by email and by name; neither is unique
+    // (couples share emails, families share last names).
+    emailLowerIdx: index('people_email_lower_idx').on(sql`lower(${table.email})`),
+    nameLowerIdx: index('people_name_lower_idx').on(
+      sql`lower(${table.lastName})`,
+      sql`lower(${table.firstName})`
+    ),
+  })
+);
+
+/** Where a spelling was seen: a legacy table, a sheet, or typed by hand. */
+export const ALIAS_SOURCES = [
+  'users',
+  'volunteers',
+  'drivers',
+  'host_contacts',
+  'contacts',
+  'volunteer_sheet',
+  'driver_sheet',
+  'manual',
+] as const;
+export type AliasSource = (typeof ALIAS_SOURCES)[number];
+
+export const personNameAliases = pgTable(
+  'person_name_aliases',
+  {
+    id: serial('id').primaryKey(),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    alias: text('alias').notNull(),
+    source: text('source').$type<AliasSource>().notNull(),
+    firstSeen: timestamp('first_seen').defaultNow().notNull(),
+  },
+  (table) => ({
+    personAliasUnique: uniqueIndex('person_name_aliases_person_alias_unique').on(
+      table.personId,
+      sql`lower(${table.alias})`
+    ),
+    aliasLowerIdx: index('person_name_aliases_alias_lower_idx').on(sql`lower(${table.alias})`),
+    sourceCheck: check(
+      'person_name_aliases_source_check',
+      sql`${table.source} IN ('users', 'volunteers', 'drivers', 'host_contacts', 'contacts', 'volunteer_sheet', 'driver_sheet', 'manual')`
+    ),
+  })
+);
+
+/** Legacy tables whose rows map to a person. */
+export const LEGACY_PERSON_TABLES = ['users', 'volunteers', 'drivers', 'host_contacts', 'contacts'] as const;
+export type LegacyPersonTable = (typeof LEGACY_PERSON_TABLES)[number];
+
+// Maps an old row (e.g. drivers #5) to its person, so the "driver-5" style
+// strings in event_requests.assigned_*_ids keep resolving after the legacy
+// tables are retired. source_key is text because users ids are varchar.
+export const legacyPersonIds = pgTable(
+  'legacy_person_ids',
+  {
+    id: serial('id').primaryKey(),
+    sourceTable: text('source_table').$type<LegacyPersonTable>().notNull(),
+    sourceKey: text('source_key').notNull(),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    sourceUnique: uniqueIndex('legacy_person_ids_source_unique').on(table.sourceTable, table.sourceKey),
+    personIdx: index('legacy_person_ids_person_idx').on(table.personId),
+    sourceTableCheck: check(
+      'legacy_person_ids_source_table_check',
+      sql`${table.sourceTable} IN ('users', 'volunteers', 'drivers', 'host_contacts', 'contacts')`
+    ),
+  })
+);
+
+/** Things the backfill (or a later sheet sync) couldn't settle on its own. */
+export const PERSON_REVIEW_KINDS = [
+  'contact_conflict', // sources disagree on phone or email; one was picked
+  'shared_contact', // shares an email/phone with someone of a different name
+  'multiple_people', // one old record names two people ("Stacey & Jack")
+  'abbreviated_name', // only "Sarah P." or a single name is known
+  'possible_duplicate', // close name to another person; kept separate
+  'not_on_sheet', // was on a coordinator's sheet, now missing from it
+  'new_from_sheet', // added from a sheet row that matched nobody; check it isn't a duplicate
+] as const;
+export type PersonReviewKind = (typeof PERSON_REVIEW_KINDS)[number];
+
+// The "needs a decision" list on the People admin page.
+export const personReviewFlags = pgTable(
+  'person_review_flags',
+  {
+    id: serial('id').primaryKey(),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<PersonReviewKind>().notNull(),
+    detail: text('detail').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at'),
+    resolvedByUserId: varchar('resolved_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    resolution: text('resolution'),
+  },
+  (table) => ({
+    openIdx: index('person_review_flags_open_idx').on(table.personId, table.resolvedAt),
+    kindCheck: check(
+      'person_review_flags_kind_check',
+      sql`${table.kind} IN ('contact_conflict', 'shared_contact', 'multiple_people', 'abbreviated_name', 'possible_duplicate', 'not_on_sheet', 'new_from_sheet')`
+    ),
+  })
+);
+
+export const personReviewFlagsRelations = relations(personReviewFlags, ({ one }) => ({
+  person: one(people, { fields: [personReviewFlags.personId], references: [people.id] }),
+  resolvedBy: one(users, { fields: [personReviewFlags.resolvedByUserId], references: [users.id] }),
+}));
+
+export type PersonReviewFlag = typeof personReviewFlags.$inferSelect;
+
+// ---- Volunteers and sheet sync (people/places rebuild, step 7) ----
+
+export const VOLUNTEER_AVAILABILITY = ['active', 'temporarily_unavailable', 'inactive'] as const;
+export type VolunteerAvailability = (typeof VOLUNTEER_AVAILABILITY)[number];
+
+// Volunteer details for a person. The is_volunteer flag on people is the
+// switch; this row is just details and is kept when the role is turned off.
+// availability_status, on_recruitment_list, location and sheet_notes come from
+// the volunteer sheet and are read-only in the app (the sheet owns them).
+// experience_level and training_completed are app-owned.
+export const volunteerProfiles = pgTable(
+  'volunteer_profiles',
+  {
+    id: serial('id').primaryKey(),
+    personId: integer('person_id')
+      .notNull()
+      .unique()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    // Sheet "Status": active, temporarily unavailable (coming back), inactive.
+    availabilityStatus: text('availability_status').$type<VolunteerAvailability>().notNull().default('active'),
+    // Sheet "Event Volunteer Email List": false = never on recruitment emails
+    // (they can still be asked one-to-one). Recruitment emails go to people
+    // who are on the list AND active.
+    onRecruitmentList: boolean('on_recruitment_list').notNull().default(true),
+    location: text('location'), // free text from the sheet
+    sheetNotes: text('sheet_notes'),
+    experienceLevel: text('experience_level').$type<'new' | 'experienced'>().notNull().default('new'),
+    trainingCompleted: boolean('training_completed').notNull().default(false),
+    onSheet: boolean('on_sheet').notNull().default(false),
+    lastSeenOnSheetAt: timestamp('last_seen_on_sheet_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    availabilityCheck: check(
+      'volunteer_profiles_availability_status_check',
+      sql`${table.availabilityStatus} IN ('active', 'temporarily_unavailable', 'inactive')`
+    ),
+    experienceCheck: check(
+      'volunteer_profiles_experience_level_check',
+      sql`${table.experienceLevel} IN ('new', 'experienced')`
+    ),
+  })
+);
+
+export const volunteerProfilesRelations = relations(volunteerProfiles, ({ one }) => ({
+  person: one(people, { fields: [volunteerProfiles.personId], references: [people.id] }),
+}));
+
+export type VolunteerProfile = typeof volunteerProfiles.$inferSelect;
+
+export const SYNCED_SHEETS = ['volunteer'] as const;
+export type SyncedSheet = (typeof SYNCED_SHEETS)[number];
+// People fields a sheet shares with the app. These follow the three-way rule
+// (docs/data-model.md rule 8); sheet-only fields live on the profile instead.
+export const SHEET_SHARED_FIELDS = ['name', 'email', 'phone'] as const;
+export type SheetSharedField = (typeof SHEET_SHARED_FIELDS)[number];
+
+// One run of a sheet sync, with its report.
+export const sheetSyncRuns = pgTable(
+  'sheet_sync_runs',
+  {
+    id: serial('id').primaryKey(),
+    sheet: text('sheet').$type<SyncedSheet>().notNull(),
+    trigger: text('trigger').$type<'scheduled' | 'manual' | 'script'>().notNull(),
+    triggeredByUserId: varchar('triggered_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    status: text('status').$type<'running' | 'succeeded' | 'failed'>().notNull().default('running'),
+    startedAt: timestamp('started_at').defaultNow().notNull(),
+    finishedAt: timestamp('finished_at'),
+    summary: jsonb('summary'),
+    error: text('error'),
+  },
+  (table) => ({
+    sheetCheck: check('sheet_sync_runs_sheet_check', sql`${table.sheet} IN ('volunteer')`),
+    triggerCheck: check('sheet_sync_runs_trigger_check', sql`${table.trigger} IN ('scheduled', 'manual', 'script')`),
+    statusCheck: check('sheet_sync_runs_status_check', sql`${table.status} IN ('running', 'succeeded', 'failed')`),
+  })
+);
+
+export const sheetSyncRunsRelations = relations(sheetSyncRuns, ({ one, many }) => ({
+  triggeredBy: one(users, { fields: [sheetSyncRuns.triggeredByUserId], references: [users.id] }),
+  conflicts: many(sheetFieldConflicts),
+}));
+
+// The value a sheet last gave for a shared field of a person: the "last
+// synced value" in the three-way comparison.
+export const sheetSyncValues = pgTable(
+  'sheet_sync_values',
+  {
+    id: serial('id').primaryKey(),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    sheet: text('sheet').$type<SyncedSheet>().notNull(),
+    field: text('field').$type<SheetSharedField>().notNull(),
+    lastSyncedValue: text('last_synced_value'),
+    syncedAt: timestamp('synced_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    onePerField: unique('sheet_sync_values_person_sheet_field_unique').on(table.personId, table.sheet, table.field),
+    sheetCheck: check('sheet_sync_values_sheet_check', sql`${table.sheet} IN ('volunteer')`),
+    fieldCheck: check('sheet_sync_values_field_check', sql`${table.field} IN ('name', 'email', 'phone')`),
+  })
+);
+
+export const sheetSyncValuesRelations = relations(sheetSyncValues, ({ one }) => ({
+  person: one(people, { fields: [sheetSyncValues.personId], references: [people.id] }),
+}));
+
+export const SHEET_CONFLICT_KINDS = ['conflict', 'invalid_sheet_value', 'possible_typo'] as const;
+export type SheetConflictKind = (typeof SHEET_CONFLICT_KINDS)[number];
+
+// A field where the sheet and the app disagree and a person has to choose.
+export const sheetFieldConflicts = pgTable(
+  'sheet_field_conflicts',
+  {
+    id: serial('id').primaryKey(),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    sheet: text('sheet').$type<SyncedSheet>().notNull(),
+    field: text('field').$type<SheetSharedField>().notNull(),
+    kind: text('kind').$type<SheetConflictKind>().notNull(),
+    sheetValue: text('sheet_value'),
+    appValue: text('app_value'),
+    syncRunId: integer('sync_run_id').references(() => sheetSyncRuns.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at'),
+    resolvedByUserId: varchar('resolved_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    resolution: text('resolution').$type<'used_sheet' | 'kept_app' | 'dismissed'>(),
+    // "Keep both, ask later": still open, set aside until someone clarifies.
+    onHoldAt: timestamp('on_hold_at'),
+    onHoldNote: text('on_hold_note'),
+    onHoldByUserId: varchar('on_hold_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (table) => ({
+    openIdx: index('sheet_field_conflicts_open_idx').on(table.personId, table.resolvedAt),
+    sheetCheck: check('sheet_field_conflicts_sheet_check', sql`${table.sheet} IN ('volunteer')`),
+    fieldCheck: check('sheet_field_conflicts_field_check', sql`${table.field} IN ('name', 'email', 'phone')`),
+    kindCheck: check(
+      'sheet_field_conflicts_kind_check',
+      sql`${table.kind} IN ('conflict', 'invalid_sheet_value', 'possible_typo')`
+    ),
+    resolutionCheck: check(
+      'sheet_field_conflicts_resolution_check',
+      sql`${table.resolution} IS NULL OR ${table.resolution} IN ('used_sheet', 'kept_app', 'dismissed')`
+    ),
+  })
+);
+
+export const sheetFieldConflictsRelations = relations(sheetFieldConflicts, ({ one }) => ({
+  person: one(people, { fields: [sheetFieldConflicts.personId], references: [people.id] }),
+  syncRun: one(sheetSyncRuns, { fields: [sheetFieldConflicts.syncRunId], references: [sheetSyncRuns.id] }),
+  resolvedBy: one(users, { fields: [sheetFieldConflicts.resolvedByUserId], references: [users.id] }),
+  onHoldBy: one(users, { fields: [sheetFieldConflicts.onHoldByUserId], references: [users.id] }),
+}));
+
+export type SheetFieldConflict = typeof sheetFieldConflicts.$inferSelect;
+
+export const peopleRelations = relations(people, ({ one, many }) => ({
+  chapter: one(regions, { fields: [people.chapterRegionId], references: [regions.id] }),
+  logins: many(users),
+  nameAliases: many(personNameAliases),
+  legacyIds: many(legacyPersonIds),
+  reviewFlags: many(personReviewFlags),
+  volunteerProfile: one(volunteerProfiles),
+  sheetSyncValues: many(sheetSyncValues),
+  sheetFieldConflicts: many(sheetFieldConflicts),
+}));
+
+export const usersRelations = relations(users, ({ one, many }) => ({
+  person: one(people, { fields: [users.personId], references: [people.id] }),
+  eventAlertDigestSends: many(eventAlertDigestSends),
+  collectionReminderRecipients: many(collectionReminderRecipients),
+}));
+
+export const personNameAliasesRelations = relations(personNameAliases, ({ one }) => ({
+  person: one(people, { fields: [personNameAliases.personId], references: [people.id] }),
+}));
+
+export const legacyPersonIdsRelations = relations(legacyPersonIds, ({ one }) => ({
+  person: one(people, { fields: [legacyPersonIds.personId], references: [people.id] }),
+}));
+
+export type Person = typeof people.$inferSelect;
+export type InsertPerson = typeof people.$inferInsert;
+export type PersonNameAlias = typeof personNameAliases.$inferSelect;
+export type LegacyPersonId = typeof legacyPersonIds.$inferSelect;
+
 export const hosts = pgTable('hosts', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(), // Location name (e.g., "Alpharetta", "Roswell Community Center")
@@ -1189,6 +1649,55 @@ export const hostContacts = pgTable('host_contacts', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
+
+// Who a host location's weekly "numbers haven't been submitted" reminder goes
+// to (email and text), picked by an admin. A location with no rows here uses
+// the built-in defaults in server/weekly-monitoring.ts. `location` is the
+// curated weekly-monitoring location name (e.g. "Sandy Springs/Chastain"),
+// which can span several host records, so it isn't a link to `hosts`.
+export const collectionReminderRecipients = pgTable(
+  'collection_reminder_recipients',
+  {
+    id: serial('id').primaryKey(),
+    location: text('location').notNull(),
+    hostContactId: integer('host_contact_id')
+      .notNull()
+      .references(() => hostContacts.id, { onDelete: 'cascade' }),
+    createdById: varchar('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    createdByName: text('created_by_name'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    locationContactIdx: uniqueIndex('collection_reminder_recipients_location_contact_unique').on(
+      table.location,
+      table.hostContactId
+    ),
+    locationNotEmpty: check(
+      'collection_reminder_recipients_location_check',
+      sql`btrim(${table.location}) <> ''`
+    ),
+  })
+);
+
+export const collectionReminderRecipientsRelations = relations(
+  collectionReminderRecipients,
+  ({ one }) => ({
+    hostContact: one(hostContacts, {
+      fields: [collectionReminderRecipients.hostContactId],
+      references: [hostContacts.id],
+    }),
+    createdBy: one(users, {
+      fields: [collectionReminderRecipients.createdById],
+      references: [users.id],
+    }),
+  })
+);
+
+export const hostContactsRelations = relations(hostContacts, ({ many }) => ({
+  collectionReminderRecipients: many(collectionReminderRecipients),
+}));
+
+export type CollectionReminderRecipient = typeof collectionReminderRecipients.$inferSelect;
 
 export const recipients = pgTable('recipients', {
   id: serial('id').primaryKey(),
@@ -2397,10 +2906,13 @@ export const eventRequests = pgTable(
     categorizedBy: varchar('categorized_by'), // 'ai' or user ID
 
     // Event details
-    desiredEventDate: timestamp('desired_event_date'), // Date originally requested by organizer
+    // Calendar days (Postgres `date`). mode 'date' keeps them as JS Dates at
+    // midnight UTC, so the API still sends "2027-02-17T00:00:00.000Z"; read the
+    // day with toDateOnlyKey / formatDateOnly, never in Eastern time.
+    desiredEventDate: date('desired_event_date', { mode: 'date' }), // Date originally requested by organizer
     backupDates: jsonb('backup_dates').$type<string[]>(), // Array of backup/alternate dates in ISO format
     dateFlexible: boolean('date_flexible'), // Whether the organizer is flexible on the date (null = unknown, false = inflexible, true = flexible)
-    scheduledEventDate: timestamp('scheduled_event_date'), // Actual scheduled date (may differ from requested)
+    scheduledEventDate: date('scheduled_event_date', { mode: 'date' }), // Actual scheduled date (may differ from requested)
     isConfirmed: boolean('is_confirmed').notNull().default(false), // Whether event is confirmed by our team (separate from status workflow)
     addedToOfficialSheet: boolean('added_to_official_sheet')
       .notNull()
@@ -2417,6 +2929,14 @@ export const eventRequests = pgTable(
     // System tracking
     status: varchar('status').notNull().default('new'), // 'new', 'in_process', 'scheduled', 'rescheduled', 'completed', 'declined', 'cancelled', 'non_event', 'standby', 'stalled'
     statusChangedAt: timestamp('status_changed_at'), // When the status was last changed (used for follow-up badge logic)
+    // Last time a signed-in person changed this event through the app (any
+    // successful write to /api/event-requests/:id...). Unlike updatedAt, the
+    // Google Sheet sync and cron jobs never touch it, so it's what the
+    // "no updates" event alert measures. Stamped in server/routes/event-requests/index.ts.
+    // New rows default to now(), so a brand-new event counts from its creation.
+    // Rows that existed before the column are filled by
+    // scripts/backfill-last-human-update.ts (run deliberately; see CLAUDE.md).
+    lastHumanUpdateAt: timestamp('last_human_update_at').defaultNow(),
     assignedTo: varchar('assigned_to'), // User ID of person handling this request
     nextAction: text('next_action'), // What needs to happen next for this event (intake tracking)
     nextActionUpdatedAt: timestamp('next_action_updated_at'), // When nextAction was last updated
@@ -2448,6 +2968,10 @@ export const eventRequests = pgTable(
     standbyExpectedDate: timestamp('standby_expected_date'), // When we expect to hear back from them
     standbyNotes: text('standby_notes'), // Notes about the standby situation
     standbyMarkedAt: timestamp('standby_marked_at'), // When the event was marked as standby
+    // Set when a scheduled event goes back to In Process (it lost its date); the
+    // In Process card then shows "needs new date". Cleared once it's scheduled
+    // again or completed. Replaces the retired 'rescheduled' status.
+    needsNewDateSince: timestamp('needs_new_date_since'),
     standbyMarkedBy: varchar('standby_marked_by'), // User ID who marked it as standby
 
     // Stalled tracking (for 'stalled' status - no response after repeated outreach)
@@ -2507,7 +3031,7 @@ export const eventRequests = pgTable(
 
     // TSP-shopped events: TSP purchases the supplies for the group for a fee + admin/donation
     // (instead of the group shopping). Designation + tracking checklist + shopping plan.
-    isTspShopped: boolean('is_tsp_shopped').default(false), // Marks this as a TSP-shopped event
+    isTspShopped: boolean('is_tsp_shopped').notNull().default(false), // true = TSP is buying the food for this event; false = the group does its own shopping. Strictly true/false (NOT NULL).
     tspShopFeeAgreed: boolean('tsp_shop_fee_agreed').default(false), // Group notified of the fee and agreed
     tspShopEstimateProvided: boolean('tsp_shop_estimate_provided').default(false), // Group given a budget/estimate
     tspShopEstimateAmount: decimal('tsp_shop_estimate_amount', { precision: 10, scale: 2 }), // Estimated supplies + fee total
@@ -2532,6 +3056,7 @@ export const eventRequests = pgTable(
     deliveryDestination: text('delivery_destination'), // Organization/host location where sandwiches will be delivered (final destination)
     overnightHoldingLocation: text('overnight_holding_location'), // Location where sandwiches will be stored overnight before final delivery
     overnightPickupTime: time('overnight_pickup_time'), // Time to pick up sandwiches from overnight location
+    nextDayPickup: varchar('next_day_pickup'), // 'no' | 'option' (group CAN hold overnight) | 'planned'; NULL on older events = derived (shared/next-day-pickup.ts). CHECK in migration.
     // Driver, speaker, and volunteer requirements
     driversNeeded: integer('drivers_needed').default(0), // How many drivers this event needs
     selfTransport: boolean('self_transport').default(false), // Organization is transporting sandwiches themselves (no TSP driver needed)
@@ -2564,6 +3089,9 @@ export const eventRequests = pgTable(
     vanDriverNeeded: boolean('van_driver_needed').default(false), // Whether a van driver is required (confirmed)
     vanNeededLikely: boolean('van_needed_likely').notNull().default(false), // Soft flag set during in-process; user is told to confirm or clear when scheduling. When vanDriverNeeded becomes true, this is cleared.
     vanNeededFor: varchar('van_needed_for'), // 'transport' | 'refrigeration' | null — why the van is needed; only meaningful when vanDriverNeeded is true. Maps to planning-sheet column J.
+    vanReason: text('van_reason'), // Why the van is needed when the estimate is under 800 (shared/van-rules.ts)
+    vanTeamOk: boolean('van_team_ok').notNull().default(false), // "Events team OK'd sharing the van" with another same-day van event; until then the van shows as pending
+    vanTimeOverride: varchar('van_time_override'), // 'AM' | 'Mid-day' | 'PM' | 'All day' picked on the planning sheet (column I); NULL = worked out from event times. Cleared when the times change. CHECK in migration.
     assignedVanDriverId: text('assigned_van_driver_id'), // Van driver ID from database
     customVanDriverName: text('custom_van_driver_name'), // Custom van driver name (text entry)
     vanDriverNotes: text('van_driver_notes'), // Special notes for van driver
@@ -2594,7 +3122,9 @@ export const eventRequests = pgTable(
 
     // Event attendance tracking for completed events
     actualAttendance: integer('actual_attendance'), // Actual number of people who attended the event
-    estimatedAttendance: integer('estimated_attendance'), // Estimated number of people expected to attend
+    estimatedAttendance: integer('estimated_attendance'), // Estimated number of people expected to attend (the middle of the range when a range is given)
+    estimatedAttendanceMin: integer('estimated_attendance_min'), // Expected attendees range, low end; NULL for a single number (shared/attendance-estimate.ts)
+    estimatedAttendanceMax: integer('estimated_attendance_max'), // Expected attendees range, high end; NULL for a single number
     // Attendance breakdown by age group (for more detailed tracking)
     attendanceAdults: integer('attendance_adults'), // Number of adults who attended
     attendanceTeens: integer('attendance_teens'), // Number of teens who attended
@@ -2677,7 +3207,8 @@ export const eventRequests = pgTable(
     mlkDayMarkedAt: timestamp('mlk_day_marked_at'), // When it was marked as MLK Day event
     mlkDayMarkedBy: varchar('mlk_day_marked_by'), // User ID who marked it as MLK Day event
 
-    // Corporate priority tracking - manually assigned, triggers strict follow-up protocol
+    // RETIRED: corporate priority was removed from the app. These columns (through
+    // corporateFollowUpProtocol) are kept for history only; nothing reads or writes them.
     isCorporatePriority: boolean('is_corporate_priority').default(false), // Whether this is a corporate priority event requiring immediate attention
     corporatePriorityMarkedAt: timestamp('corporate_priority_marked_at'), // When it was marked as corporate priority
     corporatePriorityMarkedBy: varchar('corporate_priority_marked_by'), // User ID who marked it as corporate priority
@@ -2924,6 +3455,10 @@ export const eventCheckInReminders = pgTable(
     frequency: varchar('frequency').notNull().default('weekly'), // 'daily', 'every_3_days', 'weekly', 'biweekly' (how often to re-check/re-notify)
     channel: varchar('channel').notNull().default('email'), // 'email', 'sms', 'both'
     lastSentAt: timestamp('last_sent_at'), // When the last reminder was sent
+    // Which occurrence was last sent, for alerts that fire at set points rather
+    // than on a repeat interval. "Requested date coming up": '<date>:<days out>'
+    // (e.g. '2026-12-06:7'), so a new checkpoint or a changed date fires again.
+    lastSentKey: text('last_sent_key'),
     nextDueAt: timestamp('next_due_at'), // Pre-calculated next send time
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -2963,7 +3498,8 @@ export const REMINDER_RULE_TYPES = {
 export type ReminderRuleType = typeof REMINDER_RULE_TYPES[keyof typeof REMINDER_RULE_TYPES];
 
 // Event reminder snooze / pause state
-// When a snooze is active, ALL check-in reminders for that event+user are suppressed.
+// A snooze silences one alert (rule_type set) or every alert (rule_type NULL)
+// for that event+user until it ends.
 // Snooze types:
 //   'timed'         — paused for a set number of days from now
 //   'until_date'    — paused until a specific calendar date
@@ -2975,6 +3511,10 @@ export const eventReminderSnoozes = pgTable(
     eventRequestId: integer('event_request_id').notNull(),
     userId: varchar('user_id').notNull(),
     snoozeType: varchar('snooze_type').notNull(), // 'timed', 'until_date', 'until_contact'
+    // Which alert this snooze silences ("remind me again in N days" on one
+    // alert in the daily email). NULL = every alert for the event (legacy).
+    // CHECK: NULL or an active rule type (migrations/20261129_event_alert_digest.sql).
+    ruleType: varchar('rule_type'),
     snoozedUntil: timestamp('snoozed_until'), // null for 'until_contact' (open-ended)
     reason: text('reason'), // optional note ("waiting for org to respond", etc.)
     active: boolean('active').notNull().default(true),
@@ -2984,14 +3524,38 @@ export const eventReminderSnoozes = pgTable(
   (table) => ({
     // Only one *active* snooze per event+user at a time.
     // Inactive (cancelled/expired) rows are kept as history and are not constrained.
-    activeEventUserIdx: uniqueIndex('idx_reminder_snoozes_active_event_user')
-      .on(table.eventRequestId, table.userId)
+    // One active snooze per event + person + alert (NULL alert = whole event).
+    activeEventUserRuleIdx: uniqueIndex('idx_reminder_snoozes_active_event_user_rule')
+      .on(table.eventRequestId, table.userId, sql`(coalesce(rule_type, ''))`)
       .where(sql`active = true`),
     activeIdx: index('idx_reminder_snoozes_active').on(table.active),
   }),
 );
 
 export type EventReminderSnooze = typeof eventReminderSnoozes.$inferSelect;
+
+// Event alerts: one row per person per Eastern day a daily digest went out.
+// The once-a-day limit: a run claims today by inserting this row (the primary
+// key makes a second claim fail), and gives it back by deleting it if nothing
+// was delivered. Kept out of users.metadata on purpose: settings saves rewrite
+// that whole blob and could erase a claim mid-send.
+export const eventAlertDigestSends = pgTable(
+  'event_alert_digest_sends',
+  {
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sentOn: date('sent_on').notNull(), // Eastern calendar date
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.sentOn] }),
+  }),
+);
+
+export const eventAlertDigestSendsRelations = relations(eventAlertDigestSends, ({ one }) => ({
+  user: one(users, { fields: [eventAlertDigestSends.userId], references: [users.id] }),
+}));
 
 // Event collaboration comments table for team discussion on event planning
 export const eventCollaborationComments = pgTable(
@@ -3149,11 +3713,12 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     manualEntrySource: z.string().nullable().optional(),
     previouslyHosted: z.string().optional(),
     status: z.string().optional(),
-    // Allow desiredEventDate to be either a Date object or a string that can be converted to a Date
+    // Date or string. A string keeps the calendar day it was written with
+    // ("2027-02-17", "2027-02-17T00:00:00Z" → Feb 17), never shifted by a timezone.
     desiredEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
@@ -3161,7 +3726,7 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     scheduledEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
@@ -3201,6 +3766,7 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     deliveryDestination: z.string().nullable().optional(),
     overnightHoldingLocation: z.string().nullable().optional(),
     overnightPickupTime: z.string().nullable().optional(),
+    nextDayPickup: z.enum(['no', 'option', 'planned']).nullable().optional(),
     estimatedSandwichCount: z.number().nullable().optional(),
     estimatedSandwichCountMin: z.number().nullable().optional(),
     estimatedSandwichCountMax: z.number().nullable().optional(),
@@ -3208,12 +3774,17 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     // Attendance tracking fields
     actualAttendance: z.number().nullable().optional(),
     estimatedAttendance: z.number().nullable().optional(),
+    estimatedAttendanceMin: z.number().int().nonnegative().nullable().optional(),
+    estimatedAttendanceMax: z.number().int().nonnegative().nullable().optional(),
     attendanceAdults: z.number().nullable().optional(),
     attendanceTeens: z.number().nullable().optional(),
     attendanceKids: z.number().nullable().optional(),
     attendanceNotes: z.string().nullable().optional(),
     driversArranged: z.boolean().nullable().optional(),
     selfTransport: z.boolean().nullable().optional(), // Organization transporting sandwiches themselves
+    vanReason: z.string().nullable().optional(),
+    vanTeamOk: z.boolean().optional(),
+    vanTimeOverride: z.enum(['AM', 'Mid-day', 'PM', 'All day']).nullable().optional(),
     vanNeededFor: z
       .union([
         z.enum(['transport', 'refrigeration']),
@@ -3271,7 +3842,7 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
       .nullable()
       .optional(),
     // TSP-shopped event fields
-    isTspShopped: z.boolean().nullable().optional(),
+    isTspShopped: z.boolean().optional(), // strictly true/false, never null
     tspShopFeeAgreed: z.boolean().nullable().optional(),
     tspShopEstimateProvided: z.boolean().nullable().optional(),
     tspShopEstimateAmount: z.union([z.string(), z.number(), z.null()]).optional(),
@@ -3502,6 +4073,11 @@ export const importFromSheetsSchema = z.object({
   'Address': z.string().optional(),
   'Van Booked?': z.string().optional(),
   'Van needed for?': z.string().optional(),
+  // Batch 7b: the script finds each column by header and sends these too.
+  // (Unlisted keys are dropped by this schema, so every key read must be here.)
+  'Van Needed For': z.string().optional(),
+  'Pick up next day': z.union([z.string(), z.number(), z.boolean()]).optional().transform((v) => (v == null ? undefined : String(v))),
+  'TSP Shopping': z.union([z.string(), z.number(), z.boolean()]).optional().transform((v) => (v == null ? undefined : String(v))),
 
   // Notes
   'Notes': z.string().optional(),
@@ -5346,3 +5922,114 @@ export const recurringCollectionOverrides = pgTable(
 
 export type RecurringCollectionOverride =
   typeof recurringCollectionOverrides.$inferSelect;
+
+// ============================================================================
+// EMAIL SUPPRESSIONS
+// ============================================================================
+// Addresses the app must not email. Checked by the email helper
+// (server/services/email/) before every send. Keyed by address, not by person,
+// because most recipients (event contacts, volunteers without logins) have no
+// row in users/people. Twilio Email keeps its own bounce/spam/unsubscribe list
+// too, but it can't be imported into and has no unsubscribe link, so this
+// table holds the SendGrid history plus everything our unsubscribe page records.
+export const EMAIL_SUPPRESSION_SCOPES = ['newsletter', 'operational', 'all'] as const;
+export const EMAIL_SUPPRESSION_REASONS = [
+  'unsubscribe',
+  'bounce',
+  'spam_report',
+  'invalid',
+  'manual',
+] as const;
+export const EMAIL_SUPPRESSION_SOURCES = [
+  'sendgrid_import',
+  'unsubscribe_link',
+  'one_click',
+  'admin',
+] as const;
+export type EmailSuppressionScope = (typeof EMAIL_SUPPRESSION_SCOPES)[number];
+export type EmailSuppressionReason = (typeof EMAIL_SUPPRESSION_REASONS)[number];
+export type EmailSuppressionSource = (typeof EMAIL_SUPPRESSION_SOURCES)[number];
+
+// SMS send log: one row per text the app sends (or tries to). Written by the
+// SMS provider wrapper (server/sms-providers/send-log.ts); the admin gets a
+// once-a-day digest of new rows (server/services/sms-log.ts) instead of an
+// email per text. No foreign keys: recipients are phone numbers, often people
+// without a users row.
+export const SMS_SEND_LOG_PROVIDERS = ['twilio', 'phone_gateway', 'twilio_direct'] as const;
+export type SmsSendLogProvider = (typeof SMS_SEND_LOG_PROVIDERS)[number];
+
+export const smsSendLog = pgTable(
+  'sms_send_log',
+  {
+    id: serial('id').primaryKey(),
+    sentAt: timestamp('sent_at').defaultNow().notNull(),
+    // Last 4 digits only; full numbers aren't copied into the log.
+    recipientLast4: varchar('recipient_last4', { length: 4 }),
+    body: text('body').notNull(),
+    // What the text was for, e.g. 'Weekly reminder - Dunwoody/PTC'
+    purpose: text('purpose'),
+    provider: varchar('provider').notNull(),
+    success: boolean('success').notNull(),
+    // The provider's own message reference (Twilio SID), not a link
+    providerMessageRef: text('provider_message_ref'),
+    error: text('error'),
+    // When it went out in a daily digest; null = not sent yet
+    digestSentAt: timestamp('digest_sent_at'),
+    // Set while a digest run is sending it; a claim older than an hour is
+    // from an interrupted run and is taken again by the next one.
+    digestClaimedAt: timestamp('digest_claimed_at'),
+  },
+  (table) => ({
+    providerCheck: check(
+      'sms_send_log_provider_check',
+      sql`${table.provider} IN ('twilio', 'phone_gateway', 'twilio_direct')`
+    ),
+    pendingIdx: index('idx_sms_send_log_pending')
+      .on(table.sentAt)
+      .where(sql`${table.digestSentAt} IS NULL`),
+    sentAtIdx: index('idx_sms_send_log_sent_at').on(table.sentAt),
+  })
+);
+
+export type SmsSendLogEntry = typeof smsSendLog.$inferSelect;
+
+export const emailSuppressions = pgTable(
+  'email_suppressions',
+  {
+    id: serial('id').primaryKey(),
+    // Always stored trimmed and lowercased.
+    email: text('email').notNull(),
+    // newsletter: no newsletter/announcement mail. operational: no operational
+    // mail. all: nothing at all (bounces, spam reports, "unsubscribe from all").
+    scope: text('scope').notNull(),
+    reason: text('reason').notNull(),
+    source: text('source').notNull(),
+    note: text('note'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    emailScopeIdx: uniqueIndex('email_suppressions_email_scope_unique').on(
+      table.email,
+      table.scope
+    ),
+    emailLowerCheck: check(
+      'email_suppressions_email_lower_check',
+      sql`${table.email} = lower(btrim(${table.email})) AND ${table.email} <> ''`
+    ),
+    scopeCheck: check(
+      'email_suppressions_scope_check',
+      sql`${table.scope} IN ('newsletter', 'operational', 'all')`
+    ),
+    reasonCheck: check(
+      'email_suppressions_reason_check',
+      sql`${table.reason} IN ('unsubscribe', 'bounce', 'spam_report', 'invalid', 'manual')`
+    ),
+    sourceCheck: check(
+      'email_suppressions_source_check',
+      sql`${table.source} IN ('sendgrid_import', 'unsubscribe_link', 'one_click', 'admin')`
+    ),
+  })
+);
+
+export type EmailSuppression = typeof emailSuppressions.$inferSelect;
+export type InsertEmailSuppression = typeof emailSuppressions.$inferInsert;

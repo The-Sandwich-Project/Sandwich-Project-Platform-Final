@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { X, TrendingUp, TrendingDown, Calendar, AlertCircle, CheckCircle, Target, Users, Building2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { parseCollectionDate, calculateTotalSandwiches } from '@/lib/analytics-utils';
+import { parseEventDate } from '@/lib/date-utils';
 import type { SandwichCollection, EventRequest } from '@shared/schema';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
 interface NextMonthPlanningModalProps {
   isOpen: boolean;
@@ -46,14 +48,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
   const nextMonthYear = nextMonth.getFullYear();
 
   // Fetch collections data
-  const { data: collectionsData } = useQuery<{ collections: SandwichCollection[] }>({
-    queryKey: ['/api/sandwich-collections/all'],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000');
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Fetch event requests
   const { data: eventRequests } = useQuery<EventRequest[]>({
@@ -114,15 +109,14 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
     // Get historical events for this month
     const historicalEvents = (eventRequests || []).filter((event) => {
       if (event.status !== 'completed') return false;
-      if (!event.desiredEventDate) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate.getMonth() === nextMonthIndex;
     });
 
     // Count events per year-month
     historicalEvents.forEach((event) => {
-      const eventDate = new Date(event.desiredEventDate!);
-      const year = eventDate.getFullYear();
+      const year = parseEventDate(event.desiredEventDate)!.getFullYear(); // filtered above
       const key = `${year}-${nextMonthIndex}`;
       const existing = monthlyData.get(key);
       if (existing) {
@@ -233,12 +227,13 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
 
   // Get events already scheduled for next month
   const scheduledNextMonth = useMemo(() => {
-    const nextMonthEnd = new Date(nextMonthYear, nextMonthIndex + 1, 0);
+    // End of the month's last day: event dates are noon on their day.
+    const nextMonthEnd = new Date(nextMonthYear, nextMonthIndex + 1, 0, 23, 59, 59, 999);
 
     return (eventRequests || []).filter((event) => {
       if (!['in_process', 'scheduled'].includes(event.status)) return false;
-      if (!event.desiredEventDate) return false;
-      const eventDate = new Date(event.desiredEventDate);
+      const eventDate = parseEventDate(event.desiredEventDate);
+      if (!eventDate) return false;
       return eventDate >= nextMonth && eventDate <= nextMonthEnd;
     });
   }, [eventRequests, nextMonth, nextMonthYear, nextMonthIndex]);
@@ -291,7 +286,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   <div className="text-2xl font-bold text-blue-900">
                     {monthPattern.averageTotal.toLocaleString()}
                   </div>
-                  <div className="text-xs text-blue-700 mt-1">
+                  <div className="text-sm text-blue-700 mt-1">
                     sandwiches in {nextMonthName}
                   </div>
                 </div>
@@ -301,17 +296,17 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                   <div className="text-2xl font-bold text-green-900">
                     {monthPattern.averageWeekly.toLocaleString()}
                   </div>
-                  <div className="text-xs text-green-700 mt-1">
+                  <div className="text-sm text-green-700 mt-1">
                     sandwiches per week
                   </div>
                 </div>
 
-                <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                  <div className="text-sm font-medium text-purple-800 mb-1">Already Scheduled</div>
-                  <div className="text-2xl font-bold text-purple-900">
+                <div className="bg-brand-tint border border-brand-light-blue/50 rounded-lg p-4">
+                  <div className="text-sm font-medium text-brand-ink mb-1">Already Scheduled</div>
+                  <div className="text-2xl font-bold text-brand-ink">
                     {scheduledNextMonth.length}
                   </div>
-                  <div className="text-xs text-purple-700 mt-1">
+                  <div className="text-sm text-brand-ink mt-1">
                     events ({scheduledTotal.toLocaleString()} sandwiches)
                   </div>
                 </div>
@@ -340,7 +335,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                     ) : null}
                     {monthPattern.trendPercent > 0 ? '+' : ''}{monthPattern.trendPercent}%
                   </div>
-                  <div className={`text-xs mt-1 ${
+                  <div className={`text-sm mt-1 ${
                     monthPattern.trend === 'up' ? 'text-green-700' :
                     monthPattern.trend === 'down' ? 'text-red-700' : 'text-gray-700'
                   }`}>
@@ -364,7 +359,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                       style={{ width: `${Math.min(100, (scheduledTotal / monthPattern.averageTotal) * 100)}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
+                  <div className="flex justify-between text-sm text-gray-500 mt-1">
                     <span>{scheduledTotal.toLocaleString()} scheduled</span>
                     <span>Target: {monthPattern.averageTotal.toLocaleString()}</span>
                   </div>
@@ -395,17 +390,17 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                               minWidth: '60px',
                             }}
                           >
-                            <span className="text-xs font-medium text-white">
+                            <span className="text-sm font-medium text-white">
                               {data.total.toLocaleString()}
                             </span>
                           </div>
                         </div>
                       </div>
                       {data.total === monthPattern.peakTotal && (
-                        <span className="text-xs font-medium text-green-600">Peak</span>
+                        <span className="text-sm font-medium text-green-600">Peak</span>
                       )}
                       {data.total === monthPattern.lowTotal && monthPattern.historicalData.length > 1 && (
-                        <span className="text-xs font-medium text-amber-600">Low</span>
+                        <span className="text-sm font-medium text-amber-600">Low</span>
                       )}
                     </div>
                   ))}
@@ -504,7 +499,7 @@ export default function NextMonthPlanningModal({ isOpen, onClose }: NextMonthPla
                     </div>
                   )}
                   <div className="flex items-start gap-3 bg-white rounded-lg p-3">
-                    <div className="w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-sm font-bold">
+                    <div className="w-6 h-6 rounded-full bg-brand-tint text-brand-primary flex items-center justify-center text-sm font-bold">
                       {scheduledTotal < monthPattern.averageTotal * 0.5
                         ? (monthPattern.topOrganizations.length > 0 ? '3' : '2')
                         : (monthPattern.topOrganizations.length > 0 ? '2' : '1')}

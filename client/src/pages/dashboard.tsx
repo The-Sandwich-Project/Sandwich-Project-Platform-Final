@@ -78,7 +78,8 @@ import { TextIdeaAnnouncementModal } from '@/components/text-idea-announcement-m
 import { MultiViewProvider, useMultiView } from '@/contexts/multi-view-context';
 import { MultiViewContainer, MultiViewToolbar, FloatingViewsContainer } from '@/components/multi-view';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
-import { DashboardBreadcrumbs } from '@/components/dashboard-breadcrumbs';
+import { DashboardBreadcrumbs, shellShowsBreadcrumbs } from '@/components/dashboard-breadcrumbs';
+import { ShellBreadcrumbsProvider } from '@/components/page-breadcrumbs';
 import { WhatsNewModal } from '@/components/whats-new-modal';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { ReviewerBanner } from '@/components/reviewer-banner';
@@ -104,7 +105,9 @@ const DashboardOverview = lazyWithRetry(() => import('@/components/dashboard-ove
 const SandwichCollectionLog = lazyWithRetry(() => import('@/components/sandwich-collection-log'));
 const RecipientsManagement = lazyWithRetry(() => import('@/components/recipients-management'));
 const DriversManagement = lazyWithRetry(() => import('@/components/drivers-management-simple'));
-const VolunteerManagement = lazyWithRetry(() => import('@/components/volunteer-management'));
+// Volunteers Directory now reads the people list (step 7c-1); the old list
+// (components/volunteer-management) is one click away inside it.
+const VolunteerDirectory = lazyWithRetry(() => import('@/components/volunteers/volunteer-directory'));
 const HostsManagement = lazyWithRetry(() => import('@/components/hosts-management-consolidated'));
 const DocumentManagement = lazyWithRetry(() => import('@/components/document-management'));
 const ImportantDocuments = lazyWithRetry(() => import('@/pages/important-documents'));
@@ -148,7 +151,6 @@ const QuickSMSLinks = lazyWithRetry(() => import('@/pages/quick-sms-links'));
 const CoolerTrackingPage = lazyWithRetry(() => import('@/pages/cooler-tracking'));
 const EventRequestsManagement = lazyWithRetry(() => import('@/components/event-requests'));
 const EventOperationalDashboard = lazyWithRetry(() => import('@/components/event-operational-dashboard'));
-const EventRemindersManagement = lazyWithRetry(() => import('@/components/event-reminders-management'));
 const GroupCatalog = lazyWithRetry(() => import('@/components/organizations-catalog'));
 const GroupsInsightsDashboard = lazyWithRetry(() => import('@/components/groups-insights-dashboard'));
 const EventContactsDirectory = lazyWithRetry(() => import('@/components/event-contacts-directory'));
@@ -173,6 +175,7 @@ const AdminSettings = lazyWithRetry(() => import('@/pages/admin-settings'));
 const DesignSystemShowcase = lazyWithRetry(() => import('@/pages/design-system-showcase'));
 const SmartSearchAdmin = lazyWithRetry(() => import('@/pages/smart-search-admin'));
 const OrganizationsMerge = lazyWithRetry(() => import('@/pages/admin/organizations-merge'));
+const PeopleAdmin = lazyWithRetry(() => import('@/pages/admin/people-admin'));
 const GenerateServiceHours = lazyWithRetry(() => import('@/pages/generate-service-hours'));
 const TSPNetwork = lazyWithRetry(() => import('@/pages/tsp-network'));
 const EventImpactReports = lazyWithRetry(() => import('@/pages/event-impact-reports'));
@@ -193,7 +196,7 @@ const SectionLoader = () => (
     <div className="text-center">
       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
       <p className="text-muted-foreground">Loading section...</p>
-      <p className="text-xs text-muted-foreground/60 mt-2">This may take a moment on first load</p>
+      <p className="text-sm text-muted-foreground/60 mt-2">This may take a moment on first load</p>
     </div>
   </div>
 );
@@ -708,7 +711,7 @@ export default function Dashboard({
       case 'drivers':
         return <DriversManagement />;
       case 'volunteers':
-        return <VolunteerManagement />;
+        return <VolunteerDirectory />;
       case 'directory':
         return <Directory />;
       case 'event-requests':
@@ -757,8 +760,6 @@ export default function Dashboard({
           );
         }
         return <EventOperationalDashboard />;
-      case 'event-reminders':
-        return <EventRemindersManagement />;
       case 'historical-import':
         return <HistoricalImport />;
       case 'groups-catalog':
@@ -866,7 +867,7 @@ export default function Dashboard({
                   ("Low / High Weeks" being the worst offender). Greyed
                   and small so it guides without dominating. */}
               <p
-                className="mt-2 text-[13px] text-gray-500 leading-snug"
+                className="mt-2 text-sm text-gray-500 leading-snug"
                 aria-live="polite"
                 data-testid="analytics-tab-description"
               >
@@ -953,6 +954,8 @@ export default function Dashboard({
         return <SmartSearchAdmin />;
       case 'organizations-merge':
         return <OrganizationsMerge />;
+      case 'people-admin':
+        return <PeopleAdmin />;
       case 'generate-service-hours':
         return <GenerateServiceHours />;
       default:
@@ -1202,7 +1205,7 @@ export default function Dashboard({
                       <TooltipContent side="bottom" sideOffset={8}>Help & Support</TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="end" sideOffset={8} className="w-52 z-[10000]">
-                      <DropdownMenuLabel className="text-xs text-slate-500">
+                      <DropdownMenuLabel className="text-sm text-slate-500">
                         Help & Support
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
@@ -1298,7 +1301,7 @@ export default function Dashboard({
                         <DropdownMenuLabel className="flex flex-col">
                           <span className="text-sm font-semibold text-slate-800 truncate">{displayName}</span>
                           {u?.email && (
-                            <span className="text-xs font-normal text-slate-500 truncate">{u.email}</span>
+                            <span className="text-sm font-normal text-slate-500 truncate">{u.email}</span>
                           )}
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
@@ -1393,7 +1396,7 @@ export default function Dashboard({
             {!isSidebarCollapsed && (
               <div className="px-4 py-3 border-t border-amber-200">
                 <div className="bg-gradient-to-r from-teal-50 to-teal-100 border border-teal-200 rounded-lg px-3 py-2">
-                  <div className="text-xs text-teal-700 font-medium uppercase tracking-wide">
+                  <div className="text-sm text-teal-700 font-medium uppercase tracking-wide">
                     Organization EIN
                   </div>
                   <div className="text-sm font-bold text-teal-900 font-mono">
@@ -1434,7 +1437,11 @@ export default function Dashboard({
                     <div className="h-full overflow-y-auto overflow-x-hidden w-full max-w-full">
                       <div className="w-full pb-[calc(5rem+var(--chat-window-space,0px))] min-h-full px-4 sm:px-6 pt-6">
                         <DashboardBreadcrumbs activeSection={section} />
-                        {renderContent(section)}
+                        {shellShowsBreadcrumbs(section) ? (
+                          <ShellBreadcrumbsProvider>{renderContent(section)}</ShellBreadcrumbsProvider>
+                        ) : (
+                          renderContent(section)
+                        )}
                       </div>
                     </div>
                   );

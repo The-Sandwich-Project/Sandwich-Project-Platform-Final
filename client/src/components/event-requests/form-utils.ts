@@ -9,7 +9,11 @@ import { normalizeToolkitPatch } from '@shared/toolkit-state';
  */
 
 import { hasActiveSandwichRange } from '@shared/sandwich-count-utils';
+import { estimateStateFromFields, normalizeEstimate } from '@shared/sandwich-estimate';
 import type { EventFormData } from './form-sections/types';
+import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { hasAttendanceRange } from '@shared/attendance-estimate';
+import { usesTspVan } from '@shared/van-rules';
 export { findMismatchedSavedFields, getDroppedServerFields } from '@/lib/event-save-verification';
 
 /**
@@ -79,11 +83,38 @@ export function buildAttendancePatch(value: unknown): {
  * A no-op for drafts saved after the change: they have no `volunteerCount`.
  */
 export function normalizeDraftAttendance(snapshot: any): any {
-  if (!snapshot || typeof snapshot !== 'object' || !('volunteerCount' in snapshot)) {
-    return snapshot;
+  if (!snapshot || typeof snapshot !== 'object') return snapshot;
+  let out = snapshot;
+  if ('volunteerCount' in out) {
+    const { volunteerCount, ...rest } = out;
+    out = { ...rest, estimatedAttendance: resolveEstimatedAttendance(snapshot) };
   }
-  const { volunteerCount, ...rest } = snapshot;
-  return { ...rest, estimatedAttendance: resolveEstimatedAttendance(snapshot) };
+  return normalizeDraftNewFields(out);
+}
+
+/**
+ * Bring a draft snapshot saved before batch 6a's fields existed into the
+ * current shape, the same way the form opens an event. Applied to both halves
+ * of a draft (see normalizeDraftAttendance): a field missing from an old
+ * draft would otherwise look like a server edit next to the current form's
+ * default (0, false, 'no') and win the merge, discarding the user's changes.
+ *   - no attendance range: estimatedAttendanceMin/Max = 0
+ *   - no next-day choice: derived from the overnight location, like older events
+ *   - no TSP shopping: false
+ */
+export function normalizeDraftNewFields(snapshot: any): any {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot;
+  const out = { ...snapshot };
+  if (!('estimatedAttendanceMin' in out)) out.estimatedAttendanceMin = 0;
+  if (!('estimatedAttendanceMax' in out)) out.estimatedAttendanceMax = 0;
+  if (!('nextDayPickup' in out)) {
+    out.nextDayPickup = effectiveNextDayPickup(out);
+    out.holdingOvernight = out.nextDayPickup === 'planned';
+  }
+  if (!('isTspShopped' in out)) out.isTspShopped = false;
+  if (!('vanReason' in out)) out.vanReason = '';
+  if (!('vanTeamOk' in out)) out.vanTeamOk = false;
+  return out;
 }
 
 /**
@@ -98,12 +129,13 @@ export function buildEventDataForServer(
     mode: 'schedule' | 'edit' | 'create';
     hasEventRequest: boolean;
     eventRequestStatus?: string;
-    sandwichMode: 'total' | 'range' | 'types';
+    /** No longer used: the estimate is always sent from the form's estimate fields. */
+    sandwichMode?: 'total' | 'range' | 'types';
     actualSandwichMode: 'total' | 'types';
     fieldOverrides?: Record<string, any>;
   }
 ): Record<string, any> {
-  const { mode, hasEventRequest, eventRequestStatus, sandwichMode, actualSandwichMode, fieldOverrides } = options;
+  const { mode, hasEventRequest, eventRequestStatus, actualSandwichMode, fieldOverrides } = options;
 
   // Resolve the effective status once so the status field and the scheduled-date
   // coupling stay consistent. (Schedule mode defaults to 'scheduled'.)
@@ -111,13 +143,16 @@ export function buildEventDataForServer(
     ? (formData.status || 'new')
     : mode === 'schedule'
       ? (formData.status || 'scheduled')
-      : (formData.status || eventRequestStatus || 'new');
+      : // An existing event saved with a blank status (Needs Review) stays
+        // blank until someone picks one, so picking New is a real change and
+        // saving other edits doesn't silently set it.
+        (formData.status || eventRequestStatus || '');
 
   const eventData: Record<string, any> = {
     // Status logic: different handling per mode (all resolve via resolvedStatus)
     ...(hasEventRequest && mode === 'schedule' ? { status: resolvedStatus } : {}),
     ...(!hasEventRequest ? { status: resolvedStatus } : {}),
-    ...(hasEventRequest && mode === 'edit' ? { status: resolvedStatus } : {}),
+    ...(hasEventRequest && mode === 'edit' && resolvedStatus ? { status: resolvedStatus } : {}),
 
     // Date fields - always include desiredEventDate so it can be set or cleared intentionally
     desiredEventDate: serializeDateToISO(formData.eventDate),
@@ -145,8 +180,12 @@ export function buildEventDataForServer(
     // Location
     eventAddress: formData.eventAddress || null,
     deliveryDestination: formData.deliveryDestination || null,
-    overnightHoldingLocation: formData.overnightHoldingLocation || null,
-    overnightPickupTime: formData.overnightPickupTime || null,
+    // Next-day pickup: only a planned one keeps the overnight details. Form
+    // state from before the choice existed (a recovered draft) derives it the
+    // same way older events do, so its overnight location isn't dropped.
+    nextDayPickup: effectiveNextDayPickup(formData as any),
+    overnightHoldingLocation: effectiveNextDayPickup(formData as any) === 'planned' ? formData.overnightHoldingLocation || null : null,
+    overnightPickupTime: effectiveNextDayPickup(formData as any) === 'planned' ? formData.overnightPickupTime || null : null,
 
     // Refrigeration
     hasRefrigeration: formData.hasRefrigeration === 'true' ? true :
@@ -163,6 +202,13 @@ export function buildEventDataForServer(
         : null;
     })(),
     volunteersNeeded: parseInt(formData.volunteersNeeded?.toString() || '0') || 0,
+
+    // Van rules: the reason and the "team OK'd" only apply while TSP's van is needed.
+    vanReason: usesTspVan(formData as any) ? String((formData as any).vanReason ?? '').trim() || null : null,
+    vanTeamOk: usesTspVan(formData as any) ? (formData as any).vanTeamOk === true : false,
+
+    // TSP shopping: strictly true/false (the column is NOT NULL)
+    isTspShopped: formData.isTspShopped === true,
 
     // Contacts
     tspContact: formData.tspContact || null,
@@ -233,9 +279,6 @@ export function buildEventDataForServer(
     }),
     toolkitSentDate: serializeDateToISO(formData.toolkitSentDate),
 
-    // Corporate priority
-    isCorporatePriority: formData.isCorporatePriority || false,
-
     // Standby
     standbyExpectedDate: (() => {
       // Respect an EXPLICIT null/empty override (the "No reminder" choice in
@@ -250,39 +293,38 @@ export function buildEventDataForServer(
         ? serializeDateToISO(typeof date === 'string' ? date : new Date(date).toISOString().split('T')[0])
         : null;
     })(),
+    // What a Standby event is waiting on (only while it's on Standby)
+    ...(formData.status === 'standby'
+      ? {
+          standbyReason: (formData.standbyReason || '').trim() || null,
+          standbyNotes: (formData.standbyNotes || '').trim() || null,
+        }
+      : {}),
   };
 
-  // Sandwich estimate, by mode. Each mode sends only what it edits; the
-  // server's shared estimate rule (shared/sandwich-estimate.ts) keeps the rest
-  // consistent: an exact count clears the range (so a stale range can't
-  // survive next to it - the "500 shows as 498" bug), and existing types are
-  // kept (amounts that no longer fit are dropped) instead of being deleted.
-  // The diff-based save in EventSchedulingForm drops anything unchanged.
-  if (sandwichMode === 'total') {
-    eventData.estimatedSandwichCount = formData.totalSandwichCount;
-    eventData.estimatedSandwichCountMin = null;
-    eventData.estimatedSandwichCountMax = null;
-  } else if (sandwichMode === 'range') {
-    eventData.estimatedSandwichCountMin = formData.estimatedSandwichCountMin || null;
-    eventData.estimatedSandwichCountMax = formData.estimatedSandwichCountMax || null;
-    eventData.estimatedSandwichCount = null;
-    // A picked range type IS the type; "No specific type" (null) clears it.
-    // quantity 0 = amount TBD (the save schemas require a number).
-    eventData.estimatedSandwichRangeType = formData.rangeSandwichType || null;
-    if (formData.rangeSandwichType) {
-      eventData.sandwichTypes = [{ type: formData.rangeSandwichType, quantity: 0 }];
-    }
-  } else {
-    eventData.sandwichTypes = JSON.stringify(formData.sandwichTypes);
-    // Only a complete breakdown sets the total. With some amounts left blank
-    // (TBD) the existing total is kept.
-    const lines = (formData.sandwichTypes || []).filter((t: any) => t && t.type);
-    const complete = lines.length > 0 && lines.every((t: any) => Number(t.quantity) > 0);
-    if (complete) {
-      eventData.estimatedSandwichCount = sumSandwichTypeQuantities(formData.sandwichTypes);
-      eventData.estimatedSandwichCountMin = null;
-      eventData.estimatedSandwichCountMax = null;
-    }
+  // Sandwich estimate. The shared editor (SandwichEstimateEditor) keeps the
+  // form's estimate fields consistent; here they're normalized by the same
+  // shared rule the server uses and sent as one complete estimate. The
+  // diff-based save in EventSchedulingForm serializes the original form the
+  // same way, so an untouched estimate sends nothing, and a changed one sends
+  // only the fields that changed (the server rule reads partial estimates).
+  // sandwichTypes goes as JSON text so per-type ranges (min/max) survive the
+  // request schema, which strips unknown keys from array entries.
+  {
+    const est = normalizeEstimate(
+      estimateStateFromFields({
+        estimatedSandwichCount: formData.totalSandwichCount || null,
+        estimatedSandwichCountMin: formData.estimatedSandwichCountMin || null,
+        estimatedSandwichCountMax: formData.estimatedSandwichCountMax || null,
+        estimatedSandwichRangeType: formData.rangeSandwichType || null,
+        sandwichTypes: formData.sandwichTypes,
+      })
+    );
+    eventData.estimatedSandwichCount = est.estimatedSandwichCount;
+    eventData.estimatedSandwichCountMin = est.estimatedSandwichCountMin;
+    eventData.estimatedSandwichCountMax = est.estimatedSandwichCountMax;
+    eventData.estimatedSandwichRangeType = est.estimatedSandwichRangeType;
+    eventData.sandwichTypes = est.sandwichTypes ? JSON.stringify(est.sandwichTypes) : null;
   }
 
   // Attendee counts.
@@ -292,6 +334,15 @@ export function buildEventDataForServer(
   // large-event logistics modal) and must never be written from an input —
   // that is what let the two columns drift apart.
   Object.assign(eventData, buildAttendancePatch(formData.estimatedAttendance));
+  // A range ("40-60") keeps its ends; a single number clears them.
+  {
+    const min = Number((formData as any).estimatedAttendanceMin) || 0;
+    const max = Number((formData as any).estimatedAttendanceMax) || 0;
+    // 0 is a valid low end ("0-10"); no range is 0/0 in form state.
+    const isRange = eventData.estimatedAttendance != null && hasAttendanceRange(min, max);
+    eventData.estimatedAttendanceMin = isRange ? min : null;
+    eventData.estimatedAttendanceMax = isRange ? max : null;
+  }
   eventData.adultCount = formData.adultCount || 0;
   eventData.childrenCount = formData.childrenCount || 0;
   eventData.kidsAgeRange = formData.kidsAgeRange || null;
@@ -429,4 +480,192 @@ export function determineActualSandwichMode(actualSandwichTypes: any): 'total' |
   const parsed = actualSandwichTypes ?
     (typeof actualSandwichTypes === 'string' ? JSON.parse(actualSandwichTypes) : actualSandwichTypes) : [];
   return Array.isArray(parsed) && parsed.length > 0 ? 'types' : 'total';
+}
+
+/** The fields that together make up an event's sandwich estimate. */
+export const ESTIMATE_SAVE_KEYS = [
+  'estimatedSandwichCount',
+  'estimatedSandwichCountMin',
+  'estimatedSandwichCountMax',
+  'estimatedSandwichRangeType',
+  'sandwichTypes',
+] as const;
+
+/**
+ * The edit form's changed-fields save: delete every key of `eventData` whose
+ * value equals the baseline (the form as it was loaded), so untouched fields
+ * can't overwrite changes made elsewhere. Returns the dropped keys.
+ * - A key in `overrides` is always kept (a deliberate write).
+ * - The estimate is one value spread over several fields: if any of them
+ *   changed, all are kept, so the server's estimate rule reads the same split
+ *   the editor previewed (sending only a cleared total would make it drop the
+ *   per-type amounts that are still shown).
+ */
+/** The expected-attendees number and its range travel together. */
+export const ATTENDANCE_SAVE_KEYS = [
+  'estimatedAttendance',
+  'volunteerCount',
+  'estimatedAttendanceMin',
+  'estimatedAttendanceMax',
+] as const;
+
+/**
+ * A changed date and "Events team OK'd sharing the van": the OK is about one
+ * day's conflict, and the server clears it on a new day unless the save says
+ * otherwise. An OK ticked for the new day can equal the old day's value, so
+ * it must still be sent with the new date (the date keys are only in the
+ * payload when the date box changed).
+ */
+export const VAN_DAY_SAVE_KEYS = ['scheduledEventDate', 'desiredEventDate', 'vanTeamOk'] as const;
+
+const SAVE_TOGETHER: readonly (readonly string[])[] = [ESTIMATE_SAVE_KEYS, ATTENDANCE_SAVE_KEYS, VAN_DAY_SAVE_KEYS];
+
+export function dropUnchangedFields(
+  eventData: Record<string, any>,
+  baselineData: Record<string, any>,
+  overrides?: Record<string, any>
+): string[] {
+  const has = (o: Record<string, any>, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  const same = (k: string) => has(baselineData, k) && JSON.stringify(eventData[k]) === JSON.stringify(baselineData[k]);
+  // A group whose parts only make sense together is sent whole when any part changed.
+  const changedGroups = SAVE_TOGETHER.filter((group) => group.some((k) => has(eventData, k) && !same(k)));
+  const omitted: string[] = [];
+  for (const key of Object.keys(eventData)) {
+    if (overrides && has(overrides, key)) continue;
+    if (changedGroups.some((group) => group.includes(key))) continue;
+    if (same(key)) {
+      delete eventData[key];
+      omitted.push(key);
+    }
+  }
+  return omitted;
+}
+
+/**
+ * Fields that only make sense together and must merge as one unit, so a
+ * recovered draft can't pair one person's choice with another person's
+ * value (e.g. a drafted "No reminder" with someone else's newer date).
+ */
+const MERGE_TOGETHER: string[][] = [
+  ['standbyCheckBackMode', 'standbyCheckBackDate', 'standbyExpectedDate'],
+  ['estimatedAttendance', 'estimatedAttendanceMin', 'estimatedAttendanceMax'],
+  // The next-day choice and the overnight details it keeps or drops (choosing
+  // No / It's an option clears the delivery window and parking too).
+  ['nextDayPickup', 'holdingOvernight', 'overnightHoldingLocation', 'overnightPickupTime', 'deliveryTimeWindow', 'deliveryParkingAccess'],
+  // Whether the van is needed, and the reason / "team OK'd" that only apply then.
+  ['vanDriverNeeded', 'vanNeededFor', 'isDhlVan', 'vanReason', 'vanTeamOk'],
+  // The date box and the day the van is booked for (they move together).
+  ['eventDate', 'vanDay'],
+];
+
+/**
+ * Intelligent merge of cached form data (a recovered draft) with current
+ * server data. Preserves the user's intentional changes while accepting
+ * server updates. When both the user and the server changed the same field
+ * (or the same MERGE_TOGETHER group), the server wins.
+ */
+export function intelligentMergeFormData(
+  cachedFormData: Record<string, any>,
+  originalServerData: Record<string, any> | null | undefined,
+  currentServerData: Record<string, any>
+): {
+  mergedData: Record<string, any>;
+  conflicts: string[];
+  serverUpdates: string[];
+  userChangesPreserved: string[];
+} {
+  const mergedData: Record<string, any> = { ...currentServerData };
+  const conflicts: string[] = [];
+  const serverUpdates: string[] = [];
+  const userChangesPreserved: string[] = [];
+
+  if (!originalServerData) {
+    return { mergedData: currentServerData, conflicts: [], serverUpdates: [], userChangesPreserved: [] };
+  }
+
+  const valuesEqual = (a: any, b: any): boolean => {
+    const normalize = (v: any) => {
+      if (v === null || v === undefined || v === '') return null;
+      if (typeof v === 'object') return JSON.stringify(v);
+      return v;
+    };
+    return normalize(a) === normalize(b);
+  };
+
+  const grouped = new Set(MERGE_TOGETHER.flat());
+  let vanGroupSource: Record<string, any> = currentServerData;
+  for (const group of MERGE_TOGETHER) {
+    const keys = group.filter((k) => k in cachedFormData || k in currentServerData);
+    if (keys.length === 0) continue;
+    // A field newer than the draft (e.g. vanDay, added after it was saved) is
+    // in neither snapshot, so it can't be compared directly.
+    const newerThanDraft = (k: string) => !(k in cachedFormData) && !(k in originalServerData);
+    const compared = keys.filter((k) => !newerThanDraft(k));
+    const userChanged = compared.some((k) => !valuesEqual(cachedFormData[k], originalServerData[k]));
+    // vanDay is the booked day (scheduled date, else requested). A reschedule
+    // changes only that, not the date box, so an older draft's snapshot can't
+    // show it. Its best record of the day is the date it started from: if the
+    // server's booked day differs, treat the date as changed on the server so
+    // the draft can't overwrite a confirmed date. (If the event was already
+    // rescheduled before the draft, the drafted date gives way too, shown as a
+    // conflict, which is the safe direction.)
+    const bookedDayMoved =
+      newerThanDraft('vanDay') &&
+      keys.includes('vanDay') &&
+      'eventDate' in originalServerData &&
+      !valuesEqual(currentServerData.vanDay, originalServerData.eventDate);
+    const serverChanged =
+      bookedDayMoved || compared.some((k) => !valuesEqual(currentServerData[k], originalServerData[k]));
+    // Same rule as single fields: both changed -> the server wins.
+    const source = userChanged && !serverChanged ? cachedFormData : currentServerData;
+    if (group.includes('vanTeamOk')) vanGroupSource = source;
+    for (const k of keys) {
+      if (!newerThanDraft(k)) mergedData[k] = source[k];
+      // The draft moved the date: the van's day is that new date (as
+      // withEventDate sets it). Otherwise the server's value stands.
+      else if (k === 'vanDay' && source === cachedFormData) mergedData[k] = cachedFormData.eventDate;
+      else mergedData[k] = currentServerData[k];
+    }
+    if (userChanged && serverChanged) conflicts.push(...keys);
+    else if (userChanged) userChangesPreserved.push(...keys);
+    else if (serverChanged) serverUpdates.push(...keys);
+  }
+
+  for (const key of Object.keys(cachedFormData)) {
+    if (grouped.has(key)) continue;
+    const cachedValue = cachedFormData[key];
+    const originalValue = originalServerData[key];
+    const currentValue = currentServerData[key];
+    const userChangedField = !valuesEqual(cachedValue, originalValue);
+    const serverChangedField = !valuesEqual(currentValue, originalValue);
+
+    if (userChangedField && serverChangedField) {
+      conflicts.push(key);
+      mergedData[key] = currentValue;
+    } else if (userChangedField) {
+      userChangesPreserved.push(key);
+      mergedData[key] = cachedValue;
+    } else if (serverChangedField) {
+      serverUpdates.push(key);
+      mergedData[key] = currentValue;
+    }
+  }
+
+  // "Events team OK'd sharing the van" belongs to the day it was ticked for:
+  // the draft's day if the van group came from the draft, else the server's.
+  // If the recovered form ends up on another day, the OK doesn't carry over.
+  if ('vanTeamOk' in mergedData && mergedData.vanTeamOk === true) {
+    const dayOf = (d: Record<string, any>) => d.vanDay || d.eventDate;
+    if (!valuesEqual(dayOf(vanGroupSource), dayOf(mergedData))) {
+      mergedData.vanTeamOk = false;
+      if (!conflicts.includes('vanTeamOk')) conflicts.push('vanTeamOk');
+    }
+  }
+
+  if (!mergedData.status) {
+    // ?? not ||: a blank stored status (Needs Review) stays blank.
+    mergedData.status = currentServerData.status ?? 'new';
+  }
+
+  return { mergedData, conflicts, serverUpdates, userChangesPreserved };
 }

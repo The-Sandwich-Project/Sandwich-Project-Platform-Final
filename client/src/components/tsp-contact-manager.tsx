@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import type { RecipientTspContact, User as AppUser } from '@shared/schema';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface TSPContactManagerProps {
   recipientId: number;
@@ -540,7 +541,7 @@ export default function TSPContactManager({
             onClick={() => setIsAddModalOpen(true)}
             size="sm"
             variant="outline"
-            className="text-xs h-6 px-2"
+            className="text-sm h-6 px-2"
           >
             <Plus className="w-3 h-3 mr-1" />
             Add
@@ -562,12 +563,12 @@ export default function TSPContactManager({
                       'Unnamed Contact'}
                   </span>
                   {contact.userEmail && (
-                    <span className="text-xs text-slate-500">
+                    <span className="text-sm text-slate-500">
                       ({contact.userEmail})
                     </span>
                   )}
                   {contact.isPrimary && (
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge variant="secondary" className="text-sm">
                       Primary
                     </Badge>
                   )}
@@ -594,7 +595,7 @@ export default function TSPContactManager({
             ))}
           </div>
         ) : (
-          <div className="text-xs text-slate-500 italic">
+          <div className="text-sm text-slate-500 italic">
             No TSP contacts assigned
           </div>
         )}
@@ -825,7 +826,7 @@ export default function TSPContactManager({
 
                       {contact.contactPhone && (
                         <div className="text-sm text-gray-600">
-                          📞 {contact.contactPhone}
+                          📞 {formatPhoneDisplay(contact.contactPhone)}
                         </div>
                       )}
 

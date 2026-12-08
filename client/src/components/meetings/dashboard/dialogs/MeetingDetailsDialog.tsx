@@ -234,10 +234,10 @@ export function MeetingDetailsDialog({
                                     {item.description}
                                   </p>
                                 )}
-                                <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500">
+                                <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-sm text-gray-500">
                                   <span>Presenter: {item.submittedBy}</span>
                                   <span>Time: {item.estimatedTime || '5 min'}</span>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     {item.type.replace('_', ' ')}
                                   </Badge>
                                 </div>

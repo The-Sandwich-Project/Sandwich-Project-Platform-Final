@@ -7,7 +7,8 @@
  * - Last 5 completed events for historical context
  */
 
-import sgMail from '@sendgrid/mail';
+import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
+import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
 import { eq, and, or, inArray, desc, gte, lte, sql } from 'drizzle-orm';
@@ -24,11 +25,6 @@ import {
   ContactAttemptLogEntry,
 } from './notification-tiers';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
-
-// Initialize SendGrid if available
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-}
 
 // ============================================================================
 // DIGEST DATA GATHERING
@@ -74,14 +70,12 @@ async function getActiveEventsForContact(tspContactId: string): Promise<DigestEv
         event.status || 'new',
         event.lastContactAttempt,
         eventDate,
-        event.toolkitStatus,
-        event.isCorporatePriority || false
+        event.toolkitStatus
       ),
       urgency: getEventUrgency(
         event.status || 'new',
         eventDate,
-        event.lastContactAttempt,
-        event.isCorporatePriority || false
+        event.lastContactAttempt
       ),
       daysSinceLastContact,
       contactName: event.contactName || null,
@@ -196,8 +190,6 @@ async function getTotalCompletedCount(tspContactId: string): Promise<number> {
  */
 async function getUpcomingContactNeededEvents(tspContactId: string): Promise<DigestEventSummary[]> {
   const now = new Date();
-  const sevenDaysFromNow = new Date(now);
-  sevenDaysFromNow.setDate(now.getDate() + 7);
 
   const events = await db
     .select()
@@ -212,9 +204,11 @@ async function getUpcomingContactNeededEvents(tspContactId: string): Promise<Dig
         ),
         // Include 'rescheduled' — rescheduled events still appear in the digest.
         inArray(eventRequests.status, ['scheduled', 'rescheduled']),
-        // Event is happening within the next 7 days
-        gte(eventRequests.scheduledEventDate, now),
-        lte(eventRequests.scheduledEventDate, sevenDaysFromNow),
+        // Event is happening within the next 7 days (tomorrow through today+7,
+        // Eastern calendar days). Compare day keys: binding the instant `now`
+        // to a date column would compare against today's UTC day instead.
+        sql`${eventRequests.scheduledEventDate} > ${getTodayString(now)}::date`,
+        sql`${eventRequests.scheduledEventDate} <= ${addDaysToDateKey(getTodayString(now), 7)}::date`,
         // Event was put on the calendar at least 14 days before the event date
         // i.e. scheduledEventDate - statusChangedAt > 14 days
         sql`${eventRequests.scheduledEventDate} - ${eventRequests.statusChangedAt} > interval '14 days'`
@@ -476,8 +470,8 @@ export function buildDigestEmailHtml(data: WeeklyDigestData): string {
                         </div>
                       </td>
                       <td style="width: 25%; padding: 8px;">
-                        <div style="background: #F5F3FF; border-radius: 8px; padding: 16px; text-align: center;">
-                          <div style="font-size: 28px; font-weight: 700; color: #7C3AED;">${data.stats.totalCompletedAllTime}</div>
+                        <div style="background: #E9EFF3; border-radius: 8px; padding: 16px; text-align: center;">
+                          <div style="font-size: 28px; font-weight: 700; color: #114154;">${data.stats.totalCompletedAllTime}</div>
                           <div style="font-size: 11px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.5px;">All Time</div>
                         </div>
                       </td>
@@ -762,8 +756,8 @@ export function buildDigestEmailText(data: WeeklyDigestData): string {
  * Send weekly digest email to a single TSP contact
  */
 export async function sendWeeklyDigestEmail(data: WeeklyDigestData): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) {
-    logger.warn('SendGrid not configured - skipping weekly digest email');
+  if (!isEmailConfigured()) {
+    logger.warn('Twilio Email not configured - skipping weekly digest email');
     return false;
   }
 
@@ -776,7 +770,7 @@ export async function sendWeeklyDigestEmail(data: WeeklyDigestData): Promise<boo
       text: buildDigestEmailText(data),
     };
 
-    await sgMail.send(msg);
+    await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
     logger.log(`Weekly digest sent to ${data.tspContactEmail} (${data.stats.totalActive} active, ${data.stats.needsUrgentAttention} urgent)`);
     return true;
   } catch (error) {
@@ -831,19 +825,23 @@ async function getAllActiveTspContacts(): Promise<string[]> {
 
   if (contactIds.size === 0) return [];
 
-  // Filter out users who have opted out of the weekly portfolio digest.
-  // This applies to everyone, including the auto-included admin — if the
-  // admin opts out, they stop receiving it.
+  // Keep only active users who haven't opted out of the weekly portfolio
+  // digest. Deactivated users can still be listed as a contact on old active
+  // events, so the event query alone isn't enough. The opt-out applies to
+  // everyone, including the auto-included admin.
   const ids = Array.from(contactIds);
-  const optedOut = await db
+  const eligible = await db
     .select({ id: users.id })
     .from(users)
-    .where(and(inArray(users.id, ids), eq(users.weeklyDigestOptOut, true)));
+    .where(
+      and(
+        inArray(users.id, ids),
+        eq(users.isActive, true),
+        sql`${users.weeklyDigestOptOut} IS NOT TRUE`
+      )
+    );
 
-  if (optedOut.length === 0) return ids;
-
-  const optedOutSet = new Set(optedOut.map((u) => u.id));
-  return ids.filter((id) => !optedOutSet.has(id));
+  return eligible.map((u) => u.id);
 }
 
 /**

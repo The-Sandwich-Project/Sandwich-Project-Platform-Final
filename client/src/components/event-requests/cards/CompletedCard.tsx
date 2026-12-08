@@ -1,3 +1,4 @@
+import { eventDayStart } from '@/lib/date-utils';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,7 +39,7 @@ import {
 } from 'lucide-react';
 import { formatTime12Hour, formatEventDate } from '@/components/event-requests/utils';
 import { useEventQueries } from '../hooks/useEventQueries';
-import { formatSandwichTypesDisplay, parseSandwichTypes } from '@/lib/sandwich-utils';
+import { formatSandwichTypesDisplay, parseSandwichTypes, formatEventEstimate } from '@/lib/sandwich-utils';
 import { hasActiveSandwichRange } from '@shared/sandwich-count-utils';
 import { getDisplayName } from '@/lib/userHelpers';
 import { extractNameFromCustomId } from '@/lib/utils';
@@ -59,7 +60,7 @@ import type { EventRequest } from '@shared/schema';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
 import { useMessageAboutEvent } from '@/components/chat/chat-dock-context';
 import { useEventCollaboration } from '@/hooks/use-event-collaboration';
-import { CommentThread, CompactPresenceBadge } from '@/components/collaboration';
+import { CompactPresenceBadge } from '@/components/collaboration';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -95,6 +96,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { EventNotesSection } from './EventNotesSection';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 /**
  * Only http(s) links are allowed for the social-media post link. Guards against
@@ -173,6 +176,8 @@ interface CardHeaderProps {
   presentUsers?: Array<{ userId: string; userName: string; joinedAt: Date; lastHeartbeat: Date; socketId: string }>;
   currentUserId?: string;
   canEditTspContact?: boolean;
+  /** Shown at the right end of the header's top row (e.g. "Add Action"). */
+  headerAction?: React.ReactNode;
 }
 
 const CardHeader: React.FC<CardHeaderProps> = ({
@@ -206,6 +211,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   presentUsers = [],
   currentUserId = '',
   canEditTspContact = false,
+  headerAction,
 }) => {
   const StatusIcon = statusIcons[request.status as keyof typeof statusIcons] || statusIcons.new;
   
@@ -225,7 +231,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const isPast = (() => {
     if (!displayDate) return false;
     // Parse the event date as midnight local time (not UTC)
-    const eventDate = new Date(displayDate + 'T00:00:00');
+    const eventDate = eventDayStart(displayDate);
     // Get today's date at midnight local time
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -236,12 +242,12 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   // Calculate relative time
   const getRelativeTime = (dateString: string) => {
     // Fix timezone issue by treating both dates as local
-    const date = new Date(dateString + 'T00:00:00');
+    const date = eventDayStart(dateString);
     const today = new Date();
     today.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
     
     const diffTime = date.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Tomorrow';
@@ -286,7 +292,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   const isEditingDepartment = isEditingThisCard && editingField === 'department';
 
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3 mb-3">
       <div className="flex items-start space-x-3">
         <div className="flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -325,7 +331,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     size="sm"
                     variant="ghost"
                     onClick={() => startEditing('organizationName', request.organizationName || '')}
-                    className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:h-6"
                     title="Edit organization name"
                     data-testid="button-edit-org-name"
                   >
@@ -368,7 +374,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         size="sm"
                         variant="ghost"
                         onClick={() => startEditing('department', request.department || '')}
-                        className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:h-6"
                         title={request.department ? "Edit department" : "Add department"}
                         data-testid="button-edit-department"
                       >
@@ -423,7 +429,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{request.isConfirmed ? indicatorTooltips.dateConfirmed : indicatorTooltips.datePending}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Click to toggle</p>
+                  <p className="text-sm text-muted-foreground mt-1">Click to toggle</p>
                 </TooltipContent>
               </Tooltip>
             )}
@@ -477,27 +483,10 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 </TooltipContent>
               </Tooltip>
             )}
-            {/* Corporate Priority Badge */}
-            {(request as any).isCorporatePriority && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge className="px-2.5 py-1 text-sm font-medium shadow-sm inline-flex items-center whitespace-nowrap bg-gradient-to-br from-[#B8860B] to-[#DAA520] text-white cursor-help">
-                    <Building className="w-3 h-3 mr-1" />
-                    Corporate
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-xs">
-                  <div className="space-y-1">
-                    <p className="font-medium">This was a Corporate Event</p>
-                    <p className="text-sm">Required immediate contact and core team member attendance.</p>
-                  </div>
-                </TooltipContent>
-              </Tooltip>
-            )}
             {request.selfTransport && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge className="bg-amber-50 text-amber-800 border border-amber-400 text-xs sm:text-sm font-medium inline-flex items-center gap-1 cursor-help">
+                  <Badge className="bg-amber-50 text-amber-800 border border-amber-400 text-sm sm:text-sm font-medium inline-flex items-center gap-1 cursor-help">
                     <Car className="w-3 h-3" />
                     <span className="hidden sm:inline">Self-Transport</span>
                     <span className="sm:hidden">Self</span>
@@ -517,13 +506,13 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                 <span className="ml-2">• {request.email}</span>
               )}
               {request.phone && (
-                <span className="ml-2">• {request.phone}</span>
+                <span className="ml-2">• {formatPhoneDisplay(request.phone)}</span>
               )}
             </div>
             {/* Backup Contact */}
             {((request as any).backupContactFirstName || (request as any).backupContactLastName || (request as any).backupContactEmail || (request as any).backupContactPhone) && (
               <div className="text-sm text-gray-600 mb-2 pl-2 border-l-2 border-gray-300">
-                <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Backup Contact</div>
+                <div className="text-sm font-semibold text-gray-500 uppercase mb-1">Backup Contact</div>
                 <div>
                   {((request as any).backupContactFirstName || (request as any).backupContactLastName) && (
                     <strong>
@@ -568,7 +557,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         size="sm" 
                         variant="outline" 
                         onClick={() => setTspContactInputMode?.('text')}
-                        className="h-7 px-2 text-xs"
+                        className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                         title="Switch to custom name"
                       >
                         or enter name
@@ -587,17 +576,17 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         size="sm" 
                         variant="outline" 
                         onClick={() => setTspContactInputMode?.('dropdown')}
-                        className="h-7 px-2 text-xs"
+                        className="h-7 px-2 text-sm md:min-h-0 md:h-7"
                         title="Switch to user dropdown"
                       >
                         or select user
                       </Button>
                     </>
                   )}
-                  <Button size="sm" onClick={saveTspContact} disabled={updateTspContactMutation?.isPending} className="h-7 px-2">
+                  <Button size="sm" onClick={saveTspContact} disabled={updateTspContactMutation?.isPending} className="h-7 px-2 md:min-h-0 md:h-7">
                     <Save className="w-3 h-3" />
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={cancelTspContactEdit} className="h-7 px-2">
+                  <Button size="sm" variant="ghost" onClick={cancelTspContactEdit} className="h-7 px-2 md:min-h-0 md:h-7">
                     <X className="w-3 h-3" />
                   </Button>
                 </div>
@@ -609,7 +598,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
                       </span>
                       {request.tspContactAssignedDate && (
-                        <span className="ml-2 text-xs text-gray-500">
+                        <span className="ml-2 text-sm text-gray-500">
                           (assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()})
                         </span>
                       )}
@@ -618,7 +607,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                           size="sm"
                           variant="ghost"
                           onClick={startEditingTspContact}
-                          className="ml-2 h-6 w-6 p-0 text-[#236383] hover:bg-[#236383]/10 transition-opacity opacity-0 group-hover:opacity-100"
+                          className="ml-2 h-6 w-6 p-0 text-[#236383] hover:bg-[#236383]/10 transition-opacity opacity-0 group-hover:opacity-100 md:min-h-0 md:min-w-0 md:h-6"
                           title="Edit TSP contact"
                         >
                           <Edit2 className="w-3 h-3" />
@@ -630,7 +619,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       size="sm"
                       variant="outline"
                       onClick={startEditingTspContact}
-                      className="ml-2 h-7 px-3 text-xs"
+                      className="ml-2 h-7 px-3 text-sm md:min-h-0 md:h-7"
                     >
                       Assign TSP Contact
                     </Button>
@@ -700,7 +689,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => startEditing(dateFieldToEdit, formatDateForInput(displayDate?.toString() || ''))}
-                      className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:h-6"
                       title={`Edit ${dateLabel}`}
                       data-testid="button-edit-date"
                     >
@@ -755,7 +744,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                         size="sm"
                         variant="ghost"
                         onClick={() => startEditing('eventAddress', request.eventAddress || '')}
-                        className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                        className="h-6 px-2 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 md:min-h-0 md:h-6"
                         title={request.eventAddress ? 'Edit address' : 'Add address'}
                         data-testid="button-edit-event-address-header"
                       >
@@ -769,6 +758,8 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         </div>
       </div>
+      {/* Top-right on wider screens; on phones it drops below the header so the name keeps the full width. */}
+      {headerAction && <div className="shrink-0 self-end sm:self-auto">{headerAction}</div>}
     </div>
   );
 };
@@ -941,7 +932,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
               <div className="flex items-center gap-1">
                 <Badge
                   variant="outline"
-                  className="bg-[#FBAD3F]/20 text-[#D68319] border-[#FBAD3F] font-medium text-xs px-2 py-0.5 cursor-pointer hover:bg-[#FBAD3F]/30 transition-colors"
+                  className="bg-[#FBAD3F]/20 text-[#D68319] border-[#FBAD3F] font-medium text-sm px-2 py-0.5 cursor-pointer hover:bg-[#FBAD3F]/30 transition-colors"
                   title="Click to change to driver assignment"
                   onClick={() => {
                     if (canEdit && startEditing && saveEdit) {
@@ -966,7 +957,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
                       <React.Fragment key={driver.id}>
                         <Badge
                           variant="secondary"
-                          className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5 group relative"
+                          className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5 group relative"
                           data-testid={`badge-driver-${driver.id}`}
                         >
                           <span className="flex items-center gap-1">
@@ -1001,7 +992,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
                 ) : (
                   <Badge
                     variant="outline"
-                    className={`text-gray-400 border-gray-300 text-xs px-2 py-0.5 ${canEdit && onAssign ? 'cursor-pointer hover:bg-gray-100 hover:text-gray-600 hover:border-gray-400 transition-colors' : ''}`}
+                    className={`text-gray-400 border-gray-300 text-sm px-2 py-0.5 ${canEdit && onAssign ? 'cursor-pointer hover:bg-gray-100 hover:text-gray-600 hover:border-gray-400 transition-colors' : ''}`}
                     title={canEdit && onAssign ? "Click to assign a driver" : "No driver was assigned"}
                     onClick={() => { if (canEdit && onAssign) onAssign('driver'); }}
                   >
@@ -1026,7 +1017,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
                     <React.Fragment key={speaker.id}>
                       <Badge
                         variant="secondary"
-                        className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5 group relative"
+                        className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5 group relative"
                         data-testid={`badge-speaker-${speaker.id}`}
                       >
                         <span className="flex items-center gap-1">
@@ -1064,7 +1055,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
                   <React.Fragment key={volunteer.id}>
                     <Badge
                       variant="secondary"
-                      className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5 group relative"
+                      className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5 group relative"
                       data-testid={`badge-volunteer-${volunteer.id}`}
                     >
                       <span className="flex items-center gap-1">
@@ -1099,7 +1090,7 @@ const CardAssignments: React.FC<CardAssignmentsProps> = ({
             ) : (
               <Badge
                 variant="outline"
-                className={`text-gray-400 border-gray-300 text-xs px-2 py-0.5 ${canEdit && onAssign ? 'cursor-pointer hover:bg-gray-100 hover:text-gray-600 hover:border-gray-400 transition-colors' : ''}`}
+                className={`text-gray-400 border-gray-300 text-sm px-2 py-0.5 ${canEdit && onAssign ? 'cursor-pointer hover:bg-gray-100 hover:text-gray-600 hover:border-gray-400 transition-colors' : ''}`}
                 title={canEdit && onAssign ? "Click to assign a volunteer" : "No volunteer was assigned"}
                 onClick={() => { if (canEdit && onAssign) onAssign('volunteer'); }}
               >
@@ -1308,7 +1299,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
           <Share2 className="w-4 h-4 text-[#236383]" />
           <span className="font-semibold text-sm text-[#236383]">Social Media</span>
           {updateSocialMediaMutation.isPending && (
-            <span className="text-xs text-[#007e8c] ml-auto">Saving...</span>
+            <span className="text-sm text-[#007e8c] ml-auto">Saving...</span>
           )}
         </div>
 
@@ -1317,7 +1308,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
           {!request.socialMediaPostRequested && !request.socialMediaPostCompleted && (
             <Button
               onClick={handleMarkRequested}
-              className="bg-[#007e8c] hover:bg-[#236383] text-white text-xs px-3 py-1 h-8 w-full"
+              className="bg-[#007e8c] hover:bg-[#236383] text-white text-sm px-3 py-1 h-8 w-full md:min-h-0 md:h-8"
               disabled={updateSocialMediaMutation.isPending}
             >
               📱 Mark Social Media Requested
@@ -1328,7 +1319,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
           {request.socialMediaPostRequested && !request.socialMediaPostCompleted && (
             <>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-1 text-xs">
+                <div className="flex items-center gap-1 text-sm">
                   <span className="text-[#236383] font-medium">✓ Requested</span>
                   {showRequestedDate ? (
                     <Input
@@ -1338,7 +1329,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                         handleUpdateRequestedDate(e.target.value);
                         setShowRequestedDate(false);
                       }}
-                      className="h-6 text-xs border-[#47b3cb]"
+                      className="h-6 text-sm border-[#47b3cb]"
                       disabled={updateSocialMediaMutation.isPending}
                       onBlur={() => setShowRequestedDate(false)}
                       autoFocus
@@ -1346,7 +1337,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                   ) : (
                     <button
                       onClick={() => setShowRequestedDate(true)}
-                      className="text-[#007e8c] underline hover:text-[#236383] text-xs"
+                      className="text-[#007e8c] underline hover:text-[#236383] text-sm"
                     >
                       {formatDateForDisplay(request.socialMediaPostRequestedDate?.toString())}
                     </button>
@@ -1355,7 +1346,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                 
                 <Button
                   onClick={() => setShowInstagramDialog(true)}
-                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-xs px-3 py-1 h-7 w-full"
+                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-sm px-3 py-1 h-7 w-full md:min-h-0 md:h-7"
                   disabled={updateSocialMediaMutation.isPending}
                 >
                   Mark as Posted
@@ -1367,7 +1358,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
           {/* Posted - compact display */}
           {request.socialMediaPostCompleted && (
             <div className="space-y-2">
-              <div className="flex items-center gap-1 text-xs">
+              <div className="flex items-center gap-1 text-sm">
                 <span className="text-[#236383] font-medium">✓ Posted</span>
                 {showPostedDate ? (
                   <Input
@@ -1377,7 +1368,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                       handleUpdatePostedDate(e.target.value);
                       setShowPostedDate(false);
                     }}
-                    className="h-6 text-xs border-[#47b3cb]"
+                    className="h-6 text-sm border-[#47b3cb]"
                     disabled={updateSocialMediaMutation.isPending}
                     onBlur={() => setShowPostedDate(false)}
                     autoFocus
@@ -1385,7 +1376,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                 ) : (
                   <button
                     onClick={() => setShowPostedDate(true)}
-                    className="text-[#007e8c] underline hover:text-[#236383] text-xs"
+                    className="text-[#007e8c] underline hover:text-[#236383] text-sm"
                   >
                     {formatDateForDisplay(request.socialMediaPostCompletedDate?.toString())}
                   </button>
@@ -1394,7 +1385,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
               
               {/* Display notes (without Instagram link) */}
               {getNotesWithoutInstagramLink() && (
-                <div className="text-xs text-gray-600 bg-gray-50 rounded p-2 mb-2">
+                <div className="text-sm text-gray-600 bg-gray-50 rounded p-2 mb-2">
                   <div className="flex items-start gap-1">
                     <MessageCircle className="w-3 h-3 text-gray-500 mt-0.5" />
                     <span>{getNotesWithoutInstagramLink()}</span>
@@ -1412,7 +1403,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                       value={tempInstagramLink}
                       onChange={(e) => setTempInstagramLink(e.target.value)}
                       placeholder="https://instagram.com/..."
-                      className="h-6 text-xs border-[#E4405F]/30 flex-1"
+                      className="h-6 text-sm border-[#E4405F]/30 flex-1"
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -1429,7 +1420,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                     <Button
                       size="sm"
                       onClick={() => handleUpdateInstagramLink(tempInstagramLink)}
-                      className="bg-[#E4405F] hover:bg-[#C13584] text-white text-xs px-2 py-0.5 h-5"
+                      className="bg-[#E4405F] hover:bg-[#C13584] text-white text-sm px-2 py-0.5 h-5 md:min-h-0 md:h-5"
                       disabled={updateSocialMediaMutation.isPending}
                     >
                       <Save className="w-3 h-3 mr-1" />
@@ -1442,20 +1433,20 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                         setEditingInstagramLink(false);
                         setTempInstagramLink('');
                       }}
-                      className="text-xs px-2 py-0.5 h-5"
+                      className="text-sm px-2 py-0.5 h-5 md:min-h-0 md:h-5"
                     >
                       Cancel
                     </Button>
                   </div>
                 </div>
               ) : getInstagramLinkFromNotes() ? (
-                <div className="flex items-center gap-1 text-xs group">
+                <div className="flex items-center gap-1 text-sm group">
                   <Instagram className="w-3 h-3 text-[#E4405F]" />
                   <a 
                     href={getInstagramLinkFromNotes()!} 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="text-[#E4405F] underline hover:text-[#C13584] text-xs flex-1"
+                    className="text-[#E4405F] underline hover:text-[#C13584] text-sm flex-1"
                   >
                     View on Instagram
                   </a>
@@ -1485,7 +1476,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                     setTempInstagramLink('');
                     setEditingInstagramLink(true);
                   }}
-                  className="bg-[#E4405F]/10 hover:bg-[#E4405F]/20 text-[#E4405F] text-xs px-2 py-1 h-6 w-full"
+                  className="bg-[#E4405F]/10 hover:bg-[#E4405F]/20 text-[#E4405F] text-sm px-2 py-1 h-6 w-full md:min-h-0 md:h-6"
                 >
                   <Instagram className="w-3 h-3 mr-1" />
                   Add Instagram Link
@@ -1494,7 +1485,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
 
               {/* Compact Post Link */}
               {(request.socialMediaPostLink || editingPostLink) && (
-                <div className="text-xs">
+                <div className="text-sm">
                   {editingPostLink ? (
                     <div className="flex flex-col gap-1">
                       <Input
@@ -1502,7 +1493,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                         value={postLink}
                         onChange={(e) => setPostLink(e.target.value)}
                         placeholder="Post link..."
-                        className="h-6 text-xs border-[#47b3cb]"
+                        className="h-6 text-sm border-[#47b3cb]"
                         disabled={updateSocialMediaMutation.isPending}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleUpdatePostLink();
@@ -1516,7 +1507,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                         <Button
                           size="sm"
                           onClick={handleUpdatePostLink}
-                          className="bg-[#007e8c] hover:bg-[#236383] text-white text-xs px-2 py-1 h-6"
+                          className="bg-[#007e8c] hover:bg-[#236383] text-white text-sm px-2 py-1 h-6 md:min-h-0 md:h-6"
                           disabled={updateSocialMediaMutation.isPending}
                         >
                           Save
@@ -1528,7 +1519,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                             setPostLink(request.socialMediaPostLink || '');
                             setEditingPostLink(false);
                           }}
-                          className="text-xs px-2 py-1 h-6"
+                          className="text-sm px-2 py-1 h-6 md:min-h-0 md:h-6"
                           disabled={updateSocialMediaMutation.isPending}
                         >
                           Cancel
@@ -1545,12 +1536,12 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                     >
                       {request.socialMediaPostLink ? (
                         toSafeHttpUrl(request.socialMediaPostLink) ? (
-                          <a href={toSafeHttpUrl(request.socialMediaPostLink)!} target="_blank" rel="noopener noreferrer" className="text-[#007e8c] underline text-xs">
+                          <a href={toSafeHttpUrl(request.socialMediaPostLink)!} target="_blank" rel="noopener noreferrer" className="text-[#007e8c] underline text-sm">
                             View post
                           </a>
                         ) : (
                           // Stored value isn't a safe web URL — show inert text, never a clickable href.
-                          <span className="text-gray-500 text-xs" title={request.socialMediaPostLink}>Invalid link</span>
+                          <span className="text-gray-500 text-sm" title={request.socialMediaPostLink}>Invalid link</span>
                         )
                       ) : (
                         <span className="text-gray-500">Add link</span>
@@ -1564,7 +1555,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
               {!request.socialMediaPostLink && !editingPostLink && (
                 <Button
                   onClick={() => setEditingPostLink(true)}
-                  className="bg-[#47b3cb]/20 hover:bg-[#47b3cb]/30 text-[#236383] text-xs px-2 py-1 h-6 w-full"
+                  className="bg-[#47b3cb]/20 hover:bg-[#47b3cb]/30 text-[#236383] text-sm px-2 py-1 h-6 w-full md:min-h-0 md:h-6"
                 >
                   + Add link
                 </Button>
@@ -1580,13 +1571,13 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
           <DialogHeader>
             <DialogTitle>Mark Social Media as Posted</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-3">
             <p className="text-sm text-gray-600">
               Confirm that the social media post has been completed.
             </p>
             {request.socialMediaPostNotes && getNotesWithoutInstagramLink() && (
               <div className="bg-gray-50 rounded p-2">
-                <p className="text-xs text-gray-600">
+                <p className="text-sm text-gray-600">
                   <strong>Existing notes:</strong> {getNotesWithoutInstagramLink()}
                 </p>
               </div>
@@ -1605,7 +1596,7 @@ const SocialMediaTracking: React.FC<SocialMediaTrackingProps> = ({ request }) =>
                   className="w-full border-[#47b3cb] focus:border-[#007e8c]"
                 />
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 {getNotesWithoutInstagramLink() 
                   ? 'The Instagram link will be added to the existing notes'
                   : 'Add the Instagram post link if available'}
@@ -1673,7 +1664,6 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
   const messageAboutEvent = useMessageAboutEvent(request);
   const [showInstagramDialog, setShowInstagramDialog] = useState(false);
   const [instagramLink, setInstagramLink] = useState('');
-  const [showComments, setShowComments] = useState(false);
   const [showRecipientAllocationDialog, setShowRecipientAllocationDialog] = useState(false);
 
   // Collaboration hook for comments
@@ -2418,13 +2408,28 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
           presentUsers={collaboration.presentUsers}
           currentUserId={user?.id}
           canEditTspContact={canEditTspContact}
+          headerAction={
+            !request.nextAction && onAddNextAction ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onAddNextAction}
+                className="h-7 text-sm border-slate-300 text-slate-600 hover:bg-slate-100 md:min-h-0 md:h-7"
+                data-testid="button-add-action-completed"
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                Add Action
+              </Button>
+            ) : null
+          }
         />
 
-        {/* Next Action - shown when one exists; otherwise an "Add Action" affordance
-            is offered below. Mirrors the InProcessCard pattern so behavior is
+        {/* Next Action - shown when one exists; otherwise the "Add Action" button
+            sits at the right end of the header row (it used to take a row of its
+            own here). Mirrors the InProcessCard pattern so behavior is
             consistent across statuses. */}
         {request.nextAction ? (
-          <div className="mb-4 p-3 bg-amber-50 border-2 border-amber-300 rounded-lg">
+          <div className="mb-3 p-3 bg-amber-50 border-2 border-amber-300 rounded-lg">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
               <div className="flex items-start gap-2 flex-1 min-w-0">
                 <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
@@ -2439,7 +2444,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={onEditNextAction}
-                    className="h-7 text-xs border-amber-400 text-amber-700 hover:bg-amber-100"
+                    className="h-7 text-sm border-amber-400 text-amber-700 hover:bg-amber-100 md:min-h-0 md:h-7"
                   >
                     <Edit2 className="w-3 h-3 mr-1" />
                     Edit
@@ -2450,7 +2455,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     size="sm"
                     variant="default"
                     onClick={onCompleteNextAction}
-                    className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white"
+                    className="h-7 text-sm bg-green-600 hover:bg-green-700 text-white md:min-h-0 md:h-7"
                   >
                     <CheckCircle className="w-3 h-3 mr-1" />
                     Complete
@@ -2459,19 +2464,6 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
               </div>
             </div>
           </div>
-        ) : onAddNextAction ? (
-          <div className="mb-3 flex justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onAddNextAction}
-              className="h-7 text-xs border-slate-300 text-slate-600 hover:bg-slate-100"
-              data-testid="button-add-action-completed"
-            >
-              <Plus className="w-3 h-3 mr-1" />
-              Add Action
-            </Button>
-          </div>
         ) : null}
 
         {/* Main content split into two columns on lg+ so the card isn't a
@@ -2479,7 +2471,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
             Column 2: event summary (date history, recipients/team, follow-ups,
             completion notes). Mirrors the InProcessCard / ScheduledCardEnhanced
             two-column layout. */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 mb-4 lg:items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-3 mb-3 lg:items-start">
           {/* Column 1 */}
           <div className="space-y-3 min-w-0">
         {/* At-a-glance: sandwiches + social — minimal, expand only when needed */}
@@ -2502,11 +2494,11 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     if (e.key === 'Escape') cancelSandwichCountEdit();
                   }}
                 />
-                <Button size="sm" onClick={saveSandwichCount} disabled={updateSandwichCountMutation.isPending} className="h-7">
+                <Button size="sm" onClick={saveSandwichCount} disabled={updateSandwichCountMutation.isPending} className="h-7 md:min-h-0 md:h-7">
                   <Save className="w-3 h-3 mr-1" />
                   Save
                 </Button>
-                <Button size="sm" variant="ghost" onClick={cancelSandwichCountEdit} className="h-7">
+                <Button size="sm" variant="ghost" onClick={cancelSandwichCountEdit} className="h-7 md:min-h-0 md:h-7">
                   <X className="w-3 h-3 mr-1" />
                   Cancel
                 </Button>
@@ -2515,27 +2507,9 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
               <>
                 <span className="text-gray-700">
                   Planned <strong className="font-semibold">
-                    {(() => {
-                      const hasRange = hasActiveSandwichRange(
-                        request.estimatedSandwichCountMin,
-                        request.estimatedSandwichCountMax,
-                        request.estimatedSandwichCount,
-                      );
-                      if (hasRange) {
-                        const rangeType = (request as any).estimatedSandwichRangeType;
-                        const typeLabel = rangeType ? SANDWICH_TYPES.find(t => t.value === rangeType)?.label : null;
-                        return `${request.estimatedSandwichCountMin}-${request.estimatedSandwichCountMax}${typeLabel ? ` ${typeLabel}` : ''}`;
-                      }
-                      if (request.estimatedSandwichCount) {
-                        return formatSandwichTypesDisplay(request.sandwichTypes, request.estimatedSandwichCount ?? undefined);
-                      }
-                      const parsedTypes = parseSandwichTypes(request.sandwichTypes);
-                      const totalFromTypes = parsedTypes?.reduce((sum, t) => sum + (typeof t.quantity === 'number' ? t.quantity : 0), 0) ?? 0;
-                      if (totalFromTypes > 0) {
-                        return formatSandwichTypesDisplay(request.sandwichTypes, undefined);
-                      }
-                      return <span className="text-gray-400 italic">not set</span>;
-                    })()}
+                    {formatEventEstimate(request, '') || (
+                      <span className="text-gray-400 italic">not set</span>
+                    )}
                   </strong>
                 </span>
                 <span className="text-gray-400">·</span>
@@ -2558,7 +2532,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                   size="sm"
                   variant="ghost"
                   onClick={startEditingSandwichCount}
-                  className="h-6 px-1.5 text-xs text-gray-500 hover:text-gray-800"
+                  className="h-6 px-1.5 text-sm text-gray-500 hover:text-gray-800 md:min-h-0 md:h-6"
                   title="Edit delivered count"
                 >
                   <Edit2 className="w-3 h-3 mr-1" />
@@ -2586,7 +2560,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                   href={instagramLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-[#236383] hover:underline"
+                  className="inline-flex items-center gap-1 text-sm text-[#236383] hover:underline"
                 >
                   <Instagram className="w-3 h-3" />
                   View
@@ -2608,7 +2582,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                       socialMediaPostRequestedDate: todayDate,
                     });
                   }}
-                  className="bg-[#007e8c] hover:bg-[#236383] text-white text-xs h-7 px-2"
+                  className="bg-[#007e8c] hover:bg-[#236383] text-white text-sm h-7 px-2 md:min-h-0 md:h-7"
                   disabled={updateSocialMediaMutation.isPending}
                 >
                   Mark Requested
@@ -2618,7 +2592,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                 <Button
                   size="sm"
                   onClick={() => setShowInstagramDialog(true)}
-                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-xs h-7 px-2"
+                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-sm h-7 px-2 md:min-h-0 md:h-7"
                   disabled={updateSocialMediaMutation.isPending}
                 >
                   Mark Posted
@@ -2628,7 +2602,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                 <Button
                   size="sm"
                   onClick={() => setShowInstagramDialog(true)}
-                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-xs h-7 px-2"
+                  className="bg-[#fbad3f] hover:bg-[#a31c41] text-white text-sm h-7 px-2 md:min-h-0 md:h-7"
                   disabled={updateSocialMediaMutation.isPending}
                 >
                   <Instagram className="w-3 h-3 mr-1" />
@@ -2641,7 +2615,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-xs text-gray-500 hover:text-gray-800"
+                      className="h-7 px-2 text-sm text-gray-500 hover:text-gray-800 md:min-h-0 md:h-7"
                       disabled={updateSocialMediaMutation.isPending}
                       title="Edit social status"
                     >
@@ -2650,7 +2624,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                       <ChevronDown className="w-3 h-3 ml-1" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="text-xs">
+                  <DropdownMenuContent align="end" className="text-sm">
                     {request.socialMediaPostCompleted && (
                       <DropdownMenuItem
                         onClick={() =>
@@ -2700,7 +2674,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
               const requestedDiffers = requestedDate && requestedDate !== eventDate;
               if (!requestedDiffers && backupDates.length === 0) return null;
               return (
-                <div className="bg-gray-50 rounded-md px-3 py-2 text-xs text-gray-600 space-y-1">
+                <div className="bg-gray-50 rounded-md px-3 py-2 text-sm text-gray-600 space-y-1">
                   <div className="font-medium text-gray-700">Date history</div>
                   {requestedDiffers && (
                     <div>
@@ -2742,7 +2716,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                   {(request as any).recipientAllocations && ((request as any).recipientAllocations as RecipientAllocation[]).some(a => a.sandwichCount > 0) ? (
                     <RecipientAllocationDisplay
                       allocations={(request as any).recipientAllocations as RecipientAllocation[]}
-                      className="text-xs"
+                      className="text-sm"
                     />
                   ) : assignedRecipientInfo.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
@@ -2750,7 +2724,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                         <Badge
                           key={index}
                           variant="secondary"
-                          className="bg-white text-[#236383] border border-[#236383]/30 text-xs flex items-center gap-1"
+                          className="bg-white text-[#236383] border border-[#236383]/30 text-sm flex items-center gap-1"
                           data-testid={`badge-${item.type}-${index}`}
                         >
                           {item.icon}
@@ -2759,14 +2733,14 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <span className="text-gray-500 italic text-xs">(none)</span>
+                    <span className="text-gray-500 italic text-sm">(none)</span>
                   )}
                   {canEditOrgDetails && (
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => setShowRecipientAllocationDialog(true)}
-                      className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:min-w-0 md:h-5"
                       title={assignedRecipientInfo.length > 0 ? "Edit recipients" : "Add recipients"}
                     >
                       <Edit2 className="w-3 h-3" />
@@ -2782,7 +2756,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                   {request.selfTransport ? (
                     <Badge
                       variant="outline"
-                      className="bg-[#FBAD3F]/20 text-[#D68319] border-[#FBAD3F] font-medium text-xs px-2 py-0.5"
+                      className="bg-[#FBAD3F]/20 text-[#D68319] border-[#FBAD3F] font-medium text-sm px-2 py-0.5"
                       title={indicatorTooltips.selfTransport}
                     >
                       <Car className="w-3 h-3 mr-1" />
@@ -2796,7 +2770,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                           size="sm"
                           variant="ghost"
                           onClick={() => openAssignmentDialog('driver')}
-                          className="h-5 w-5 p-0 hover:bg-[#236383]/10"
+                          className="h-5 w-5 p-0 hover:bg-[#236383]/10 md:min-h-0 md:min-w-0 md:h-5"
                           title="Add driver"
                         >
                           <UserPlus className="w-3 h-3 text-[#236383]" />
@@ -2808,7 +2782,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                             <Badge
                               key={driver.id}
                               variant="secondary"
-                              className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5"
+                              className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5"
                             >
                               {driver.name}
                               {canEditAssignments && handleRemoveAssignment && (
@@ -2823,7 +2797,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                           ))}
                         </div>
                       ) : (
-                        <span className="text-gray-500 italic text-xs">(none)</span>
+                        <span className="text-gray-500 italic text-sm">(none)</span>
                       )}
                     </>
                   )}
@@ -2842,7 +2816,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                           <Badge
                             key={speaker.id}
                             variant="secondary"
-                            className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5"
+                            className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5"
                           >
                             {speaker.name}
                           </Badge>
@@ -2863,7 +2837,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => openAssignmentDialog('volunteer')}
-                      className="h-5 w-5 p-0 hover:bg-[#236383]/10"
+                      className="h-5 w-5 p-0 hover:bg-[#236383]/10 md:min-h-0 md:min-w-0 md:h-5"
                       title="Add volunteer"
                     >
                       <UserPlus className="w-3 h-3 text-[#236383]" />
@@ -2875,7 +2849,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                         <Badge
                           key={volunteer.id}
                           variant="secondary"
-                          className="bg-[#236383]/10 text-[#236383] text-xs px-2 py-0.5"
+                          className="bg-[#236383]/10 text-[#236383] text-sm px-2 py-0.5"
                         >
                           {volunteer.name}
                           {canEditAssignments && handleRemoveAssignment && (
@@ -2890,7 +2864,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <span className="text-gray-500 italic text-xs">(none)</span>
+                    <span className="text-gray-500 italic text-sm">(none)</span>
                   )}
                 </div>
               </div>
@@ -2925,47 +2899,14 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
           </div>
         </div>
 
-        {/* Communication & Notes Section */}
-        {request.id && (
-          <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowComments(!showComments)}
-              className="w-full justify-between text-gray-700 hover:text-gray-700 hover:bg-gray-50 font-medium p-2 h-auto mb-2"
-            >
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-gray-600" />
-                <h3 className="text-sm font-semibold">Team Comments</h3>
-                {collaboration.comments && collaboration.comments.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">
-                    {collaboration.comments.length}
-                  </Badge>
-                )}
-              </div>
-              {showComments ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </Button>
-
-            {showComments && (
-              <div className="mt-3 max-h-[500px]">
-                <CommentThread
-                  comments={collaboration.comments || []}
-                  currentUserId={user?.id || ''}
-                  currentUserName={
-                    user?.displayName ||
-                    getDisplayName(user?.firstName ?? undefined, user?.lastName ?? undefined, user?.email ?? undefined)
-                  }
-                  eventId={request.id}
-                  onAddComment={collaboration.addComment}
-                  onEditComment={collaboration.updateComment}
-                  onDeleteComment={collaboration.deleteComment}
-                  isLoading={collaboration.commentsLoading || false}
-                />
-              </div>
-            )}
-
-          </div>
-        )}
+        {/* Notes: New Event Flags on New cards, read-only earlier comments elsewhere */}
+        <EventNotesSection
+          eventId={request.id}
+          mode="earlier"
+          collaboration={collaboration}
+          currentUserId={user?.id || ''}
+          currentUserName={(user as any)?.fullName || user?.email || ''}
+        />
 
         {/* Action Buttons */}
         <TooltipProvider>
@@ -3020,7 +2961,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={onFollowUp1Month}
-                    className="bg-purple-50 hover:bg-purple-100"
+                    className="bg-brand-tint hover:bg-brand-light-blue/20"
                   >
                     <MessageCircle className="w-4 h-4 mr-1" />
                     1-Month Follow-up
@@ -3189,7 +3130,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
               e.stopPropagation();
               setShowAuditLog(!showAuditLog);
             }}
-            className="w-full justify-between text-gray-600 hover:text-gray-800 p-2 h-8"
+            className="w-full justify-between text-gray-600 hover:text-gray-800 p-2 h-8 md:min-h-0 md:h-8"
             data-testid="button-toggle-audit-log"
             type="button"
           >
@@ -3222,7 +3163,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
           <DialogHeader>
             <DialogTitle>Mark Social Media as Posted</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-3">
             <p className="text-sm text-gray-600">
               Confirm that the social media post has been completed.
             </p>
@@ -3237,7 +3178,7 @@ export const CompletedCard: React.FC<CompletedCardProps> = ({
                 onChange={(e) => setInstagramLink(e.target.value)}
                 className="w-full"
               />
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-500">
                 Add a link to the Instagram post if available
               </p>
             </div>

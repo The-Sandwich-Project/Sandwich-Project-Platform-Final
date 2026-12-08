@@ -1,4 +1,4 @@
-import { MailService } from '@sendgrid/mail';
+import { sendEmailOrThrow, isEmailConfigured } from './services/email';
 import {
   NotificationTypes,
   type NotificationType,
@@ -11,15 +11,10 @@ import { eq } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
 import { FROM_EMAIL as ORG_FROM_EMAIL } from './config/organization';
 
-if (!process.env.SENDGRID_API_KEY) {
+if (!isEmailConfigured()) {
   logger.warn(
-    'SENDGRID_API_KEY environment variable not set. Email notifications will be disabled.'
+    'Twilio Email is not configured. Email notifications will be disabled.'
   );
-}
-
-const mailService = new MailService();
-if (process.env.SENDGRID_API_KEY) {
-  mailService.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
 export class NotificationService {
@@ -34,9 +29,9 @@ export class NotificationService {
     messageContent: string,
     contextType?: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
+    if (!isEmailConfigured()) {
       logger.log(
-        'Direct message email notification skipped - no SendGrid API key configured'
+        'Direct message email notification skipped - Twilio Email not configured'
       );
       return false;
     }
@@ -69,7 +64,7 @@ export class NotificationService {
         text: `New message from ${senderName}: ${messageContent}\n\nView the message at: ${process.env.REPL_URL || 'https://your-platform-url.com'}/messages`,
       };
 
-      await mailService.send(emailData);
+      await sendEmailOrThrow({ ...emailData, emailStream: 'operational' });
       logger.log(
         `Direct message email notification sent to ${recipientEmail}`
       );
@@ -90,9 +85,9 @@ export class NotificationService {
     channelName: string,
     messageContent: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
+    if (!isEmailConfigured()) {
       logger.log(
-        'Chat email notification skipped - no SendGrid API key configured'
+        'Chat email notification skipped - Twilio Email not configured'
       );
       return false;
     }
@@ -136,7 +131,7 @@ export class NotificationService {
         text: `New message from ${senderName} in ${channelName}:\n\n"${messageContent}"\n\nView the conversation at: ${appUrl}/dashboard?section=chat`,
       };
 
-      await mailService.send(emailData);
+      await sendEmailOrThrow({ ...emailData, emailStream: 'operational' });
       logger.log(
         `Chat notification email sent to ${recipientEmail}`
       );
@@ -156,9 +151,9 @@ export class NotificationService {
     assigneeEmails: string[],
     assignedBy: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
+    if (!isEmailConfigured()) {
       logger.log(
-        'Project assignment email notification skipped - no SendGrid API key configured'
+        'Project assignment email notification skipped - Twilio Email not configured'
       );
       return false;
     }
@@ -195,7 +190,7 @@ export class NotificationService {
         text: `You've been assigned to project: ${projectTitle}\n\n${assignedBy ? `Assigned by: ${assignedBy}\n\n` : ''}Please log into the platform to view project details.\n\nView project at: ${process.env.REPL_URL || 'https://your-platform-url.com'}/projects/${projectId}`,
       };
 
-      await mailService.send(emailData);
+      await sendEmailOrThrow({ ...emailData, emailStream: 'operational' });
       logger.log(
         `Project assignment email notification sent to ${assigneeEmails.length} recipients`
       );
@@ -214,9 +209,9 @@ export class NotificationService {
     data: ProjectNotificationData,
     recipientEmails: string[]
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
+    if (!isEmailConfigured()) {
       logger.log(
-        'Email notification skipped - no SendGrid API key configured'
+        'Email notification skipped - Twilio Email not configured'
       );
       return false;
     }
@@ -232,7 +227,7 @@ export class NotificationService {
         text: template.body.replace(/<[^>]*>/g, ''), // Strip HTML for text version
       };
 
-      await mailService.send(emailData);
+      await sendEmailOrThrow({ ...emailData, emailStream: 'operational' });
       logger.log(
         `Email notification sent: ${type} to ${recipientEmails.length} recipients`
       );
@@ -250,9 +245,9 @@ export class NotificationService {
     recipientEmail: string,
     recipientName?: string
   ): Promise<boolean> {
-    if (!process.env.SENDGRID_API_KEY) {
+    if (!isEmailConfigured()) {
       logger.log(
-        'SMS opt-in instructions email skipped - no SendGrid API key configured'
+        'SMS opt-in instructions email skipped - Twilio Email not configured'
       );
       return false;
     }
@@ -408,7 +403,7 @@ Thanks for helping us fight hunger, one sandwich at a time! 🥪
         text: textContent,
       };
 
-      await mailService.send(emailData);
+      await sendEmailOrThrow({ ...emailData, emailStream: 'operational' });
       logger.log(`SMS opt-in instructions email sent to ${recipientEmail}`);
       return true;
     } catch (error) {

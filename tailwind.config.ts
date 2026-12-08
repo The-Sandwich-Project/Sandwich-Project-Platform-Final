@@ -19,6 +19,12 @@ export default {
   theme: {
     screens: TAILWIND_SCREENS,
     extend: {
+      // Nothing in this app is smaller than 14px. `text-xs` is pinned to the
+      // same size as `text-sm` so a stray use can't render 12px text;
+      // scripts/check-min-font-size.mjs (CI) rejects new uses outright.
+      fontSize: {
+        xs: ['0.875rem', { lineHeight: '1.25rem' }],
+      },
       fontFamily: {
         sans: ['Roboto', 'sans-serif'],
         'main-heading': ['Roboto', 'sans-serif'],
@@ -98,6 +104,10 @@ export default {
           'dark-gray': 'hsl(24 5% 38%)' /* #605251 */,
           'light-gray': 'hsl(0 0% 82%)' /* #D1D3D4 */,
           navy: '#1A2332',
+          // Badge/tag/card text (and the Yearly Calendar Leadership pill), and the
+          // pale tint behind badges and tags. See scripts/check-brand-colors.mjs.
+          ink: '#114154',
+          tint: '#E9EFF3',
         },
         sidebar: {
           DEFAULT: 'hsl(var(--sidebar-background))',

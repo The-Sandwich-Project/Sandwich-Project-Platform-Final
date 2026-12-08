@@ -32,7 +32,7 @@ export function ProjectNotesHistory({ projectId, projectTitle }: ProjectNotesHis
 
   if (isLoading) {
     return (
-      <div className="text-xs text-gray-500 italic">
+      <div className="text-sm text-gray-500 italic">
         Loading notes history...
       </div>
     );
@@ -54,7 +54,7 @@ export function ProjectNotesHistory({ projectId, projectTitle }: ProjectNotesHis
           <span className="text-sm font-medium text-gray-700 group-hover:text-blue-600 transition-colors">
             Notes from Previous Meetings
           </span>
-          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+          <Badge variant="outline" className="text-sm bg-blue-50 text-blue-700 border-blue-200">
             {pastNotes.length}
           </Badge>
         </div>
@@ -76,15 +76,15 @@ export function ProjectNotesHistory({ projectId, projectTitle }: ProjectNotesHis
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2">
                   {note.meetingId && (
-                    <Badge variant="outline" className="text-xs bg-white">
+                    <Badge variant="outline" className="text-sm bg-white">
                       Meeting #{note.meetingId}
                     </Badge>
                   )}
-                  <Badge variant="outline" className="text-xs bg-white">
+                  <Badge variant="outline" className="text-sm bg-white">
                     {note.type}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-1 text-xs text-gray-500">
+                <div className="flex items-center gap-1 text-sm text-gray-500">
                   <Clock className="w-3 h-3" />
                   <span>
                     {new Date(note.createdAt).toLocaleDateString('en-US', {
@@ -104,7 +104,7 @@ export function ProjectNotesHistory({ projectId, projectTitle }: ProjectNotesHis
 
               {note.createdByName && (
                 <div className="mt-2 pt-2 border-t border-blue-200">
-                  <span className="text-xs text-gray-600">
+                  <span className="text-sm text-gray-600">
                     By {note.createdByName}
                   </span>
                 </div>

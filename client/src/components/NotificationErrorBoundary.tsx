@@ -46,7 +46,7 @@ export class NotificationErrorBoundary extends React.Component<Props, State> {
               Something went wrong loading notifications. This might be a temporary issue.
             </p>
             {this.state.error && (
-              <details className="text-xs text-gray-500">
+              <details className="text-sm text-gray-500">
                 <summary className="cursor-pointer font-medium mb-2">
                   Technical Details
                 </summary>

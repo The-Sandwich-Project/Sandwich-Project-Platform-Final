@@ -22,7 +22,7 @@ import { Plus, Trash2, Building, Search, Loader2, Check, Star } from 'lucide-rea
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, applyPatchResponseToCache } from '@/lib/queryClient';
-import { SANDWICH_TYPES } from './constants';
+import { SANDWICH_TYPES, SANDWICH_TYPE_CHOICES, sandwichTypeChoiceValue } from './constants';
 
 // Type for recipient allocation
 export interface RecipientAllocation {
@@ -192,7 +192,7 @@ export function RecipientAllocationEditor({
           <DialogTitle>Edit Recipient Allocations</DialogTitle>
           <DialogDescription>
             Assign sandwiches to recipients for: {eventName}
-            {estimatedSandwichCount && (
+            {!!estimatedSandwichCount && (
               <span className="ml-2 font-medium">
                 (Total estimated: {estimatedSandwichCount})
               </span>
@@ -205,7 +205,7 @@ export function RecipientAllocationEditor({
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span className="text-sm font-medium">
               Total allocated: <span className="text-lg">{totalAllocated}</span>
-              {estimatedSandwichCount && (
+              {!!estimatedSandwichCount && (
                 <span className={totalAllocated !== estimatedSandwichCount ? 'text-amber-600 ml-2' : 'text-green-600 ml-2'}>
                   / {estimatedSandwichCount}
                 </span>
@@ -278,7 +278,7 @@ export function RecipientAllocationEditor({
             )}
             {/* Show hint when not searching and recipients exist */}
             {!searchTerm && !recipientsLoading && !recipientsError && recipients.length > 0 && (
-              <div className="text-xs text-muted-foreground">
+              <div className="text-sm text-muted-foreground">
                 {recipients.length} recipient{recipients.length !== 1 ? 's' : ''} available. Start typing to search.
               </div>
             )}
@@ -319,7 +319,7 @@ export function RecipientAllocationEditor({
                       <div className="grid grid-cols-2 gap-3">
                         {/* Sandwich count */}
                         <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Sandwich Count</label>
+                          <label className="text-sm text-muted-foreground">Sandwich Count</label>
                           <Input
                             type="number"
                             min="0"
@@ -335,9 +335,9 @@ export function RecipientAllocationEditor({
 
                         {/* Sandwich type (optional) */}
                         <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Type (optional)</label>
+                          <label className="text-sm text-muted-foreground">Type (optional)</label>
                           <Select
-                            value={allocation.sandwichType || 'none'}
+                            value={sandwichTypeChoiceValue(allocation.sandwichType) ?? 'none'}
                             onValueChange={(value) => updateAllocation(allocation.recipientId, {
                               sandwichType: value === 'none' ? undefined : value,
                             })}
@@ -347,7 +347,7 @@ export function RecipientAllocationEditor({
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">Any type</SelectItem>
-                              {SANDWICH_TYPES.map((type) => (
+                              {SANDWICH_TYPE_CHOICES.map((type) => (
                                 <SelectItem key={type.value} value={type.value}>
                                   {type.label}
                                 </SelectItem>

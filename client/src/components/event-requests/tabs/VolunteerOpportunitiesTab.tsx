@@ -27,11 +27,14 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { EventRequest } from '@shared/schema';
+import { getDriverCoverage } from '@shared/driver-coverage';
 import { parseSandwichTypes } from '@/lib/sandwich-utils';
 import { EventCalendarView } from '@/components/event-calendar-view';
 import { VolunteerOpportunitiesMap } from './VolunteerOpportunitiesMap';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '@shared/event-status-workflow';
+import { eventDateTime, eventDayStart } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Brand palette (tokens from tailwind.config.ts → brand.*)
 const BRAND = {
@@ -61,18 +64,11 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
     const volunteersAssignedCount = request.assignedVolunteerIds?.length || 0;
     const needsVolunteer = volunteersNeededCount > volunteersAssignedCount;
 
-    const driversNeededCount = request.driversNeeded ?? 0;
-    const driversAssignedCount =
-      (request.assignedDriverIds?.length || 0) +
-      (request.assignedVanDriverId ? 1 : 0) +
-      (request.isDhlVan ? 1 : 0);
-    const needsDriver = driversNeededCount > driversAssignedCount;
-
-    const needsVanDriver = !!(
-      request.vanDriverNeeded &&
-      !request.assignedVanDriverId &&
-      !request.isDhlVan
-    );
+    // Shared rule: open regular-driver slots; van driver is a separate need;
+    // a tentative driver holds their slot (no recruiting)
+    const driverCoverage = getDriverCoverage(request);
+    const needsDriver = driverCoverage.needsDriverRecruitment;
+    const needsVanDriver = driverCoverage.needsVanDriver;
 
     return {
       needsVolunteer,
@@ -80,8 +76,8 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       needsVanDriver,
       volunteersNeededCount,
       volunteersAssignedCount,
-      driversNeededCount,
-      driversAssignedCount,
+      driversNeededCount: driverCoverage.driversNeeded,
+      driversAssignedCount: driverCoverage.confirmedDrivers,
     };
   };
 
@@ -101,8 +97,8 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       .sort((a: EventRequest, b: EventRequest) => {
         const dateA = getEffectiveEventDate(a);
         const dateB = getEffectiveEventDate(b);
-        const timeA = dateA ? new Date(dateA).getTime() : 0;
-        const timeB = dateB ? new Date(dateB).getTime() : 0;
+        const timeA = dateA ? eventDateTime(dateA) : 0;
+        const timeB = dateB ? eventDateTime(dateB) : 0;
         return timeA - timeB;
       });
   }, [eventRequests, roleFilter]);
@@ -134,7 +130,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
       const datePart = dateStr.split('T')[0];
       const [year, month, day] = datePart.split('-').map(Number);
       const localDate =
-        year && month && day ? new Date(year, month - 1, day) : new Date(date);
+        year && month && day ? new Date(year, month - 1, day) : eventDayStart(date);
       return {
         weekday: format(localDate, 'EEEE'),
         long: format(localDate, 'MMMM d, yyyy'),
@@ -258,14 +254,14 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
         {/* Role chips */}
         <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-gray-100">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
+          <span className="text-sm font-semibold uppercase tracking-wide text-gray-500 mr-1">
             Show
           </span>
           <FilterChip active={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>
             All openings
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'all' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -280,7 +276,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
             Volunteers
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'volunteer' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -295,7 +291,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
             Drivers
             <span
               className={cn(
-                'ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold',
+                'ml-1 px-1.5 py-0.5 rounded-full text-sm font-bold',
                 roleFilter === 'driver' ? 'bg-white/25' : 'bg-gray-100 text-gray-600',
               )}
             >
@@ -411,7 +407,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                         style={{ borderColor: `${BRAND.teal}30` }}
                       >
                         <div
-                          className="text-[10px] font-bold tracking-wider text-white py-1"
+                          className="text-sm font-bold tracking-wider text-white py-1"
                           style={{ backgroundColor: BRAND.teal }}
                         >
                           {dateInfo.month}
@@ -457,7 +453,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                     {request.isConfirmed && (
                       <div className="shrink-0">
                         <Badge
-                          className="text-white border-transparent text-[11px] font-semibold px-2 py-1"
+                          className="text-white border-transparent text-sm font-semibold px-2 py-1"
                           style={{ backgroundColor: BRAND.teal }}
                         >
                           <Check className="w-3 h-3 mr-0.5" />
@@ -479,7 +475,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           <span className="break-words">{request.location}</span>
                         </div>
                       )}
-                      {sandwichCount && (
+                      {!!sandwichCount && (
                         <div className="flex items-center gap-1.5 shrink-0">
                           <Sandwich className="w-3.5 h-3.5" style={{ color: BRAND.teal }} />
                           <span className="font-medium">
@@ -494,7 +490,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
                   {/* Open roles section */}
                   <div className="px-5 py-4 border-t border-gray-100 bg-gray-50/50">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2.5">
+                    <div className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2.5">
                       Roles still open
                     </div>
                     <div className="space-y-2">
@@ -553,7 +549,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           style={{ color: BRAND.tealLight }}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
+                          <div className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-1">
                             Notes from the host
                           </div>
                           <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
@@ -566,7 +562,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
 
                   {/* Footer: contact + assigned people */}
                   {(request.name || request.email || request.phone || hasAssigned) && (
-                    <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 flex flex-wrap gap-x-5 gap-y-2 text-xs text-gray-600">
+                    <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
                       {request.name && (
                         <div className="flex items-center gap-1.5">
                           <User className="w-3.5 h-3.5 text-gray-400" />
@@ -590,7 +586,7 @@ export const VolunteerOpportunitiesTab: React.FC = () => {
                           style={{ color: BRAND.primary }}
                         >
                           <Phone className="w-3.5 h-3.5" />
-                          <span>{request.phone}</span>
+                          <span>{formatPhoneDisplay(request.phone)}</span>
                         </a>
                       )}
                       {hasAssigned && (
@@ -687,7 +683,7 @@ const RoleRow: React.FC<RoleRowProps> = ({
         <div className="text-sm font-semibold leading-tight" style={{ color: '#1A2332' }}>
           {label}
         </div>
-        <div className="text-xs text-gray-500 mt-0.5">
+        <div className="text-sm text-gray-500 mt-0.5">
           {needed > 0
             ? `${assigned} of ${needed} signed up · ${remaining} ${
                 remaining === 1 ? 'spot' : 'spots'
@@ -700,7 +696,7 @@ const RoleRow: React.FC<RoleRowProps> = ({
         onClick={onSignup}
         disabled={signedUp || disabled}
         className={cn(
-          'shrink-0 h-8 px-3 text-xs font-semibold rounded-md',
+          'shrink-0 h-8 px-3 text-sm font-semibold rounded-md',
           signedUp && 'cursor-default',
         )}
         style={

@@ -15,6 +15,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { applyPatchResponseToCache } from '@/lib/queryClient';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { getDriverCoverage } from '@shared/driver-coverage';
+import { eventDateTime } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface MissingDriversModalProps {
   open: boolean;
@@ -86,18 +89,15 @@ export default function MissingDriversModal({
   };
 
   const getDriversNeeded = (event: EventRequest) => {
-    const needed = event.driversNeeded || 0;
-    // Include van driver and DHL van in total assigned count
-    const assigned = (event.assignedDriverIds || []).length +
-                    (event.assignedVanDriverId ? 1 : 0) +
-                    (event.isDhlVan ? 1 : 0);
-    return Math.max(0, needed - assigned);
+    // Open regular-driver slots (shared rule: van driver is a separate need,
+    // a tentative driver holds their slot)
+    return getDriverCoverage(event).openDriverSlots;
   };
 
   // Sort events by date (earliest first)
   const sortedEvents = [...events].sort((a, b) => {
-    const dateA = new Date(getEffectiveEventDate(a) || 0).getTime();
-    const dateB = new Date(getEffectiveEventDate(b) || 0).getTime();
+    const dateA = eventDateTime(getEffectiveEventDate(a));
+    const dateB = eventDateTime(getEffectiveEventDate(b));
     return dateA - dateB;
   });
 
@@ -120,10 +120,8 @@ export default function MissingDriversModal({
           <div className="space-y-4">
             {sortedEvents.map((event) => {
               const driversNeeded = getDriversNeeded(event);
-              // Include van driver and DHL van in assigned count for display
-              const assignedCount = (event.assignedDriverIds || []).length +
-                                   (event.assignedVanDriverId ? 1 : 0) +
-                                   (event.isDhlVan ? 1 : 0);
+              // Confirmed regular drivers (van driver is a separate slot)
+              const assignedCount = getDriverCoverage(event).confirmedDrivers;
               const totalNeeded = event.driversNeeded || 0;
 
               return (
@@ -214,7 +212,7 @@ export default function MissingDriversModal({
                       {event.phone && (
                         <div>
                           <span className="font-medium text-gray-700">Phone:</span>
-                          <span className="text-gray-900 ml-2">{event.phone}</span>
+                          <span className="text-gray-900 ml-2">{formatPhoneDisplay(event.phone)}</span>
                         </div>
                       )}
                     </div>

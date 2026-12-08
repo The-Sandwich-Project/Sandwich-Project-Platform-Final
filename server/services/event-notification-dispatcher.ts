@@ -5,7 +5,8 @@
  * Routes notifications through the appropriate channel based on urgency tier.
  */
 
-import sgMail from '@sendgrid/mail';
+import { addDaysToDateKey, countDaysInRange, getTodayString, toDateOnlyKey } from '@shared/date-utils';
+import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
 import { eq, and, or, inArray, lt, lte, gte, isNull, sql } from 'drizzle-orm';
@@ -21,19 +22,13 @@ import {
   NOTIFICATION_TIER_CONFIG,
   shouldSendSMS,
   shouldSendEmail,
-  needsCorporate24hEscalation,
   isEventApproachingIncomplete,
   needsWeeklyContactReminder,
   shouldEscalateToAdmin,
   ContactAttemptLogEntry,
-  CorporateFollowUpProtocol,
 } from './notification-tiers';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
-
-// Initialize SendGrid
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-}
+import { flagsEmailHtml, flagsEmailText, flagsSmsSuffix, loadEventFlags, type EventFlag } from './event-flags';
 
 // ============================================================================
 // SMS SENDING (URGENT TIER)
@@ -116,8 +111,7 @@ export async function sendTspAssignmentNotification(
   userId: string,
   eventId: number,
   organizationName: string,
-  eventDate: Date | string | null,
-  isCorporatePriority: boolean = false
+  eventDate: Date | string | null
 ): Promise<boolean> {
   const baseUrl = getAppBaseUrl();
   const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
@@ -133,6 +127,10 @@ export async function sendTspAssignmentNotification(
     logger.warn(`Cannot send TSP assignment notification: user ${userId} not found`);
     return false;
   }
+  if (user.isActive === false) {
+    logger.log(`Skipping TSP assignment notification: user ${userId} is deactivated`);
+    return false;
+  }
 
   const userName = user.displayName || user.firstName || 'there';
 
@@ -144,10 +142,17 @@ export async function sendTspAssignmentNotification(
     return false;
   }
 
+  // New Event Flags: intake's notes for the TSP contact. The email lists
+  // them; a text only says there are some (a full note won't fit).
+  let flags: EventFlag[] = [];
+  try {
+    flags = await loadEventFlags(eventId);
+  } catch (error) {
+    logger.error(`Could not load New Event Flags for event ${eventId}; sending the alert without them:`, error);
+  }
+
   // Build SMS/email message body
-  const smsMessage = isCorporatePriority
-    ? `🏢 CORPORATE PRIORITY: You've been assigned to ${organizationName} (${dateStr}). Call today! ${eventUrl}`
-    : `🎯 New event: You're assigned to ${organizationName} (${dateStr}). ${eventUrl}`;
+  const smsMessage = `🎯 New event: You're assigned to ${organizationName} (${dateStr}).${flagsSmsSuffix(flags)} ${eventUrl}`;
 
   const phoneNumber = prefs.smsEnabled ? await getUserSMSNumber(userId) : null;
 
@@ -166,7 +171,7 @@ export async function sendTspAssignmentNotification(
           organizationName,
           dateStr,
           eventUrl,
-          isCorporatePriority
+          flags
         )
       );
     }
@@ -183,7 +188,7 @@ export async function sendTspAssignmentNotification(
           organizationName,
           dateStr,
           eventUrl,
-          isCorporatePriority
+          flags
         )
       );
     }
@@ -201,14 +206,12 @@ async function sendTspAssignmentEmail(
   organizationName: string,
   dateStr: string,
   eventUrl: string,
-  isCorporatePriority: boolean
+  flags: EventFlag[] = []
 ): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) return false;
+  if (!isEmailConfigured()) return false;
 
   try {
-    const subject = isCorporatePriority
-      ? `🏢 CORPORATE PRIORITY: You've been assigned to ${organizationName}`
-      : `🎯 New Event Assignment: ${organizationName}`;
+    const subject = `🎯 New Event Assignment: ${organizationName}`;
 
     const msg = {
       to: email,
@@ -221,22 +224,19 @@ async function sendTspAssignmentEmail(
           <style>
             body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
             .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: ${isCorporatePriority ? '#B8860B' : '#236383'}; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+            .header { background: #236383; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
             .content { background: #f9f9f9; padding: 20px; border-radius: 0 0 8px 8px; }
-            .event-box { background: white; padding: 15px; border-left: 4px solid ${isCorporatePriority ? '#B8860B' : '#236383'}; margin: 15px 0; }
-            .btn { display: inline-block; background: ${isCorporatePriority ? '#B8860B' : '#236383'}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; }
-            ${isCorporatePriority ? '.urgent { background: #FEF3C7; border: 1px solid #F59E0B; padding: 12px; border-radius: 6px; margin: 15px 0; }' : ''}
+            .event-box { background: white; padding: 15px; border-left: 4px solid #236383; margin: 15px 0; }
+            .btn { display: inline-block; background: #236383; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; }
           </style>
         </head>
         <body>
           <div class="container">
             <div class="header">
-              <h1>${isCorporatePriority ? '🏢 Corporate Priority Assignment' : '🎯 New Event Assignment'}</h1>
+              <h1>🎯 New Event Assignment</h1>
             </div>
             <div class="content">
               <p>Hi ${userName}!</p>
-
-              ${isCorporatePriority ? '<div class="urgent"><strong>⚡ This is a CORPORATE PRIORITY event.</strong> Please make initial contact TODAY.</div>' : ''}
 
               <p>You've been assigned as TSP contact for:</p>
 
@@ -244,7 +244,7 @@ async function sendTspAssignmentEmail(
                 <strong>Organization:</strong> ${organizationName}<br>
                 <strong>Event Date:</strong> ${dateStr}
               </div>
-
+${flagsEmailHtml(flags)}
               <p>Click below to view the event details and get started:</p>
               <a href="${eventUrl}" class="btn">View Event Details →</a>
 
@@ -254,37 +254,15 @@ async function sendTspAssignmentEmail(
         </body>
         </html>
       `,
-      text: `Hi ${userName}!\n\n${isCorporatePriority ? '⚡ CORPORATE PRIORITY - Contact today!\n\n' : ''}You've been assigned to ${organizationName} (${dateStr}).\n\nView details: ${eventUrl}`,
+      text: `Hi ${userName}!\n\nYou've been assigned to ${organizationName} (${dateStr}).${flagsEmailText(flags)}\n\nView details: ${eventUrl}`,
     };
 
-    await sgMail.send(msg);
+    await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
     return true;
   } catch (error) {
     logger.error('Error sending TSP assignment email:', error);
     return false;
   }
-}
-
-/**
- * Send Corporate 24-hour escalation SMS
- */
-export async function sendCorporate24hEscalationSMS(
-  userId: string,
-  eventId: number,
-  organizationName: string
-): Promise<boolean> {
-  const baseUrl = getAppBaseUrl();
-  const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
-
-  const phoneNumber = await getUserSMSNumber(userId);
-  if (!phoneNumber) {
-    logger.warn(`Cannot send corporate escalation SMS: user ${userId} not opted into SMS`);
-    return false;
-  }
-
-  const message = `⚠️ URGENT: ${organizationName} (corporate) needs contact TODAY. No successful response logged yet. ${eventUrl}`;
-
-  return await sendUrgentSMS(phoneNumber, message, 'corporate_no_contact_24h');
 }
 
 /**
@@ -321,7 +299,7 @@ async function sendEventApproachingEmail(
   eventDate: Date | string,
   daysUntil: number
 ): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) return false;
+  if (!isEmailConfigured()) return false;
 
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user?.email) return false;
@@ -371,7 +349,7 @@ async function sendEventApproachingEmail(
       text: `URGENT: ${organizationName} event in ${daysUntil} days (${dateStr}) but NOT scheduled yet!\n\nPlease finalize immediately: ${eventUrl}`,
     };
 
-    await sgMail.send(msg);
+    await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
     return true;
   } catch (error) {
     logger.error('Error sending event approaching email:', error);
@@ -393,7 +371,7 @@ export async function sendEventChangedNotification(
   changedBy: string,
   changes: { field: string; oldValue: string; newValue: string }[]
 ): Promise<number> {
-  if (!process.env.SENDGRID_API_KEY || changes.length === 0) return 0;
+  if (!isEmailConfigured() || changes.length === 0) return 0;
 
   const baseUrl = getAppBaseUrl();
   const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
@@ -434,11 +412,11 @@ export async function sendEventChangedNotification(
             <style>
               body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
               .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-              .header { background: #8B5CF6; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+              .header { background: #236383; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
               .content { background: #f9f9f9; padding: 20px; border-radius: 0 0 8px 8px; }
               .changes-table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; margin: 15px 0; }
               .changes-table th { background: #F3F4F6; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; color: #6B7280; }
-              .btn { display: inline-block; background: #8B5CF6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; }
+              .btn { display: inline-block; background: #236383; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; }
             </style>
           </head>
           <body>
@@ -474,7 +452,7 @@ export async function sendEventChangedNotification(
         text: `Hi ${userName},\n\n${changedBy} made changes to ${organizationName}:\n\n${changes.map((c) => `${c.field}: "${c.oldValue}" → "${c.newValue}"`).join('\n')}\n\nView details: ${eventUrl}`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       sentCount++;
     } catch (error) {
       logger.error(`Error sending event changed notification to ${user.email}:`, error);
@@ -494,7 +472,7 @@ export async function sendWeeklyContactReminderEmail(
   daysSinceContact: number,
   eventDate: Date | string | null
 ): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) return false;
+  if (!isEmailConfigured()) return false;
 
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user?.email) return false;
@@ -551,7 +529,7 @@ export async function sendWeeklyContactReminderEmail(
       text: `Hi ${userName},\n\nIt's been ${daysSinceContact} days since the last contact with ${organizationName} (${dateStr}).\n\nConsider following up to keep momentum.\n\nView event: ${eventUrl}`,
     };
 
-    await sgMail.send(msg);
+    await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
     logger.log(`Weekly contact reminder sent to ${user.email} for ${organizationName}`);
     return true;
   } catch (error) {
@@ -569,7 +547,7 @@ export async function sendStandbyFollowupEmail(
   organizationName: string,
   daysSinceLastContact: number | null
 ): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) return false;
+  if (!isEmailConfigured()) return false;
 
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user?.email) return false;
@@ -617,7 +595,7 @@ export async function sendStandbyFollowupEmail(
       text: `Hi ${userName},\n\n${organizationName} is on standby${daysSinceLastContact ? ` (last contact ${daysSinceLastContact} days ago)` : ''}.\n\nCheck in about their timeline: ${eventUrl}`,
     };
 
-    await sgMail.send(msg);
+    await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
     return true;
   } catch (error) {
     logger.error(`Error sending standby followup email:`, error);
@@ -641,7 +619,7 @@ export async function sendStaleEventEscalation(
   organizationName: string,
   daysSinceContact: number
 ): Promise<number> {
-  if (!process.env.SENDGRID_API_KEY) return 0;
+  if (!isEmailConfigured()) return 0;
 
   const baseUrl = getAppBaseUrl();
   const eventUrl = `${baseUrl}/dashboard?section=event-requests&tab=all&eventId=${eventId}`;
@@ -703,7 +681,7 @@ export async function sendStaleEventEscalation(
         text: `ESCALATION: ${organizationName}\n\nAssigned to: ${tspContactName} (${tspContactEmail})\nNo contact in ${daysSinceContact} days.\n\nPlease review: ${eventUrl}`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       sentCount++;
       logger.log(`Escalation sent to admin ${admin.email} for ${organizationName}`);
     } catch (error) {
@@ -734,7 +712,7 @@ export async function sendBatchedStaleEventEscalation(
   adminUserIds: string[],
   staleEvents: StaleEventInfo[]
 ): Promise<number> {
-  if (!process.env.SENDGRID_API_KEY || staleEvents.length === 0) return 0;
+  if (!isEmailConfigured() || staleEvents.length === 0) return 0;
 
   const baseUrl = getAppBaseUrl();
 
@@ -834,7 +812,7 @@ export async function sendBatchedStaleEventEscalation(
         text: `Weekly Stalled Events Summary\n\nHi ${adminName}!\n\n${staleEvents.length} event(s) have had no contact logged for 2+ weeks:\n${eventsText}\n\nPlease review and follow up with the assigned contacts.\n\n---\nThe Sandwich Project`,
       };
 
-      await sgMail.send(msg);
+      await sendEmailOrThrow({ ...msg, emailStream: 'operational' });
       sentCount++;
       logger.log(`Batched escalation summary sent to admin ${admin.email} for ${staleEvents.length} events`);
     } catch (error) {
@@ -850,98 +828,6 @@ export async function sendBatchedStaleEventEscalation(
 // ============================================================================
 
 /**
- * Process corporate events that need 24-hour escalation SMS
- */
-export async function processCorporate24hEscalations(): Promise<{ sent: number; skipped: number }> {
-  logger.log('🏢 Processing corporate 24-hour escalations...');
-
-  const results = { sent: 0, skipped: 0 };
-
-  // Find corporate priority events in active statuses only
-  // Explicitly exclude: completed, declined, cancelled, stalled, standby, scheduled
-  const corporateEvents = await db
-    .select()
-    .from(eventRequests)
-    .where(
-      and(
-        eq(eventRequests.isCorporatePriority, true),
-        inArray(eventRequests.status, ['new', 'in_process']),
-        isNull(eventRequests.deletedAt)
-      )
-    );
-
-  for (const event of corporateEvents) {
-    const contactLog = event.contactAttemptsLog as ContactAttemptLogEntry[] | null;
-    const protocol = event.corporateFollowUpProtocol as CorporateFollowUpProtocol | null;
-
-    const needsEscalation = needsCorporate24hEscalation(
-      true,
-      event.status || 'new',
-      event.tspContactAssignedDate,
-      event.lastContactAttempt,
-      contactLog,
-      protocol
-    );
-
-    if (!needsEscalation) {
-      results.skipped++;
-      continue;
-    }
-
-    // Rate limit: Only send corporate escalation SMS once per day per event
-    // Use the corporateFollowUpProtocol to track last notification
-    const lastNotificationTime = protocol?.lastEscalationSentAt 
-      ? new Date(protocol.lastEscalationSentAt).getTime() 
-      : 0;
-    const hoursSinceLastNotification = (Date.now() - lastNotificationTime) / (1000 * 60 * 60);
-    
-    if (lastNotificationTime > 0 && hoursSinceLastNotification < 24) {
-      logger.log(`Skipping corporate escalation for ${event.organizationName} - last sent ${hoursSinceLastNotification.toFixed(1)} hours ago`);
-      results.skipped++;
-      continue;
-    }
-
-    // Determine which TSP contact to notify
-    const tspContactId = event.tspContactAssigned || event.tspContact;
-    if (!tspContactId) {
-      logger.warn(`Corporate event ${event.id} has no TSP contact assigned`);
-      results.skipped++;
-      continue;
-    }
-
-    // Skip users with suppressed event notifications (only get assignments + comments)
-    if (isNotificationSuppressed(tspContactId)) {
-      results.skipped++;
-      continue;
-    }
-
-    const success = await sendCorporate24hEscalationSMS(
-      tspContactId,
-      event.id,
-      event.organizationName || 'Unknown Organization'
-    );
-
-    if (success) {
-      // Update the protocol to track when we sent this notification
-      const updatedProtocol: CorporateFollowUpProtocol = {
-        ...(protocol || {}),
-        lastEscalationSentAt: new Date().toISOString(),
-      };
-      await db.update(eventRequests)
-        .set({ corporateFollowUpProtocol: updatedProtocol })
-        .where(eq(eventRequests.id, event.id));
-      
-      results.sent++;
-    } else {
-      results.skipped++;
-    }
-  }
-
-  logger.log(`🏢 Corporate escalations complete: ${results.sent} sent, ${results.skipped} skipped`);
-  return results;
-}
-
-/**
  * Process events approaching their date but not yet scheduled
  */
 export async function processApproachingIncompleteEvents(): Promise<{ sent: number; skipped: number }> {
@@ -952,8 +838,6 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
 
   // Find events with dates in the next X days that aren't scheduled yet
   const now = new Date();
-  const futureDate = new Date();
-  futureDate.setDate(futureDate.getDate() + daysThreshold);
 
   const events = await db
     .select()
@@ -963,14 +847,11 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
         inArray(eventRequests.status, ['new', 'in_process']),
         isNull(eventRequests.deletedAt),
         or(
-          and(
-            gte(eventRequests.desiredEventDate, now.toISOString().split('T')[0]),
-            lte(eventRequests.desiredEventDate, futureDate.toISOString().split('T')[0])
-          ),
-          and(
-            gte(eventRequests.scheduledEventDate, now),
-            lte(eventRequests.scheduledEventDate, futureDate)
-          )
+          // Today through today+N (Eastern calendar days). The desired-date
+          // branch used to pass a string to gte(), which Drizzle can't encode
+          // for a date column (it calls toISOString on it).
+          sql`${eventRequests.desiredEventDate} BETWEEN ${getTodayString(now)}::date AND ${addDaysToDateKey(getTodayString(now), daysThreshold)}::date`,
+          sql`${eventRequests.scheduledEventDate} BETWEEN ${getTodayString(now)}::date AND ${addDaysToDateKey(getTodayString(now), daysThreshold)}::date`
         )
       )
     );
@@ -982,8 +863,14 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
       continue;
     }
 
-    const daysUntil = Math.ceil((new Date(eventDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    if (daysUntil <= 0 || daysUntil > daysThreshold) {
+    // Whole Eastern calendar days from today (1 = tomorrow). Comparing day
+    // keys keeps the result the same at 9am and 8pm; the old instant math
+    // counted tomorrow as 0 days once UTC had rolled over in the evening.
+    const eventKey = toDateOnlyKey(eventDate);
+    const daysUntil = eventKey
+      ? countDaysInRange({ start: getTodayString(now), end: eventKey }) - 1
+      : NaN;
+    if (!(daysUntil > 0) || daysUntil > daysThreshold) {
       results.skipped++;
       continue;
     }
@@ -1161,14 +1048,12 @@ export async function processWeeklyContactReminders(): Promise<{ sent: number; s
 
 export default {
   sendTspAssignmentNotification,
-  sendCorporate24hEscalationSMS,
   sendEventApproachingSMS,
   sendEventChangedNotification,
   sendWeeklyContactReminderEmail,
   sendStandbyFollowupEmail,
   sendStaleEventEscalation,
   sendBatchedStaleEventEscalation,
-  processCorporate24hEscalations,
   processApproachingIncompleteEvents,
   processWeeklyContactReminders,
 };

@@ -7,6 +7,7 @@ import { getReportableSandwichCount } from '@shared/sandwich-count-utils';
 import { sql, desc, and, gte } from 'drizzle-orm';
 import type { AuthenticatedRequest } from '../types/express';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
+import { isDateInPast } from '../../shared/date-utils';
 import { isScheduledOrRescheduled } from '../../shared/event-status-workflow';
 
 export const aiChatRouter = Router();
@@ -1784,7 +1785,8 @@ async function buildDashboardContext(contextData?: Record<string, any>): Promise
   const openItems = teamBoardItems.filter(i => i.status === 'open').length;
   const upcomingEvents = events.filter(e => {
     const eventDate = getEffectiveEventDate(e);
-    return eventDate && new Date(eventDate) >= new Date();
+    // Today's events still count as upcoming.
+    return !!eventDate && !isDateInPast(eventDate);
   }).length;
 
   return `

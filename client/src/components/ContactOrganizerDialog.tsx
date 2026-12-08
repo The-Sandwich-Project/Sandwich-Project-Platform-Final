@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatEventDay } from '@/lib/date-utils';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,6 +21,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { EventRequest } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ContactOrganizerDialogProps {
   isOpen: boolean;
@@ -74,7 +76,7 @@ export default function ContactOrganizerDialog({
     const body = encodeURIComponent(
       `Hello ${eventRequest.firstName},\n\nThank you for your interest in organizing a sandwich event with The Sandwich Project!\n\nI wanted to follow up regarding your event request for ${eventRequest.organizationName}${
         eventRequest.desiredEventDate 
-          ? ` scheduled for ${new Date(eventRequest.desiredEventDate).toLocaleDateString()}`
+          ? ` scheduled for ${formatEventDay(eventRequest.desiredEventDate)}`
           : ''
       }.\n\nPlease let me know if you have any questions or if there's anything else I can help you with.\n\nBest regards,\nThe Sandwich Project Team`
     );
@@ -104,7 +106,7 @@ export default function ContactOrganizerDialog({
       eventRequest.email ? `Email: ${eventRequest.email}` : null,
       eventRequest.phone ? `Phone: ${eventRequest.phone}` : null,
       eventRequest.desiredEventDate 
-        ? `Event Date: ${new Date(eventRequest.desiredEventDate).toLocaleDateString()}` 
+        ? `Event Date: ${formatEventDay(eventRequest.desiredEventDate)}` 
         : null,
     ].filter(Boolean).join('\n');
 
@@ -192,7 +194,7 @@ export default function ContactOrganizerDialog({
                   </div>
                   <div>
                     <p className="font-medium text-[#1A2332]">
-                      {new Date(eventRequest.desiredEventDate).toLocaleDateString('en-US', {
+                      {formatEventDay(eventRequest.desiredEventDate, {
                         weekday: 'long',
                         year: 'numeric',
                         month: 'long',
@@ -253,7 +255,7 @@ export default function ContactOrganizerDialog({
                   <div className="flex items-center space-x-3">
                     <Phone className="w-5 h-5 text-[#007E8C]" />
                     <div>
-                      <p className="font-medium text-[#1A2332]">{eventRequest.phone}</p>
+                      <p className="font-medium text-[#1A2332]">{formatPhoneDisplay(eventRequest.phone)}</p>
                       <p className="text-sm text-gray-600">Phone Number</p>
                     </div>
                   </div>

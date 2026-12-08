@@ -643,7 +643,7 @@ export default function BulkPermissionsManager() {
                                     <ChevronRight className="h-4 w-4 text-gray-500" />
                                   )}
                                   <span className="font-medium text-sm">{category}</span>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     {filteredFeatures.length}
                                   </Badge>
                                 </div>
@@ -667,7 +667,7 @@ export default function BulkPermissionsManager() {
                                     >
                                       <div className="flex items-center justify-between">
                                         <span className="text-sm">{feature.label}</span>
-                                        <Badge variant="secondary" className="text-xs">
+                                        <Badge variant="secondary" className="text-sm">
                                           {stats.withPermission.length}/{stats.total}
                                         </Badge>
                                       </div>
@@ -704,7 +704,7 @@ export default function BulkPermissionsManager() {
                                   <CategoryIcon className="h-5 w-5 text-brand-primary" />
                                   <div className="text-left">
                                     <span className="font-medium">{category}</span>
-                                    <p className="text-xs text-muted-foreground">{config.description}</p>
+                                    <p className="text-sm text-muted-foreground">{config.description}</p>
                                   </div>
                                 </div>
                                 <Badge variant="outline">
@@ -735,7 +735,7 @@ export default function BulkPermissionsManager() {
                                       </div>
                                       <Badge
                                         variant={stats.withPermission.length === stats.total ? 'default' : 'secondary'}
-                                        className="text-xs"
+                                        className="text-sm"
                                       >
                                         {stats.withPermission.length}/{stats.total}
                                       </Badge>
@@ -767,12 +767,12 @@ export default function BulkPermissionsManager() {
                   {selectedFeature && (
                     <div className="flex gap-2">
                       <Select onValueChange={(role) => grantToRole(selectedFeature.permission, role)}>
-                        <SelectTrigger className="w-40 h-8 text-xs">
+                        <SelectTrigger className="w-40 h-8 text-sm">
                           <SelectValue placeholder="Grant to role..." />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.values(USER_ROLES).filter(r => r !== 'super_admin').map(role => (
-                            <SelectItem key={role} value={role} className="text-xs">
+                            <SelectItem key={role} value={role} className="text-sm">
                               Grant to {getRoleDisplayName(role)}
                             </SelectItem>
                           ))}
@@ -781,7 +781,7 @@ export default function BulkPermissionsManager() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-xs h-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        className="text-sm h-8 text-red-600 hover:text-red-700 hover:bg-red-50"
                         onClick={() => revokeFromAll(selectedFeature.permission)}
                       >
                         Revoke All
@@ -790,7 +790,7 @@ export default function BulkPermissionsManager() {
                   )}
                 </CardTitle>
                 {selectedFeature && (
-                  <CardDescription className="text-xs font-mono">
+                  <CardDescription className="text-sm font-mono">
                     {selectedFeature.permission}
                   </CardDescription>
                 )}
@@ -821,7 +821,7 @@ export default function BulkPermissionsManager() {
                               }`}
                             >
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-medium">
+                                <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium">
                                   {user.firstName?.[0]}{user.lastName?.[0]}
                                 </div>
                                 <div>
@@ -831,7 +831,7 @@ export default function BulkPermissionsManager() {
                                       <Crown className="inline-block h-3 w-3 ml-1 text-amber-500" />
                                     )}
                                   </div>
-                                  <div className="text-xs text-muted-foreground">
+                                  <div className="text-sm text-muted-foreground">
                                     {getRoleDisplayName(user.role)}
                                   </div>
                                 </div>
@@ -1045,7 +1045,7 @@ export default function BulkPermissionsManager() {
                                   <TooltipProvider key={permission}>
                                     <Tooltip>
                                       <TooltipTrigger>
-                                        <Badge variant="secondary" className="text-xs">
+                                        <Badge variant="secondary" className="text-sm">
                                           {getPermissionDisplayName(permission)}
                                         </Badge>
                                       </TooltipTrigger>
@@ -1059,7 +1059,7 @@ export default function BulkPermissionsManager() {
                                   <TooltipProvider>
                                     <Tooltip>
                                       <TooltipTrigger>
-                                        <Badge variant="outline" className="text-xs">
+                                        <Badge variant="outline" className="text-sm">
                                           +{(user.permissions || []).length - 3} more
                                         </Badge>
                                       </TooltipTrigger>
@@ -1068,7 +1068,7 @@ export default function BulkPermissionsManager() {
                                           <p className="font-semibold mb-2">All Permissions:</p>
                                           <div className="space-y-1">
                                             {(user.permissions || []).filter(Boolean).map(perm => (
-                                              <div key={perm} className="text-xs">
+                                              <div key={perm} className="text-sm">
                                                 {getPermissionDisplayName(perm)}
                                               </div>
                                             ))}
@@ -1131,7 +1131,7 @@ export default function BulkPermissionsManager() {
                         <div className="font-medium">
                           {getPermissionDisplayName(stat.permission)}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-sm text-muted-foreground">
                           {stat.permission}
                         </div>
                       </TableCell>
@@ -1157,13 +1157,13 @@ export default function BulkPermissionsManager() {
                             <TooltipProvider key={user.id}>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     {user.name ? user.name.split(' ').map(n => n[0]).join('') : '?'}
                                   </Badge>
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p>{user.name}</p>
-                                  <p className="text-xs text-muted-foreground">{user.email}</p>
+                                  <p className="text-sm text-muted-foreground">{user.email}</p>
                                 </TooltipContent>
                               </Tooltip>
                             </TooltipProvider>
@@ -1172,7 +1172,7 @@ export default function BulkPermissionsManager() {
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-sm">
                                     +{stat.users.length - 3}
                                   </Badge>
                                 </TooltipTrigger>
@@ -1181,7 +1181,7 @@ export default function BulkPermissionsManager() {
                                     <p className="font-semibold mb-2">All Users:</p>
                                     <div className="space-y-1">
                                       {stat.users.map(user => (
-                                        <div key={user.id} className="text-xs">
+                                        <div key={user.id} className="text-sm">
                                           {user.name} ({user.email})
                                         </div>
                                       ))}

@@ -96,9 +96,9 @@ describe('parsing helpers', () => {
 
   it('parses staffing the way the push writes it', () => {
     const s = parsePlanningStaffing('D: Katie Long, Kim Lee, V: ');
-    expect(s.driver).toEqual({ listed: true, names: ['Katie Long', 'Kim Lee'], van: false, vanNames: [], plainListed: true, slots: 1 });
-    expect(s.volunteer).toEqual({ listed: true, names: [], slots: 1 });
-    expect(parsePlanningStaffing('VD: Luz').driver).toEqual({ listed: true, names: ['Luz'], van: true, vanNames: ['Luz'], plainListed: false, slots: 1 });
+    expect(s.driver).toEqual({ listed: true, names: ['Katie Long', 'Kim Lee'], van: false, vanNames: [], plainListed: true, slots: 1, open: 0, emptySlots: 0, countStated: false });
+    expect(s.volunteer).toEqual({ listed: true, names: [], slots: 1, open: 0, emptySlots: 1, countStated: false });
+    expect(parsePlanningStaffing('VD: Luz').driver).toEqual({ listed: true, names: ['Luz'], van: true, vanNames: ['Luz'], plainListed: false, slots: 1, open: 0, emptySlots: 0, countStated: false });
     expect(parsePlanningStaffing('').driver.listed).toBe(false);
   });
 
@@ -193,6 +193,21 @@ describe('buildRowUpdatePlan', () => {
     expect(plan.changes).toEqual([]);
   });
 
+  it('an unchanged row keeps the amounts of an older Turkey + PB&J split (sheet says "Deli")', () => {
+    const event = makeEvent({
+      estimatedSandwichCount: 200,
+      sandwichTypes: [{ type: 'deli_turkey', quantity: 150 }, { type: 'pbj', quantity: 50 }],
+    });
+    const plan = buildRowUpdatePlan(event, makeRow({ 'Estimate # sandwiches': '200', 'Deli or PBJ?': 'Deli & PBJ' }), USERS);
+    expect(plan.updatesByField.sandwichTypes).toBeUndefined();
+    expect(plan.changes.map((c) => c.field)).not.toContain('sandwichTypes');
+    // Older Turkey + Ham both go out as "Deli" too.
+    const two = makeEvent({ sandwichTypes: [{ type: 'deli_turkey', quantity: 100 }, { type: 'deli_ham', quantity: 100 }] });
+    expect(buildRowUpdatePlan(two, makeRow({ 'Deli or PBJ?': 'Deli' }), USERS).updatesByField.sandwichTypes).toBeUndefined();
+    // A real change (PB&J dropped) is still offered.
+    expect(buildRowUpdatePlan(event, makeRow({ 'Estimate # sandwiches': '200', 'Deli or PBJ?': 'Deli' }), USERS).updatesByField.sandwichTypes).toBeDefined();
+  });
+
   it('assigns drivers, keeping existing assignees matched by first name', () => {
     const plan = buildRowUpdatePlan(
       makeEvent({
@@ -220,8 +235,8 @@ describe('buildRowUpdatePlan', () => {
   });
 
   it('reads an old "S" (speaker) as a volunteer and never touches speaker columns', () => {
-    expect(parsePlanningStaffing('S: Ann').volunteer).toEqual({ listed: true, names: ['Ann'], slots: 1 });
-    expect(parsePlanningStaffing('S: Ann').speaker).toEqual({ listed: false, names: [], slots: 0 });
+    expect(parsePlanningStaffing('S: Ann').volunteer).toEqual({ listed: true, names: ['Ann'], slots: 1, open: 0, emptySlots: 0, countStated: false });
+    expect(parsePlanningStaffing('S: Ann').speaker).toEqual({ listed: false, names: [], slots: 0, open: 0, emptySlots: 0, countStated: false });
     const plan = buildRowUpdatePlan(
       makeEvent({ speakersNeeded: 1, assignedSpeakerIds: ['u-kim'] }),
       makeRow({ Staffing: 'D: , S: Ann Jones' }),
@@ -391,7 +406,7 @@ describe('notes from the sheet', () => {
       makeRow({ Notes: 'Bring gloves', 'Waiting On': 'Headcount' }),
       USERS
     );
-    expect(plan.updates.planningNotes).toBe('Notes: Bring gloves\n\nWaiting On: Headcount');
+    expect(plan.updates.planningNotes).toBe('Notes: Bring gloves\n\nPlanning/Contact Notes: Headcount');
     expect(plan.changes.find((c) => c.field === 'planningNotes')?.kind).toBe('fill');
   });
 
@@ -893,5 +908,218 @@ describe('Copilot review: type lines satisfy the save schema', () => {
     expect(() => insertEventRequestSchema.partial().parse({ sandwichTypes: lines })).not.toThrow();
     const plan = buildRowUpdatePlan(makeEvent(), makeRow({ 'Deli or PBJ?': 'Deli & PBJ' }), USERS);
     expect(() => insertEventRequestSchema.partial().parse({ sandwichTypes: plan.updates.sandwichTypes })).not.toThrow();
+  });
+});
+
+describe("staffing counts in the sheet's convention (V: names, V2 = 2 still needed)", () => {
+  it('reads colon-less codes as open spots and colon codes as names', () => {
+    expect(parsePlanningStaffing('V: Jane, V2').volunteer).toMatchObject({ names: ['Jane'], open: 2, countStated: true });
+    expect(parsePlanningStaffing('VD: Luz, VD1').driver).toMatchObject({ names: ['Luz'], open: 1, countStated: true, van: true });
+    expect(parsePlanningStaffing('D, V').volunteer).toMatchObject({ open: 1, countStated: false });
+    expect(parsePlanningStaffing('V: Jane').volunteer).toMatchObject({ open: 0, emptySlots: 0, countStated: false });
+  });
+
+  it('counts filled names plus open spots', () => {
+    expect(staffingForNewEvent('V: Jane, V2').volunteersNeeded).toBe(3);
+    expect(staffingForNewEvent('V: Jane, Kim, V1').volunteersNeeded).toBe(3);
+    expect(staffingForNewEvent('V3').volunteersNeeded).toBe(3);
+    expect(staffingForNewEvent('D: Karen, D1').driversNeeded).toBe(2);
+  });
+
+  it('lowers the count when the sheet states a smaller one', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 3, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V: Kim, V1' }),
+      USERS
+    );
+    expect(plan.updates.volunteersNeeded).toBe(2);
+  });
+
+  it('never lowers the count from the old "V: Jane" form', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 3, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V: Kim' }),
+      USERS
+    );
+    expect(plan.updates.volunteersNeeded).toBeUndefined();
+  });
+
+  it('never lowers the count from older numbered slots ("V1: Kim, V2:")', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 3, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V1: Kim, V2:' }),
+      USERS
+    );
+    expect(plan.updates.volunteersNeeded).toBeUndefined();
+  });
+
+  it('never lowers the count when part of the cell could not be read', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 3, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V: Kim, V1, Helper: Bo' }),
+      USERS
+    );
+    expect(plan.updates.volunteersNeeded).toBeUndefined();
+  });
+
+  it('raises the count from open-need codes', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 1, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V: Kim, V2' }),
+      USERS
+    );
+    expect(plan.updates.volunteersNeeded).toBe(3);
+  });
+});
+
+describe('staffing review fixes (mixed styles, same person twice)', () => {
+  it('counts an older empty slot alongside an open-need code', () => {
+    const p = parsePlanningStaffing('D1:, VD1');
+    expect(p.driver).toMatchObject({ open: 1, emptySlots: 1, countStated: false });
+    expect(staffingForNewEvent('D1:, VD1').driversNeeded).toBe(2);
+  });
+
+  it('never lowers the count from a cell that mixes old and new styles', () => {
+    const plan = buildRowUpdatePlan(
+      makeEvent({ driversNeeded: 3 }),
+      makeRow({ Staffing: 'D1:, VD1' }),
+      USERS
+    );
+    expect(plan.updates.driversNeeded).toBeUndefined();
+  });
+
+  it('a mixed cell can still raise the count, including the empty slot', () => {
+    const plan = buildRowUpdatePlan(makeEvent({ driversNeeded: 1 }), makeRow({ Staffing: 'D1:, VD1' }), USERS);
+    expect(plan.updates.driversNeeded).toBe(2);
+  });
+
+  it('counts filled spots by distinct person, not by names written', () => {
+    // "Kim" and "Kim Lee" are the same assigned person.
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 1, assignedVolunteerIds: ['u-kim'] }),
+      makeRow({ Staffing: 'D1, V: Kim, Kim Lee, V1' }),
+      USERS
+    );
+    expect(plan.updates.assignedVolunteerIds).toBeUndefined();
+    expect(plan.updates.volunteersNeeded).toBe(2); // Kim + 1 open, not 3
+  });
+
+  it('keeps two different people who share a name', () => {
+    const users = [
+      ...USERS,
+      { id: 'u-jd1', firstName: 'Jane', lastName: 'Doe', displayName: null },
+      { id: 'u-jd2', firstName: 'Jane', lastName: 'Doe', displayName: null },
+    ];
+    const plan = buildRowUpdatePlan(
+      makeEvent({ volunteersNeeded: 2, assignedVolunteerIds: ['u-jd1', 'u-jd2'] }),
+      makeRow({ Staffing: 'D1, V: Jane Doe, Jane Doe' }),
+      users
+    );
+    expect(plan.updates.assignedVolunteerIds).toBeUndefined();
+    expect(plan.updates.volunteersNeeded).toBeUndefined();
+  });
+});
+
+describe('batch 7b: reading the new sheet columns back', () => {
+  const plan = (eventOverrides: object, rowOverrides: object) =>
+    buildRowUpdatePlan(makeEvent(eventOverrides as any), makeRow(rowOverrides as any), USERS);
+  const fields = (p: ReturnType<typeof buildRowUpdatePlan>) => p.changes.map((c) => c.field);
+
+  it('G: Y / O set the next-day pickup choice; blank changes nothing', () => {
+    expect(plan({}, { 'Pick up next day': 'Y' }).updates).toMatchObject({ nextDayPickup: 'planned' });
+    expect(plan({}, { 'Pick up next day': 'O' }).updates).toMatchObject({ nextDayPickup: 'option' });
+    expect(fields(plan({}, { 'Pick up next day': '' }))).not.toContain('nextDayPickup');
+    expect(fields(plan({ nextDayPickup: 'option' }, { 'Pick up next day': 'O' }))).not.toContain('nextDayPickup');
+  });
+
+  it('F: "N/D 9am" is a planned next-day pickup with its time (not a same-day pick-up time)', () => {
+    const p = plan({}, { 'Pick up time': 'N/D 9am' });
+    expect(p.updates).toMatchObject({ nextDayPickup: 'planned', overnightPickupTime: '09:00' });
+    expect(fields(p)).not.toContain('pickupTime');
+    expect(plan({}, { 'Pick up time': 'N/D' }).updates).toMatchObject({ nextDayPickup: 'planned' });
+  });
+
+  it('I: a preset different from the event times becomes an override; the same value clears it; free text is ignored', () => {
+    const times = { eventStartTime: '09:00', eventEndTime: '10:00' }; // works out to AM
+    expect(plan(times, { 'Van Booked?': 'PM' }).updates).toMatchObject({ vanTimeOverride: 'PM' });
+    expect(plan({ ...times, vanTimeOverride: 'PM' }, { 'Van Booked?': 'AM' }).updates).toMatchObject({ vanTimeOverride: null });
+    expect(fields(plan(times, { 'Van Booked?': 'AM' }))).not.toContain('vanTimeOverride');
+    expect(fields(plan(times, { 'Van Booked?': 'Yes' }))).not.toContain('vanTimeOverride');
+    expect(plan(times, { 'Van Booked?': 'Mid Day' }).updates).toMatchObject({ vanTimeOverride: 'Mid-day' });
+  });
+
+  it("J: the sheet's dropdown values set what the van is for", () => {
+    expect(plan({}, { 'Van Needed For': 'Event Refrigeration' }).updates).toMatchObject({ vanNeededFor: 'refrigeration' });
+    expect(plan({ vanNeededFor: 'refrigeration' }, { 'Van Needed For': 'Just Transport' }).updates).toMatchObject({ vanNeededFor: 'transport' });
+  });
+
+  it('TSP shopping: "Yes" turns it on; blank never turns it off', () => {
+    expect(plan({}, { 'TSP Shopping': 'Yes' }).updates).toMatchObject({ isTspShopped: true });
+    expect(fields(plan({ isTspShopped: true }, { 'TSP Shopping': '' }))).not.toContain('isTspShopped');
+  });
+
+  it('contacts: "Primary; Backup" fills the backup contact', () => {
+    const p = plan(
+      { firstName: 'Pat', lastName: 'Doe', email: 'pat@example.com', phone: '404-555-0100' },
+      { 'Contact Name': 'Pat Doe; Sam Lee', 'Email Address': 'pat@example.com; sam@example.com', 'Contact Cell Number': '404-555-0100; 404-555-0199' },
+    );
+    expect(p.updates).toMatchObject({
+      backupContactFirstName: 'Sam',
+      backupContactLastName: 'Lee',
+      backupContactEmail: 'sam@example.com',
+      backupContactPhone: '404-555-0199',
+    });
+    expect(fields(p)).not.toContain('email'); // primary unchanged
+  });
+
+  it("Details: the app's attendee line updates attendance and isn't copied into planning notes", () => {
+    const p = plan({ estimatedAttendance: 30 }, { 'ALL DETAILS': 'Bring labels\nExpected attendees: ~40–60' });
+    expect(p.updates).toMatchObject({ estimatedAttendance: 50, estimatedAttendanceMin: 40, estimatedAttendanceMax: 60 });
+    expect(String(p.updates.planningNotes)).toContain('Bring labels');
+    expect(String(p.updates.planningNotes)).not.toContain('Expected attendees');
+  });
+
+  it('AB (sent as "Waiting On") is added to planning notes as Planning/Contact Notes', () => {
+    expect(String(plan({}, { 'Waiting On': 'Left a voicemail Tue' }).updates.planningNotes)).toContain(
+      'Planning/Contact Notes: Left a voicemail Tue',
+    );
+  });
+});
+
+describe('#610 review fixes', () => {
+  const plan = (eventOverrides: object, rowOverrides: object) =>
+    buildRowUpdatePlan(makeEvent(eventOverrides as any), makeRow(rowOverrides as any), USERS);
+
+  it("contacts: a backup-only email doesn't become the primary's", () => {
+    const p = plan({ email: null }, { 'Email Address': '; sam@example.com' });
+    expect(p.updates).toMatchObject({ backupContactEmail: 'sam@example.com' });
+    expect(p.updates).not.toHaveProperty('email');
+  });
+
+  it('a van time or purpose on the sheet also offers "van needed", and saving either marks it', () => {
+    const p = plan({ vanDriverNeeded: false, eventStartTime: '09:00', eventEndTime: '10:00' }, { 'Van Booked?': 'PM', 'Van Needed For': 'Event Refrigeration' });
+    expect(p.changes.map((c) => c.field)).toContain('vanDriverNeeded');
+    expect(selectUpdates(p, ['vanNeededFor']).updates).toMatchObject({ vanNeededFor: 'refrigeration', vanDriverNeeded: true });
+    expect(selectUpdates(p, ['vanTimeOverride']).updates).toMatchObject({ vanDriverNeeded: true });
+    // Already needed: nothing extra offered.
+    expect(plan({ vanDriverNeeded: true }, { 'Van Needed For': 'Just Transport' }).changes.map((c) => c.field)).not.toContain('vanDriverNeeded');
+  });
+
+  it('the van time override is worked out against the times actually saved', () => {
+    const event = makeEvent({ vanDriverNeeded: true, eventStartTime: '09:00', eventEndTime: '10:00' } as any); // AM today
+    const p = buildRowUpdatePlan(event, makeRow({ 'Event Start time (MUST when volunteer needed)': '3:00 PM', 'Event end time (MUST when volunteer needed)': '4:00 PM', 'Van Booked?': 'AM' } as any), USERS);
+    // With the new afternoon times, AM is an override, so it's offered.
+    expect(p.changes.map((c) => c.field)).toContain('vanTimeOverride');
+    // Times + van ticked: saved as an override (PM times, sheet says AM).
+    expect(selectUpdates(p, ['eventStartTime', 'eventEndTime', 'vanTimeOverride'], event).updates).toMatchObject({ vanTimeOverride: 'AM' });
+    // Van ticked but times not: the old morning times already give AM, so no override.
+    expect(selectUpdates(p, ['vanTimeOverride'], event).updates).toMatchObject({ vanTimeOverride: null });
+  });
+
+  it("an unreadable 'Expected attendees:' line stays in the notes", () => {
+    const p = plan({}, { 'ALL DETAILS': 'Bring labels\nExpected attendees: about 40' });
+    expect(p.updates).not.toHaveProperty('estimatedAttendance');
+    expect(String(p.updates.planningNotes)).toContain('Expected attendees: about 40');
+    expect(p.notes.join(' ')).toMatch(/Expected attendees "about 40"/);
   });
 });

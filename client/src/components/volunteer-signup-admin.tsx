@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { formatTimeForDisplay } from '@/lib/date-utils';
+import { formatTimeForDisplay, eventDayStart } from '@/lib/date-utils';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import {
   CheckCircle,
@@ -23,6 +23,7 @@ import {
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 type SignupWithEvent = {
   id: number;
@@ -103,7 +104,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               <span className="font-semibold text-gray-900">
                 {signup.volunteerName || 'Unknown'}
               </span>
-              <Badge className={`${getRoleColor(signup.role)} text-xs`}>
+              <Badge className={`${getRoleColor(signup.role)} text-sm`}>
                 {getRoleIcon(signup.role)}
                 <span className="ml-1">{getRoleLabel(signup.role)}</span>
               </Badge>
@@ -120,7 +121,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               {signup.volunteerPhone && (
                 <span className="flex items-center gap-1">
                   <Phone className="w-3.5 h-3.5" />
-                  {signup.volunteerPhone}
+                  {formatPhoneDisplay(signup.volunteerPhone)}
                 </span>
               )}
             </div>
@@ -133,7 +134,7 @@ function SignupCard({ signup, onUpdateStatus }: {
                 <>
                   <span className="text-gray-400">|</span>
                   <Calendar className="w-3.5 h-3.5 text-[#236383]" />
-                  <span>{format(parseISO(eventDate), 'MMM d, yyyy')}</span>
+                  <span>{format(eventDayStart(eventDate), 'MMM d, yyyy')}</span>
                   {signup.event.eventStartTime && (
                     <span>at {formatTimeForDisplay(signup.event.eventStartTime)}</span>
                   )}
@@ -147,7 +148,7 @@ function SignupCard({ signup, onUpdateStatus }: {
               </p>
             )}
 
-            <div className="text-xs text-gray-400">
+            <div className="text-sm text-gray-400">
               Signed up {format(parseISO(signup.signedUpAt), 'MMM d, yyyy h:mm a')}
               {signup.confirmedAt && (
                 <> · Confirmed {format(parseISO(signup.confirmedAt), 'MMM d, yyyy h:mm a')}</>
@@ -279,7 +280,7 @@ export default function VolunteerSignupAdmin() {
             <Clock className="w-4 h-4" />
             Pending
             {pendingSignups.length > 0 && (
-              <Badge className="bg-amber-500 text-white text-xs ml-1 px-1.5 py-0">
+              <Badge className="bg-amber-500 text-white text-sm ml-1 px-1.5 py-0">
                 {pendingSignups.length}
               </Badge>
             )}

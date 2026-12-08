@@ -97,7 +97,7 @@ const CATEGORY_COLORS: Record<string, ColorStyle> = {
   // Tracked calendar categories
   school_breaks: { bg: '#fef6e8', text: '#b8860b', border: '#fbad3f' },   // Golden/amber
   school_markers: { bg: '#e6f7f8', text: '#007e8c', border: '#007e8c' },  // Teal
-  religious_holidays: { bg: '#f3e8ff', text: '#6d28d9', border: '#8b5cf6' }, // Violet
+  religious_holidays: { bg: '#E9EFF3', text: '#114154', border: '#47B3CB' }, // Neutral pale tint
   holiday: { bg: '#f9e8ec', text: '#a31c41', border: '#a31c41' },         // Burgundy
   // TSP calendar item categories
   preparation: { bg: '#e8f4f8', text: '#236383', border: '#236383' },     // Primary blue
@@ -720,7 +720,7 @@ export function MonthlyCalendarGrid({
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <span
-                                    className="text-xs font-bold px-1 rounded"
+                                    className="text-sm font-bold px-1 rounded"
                                     style={{
                                       backgroundColor: severity.color,
                                       color: 'white',
@@ -734,10 +734,10 @@ export function MonthlyCalendarGrid({
                                     <p className="font-semibold" style={{ color: severity.color }}>
                                       ⚠️ {breakInfo.count} Districts on Break
                                     </p>
-                                    <p className="text-xs text-gray-600">
+                                    <p className="text-sm text-gray-600">
                                       {breakInfo.districts.join(', ')}
                                     </p>
-                                    <p className="text-xs text-amber-700 mt-1">
+                                    <p className="text-sm text-amber-700 mt-1">
                                       Expect reduced volunteer availability. Consider extra outreach or group events.
                                     </p>
                                   </div>
@@ -769,7 +769,7 @@ export function MonthlyCalendarGrid({
                             <TooltipTrigger asChild>
                               <div
                                 className={cn(
-                                  'absolute h-5 flex items-center px-1.5 text-xs font-medium pointer-events-auto cursor-pointer',
+                                  'absolute h-5 flex items-center px-1.5 text-sm font-medium pointer-events-auto cursor-pointer',
                                   'border shadow-sm',
                                   segment.isStart ? 'rounded-l-md' : 'border-l-0',
                                   segment.isEnd ? 'rounded-r-md' : 'border-r-0',
@@ -804,7 +804,7 @@ export function MonthlyCalendarGrid({
                                         <Badge
                                           key={district}
                                           variant="outline"
-                                          className="text-xs"
+                                          className="text-sm"
                                           style={{
                                             backgroundColor: districtColors.bg,
                                             color: districtColors.text,
@@ -821,11 +821,11 @@ export function MonthlyCalendarGrid({
                                 {item.type === 'tracked' && item.category === 'religious_holidays' && item.tradition && (
                                   <Badge
                                     variant="outline"
-                                    className="text-xs"
+                                    className="text-sm"
                                     style={{
-                                      backgroundColor: '#f3e8ff',
-                                      color: '#6d28d9',
-                                      borderColor: '#8b5cf6',
+                                      backgroundColor: '#E9EFF3',
+                                      color: '#114154',
+                                      borderColor: '#47B3CB',
                                     }}
                                   >
                                     {item.tradition}
@@ -833,7 +833,7 @@ export function MonthlyCalendarGrid({
                                 )}
                                 {/* School break impact note */}
                                 {item.type === 'tracked' && item.category === 'school_breaks' && (
-                                  <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs">
+                                  <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-sm">
                                     <p className="font-medium text-amber-800">Volunteer Impact</p>
                                     <p className="text-amber-700 mt-1">
                                       School breaks often mean lower volunteer availability. Consider scheduling extra group events or targeted outreach to maintain collection numbers.
@@ -841,11 +841,11 @@ export function MonthlyCalendarGrid({
                                   </div>
                                 )}
                                 {item.notes && (
-                                  <p className="text-xs text-gray-500 mt-1">{item.notes}</p>
+                                  <p className="text-sm text-gray-500 mt-1">{item.notes}</p>
                                 )}
                                 {/* Yearly item: show category and priority */}
                                 {item.type === 'yearly' && (
-                                  <div className="flex items-center gap-2 text-xs">
+                                  <div className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-500 capitalize">{item.category?.replace('-', ' ')}</span>
                                     {item.priority && (
                                       <span style={{
@@ -861,7 +861,7 @@ export function MonthlyCalendarGrid({
                                   </div>
                                 )}
                                 {item.description && (
-                                  <p className="text-xs text-gray-500 mt-1">{item.description}</p>
+                                  <p className="text-sm text-gray-500 mt-1">{item.description}</p>
                                 )}
                               </div>
                             </TooltipContent>
@@ -881,7 +881,7 @@ export function MonthlyCalendarGrid({
         <div className="p-3 border-t bg-gray-50 space-y-3">
           {uniqueDistricts.length > 0 && (
             <div>
-              <div className="text-xs text-gray-500 mb-2">School Districts:</div>
+              <div className="text-sm text-gray-500 mb-2">School Districts:</div>
               <div className="flex flex-wrap gap-2">
                 {uniqueDistricts.map(district => {
                   const colors = DISTRICT_COLORS[district] || DISTRICT_COLORS['default'];
@@ -889,7 +889,7 @@ export function MonthlyCalendarGrid({
                     <Badge
                       key={district}
                       variant="outline"
-                      className="text-xs"
+                      className="text-sm"
                       style={{
                         backgroundColor: colors.bg,
                         color: colors.text,
@@ -905,7 +905,7 @@ export function MonthlyCalendarGrid({
           )}
           {uniqueTrackedCategories.filter(c => c !== 'school_breaks' && c !== 'school_markers').length > 0 && (
             <div>
-              <div className="text-xs text-gray-500 mb-2">Tracked Calendars:</div>
+              <div className="text-sm text-gray-500 mb-2">Tracked Calendars:</div>
               <div className="flex flex-wrap gap-2">
                 {uniqueTrackedCategories.filter(c => c !== 'school_breaks' && c !== 'school_markers').map(category => {
                   const colors = CATEGORY_COLORS[category] || CATEGORY_COLORS['default'];
@@ -913,7 +913,7 @@ export function MonthlyCalendarGrid({
                     <Badge
                       key={category}
                       variant="outline"
-                      className="text-xs"
+                      className="text-sm"
                       style={{
                         backgroundColor: colors.bg,
                         color: colors.text,
@@ -929,7 +929,7 @@ export function MonthlyCalendarGrid({
           )}
           {uniqueCategories.length > 0 && (
             <div>
-              <div className="text-xs text-gray-500 mb-2">TSP Calendar Items:</div>
+              <div className="text-sm text-gray-500 mb-2">TSP Calendar Items:</div>
               <div className="flex flex-wrap gap-2">
                 {uniqueCategories.map(category => {
                   const colors = CATEGORY_COLORS[category] || CATEGORY_COLORS['default'];
@@ -937,7 +937,7 @@ export function MonthlyCalendarGrid({
                     <Badge
                       key={category}
                       variant="outline"
-                      className="text-xs"
+                      className="text-sm"
                       style={{
                         backgroundColor: colors.bg,
                         color: colors.text,

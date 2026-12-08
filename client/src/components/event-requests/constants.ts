@@ -21,14 +21,34 @@ export {
 } from '@shared/event-status-workflow';
 export type { EventStatus } from '@shared/event-status-workflow';
 
-// Standardized sandwich types - only these 5 options allowed
+// Sandwich types: the choices are PB&J and Deli only. Older events may still
+// hold turkey/ham (shown as Deli) or unknown, so those stay here for lookups.
 export const SANDWICH_TYPES = [
   { value: 'pbj', label: 'PB&J' },
   { value: 'deli', label: 'Deli' },
-  { value: 'deli_turkey', label: 'Turkey' },
-  { value: 'deli_ham', label: 'Ham' },
+  { value: 'deli_turkey', label: 'Deli' },
+  { value: 'deli_ham', label: 'Deli' },
   { value: 'unknown', label: 'Unknown' },
 ] as const;
+
+/** What people can pick for a sandwich type. */
+export const SANDWICH_TYPE_CHOICES = [
+  { value: 'pbj', label: 'PB&J' },
+  { value: 'deli', label: 'Deli' },
+] as const;
+
+const LEGACY_DELI_TYPES = new Set(['deli_turkey', 'deli_ham', 'turkey', 'ham', 'chicken']);
+
+/**
+ * The picker value to SHOW for a stored type: older meat-specific types
+ * select "Deli", anything else not offered shows as nothing picked. Display
+ * only; the stored value changes only if someone picks a type.
+ */
+export function sandwichTypeChoiceValue(stored: string | null | undefined): string | undefined {
+  const v = (stored || '').toLowerCase();
+  if (LEGACY_DELI_TYPES.has(v)) return 'deli';
+  return SANDWICH_TYPE_CHOICES.some((c) => c.value === v) ? v : undefined;
+}
 
 // Status color scheme - VIBRANT BRAND COLORS: Using TSP brand palette with high saturation
 export const statusColors: Record<string, string> = {
@@ -48,7 +68,7 @@ export const statusColors: Record<string, string> = {
   non_event:
     'bg-gradient-to-br from-[#78716C] to-[#A8A29E] text-white border-2 border-[#78716C] shadow-md',
   standby:
-    'bg-gradient-to-br from-[#9333EA] to-[#A855F7] text-white border-2 border-[#9333EA] shadow-md',
+    'bg-[#114154] text-white border-2 border-[#114154] shadow-md',
   stalled:
     'bg-gradient-to-br from-[#6B7280] to-[#9CA3AF] text-white border-2 border-[#6B7280] shadow-md',
 };
@@ -63,7 +83,7 @@ export const statusBorderColors: Record<string, string> = {
   declined: '#A31C41', // Vibrant red
   cancelled: '#A31C41', // Vibrant red
   non_event: '#78716C', // Warm gray (stone)
-  standby: '#9333EA', // Purple
+  standby: '#114154', // Navy (kept apart from Scheduled #236383 and Completed #47B3CB)
   stalled: '#6B7280', // Gray
 };
 
@@ -77,7 +97,7 @@ export const statusBgColors: Record<string, string> = {
   declined: 'bg-[#FAE7ED]', // Solid light crimson
   cancelled: 'bg-[#FAE7ED]', // Solid light crimson
   non_event: 'bg-[#F5F5F4]', // Light stone
-  standby: 'bg-[#F3E8FF]', // Light purple
+  standby: 'bg-[#E9EFF3]', // Pale tint
   stalled: 'bg-[#F3F4F6]', // Light gray
 };
 
@@ -122,13 +142,12 @@ export const previouslyHostedOptions = [
 export const statusOptions = [
   { value: 'new', label: 'New Request' },
   { value: 'in_process', label: 'In Process' },
+  { value: 'standby', label: 'Standby' },
   { value: 'scheduled', label: 'Scheduled' },
-  { value: 'rescheduled', label: 'Rescheduled' },
   { value: 'completed', label: 'Completed' },
   { value: 'declined', label: 'Declined' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'non_event', label: 'Non-Event' },
-  { value: 'standby', label: 'Standby' },
   { value: 'stalled', label: 'Stalled' },
 ];
 

@@ -54,3 +54,71 @@ jobs:
       - run: sed -i 's#http://package-firewall.replit.internal/npm/#https://registry.npmjs.org/#g' package-lock.json
       - run: npm ci
       - run: npm run inventory:routes:check
+
+  # Fails a PR that adds a table link without a real foreign key, an explicit
+  # onDelete, or a relations() entry, or a table missing from
+  # docs/data-model.md. See "Schema rules" in CLAUDE.md. Legacy violations are
+  # baselined in scripts/schema-integrity-baseline.json, which only shrinks.
+  schema-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      # Same Replit mirror rewrite as the jobs above.
+      - run: sed -i 's#http://package-firewall.replit.internal/npm/#https://registry.npmjs.org/#g' package-lock.json
+      - run: npm ci
+      - run: npm run check:schema
+      # The baseline may only shrink: compare it with the base branch's copy.
+      - name: Baseline did not grow
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          git show "FETCH_HEAD:scripts/schema-integrity-baseline.json" > /tmp/base-baseline.json 2>/dev/null || rm -f /tmp/base-baseline.json
+          npx tsx scripts/check-schema-integrity.ts --no-growth /tmp/base-baseline.json
+
+  # Fails a PR that adds text smaller than 14px (`text-xs`, `text-[11px]`,
+  # CSS font-size or inline fontSize under 14px). 14px (`text-sm`) is the
+  # smallest size used in this app.
+  min-font-size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm run check:font-size
+
+  # Fails a PR that adds purple anywhere in the app: purple/violet/indigo/
+  # fuchsia classes or names, or a hex/rgb/hsl color with hue 250-320.
+  # Use brand colors (see scripts/check-brand-colors.mjs for the roles).
+  brand-colors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm run check:brand-colors
+
+  # Fails a PR that parses a date-only event field (scheduledEventDate,
+  # desiredEventDate, ...) with new Date() / parseISO(), which shows the day
+  # before in Eastern. Existing offenders are baselined per file in
+  # scripts/event-date-parsing-baseline.json, which only shrinks.
+  event-date-parsing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm run check:event-dates
+      # The baseline may only shrink: compare it with the base branch's copy.
+      - name: Baseline did not grow
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          git show "FETCH_HEAD:scripts/event-date-parsing-baseline.json" > /tmp/base-event-dates.json 2>/dev/null || rm -f /tmp/base-event-dates.json
+          node scripts/check-event-date-parsing.mjs --no-growth /tmp/base-event-dates.json

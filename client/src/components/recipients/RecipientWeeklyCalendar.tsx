@@ -39,14 +39,14 @@ function DaySection({
   return (
     <div className={`rounded-md border ${borderClass} overflow-hidden flex-1 min-h-0 flex flex-col`}>
       <div className={`px-2 py-1.5 flex items-center justify-between ${headerClass}`}>
-        <span className="text-xs font-semibold uppercase tracking-wide">{title}</span>
-        <Badge variant="secondary" className="text-xs h-5 px-1.5">
+        <span className="text-sm font-semibold uppercase tracking-wide">{title}</span>
+        <Badge variant="secondary" className="text-sm h-5 px-1.5">
           {count}
         </Badge>
       </div>
       <div className="p-1.5 space-y-1 flex-1 overflow-y-auto max-h-[260px]">
         {recipients.length === 0 ? (
-          <p className="text-xs text-slate-400 italic px-1 py-1">None</p>
+          <p className="text-sm text-slate-400 italic px-1 py-1">None</p>
         ) : (
           recipients
             .map((r) => {
@@ -87,7 +87,7 @@ function DaySection({
                   )}
                   {notes && (
                     <div
-                      className="text-xs text-slate-700 flex items-start gap-1 mt-0.5 italic"
+                      className="text-sm text-slate-700 flex items-start gap-1 mt-0.5 italic"
                       title={notes}
                     >
                       <Info className="w-3 h-3 shrink-0 mt-0.5" />
@@ -130,7 +130,7 @@ export function RecipientWeeklyCalendar({
                   <span className="text-base font-semibold text-slate-800">{DAY_ABBREV[day]}</span>
                   <span className="text-sm text-slate-500 ml-1 hidden sm:inline">{day}</span>
                 </div>
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-sm">
                   {collectionList.length + feedingList.length}
                 </Badge>
               </div>

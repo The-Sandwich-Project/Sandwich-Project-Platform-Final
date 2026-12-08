@@ -44,17 +44,25 @@ import {
   ResourceRequirementsSection,
   EventScheduleSection,
   DeliverySection,
-  AttendeeSection,
   NotesSection,
   InstructionsSection,
   StatusToolkitSection,
   TspContactSection,
   DateChangeDialog,
-  VanConflictDialog,
-  StandbyFollowUpDialog,
+  StandbyDetailsSection,
+  standbyCheckBackValue,
+  isStandbyReasonComplete,
+  isStandbyCheckBackComplete,
+  shouldSendStandbyCheckBack,
+  type StandbyCheckBackMode,
   DeleteConfirmDialog,
   type EventFormData,
 } from './form-sections';
+import { TspShoppingCheckbox } from './TspShopping';
+import { vanReasonMissing, withEventDate } from './form-sections/VanDetailsPanel';
+import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { ExpectedAttendeesField } from './form-sections/ExpectedAttendeesField';
+import { NeedsReviewDates } from './form-sections/NeedsReviewDates';
 import {
   buildEventDataForServer,
   findMismatchedSavedFields,
@@ -64,71 +72,13 @@ import {
   determineActualSandwichMode,
   resolveEstimatedAttendance,
   normalizeDraftAttendance,
+  dropUnchangedFields,
+  intelligentMergeFormData,
 } from './form-utils';
 
 // ────────────────────────────────────────────────────────────────────────
 // Helpers (kept in this file because they reference component-level state)
 // ────────────────────────────────────────────────────────────────────────
-
-/**
- * Intelligent merge of cached form data with current server data.
- * Preserves user's intentional changes while accepting server updates.
- * When both user and server changed the same field, server wins.
- */
-function intelligentMergeFormData(
-  cachedFormData: Record<string, any>,
-  originalServerData: Record<string, any> | null | undefined,
-  currentServerData: Record<string, any>
-): {
-  mergedData: Record<string, any>;
-  conflicts: string[];
-  serverUpdates: string[];
-  userChangesPreserved: string[];
-} {
-  const mergedData: Record<string, any> = { ...currentServerData };
-  const conflicts: string[] = [];
-  const serverUpdates: string[] = [];
-  const userChangesPreserved: string[] = [];
-
-  if (!originalServerData) {
-    logger.log('⚠️ No original server data in cache - using CURRENT SERVER DATA (discarding stale cache)');
-    return { mergedData: currentServerData, conflicts: [], serverUpdates: [], userChangesPreserved: [] };
-  }
-
-  const valuesEqual = (a: any, b: any): boolean => {
-    const normalize = (v: any) => {
-      if (v === null || v === undefined || v === '') return null;
-      if (typeof v === 'object') return JSON.stringify(v);
-      return v;
-    };
-    return normalize(a) === normalize(b);
-  };
-
-  for (const key of Object.keys(cachedFormData)) {
-    const cachedValue = cachedFormData[key];
-    const originalValue = originalServerData[key];
-    const currentValue = currentServerData[key];
-    const userChangedField = !valuesEqual(cachedValue, originalValue);
-    const serverChangedField = !valuesEqual(currentValue, originalValue);
-
-    if (userChangedField && serverChangedField) {
-      conflicts.push(key);
-      mergedData[key] = currentValue;
-    } else if (userChangedField) {
-      userChangesPreserved.push(key);
-      mergedData[key] = cachedValue;
-    } else if (serverChangedField) {
-      serverUpdates.push(key);
-      mergedData[key] = currentValue;
-    }
-  }
-
-  if (!mergedData.status) {
-    mergedData.status = currentServerData.status || 'new';
-  }
-
-  return { mergedData, conflicts, serverUpdates, userChangesPreserved };
-}
 
 /**
  * Build form data object from an EventRequest.
@@ -167,7 +117,8 @@ function buildFormDataFromEventRequest(
     })(),
     eventAddress: eventRequest?.eventAddress || '',
     deliveryDestination: eventRequest?.deliveryDestination || '',
-    holdingOvernight: !!(eventRequest?.overnightHoldingLocation),
+    holdingOvernight: effectiveNextDayPickup(eventRequest as any) === 'planned',
+    nextDayPickup: effectiveNextDayPickup(eventRequest as any),
     overnightHoldingLocation: eventRequest?.overnightHoldingLocation || '',
     overnightPickupTime: eventRequest?.overnightPickupTime || '',
     sandwichTypes: existingSandwichTypes,
@@ -179,6 +130,12 @@ function buildFormDataFromEventRequest(
       ? (eventRequest as any).vanNeededFor
       : '',
     vanNeededLikely: (eventRequest as any)?.vanNeededLikely || false,
+    // Van rules (shared/van-rules.ts): under-800 reason and "team OK'd sharing".
+    vanReason: (eventRequest as any)?.vanReason || '',
+    vanTeamOk: (eventRequest as any)?.vanTeamOk === true,
+    vanDay: eventRequest ? formatDateForInput(eventRequest.scheduledEventDate || eventRequest.desiredEventDate) : '',
+    // TSP shopping: strictly true/false (checked = TSP buys the food).
+    isTspShopped: (eventRequest as any)?.isTspShopped === true,
     volunteersNeeded: eventRequest?.volunteersNeeded || 0,
     tspContact: eventRequest?.tspContact || '',
     customTspContact: (eventRequest as any)?.customTspContact || '',
@@ -195,6 +152,8 @@ function buildFormDataFromEventRequest(
     // Single home for estimated attendance. Legacy records that only populated
     // the old volunteerCount column still open with their count.
     estimatedAttendance: resolveEstimatedAttendance(eventRequest as any),
+    estimatedAttendanceMin: (eventRequest as any)?.estimatedAttendanceMin || 0,
+    estimatedAttendanceMax: (eventRequest as any)?.estimatedAttendanceMax || 0,
     adultCount: (eventRequest as any)?.adultCount || 0,
     childrenCount: (eventRequest as any)?.childrenCount || 0,
     kidsAgeRange: (eventRequest as any)?.kidsAgeRange || '',
@@ -216,12 +175,23 @@ function buildFormDataFromEventRequest(
     deliveryParkingAccess: (eventRequest as any)?.deliveryParkingAccess || '',
     assignedVanDriverId: eventRequest?.assignedVanDriverId || '',
     isDhlVan: (eventRequest as any)?.isDhlVan || false,
-    status: eventRequest?.status || 'new',
+    // A blank stored status stays blank (shown as "No status") so choosing New
+    // is a real change against the save baseline built from this same data.
+    status: eventRequest ? eventRequest.status || '' : 'new',
     toolkitSent: eventRequest?.toolkitSent || false,
     toolkitSentDate: eventRequest?.toolkitSentDate ? formatDateForInput(eventRequest.toolkitSentDate) : '',
     toolkitStatus: eventRequest?.toolkitStatus || 'not_sent',
-    isCorporatePriority: (eventRequest as any)?.isCorporatePriority || false,
     standbyExpectedDate: (eventRequest as any)?.standbyExpectedDate ? formatDateForInput((eventRequest as any).standbyExpectedDate) : '',
+    standbyReason: (eventRequest as any)?.standbyReason || '',
+    standbyNotes: (eventRequest as any)?.standbyNotes || '',
+    // Already on Standby: start from its saved check-back date (or "No
+    // reminder"). Anything else: a new Standby episode defaults to a week out.
+    ...(() => {
+      const saved = (eventRequest as any)?.standbyExpectedDate ? formatDateForInput((eventRequest as any).standbyExpectedDate) : '';
+      return eventRequest?.status === 'standby'
+        ? { standbyCheckBackMode: (saved ? 'specific' : 'none') as StandbyCheckBackMode, standbyCheckBackDate: saved }
+        : { standbyCheckBackMode: 'one_week' as StandbyCheckBackMode, standbyCheckBackDate: '' };
+    })(),
     socialMediaPostRequested: (eventRequest as any)?.socialMediaPostRequested || false,
     socialMediaPostRequestedDate: (eventRequest as any)?.socialMediaPostRequestedDate ? formatDateForInput((eventRequest as any).socialMediaPostRequestedDate) : '',
     socialMediaPostCompleted: (eventRequest as any)?.socialMediaPostCompleted || false,
@@ -294,16 +264,16 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const [formData, setFormData] = useState<Record<string, any>>({
     eventDate: '', backupDates: [] as string[], eventStartTime: '', eventEndTime: '',
     pickupTime: '', pickupDateTime: '', pickupDate: '', pickupTimeSeparate: '',
-    eventAddress: '', deliveryDestination: '', holdingOvernight: false,
+    eventAddress: '', deliveryDestination: '', holdingOvernight: false, nextDayPickup: 'no',
     overnightHoldingLocation: '', overnightPickupTime: '',
     sandwichTypes: [] as Array<{type: string, quantity: number}>,
     hasRefrigeration: '', driversNeeded: 0, selfTransport: false, vanDriverNeeded: false, vanNeededLikely: false, vanNeededFor: '',
-    assignedVanDriverId: '', isDhlVan: false, volunteersNeeded: 0,
+    assignedVanDriverId: '', isDhlVan: false, volunteersNeeded: 0, isTspShopped: false, vanReason: '', vanTeamOk: false, vanDay: '',
     tspContact: '', customTspContact: '', message: '', schedulingNotes: '',
     planningNotes: '', nextAction: '', driverInstructions: '', volunteerInstructions: '',
     totalSandwichCount: 0, estimatedSandwichCountMin: 0,
     estimatedSandwichCountMax: 0, rangeSandwichType: '',
-    estimatedAttendance: 0, adultCount: 0, childrenCount: 0, kidsAgeRange: '',
+    estimatedAttendance: 0, estimatedAttendanceMin: 0, estimatedAttendanceMax: 0, adultCount: 0, childrenCount: 0, kidsAgeRange: '',
     status: 'new', toolkitSent: false, toolkitSentDate: '', toolkitStatus: 'not_sent',
     socialMediaPostRequested: false, socialMediaPostRequestedDate: '',
     socialMediaPostCompleted: false, socialMediaPostCompletedDate: '',
@@ -318,7 +288,8 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
     backupContactFirstName: '', backupContactLastName: '', backupContactEmail: '',
     backupContactPhone: '', backupContactRole: '', previouslyHosted: 'i_dont_know',
     deliveryTimeWindow: '',
-    deliveryParkingAccess: '', isCorporatePriority: false, standbyExpectedDate: '',
+    deliveryParkingAccess: '', standbyExpectedDate: '', standbyReason: '', standbyNotes: '',
+    standbyCheckBackMode: 'one_week' as StandbyCheckBackMode, standbyCheckBackDate: '',
     cancelledReason: '', cancelledNotes: '', declinedReason: '', declinedNotes: '',
     dateFlexible: null as boolean | null,
   });
@@ -337,24 +308,23 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const [showDateConfirmation, setShowDateConfirmation] = useState(false);
   const [pendingDateChange, setPendingDateChange] = useState('');
   const [isMessageEditable, setIsMessageEditable] = useState(false);
-  const [showVanConflictDialog, setShowVanConflictDialog] = useState(false);
   // Local session dismissal for the "Van Possibly Needed" panel. Lets the user
   // hide the reminder without taking a definitive action — the DB flag stays
   // set so the panel reappears next time the form opens (in case new info has
   // come in). Resets automatically when the dialog closes/reopens.
   const [vanPossiblyPanelDismissed, setVanPossiblyPanelDismissed] = useState(false);
-  const [vanConflictDetails, setVanConflictDetails] = useState<{
-    conflictingEvents: Array<{ id: number; name: string; time?: string }>;
-    acknowledged: boolean;
-  } | null>(null);
-  const [vanConflictChecked, setVanConflictChecked] = useState(false);
+  // "Add a reason for the van" after a save attempt with the estimate under 800.
+  const [showVanReasonError, setShowVanReasonError] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
-  const [showStandbyFollowUpDialog, setShowStandbyFollowUpDialog] = useState(false);
+  const [standbyReasonError, setStandbyReasonError] = useState(false);
   const [showStatusReasonDialog, setShowStatusReasonDialog] = useState(false);
   const [pendingReasonStatus, setPendingReasonStatus] = useState<'cancelled' | 'declined' | null>(null);
-  const [standbyFollowUpDate, setStandbyFollowUpDate] = useState('');
-  const [standbyFollowUpMode, setStandbyFollowUpMode] = useState<'specific' | 'one_week' | 'none'>('one_week');
-  const standbySaveClickedRef = useRef(false);
+  // The check-back choice lives in formData (standbyCheckBackMode / Date), so
+  // draft recovery and Discard include it. Clear the "missing" hints when the
+  // status moves off Standby.
+  useEffect(() => {
+    if (formData.status !== 'standby') setStandbyReasonError(false);
+  }, [formData.status]);
   const [hasRecoveredData, setHasRecoveredData] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -395,15 +365,6 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const isFormLoading = !!eventRequest && !formInitialized;
 
 
-  const canRemoveCorporatePriority = useMemo(() => {
-    const allowedEmails = [
-      'admin@sandwich.project', 'katielong2316@gmail.com',
-      'katie@thesandwichproject.org', 'christine@thesandwichproject.org',
-    ];
-    const userEmail = currentUser?.email?.toLowerCase();
-    return userEmail && allowedEmails.includes(userEmail);
-  }, [currentUser?.email]);
-
   // ── Date Formatting ────────────────────────────────────────────────
 
   const formatDateForInput = (date: any) => {
@@ -433,8 +394,12 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const saveToLocalStorage = useCallback(() => {
     if (!formInitialized) return;
     try {
+      // sandwichEstimateError is a temporary flag for text the editor can't
+      // read; the editor itself isn't saved in the draft, so a restored error
+      // would block saving a valid estimate. Leave it out.
+      const { sandwichEstimateError: _transientEstimateError, attendanceError: _transientAttendanceError, ...draftFormData } = formData as any;
       localStorage.setItem(getAutoSaveKey(), JSON.stringify({
-        formData, sandwichMode, actualSandwichMode, attendeeMode,
+        formData: draftFormData, sandwichMode, actualSandwichMode, attendeeMode,
         savedAt: new Date().toISOString(),
         eventId: eventRequest?.id || null,
         originalServerData: originalFormDataRef.current,
@@ -937,44 +902,6 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
     },
   });
 
-  // ── Van Conflict Check ─────────────────────────────────────────────
-
-  const eventLikelyNeedsVan = (): boolean => {
-    if ((formData.vanDriverNeeded || formData.isDhlVan) && !formData.selfTransport) return true;
-    const count = sandwichMode === 'total' ? formData.totalSandwichCount
-      : sandwichMode === 'range' ? (formData.estimatedSandwichCountMax || formData.estimatedSandwichCountMin || 0)
-      : formData.sandwichTypes.reduce((sum: number, item: any) => sum + item.quantity, 0);
-    if (count > 500) return true;
-    const notes = `${formData.schedulingNotes || ''} ${formData.planningNotes || ''}`.toLowerCase();
-    if (/\bvan\b/.test(notes) && !notes.includes('van-approved') && !notes.includes('van approved')) return true;
-    return false;
-  };
-
-  const checkVanConflicts = async (): Promise<boolean> => {
-    if (!formData.eventDate || !eventLikelyNeedsVan()) return true;
-    try {
-      const response = await fetch(`/api/event-requests/conflicts-for-date?date=${formData.eventDate}`);
-      if (!response.ok) return true;
-      const data = await response.json();
-      if (data.vanConflicts?.length > 0) {
-        const conflictingEvents = data.vanConflicts.flatMap((c: any) => [
-          { id: c.event1?.id, name: c.event1?.organizationName, time: c.event1?.eventStartTime },
-          { id: c.event2?.id, name: c.event2?.organizationName, time: c.event2?.eventStartTime },
-        ]).filter((e: any) => e.id !== eventRequest?.id);
-        const uniqueEvents = Array.from(new Map(conflictingEvents.map((e: any) => [e.id, e])).values());
-        if (uniqueEvents.length > 0) {
-          toast({
-            title: 'Van Availability Notice',
-            description: `The van may already be assigned to: ${uniqueEvents.map((e: any) => e.name + (e.time ? ` at ${e.time}` : '')).join(', ')}`,
-            duration: 12000,
-          });
-          return false;
-        }
-      }
-      return true;
-    } catch { return true; }
-  };
-
   // ── Submit ─────────────────────────────────────────────────────────
 
   const performSubmit = async (skipSpeakerWarning = false, fieldOverrides?: Record<string, any>) => {
@@ -989,6 +916,29 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
       setIsSubmitting(false);
       logger.log('⛔ Save blocked: form not initialized');
       toast({ title: 'Please wait', description: 'Form is still loading. Please try again in a moment.', variant: 'destructive' });
+      return;
+    }
+
+    // The sandwich estimate box has text it can't read ("lots", "2oo"). Don't
+    // save something other than what the person sees.
+    if (formData.sandwichEstimateError) {
+      setIsSubmitting(false);
+      toast({
+        title: 'Check the sandwich estimate',
+        description: formData.sandwichEstimateError,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Same for expected attendees ("about 40" can't be stored).
+    if (formData.attendanceError) {
+      setIsSubmitting(false);
+      toast({
+        title: 'Check expected attendees',
+        description: formData.attendanceError,
+        variant: 'destructive',
+      });
       return;
     }
 
@@ -1111,25 +1061,9 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
           sandwichMode: baselineSandwichMode,
           actualSandwichMode: baselineActualSandwichMode,
         });
-        const omittedFields: string[] = [];
-        for (const key of Object.keys(eventData)) {
-          // Never drop a key the caller explicitly overrode this save — an
-          // override is a deliberate write even when it equals the baseline.
-          // (e.g. "No reminder" sends standbyExpectedDate: null; the baseline
-          // also computes null because its status isn't 'standby' yet, so a
-          // plain diff would silently drop the clear and a stale follow-up
-          // date from a previous standby episode would survive.)
-          if (fieldOverrides && Object.prototype.hasOwnProperty.call(fieldOverrides, key)) {
-            continue;
-          }
-          if (
-            Object.prototype.hasOwnProperty.call(baselineData, key) &&
-            JSON.stringify(eventData[key]) === JSON.stringify(baselineData[key])
-          ) {
-            delete eventData[key];
-            omittedFields.push(key);
-          }
-        }
+        // Drop unchanged fields (keeping explicit overrides, and the whole
+        // estimate when any part of it changed); see dropUnchangedFields.
+        const omittedFields = dropUnchangedFields(eventData, baselineData, fieldOverrides);
         if (omittedFields.length > 0) {
           logger.log(`🧮 Diff-based save: omitted ${omittedFields.length} unchanged field(s):`, omittedFields.join(', '));
         }
@@ -1253,54 +1187,71 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const handleSubmit = async (e?: React.FormEvent | React.MouseEvent) => {
     e?.preventDefault?.();
 
-    // Non-blocking van conflict check
-    if (eventLikelyNeedsVan() && !vanConflictChecked) {
-      checkVanConflicts()
-        .then(noConflicts => { setVanConflictChecked(true); })
-        .catch(() => { setVanConflictChecked(true); });
+    // The van needs a reason when the estimate is under 800 (the same-day
+    // van warning shows inline in the form and never blocks saving).
+    if (vanReasonMissing(formData)) {
+      setShowVanReasonError(true);
+      toast({
+        title: 'Add a reason for the van',
+        description: 'The van is for events of 800 sandwiches or more. Say why this event needs it.',
+        variant: 'destructive',
+      });
+      return;
     }
 
-    // Standby follow-up date prompt — fires for EVERY transition into standby
-    // from another status, regardless of whether standbyExpectedDate already has
-    // a value. Previously this check skipped the dialog when standbyExpectedDate
-    // was truthy, which broke the flow when an event had a leftover date from a
-    // prior standby episode: the dialog never appeared, but the save sometimes
-    // landed in a state where the status reverted to scheduled without warning.
-    // Always confirming the follow-up date with the user keeps intent explicit
-    // for the current standby episode.
-    const originalStatus = eventRequest?.status || 'new';
-    if (formData.status === 'standby' && originalStatus !== 'standby') {
-      // Pre-fill: use the existing standbyExpectedDate if present (so users
-      // don't have to retype a date they already set), otherwise default to
-      // one week from today.
-      const existingDate = formData.standbyExpectedDate;
-      if (existingDate) {
-        setStandbyFollowUpDate(existingDate);
-        setStandbyFollowUpMode('specific');
-      } else {
-        const oneWeekFromNow = new Date();
-        oneWeekFromNow.setDate(oneWeekFromNow.getDate() + 7);
-        setStandbyFollowUpDate(oneWeekFromNow.toISOString().split('T')[0]);
-        setStandbyFollowUpMode('one_week');
+    // Standby: what they're waiting on and the check-back date are asked right
+    // in the form (StandbyDetailsSection), not in a popup. Require a reason.
+    // The check-back date is sent only when entering Standby or when the user
+    // changed the choice in this session; otherwise the normal changed-fields
+    // save applies, so an unrelated save (e.g. notes) can't overwrite a
+    // reminder someone else set since this form was opened.
+    if (formData.status === 'standby') {
+      const checkBackMode = formData.standbyCheckBackMode;
+      const checkBackDate = formData.standbyCheckBackDate;
+      if (!isStandbyReasonComplete(formData.standbyReason || '', formData.standbyNotes || '')) {
+        setStandbyReasonError(true);
+        setIsSubmitting(false);
+        toast({
+          title: 'What are we waiting on?',
+          description: 'Pick a reason in the Standby details before saving.',
+          variant: 'destructive',
+        });
+        document.querySelector('[data-testid="standby-details"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
       }
-      logger.log('🟡 Standby transition detected: opening follow-up dialog', {
-        originalStatus,
-        targetStatus: formData.status,
-        existingDate,
-      });
-      // Defer opening to a settled tick instead of opening synchronously inside
-      // this click handler. The form lives in a non-modal parent Dialog
-      // (<Dialog modal={false} onOpenChange={onClose}>), whose dismissable layer
-      // watches for focus/pointer leaving its content. When the modal reminder
-      // AlertDialog mounted during the SAME click that opened it, the in-flight
-      // focus churn from that click could trip the parent's outside-interaction
-      // detection, firing the parent's onClose — which unmounts the whole form.
-      // That is the "popup flashes then disappears and the edit form refreshes"
-      // bug: the parent closed and re-rendered from server data, reverting the
-      // status. The van/speaker dialogs never hit this because they open after
-      // an awaited fetch (a later, settled tick). Matching that timing here lets
-      // the originating click fully resolve before the AlertDialog mounts.
-      setTimeout(() => setShowStandbyFollowUpDialog(true), 0);
+      // "On a specific date" needs a date: a blank one must not silently turn
+      // the reminder off (only "No reminder" does that).
+      if (!isStandbyCheckBackComplete(checkBackMode, checkBackDate)) {
+        setStandbyReasonError(true);
+        setIsSubmitting(false);
+        toast({
+          title: 'Pick a check-back date',
+          description: 'Choose a date in the Standby details, or "No reminder".',
+          variant: 'destructive',
+        });
+        document.querySelector('[data-testid="standby-details"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      if (
+        shouldSendStandbyCheckBack({
+          enteringStandby: (eventRequest?.status || 'new') !== 'standby',
+          original: originalFormDataRef.current,
+          mode: checkBackMode,
+          date: checkBackDate,
+        })
+      ) {
+        const checkBack = standbyCheckBackValue(checkBackMode, checkBackDate);
+        // Sent as an override only (formData.standbyExpectedDate isn't
+        // touched), even when equal to the stored value, so the choice
+        // ('' = no reminder) is saved and the server's one-week default
+        // doesn't apply. Leaving formData alone means a failed attempt's date
+        // can't leak into a later save.
+        await performSubmit(false, { standbyExpectedDate: checkBack || null });
+        return;
+      }
+      // Choice unchanged: standbyExpectedDate still equals what was loaded, so
+      // the changed-fields save leaves it out and the saved reminder stays.
+      await performSubmit(false);
       return;
     }
 
@@ -1310,7 +1261,15 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   // ── Date Change ────────────────────────────────────────────────────
 
   const handleDateChangeConfirmation = () => {
-    setFormData(prev => ({ ...prev, eventDate: pendingDateChange }));
+    setFormData(prev =>
+      withEventDate(prev, pendingDateChange, eventRequest
+        ? {
+            date: formatDateForInput(eventRequest.desiredEventDate || eventRequest.scheduledEventDate),
+            vanDay: formatDateForInput(eventRequest.scheduledEventDate || eventRequest.desiredEventDate),
+            vanTeamOk: (eventRequest as any).vanTeamOk === true,
+          }
+        : null),
+    );
     setShowDateConfirmation(false);
     setPendingDateChange('');
   };
@@ -1339,8 +1298,6 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   // them rely on the parent closing.
   const anyNestedDialogOpen =
     showDateConfirmation ||
-    showVanConflictDialog ||
-    showStandbyFollowUpDialog ||
     showStatusReasonDialog ||
     showDeleteConfirmation;
 
@@ -1376,6 +1333,13 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
               </div>
             )}
           </div>
+          {!isCreateMode && eventRequest && (
+            <NeedsReviewDates
+              status={eventRequest.status}
+              createdAt={eventRequest.createdAt}
+              desiredEventDate={eventRequest.desiredEventDate}
+            />
+          )}
         </DialogHeader>
 
         {/* Scrollable content area */}
@@ -1406,15 +1370,6 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
             </div>
           </div>
 
-          {/* Workflow Guidance */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-            <p className="text-sm text-blue-900 font-medium">Lifecycle workflow guidance</p>
-            <p className="text-sm text-blue-800 mt-1">
-              Save anytime as details come in. To move to <span className="font-semibold">Scheduled</span>, only an event date is required.
-              All other details can be completed later.
-            </p>
-          </div>
-
           {/* Van-possibly confirmation panel.
               Surfaces when the event was previously flagged "possibly needs a van"
               from the in-process card. All three choices just mutate local form
@@ -1430,7 +1385,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                   <p className="text-sm font-semibold text-amber-900">
                     This event was flagged as possibly needing a van.
                   </p>
-                  <p className="text-xs text-amber-800 mt-1">
+                  <p className="text-sm text-amber-800 mt-1">
                     Do you have an answer yet? You can leave it unresolved if you're still figuring it out.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -1486,9 +1441,20 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 formData={formData as EventFormData}
                 setFormData={setFormData}
                 eventRequest={eventRequest}
-                canRemoveCorporatePriority={!!canRemoveCorporatePriority}
                 onStatusChange={handleStatusChange}
               />
+
+              {formData.status === 'standby' && (
+                <StandbyDetailsSection
+                  formData={formData as EventFormData}
+                  setFormData={setFormData}
+                  checkBackMode={formData.standbyCheckBackMode}
+                  setCheckBackMode={(mode) => setFormData((prev) => ({ ...prev, standbyCheckBackMode: mode }))}
+                  checkBackDate={formData.standbyCheckBackDate}
+                  setCheckBackDate={(date) => setFormData((prev) => ({ ...prev, standbyCheckBackDate: date }))}
+                  showReasonError={standbyReasonError}
+                />
+              )}
 
               {/* Event Schedule */}
               <EventScheduleSection
@@ -1497,7 +1463,6 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 isComplete={sectionStatus.schedule}
                 eventRequest={eventRequest}
                 formatDateForInput={formatDateForInput}
-                onVanConflictReset={() => setVanConflictChecked(false)}
                 onScheduledDateChange={(newDate) => {
                   setPendingDateChange(newDate);
                   setShowDateConfirmation(true);
@@ -1545,19 +1510,22 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 isComplete={sectionStatus.sandwiches}
               />
 
-              {/* Attendees */}
-              <AttendeeSection
-                formData={formData as EventFormData}
-                setFormData={setFormData}
-                attendeeMode={attendeeMode}
-                setAttendeeMode={setAttendeeMode}
+              {/* Expected attendees: a number or a range, rough is fine */}
+              <ExpectedAttendeesField formData={formData as any} setFormData={setFormData} />
+
+              {/* TSP shopping: who buys the food (asks to confirm every change) */}
+              <TspShoppingCheckbox
+                checked={formData.isTspShopped === true}
+                organizationName={formData.organizationName}
+                onChange={(next) => setFormData((prev: any) => ({ ...prev, isTspShopped: next }))}
               />
 
-              {/* Delivery */}
+              {/* Delivery — destination picker only shows once scheduled/completed */}
               <DeliverySection
                 formData={formData as EventFormData}
                 setFormData={setFormData}
                 eventRequestId={eventRequest?.id}
+                showDestination={['scheduled', 'rescheduled', 'completed'].includes(formData.status)}
               />
 
               {/* Refrigeration */}
@@ -1589,6 +1557,9 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 setFormData={setFormData}
                 vanDrivers={vanDrivers}
                 isComplete={sectionStatus.resources}
+                eventRequestId={eventRequest?.id}
+                storedEvent={eventRequest as any}
+                showVanReasonError={showVanReasonError}
               />
             </div>
 
@@ -1741,49 +1712,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
         onCancel={() => setShowDateConfirmation(false)}
       />
 
-      <VanConflictDialog
-        open={showVanConflictDialog}
-        onOpenChange={(open) => { if (!open) { setShowVanConflictDialog(false); setVanConflictChecked(false); setIsSubmitting(false); } }}
-        conflictDetails={vanConflictDetails}
-        onGoBack={() => { setShowVanConflictDialog(false); setVanConflictChecked(false); setIsSubmitting(false); }}
-        onAcknowledge={() => { setShowVanConflictDialog(false); setVanConflictChecked(true); }}
-      />
 
-      <StandbyFollowUpDialog
-        open={showStandbyFollowUpDialog}
-        onOpenChange={(open) => {
-          if (!open && !standbySaveClickedRef.current) {
-            setShowStandbyFollowUpDialog(false);
-            setFormData(prev => ({ ...prev, status: eventRequest?.status || 'new' }));
-            setIsSubmitting(false);
-          }
-        }}
-        followUpDate={standbyFollowUpDate}
-        setFollowUpDate={setStandbyFollowUpDate}
-        followUpMode={standbyFollowUpMode}
-        setFollowUpMode={setStandbyFollowUpMode}
-        onSave={async () => {
-          // Keep the dialog OPEN while the save is in flight so it never
-          // visually disappears mid-flight. We close it only after the
-          // submit resolves; if the save throws/toasts an error, leaving
-          // the dialog open lets the user correct and retry instead of
-          // seeing the form silently refresh with no feedback.
-          standbySaveClickedRef.current = true;
-          // "No reminder" clears the follow-up date — the reminder is optional.
-          const dateToSave = standbyFollowUpMode === 'none' ? '' : standbyFollowUpDate;
-          setFormData(prev => ({ ...prev, standbyExpectedDate: dateToSave }));
-          try {
-            await performSubmit(false, { standbyExpectedDate: dateToSave || null });
-            setShowStandbyFollowUpDialog(false);
-          } catch (err) {
-            // performSubmit's mutation onError already toasts. We leave
-            // the dialog open so the user can adjust and try again.
-            logger.error('Standby save failed; keeping dialog open', err);
-          } finally {
-            standbySaveClickedRef.current = false;
-          }
-        }}
-      />
 
       {eventRequest && pendingReasonStatus && (
         <StatusReasonDialog

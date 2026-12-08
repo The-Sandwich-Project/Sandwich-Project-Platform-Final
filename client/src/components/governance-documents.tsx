@@ -165,7 +165,7 @@ export function GovernanceDocuments() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
-                  className={`text-xs font-medium px-2 py-0.5 ${getCategoryColor(
+                  className={`text-sm font-medium px-2 py-0.5 ${getCategoryColor(
                     document.category
                   )}`}
                 >
@@ -173,7 +173,7 @@ export function GovernanceDocuments() {
                 </Badge>
                 <Badge
                   variant="outline"
-                  className="text-xs font-medium px-2 py-0.5"
+                  className="text-sm font-medium px-2 py-0.5"
                 >
                   {document.type.toUpperCase()}
                 </Badge>

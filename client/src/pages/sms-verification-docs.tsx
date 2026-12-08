@@ -38,7 +38,7 @@ export default function SMSVerificationDocs() {
             {/* Campaign 1: Host Collection Reminders */}
             <div className="bg-white p-4 rounded-lg border-2 border-green-300">
               <h3 className="font-bold text-green-800 mb-2 flex items-center gap-2">
-                <span className="bg-green-600 text-white text-xs px-2 py-1 rounded">Campaign 1</span>
+                <span className="bg-green-600 text-white text-sm px-2 py-1 rounded">Campaign 1</span>
                 Host Weekly Collection Reminders
               </h3>
               <p className="text-sm text-gray-600 mb-3">
@@ -55,7 +55,7 @@ export default function SMSVerificationDocs() {
                 </svg>
                 View Host Reminders Page →
               </a>
-              <p className="text-xs text-green-700 mt-2">
+              <p className="text-sm text-green-700 mt-2">
                 <strong>URL:</strong> <code className="bg-green-100 px-2 py-0.5 rounded">/sms-signup</code>
               </p>
             </div>
@@ -63,7 +63,7 @@ export default function SMSVerificationDocs() {
             {/* Campaign 2: Event Coordination */}
             <div className="bg-white p-4 rounded-lg border-2 border-blue-300">
               <h3 className="font-bold text-blue-800 mb-2 flex items-center gap-2">
-                <span className="bg-blue-600 text-white text-xs px-2 py-1 rounded">Campaign 2</span>
+                <span className="bg-blue-600 text-white text-sm px-2 py-1 rounded">Campaign 2</span>
                 Event Coordination (Volunteers + TSP Contacts)
               </h3>
               <p className="text-sm text-gray-600 mb-3">
@@ -80,7 +80,7 @@ export default function SMSVerificationDocs() {
                 </svg>
                 View Event Coordination Page →
               </a>
-              <p className="text-xs text-blue-700 mt-2">
+              <p className="text-sm text-blue-700 mt-2">
                 <strong>URL:</strong> <code className="bg-blue-100 px-2 py-0.5 rounded">/sms-events</code>
               </p>
             </div>
@@ -138,7 +138,7 @@ export default function SMSVerificationDocs() {
             {/* Campaign 1 Consent */}
             <div>
               <h3 className="font-bold text-green-800 mb-3 flex items-center gap-2">
-                <span className="bg-green-600 text-white text-xs px-2 py-1 rounded">Campaign 1</span>
+                <span className="bg-green-600 text-white text-sm px-2 py-1 rounded">Campaign 1</span>
                 Host Weekly Collection Reminders
               </h3>
               <div className="bg-gray-100 p-6 rounded-lg border-2 border-green-300">
@@ -168,7 +168,7 @@ export default function SMSVerificationDocs() {
             {/* Campaign 2 Consent */}
             <div>
               <h3 className="font-bold text-blue-800 mb-3 flex items-center gap-2">
-                <span className="bg-blue-600 text-white text-xs px-2 py-1 rounded">Campaign 2</span>
+                <span className="bg-blue-600 text-white text-sm px-2 py-1 rounded">Campaign 2</span>
                 Event Coordination (Volunteers + TSP Contacts)
               </h3>
               <div className="bg-gray-100 p-6 rounded-lg border-2 border-blue-300">
@@ -196,7 +196,7 @@ export default function SMSVerificationDocs() {
             </div>
             
             <div className="text-sm text-gray-600">
-              <span className="inline-block px-2 py-1 bg-gray-200 text-gray-700 rounded text-xs font-medium mb-2">Required Checkbox</span>
+              <span className="inline-block px-2 py-1 bg-gray-200 text-gray-700 rounded text-sm font-medium mb-2">Required Checkbox</span>
               <p>Users must actively check the consent box to proceed with SMS enrollment for each campaign.</p>
             </div>
           </div>
@@ -236,7 +236,7 @@ export default function SMSVerificationDocs() {
                         Maybe Later
                       </button>
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">
+                    <p className="text-sm text-gray-500 mt-2">
                       ✓ Only sandwich collection reminders • Unsubscribe anytime • US numbers only
                     </p>
                   </div>
@@ -271,7 +271,7 @@ export default function SMSVerificationDocs() {
                         disabled
                       />
                     </div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-sm text-gray-500">
                       Example field - actual phone numbers are protected
                     </p>
                   </div>
@@ -300,13 +300,13 @@ export default function SMSVerificationDocs() {
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-start gap-2">
-                    <span className="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-medium">STOP</span>
+                    <span className="px-2 py-1 bg-red-100 text-red-800 rounded text-sm font-medium">STOP</span>
                     <span className="text-gray-700">
                       Immediately unsubscribe from all SMS notifications
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <span className="px-2 py-1 bg-gray-200 text-gray-700 rounded text-xs font-medium">HELP</span>
+                    <span className="px-2 py-1 bg-gray-200 text-gray-700 rounded text-sm font-medium">HELP</span>
                     <span className="text-gray-700">
                       Receive information about the service and support contact
                     </span>
@@ -360,7 +360,7 @@ export default function SMSVerificationDocs() {
                 </p>
               </div>
               
-              <div className="border-l-4 border-purple-500 pl-4">
+              <div className="border-l-4 border-brand-light-blue pl-4">
                 <h3 className="font-semibold">Timing</h3>
                 <p className="text-sm text-gray-600 mt-1">
                   Sent during business hours (9 AM - 5 PM local time)
@@ -461,7 +461,7 @@ export default function SMSVerificationDocs() {
             This documentation page is maintained for compliance with Twilio and 
             telecommunications regulations.
           </p>
-          <p className="text-xs text-gray-400 mt-2">
+          <p className="text-sm text-gray-400 mt-2">
             Last updated: October 2025
           </p>
         </div>

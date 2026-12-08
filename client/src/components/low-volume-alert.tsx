@@ -8,6 +8,8 @@ import type { EventRequest } from '@shared/schema';
 import { logger } from '@/lib/logger';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { EVENT_REQUEST_LIST_FRESHNESS } from '@/components/event-requests/lib/eventRequestsListQuery';
+import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { eventDayStart } from '@/lib/date-utils';
 
 interface LowVolumeAlertProps {
   /** Navigate to Event Requests filtered to a pipeline week (0 = this week). */
@@ -123,16 +125,8 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
   });
 
   // Fetch historical collection data to calculate baseline and current week actuals
-  const { data: collectionsData } = useQuery<{ collections: any[] }>({
-    queryKey: ['/api/sandwich-collections', { limit: 5000 }],
-    queryFn: async () => {
-      const response = await fetch('/api/sandwich-collections?limit=5000', {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Failed to fetch collections');
-      return response.json();
-    },
-  });
+  // Shared with Analytics and the dashboard (trimmed rows, every collection).
+  const { data: collectionsData } = useAnalyticsCollections();
 
   // Calculate forecasts for current week + next 3 weeks
   const { weekForecasts, historicalAverage, lowVolumeWeeks, currentWeekActual } = useMemo(() => {
@@ -202,7 +196,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
         // Include new, in_process, and scheduled events
         if (!['new', 'in_process', 'scheduled'].includes(event.status)) return false;
 
-        const eventDate = new Date(eventDateStr);
+        const eventDate = eventDayStart(eventDateStr);
         return eventDate >= weekStart && eventDate <= weekEnd;
       });
 
@@ -215,7 +209,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
           organizationName: event.organizationName,
           sandwichCount: count,
           isRange,
-          date: new Date(eventDateStr!),
+          date: eventDayStart(eventDateStr),
         };
       });
 
@@ -399,7 +393,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                     <CheckCircle2 className="w-4 h-4 text-green-600" />
                   )}
                 </div>
-                <div className="text-xs text-gray-500 mb-1">
+                <div className="text-sm text-gray-500 mb-1">
                   {formatWeekRange(week.weekStart, week.weekEnd)}
                 </div>
 
@@ -416,7 +410,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                       value={currentWeekProgress}
                       className="h-2.5 mt-1.5 bg-blue-100 dark:bg-blue-950/40"
                     />
-                    <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">
+                    <div className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
                       {currentWeekProgress === 0
                         ? 'Collecting toward this week’s goal'
                         : `${currentWeekProgress}% collected`}
@@ -427,7 +421,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
                     <div className={`text-lg font-bold ${isLow ? 'text-amber-700 dark:text-amber-300' : ''}`}>
                       {week.totalSandwiches.toLocaleString()}
                     </div>
-                    <div className="text-xs text-gray-500 flex items-center gap-1">
+                    <div className="text-sm text-gray-500 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
                       {week.eventCount} event{week.eventCount !== 1 ? 's' : ''}
                       {isClickable && (
@@ -442,7 +436,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
         </div>
 
         {/* Context: Historical average */}
-        <div className="text-xs text-gray-500 text-center">
+        <div className="text-sm text-gray-500 text-center">
           Weekly average from group events: <span className="font-medium">{historicalAverage.toLocaleString()}</span> sandwiches
         </div>
 
@@ -486,7 +480,7 @@ export function LowVolumeAlert({ onNavigateToWeek }: LowVolumeAlertProps) {
 
         {/* Hint — cards drill into Event Requests for that week. */}
         {onNavigateToWeek && (
-          <p className="text-xs text-gray-500 text-center">
+          <p className="text-sm text-gray-500 text-center">
             Click a week to view its events in Event Requests
           </p>
         )}

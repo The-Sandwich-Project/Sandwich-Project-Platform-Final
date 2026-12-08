@@ -21,6 +21,21 @@ export interface EventFormData {
   eventAddress: string;
   deliveryDestination: string;
   holdingOvernight: boolean;
+  /** 'no' | 'option' | 'planned' (shared/next-day-pickup.ts). */
+  nextDayPickup?: 'no' | 'option' | 'planned';
+  /** true = TSP is buying the food; false = the group shops. */
+  isTspShopped?: boolean;
+  /** Why the van is needed when the estimate is under 800. */
+  vanReason?: string;
+  /** "Events team OK'd sharing the van" with another same-day van event. */
+  vanTeamOk?: boolean;
+  /**
+   * The day the van is booked for (YYYY-MM-DD): the scheduled date, else the
+   * requested one, until the date box is changed (then the new date). The
+   * date box starts from the requested date, so after a reschedule the two
+   * differ. Form-only; never sent.
+   */
+  vanDay?: string;
   overnightHoldingLocation: string;
   overnightPickupTime: string;
   sandwichTypes: Array<{ type: string; quantity: number }>;
@@ -43,11 +58,21 @@ export interface EventFormData {
   estimatedSandwichCountMax: number;
   rangeSandwichType: string;
   /**
+   * Set by the sandwich estimate editor while its text can't be read
+   * ("lots", "2oo"); the form won't save until it's fixed. Never sent.
+   */
+  sandwichEstimateError?: string;
+  /**
    * Authoritative estimated attendance. The server's legacy `volunteerCount`
    * column is derived from this in buildEventDataForServer — do not add it back
    * to form state.
    */
   estimatedAttendance: number;
+  /** Expected attendees range ends; 0 for a single number. */
+  estimatedAttendanceMin?: number;
+  estimatedAttendanceMax?: number;
+  /** Text the attendees box can't read; blocks saving. */
+  attendanceError?: string;
   adultCount: number;
   childrenCount: number;
   status: string;
@@ -92,8 +117,6 @@ export interface EventFormData {
   // Delivery details for overnight holding
   deliveryTimeWindow: string;
   deliveryParkingAccess: string;
-  // Corporate priority
-  isCorporatePriority: boolean;
   // Date flexibility
   dateFlexible: boolean | null;
   // Kids age range
@@ -103,6 +126,14 @@ export interface EventFormData {
   volunteerInstructions: string;
   // Standby follow-up
   standbyExpectedDate: string;
+  // What the group is waiting on (Budget, Date/time, ...), plus details
+  standbyReason: string;
+  standbyNotes: string;
+  // The check-back choice shown in the Standby details. Kept with the form
+  // data (not separate state) so draft recovery and Discard include it. Not
+  // sent to the server directly: on save it becomes standbyExpectedDate.
+  standbyCheckBackMode: 'one_week' | 'specific' | 'none';
+  standbyCheckBackDate: string;
   // Reason fields for cancelled / declined (filled by StatusReasonDialog
   // when the status dropdown is used in the edit form)
   cancelledReason: string;

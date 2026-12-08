@@ -41,7 +41,7 @@ const characters: Record<string, Character> = {
   },
   coordinator: {
     avatar: '📋',
-    color: 'bg-purple-50 border-purple-200 text-purple-800',
+    color: 'bg-brand-tint border-brand-light-blue/50 text-brand-ink',
   },
 };
 

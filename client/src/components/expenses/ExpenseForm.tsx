@@ -268,7 +268,7 @@ export function ExpenseForm({
             </Button>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           PDF or image files (JPG, PNG, GIF, WEBP, HEIC) up to 10MB
         </p>
       </div>

@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 type CampaignType = 'hosts' | 'events';
 
@@ -202,10 +203,10 @@ export function SMSSetupSection({
               <AlertDescription className="text-green-800">
                 <strong>SMS notifications active!</strong>
                 {userSMSStatus?.phoneNumber && (
-                  <span className="block mt-1">Phone: {userSMSStatus.phoneNumber}</span>
+                  <span className="block mt-1">Phone: {formatPhoneDisplay(userSMSStatus.phoneNumber)}</span>
                 )}
                 {userSMSStatus?.confirmedAt && (
-                  <span className="block text-xs text-green-600 mt-1">
+                  <span className="block text-sm text-green-600 mt-1">
                     Confirmed: {new Date(userSMSStatus.confirmedAt).toLocaleDateString()}
                   </span>
                 )}
@@ -230,12 +231,12 @@ export function SMSSetupSection({
                     <Clock className="h-4 w-4 text-blue-600" />
                     <div>
                       <p className="font-medium">Collection Reminders</p>
-                      <p className="text-xs text-gray-500">Weekly reminders about sandwich collection submissions</p>
+                      <p className="text-sm text-gray-500">Weekly reminders about sandwich collection submissions</p>
                     </div>
                   </Label>
                 </div>
                 <div
-                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-purple-300 bg-purple-50' : ''}`}
+                  className={`flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer ${campaignTypes.includes('events') ? 'border-brand-light-blue/50 bg-brand-tint' : ''}`}
                   onClick={() => toggleCampaignType('events')}
                 >
                   <Checkbox
@@ -244,16 +245,16 @@ export function SMSSetupSection({
                     onCheckedChange={() => toggleCampaignType('events')}
                   />
                   <Label htmlFor="campaign-events" className="flex items-center gap-2 cursor-pointer flex-1">
-                    <Calendar className="h-4 w-4 text-purple-600" />
+                    <Calendar className="h-4 w-4 text-brand-primary" />
                     <div>
                       <p className="font-medium">Event Notifications</p>
-                      <p className="text-xs text-gray-500">TSP contact assignments, event reminders & updates</p>
+                      <p className="text-sm text-gray-500">TSP contact assignments, event reminders & updates</p>
                     </div>
                   </Label>
                 </div>
               </div>
               {campaignTypes.length === 0 && (
-                <p className="text-xs text-red-500">Please select at least one campaign.</p>
+                <p className="text-sm text-red-500">Please select at least one campaign.</p>
               )}
             </div>
 
@@ -282,7 +283,7 @@ export function SMSSetupSection({
               <AlertDescription className="text-amber-800">
                 <strong>Verification required.</strong>
                 <br />
-                We sent a code to {userSMSStatus?.phoneNumber}. Enter it below or reply
+                We sent a code to {formatPhoneDisplay(userSMSStatus?.phoneNumber)}. Enter it below or reply
                 "YES" to the text.
               </AlertDescription>
             </Alert>
@@ -360,7 +361,7 @@ export function SMSSetupSection({
                 <Label htmlFor="sms-consent" className="text-sm cursor-pointer">
                   I consent to receive SMS from The Sandwich Project
                 </Label>
-                <ul className="text-xs text-muted-foreground mt-2 space-y-1 ml-4">
+                <ul className="text-sm text-muted-foreground mt-2 space-y-1 ml-4">
                   <li>- Messages are for alerts only, not marketing</li>
                   <li>- You can unsubscribe anytime</li>
                   <li>- Standard rates may apply</li>

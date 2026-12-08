@@ -320,10 +320,10 @@ export function TasksFromNotesTab({
                   >
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
-                        <Badge className={`text-xs ${getStatusColor(task.status)}`}>
+                        <Badge className={`text-sm ${getStatusColor(task.status)}`}>
                           {task.status.replace('_', ' ')}
                         </Badge>
-                        <Badge className={`text-xs ${getPriorityColor(task.priority)}`}>
+                        <Badge className={`text-sm ${getPriorityColor(task.priority)}`}>
                           {task.priority}
                         </Badge>
                       </div>
@@ -333,7 +333,7 @@ export function TasksFromNotesTab({
                           {task.description}
                         </p>
                       )}
-                      <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
+                      <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
                         {task.assigneeName && (
                           <div className="flex items-center gap-1">
                             <User className="w-3 h-3" />

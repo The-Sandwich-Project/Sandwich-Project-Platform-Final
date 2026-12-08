@@ -444,7 +444,7 @@ export default function GroupCollectionsViewer() {
                       </TableCell>
                       <TableCell>
                         {item.department ? (
-                          <Badge variant="outline" className="text-xs">{item.department}</Badge>
+                          <Badge variant="outline" className="text-sm">{item.department}</Badge>
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}

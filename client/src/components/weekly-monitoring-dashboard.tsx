@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
+import { CollectionReminderContacts } from '@/components/collection-reminder-contacts';
 
 interface WeeklySubmissionStatus {
   location: string;
@@ -507,7 +508,7 @@ export default function WeeklyMonitoringDashboard() {
 
     if (complete) {
       return (
-        <Badge className="bg-green-100 text-green-800 text-xs ml-2">
+        <Badge className="bg-green-100 text-green-800 text-sm ml-2">
           Both Required ✓
         </Badge>
       );
@@ -515,7 +516,7 @@ export default function WeeklyMonitoringDashboard() {
 
     // If not complete, show that we need 2+ collection logs with individual counts
     return (
-      <Badge className="bg-orange-100 text-orange-800 text-xs ml-2">
+      <Badge className="bg-orange-100 text-orange-800 text-sm ml-2">
         Need 2+ collection logs with individual counts
       </Badge>
     );
@@ -551,7 +552,7 @@ export default function WeeklyMonitoringDashboard() {
           <Button
             onClick={() => setShowExportDialog(true)}
             variant="outline"
-            className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9 text-purple-700 border-purple-200 hover:bg-purple-50"
+            className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9 text-brand-ink border-brand-light-blue/50 hover:bg-brand-tint"
           >
             <Download className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden lg:inline">Location Export</span>
@@ -562,7 +563,7 @@ export default function WeeklyMonitoringDashboard() {
             onClick={() => testEmailMutation.mutate()}
             variant="outline"
             disabled={testEmailMutation.isPending}
-            className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
+            className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
           >
             <Mail className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">
@@ -591,7 +592,7 @@ export default function WeeklyMonitoringDashboard() {
                 sendSMSRemindersMutation.isPending ||
                 !submissionStatus.some((s: WeeklySubmissionStatus) => !s.hasSubmitted)
               }
-              className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm text-green-700 border-green-200 hover:bg-green-50 px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
+              className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm text-green-700 border-green-200 hover:bg-green-50 px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
             >
               <MessageSquare className="h-3 w-3 sm:h-4 sm:w-4" />
               <span className="hidden lg:inline">
@@ -609,7 +610,7 @@ export default function WeeklyMonitoringDashboard() {
             onClick={() => setShowSMSTest(!showSMSTest)}
             variant="outline"
             disabled={!smsConfig?.isConfigured}
-            className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
+            className="flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
           >
             <Smartphone className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Test SMS</span>
@@ -619,7 +620,7 @@ export default function WeeklyMonitoringDashboard() {
           <Button
             onClick={() => setShowAnnouncementPanel(!showAnnouncementPanel)}
             variant="outline"
-            className="hidden sm:flex items-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
+            className="hidden sm:flex items-center gap-1 sm:gap-2 text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
           >
             <Send className="h-3 w-3 sm:h-4 sm:w-4" />
             <span>SMS Announcement</span>
@@ -634,7 +635,7 @@ export default function WeeklyMonitoringDashboard() {
             disabled={
               manualCheckMutation.isPending || checkWeekMutation.isPending
             }
-            className="flex items-center gap-1 sm:gap-2 bg-brand-primary hover:bg-brand-primary-dark text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
+            className="flex items-center gap-1 sm:gap-2 bg-brand-primary hover:bg-brand-primary-dark text-sm sm:text-sm px-2 sm:px-3 py-1 sm:py-2 h-8 sm:h-9"
           >
             <RefreshCw
               className={`h-3 w-3 sm:h-4 sm:w-4 ${
@@ -859,7 +860,7 @@ export default function WeeklyMonitoringDashboard() {
                     <p>Missing environment variables:</p>
                     <ul className="list-disc list-inside mt-1">
                       {smsConfig?.missingItems?.map((item: string) => (
-                        <li key={item} className="font-mono text-xs">
+                        <li key={item} className="font-mono text-sm">
                           {item}
                         </li>
                       ))}
@@ -969,7 +970,7 @@ export default function WeeklyMonitoringDashboard() {
 
       {/* Main Content - Tabs for different views */}
       <Tabs defaultValue="weekly" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="weekly" className="flex items-center gap-2">
             <MapPin className="w-4 h-4" />
             <span className="hidden sm:inline">Weekly Status</span>
@@ -984,6 +985,11 @@ export default function WeeklyMonitoringDashboard() {
             <FileBarChart className="w-4 h-4" />
             <span className="hidden sm:inline">Multi-Week Report</span>
             <span className="sm:hidden">Report</span>
+          </TabsTrigger>
+          <TabsTrigger value="contacts" className="flex items-center gap-2">
+            <Users className="w-4 h-4" />
+            <span className="hidden sm:inline">Reminder Contacts</span>
+            <span className="sm:hidden">Contacts</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1033,7 +1039,7 @@ export default function WeeklyMonitoringDashboard() {
                             {getDunwoodyBadge(status)}
                           </div>
                           {status.lastSubmissionDate && (
-                            <p className="text-xs sm:text-sm text-gray-600">
+                            <p className="text-sm sm:text-sm text-gray-600">
                               Last: {(() => {
                                 const dateStr = status.lastSubmissionDate;
                                 if (dateStr.includes('-')) {
@@ -1049,7 +1055,7 @@ export default function WeeklyMonitoringDashboard() {
                           )}
                           {status.submittedBy &&
                             status.submittedBy.length > 0 && (
-                              <p className="text-xs text-gray-500 break-words">
+                              <p className="text-sm text-gray-500 break-words">
                                 By: {status.submittedBy.join(', ')}
                               </p>
                             )}
@@ -1061,7 +1067,7 @@ export default function WeeklyMonitoringDashboard() {
                         <Badge
                           className={`${getStatusColor(
                             status.hasSubmitted
-                          )} flex items-center gap-1 text-xs`}
+                          )} flex items-center gap-1 text-sm`}
                         >
                           {getStatusIcon(status.hasSubmitted)}
                           {status.hasSubmitted ? 'Submitted' : 'Missing'}
@@ -1081,7 +1087,7 @@ export default function WeeklyMonitoringDashboard() {
                               disabled={
                                 emailingSingleLocation === status.location
                               }
-                              className="flex items-center gap-1 text-xs px-2 py-1 h-7 text-teal-600 border-teal-200 hover:bg-teal-50"
+                              className="flex items-center gap-1 text-sm px-2 py-1 h-7 text-teal-600 border-teal-200 hover:bg-teal-50"
                             >
                               <Mail className="h-3 w-3" />
                               {emailingSingleLocation === status.location
@@ -1100,7 +1106,7 @@ export default function WeeklyMonitoringDashboard() {
                                   })
                                 }
                                 disabled={smsingLocation === status.location}
-                                className="flex items-center gap-1 text-xs px-2 py-1 h-7"
+                                className="flex items-center gap-1 text-sm px-2 py-1 h-7"
                               >
                                 <MessageSquare className="h-3 w-3" />
                                 {smsingLocation === status.location
@@ -1157,7 +1163,7 @@ export default function WeeklyMonitoringDashboard() {
                     <SelectItem value="52">52 weeks</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="hidden sm:flex items-center gap-4 ml-auto text-xs text-gray-600">
+                <div className="hidden sm:flex items-center gap-4 ml-auto text-sm text-gray-600">
                   <span className="flex items-center gap-1">
                     <CheckCircle className="h-4 w-4 text-green-600" /> Submitted
                   </span>
@@ -1217,7 +1223,7 @@ export default function WeeklyMonitoringDashboard() {
                                 title={w.weekLabel}
                               >
                                 <div>{formatWeek(w)}</div>
-                                <div className="text-[10px] font-normal text-gray-400">
+                                <div className="text-sm font-normal text-gray-400">
                                   {i === 0
                                     ? 'This wk'
                                     : i === 1
@@ -1374,7 +1380,7 @@ export default function WeeklyMonitoringDashboard() {
                                 >
                                   <CheckCircle className="h-4 w-4 text-green-600" />
                                   <span>{location}</span>
-                                  <Badge className="bg-green-100 text-green-800 text-xs">
+                                  <Badge className="bg-green-100 text-green-800 text-sm">
                                     {
                                       multiWeekReport.summary.overallStats[
                                         location
@@ -1408,7 +1414,7 @@ export default function WeeklyMonitoringDashboard() {
                                 >
                                   <XCircle className="h-4 w-4 text-red-600" />
                                   <span>{location}</span>
-                                  <Badge className="bg-red-100 text-red-800 text-xs">
+                                  <Badge className="bg-red-100 text-red-800 text-sm">
                                     {
                                       multiWeekReport.summary.overallStats[
                                         location
@@ -1479,7 +1485,7 @@ export default function WeeklyMonitoringDashboard() {
                                       </span>
                                       {status.location === 'Dunwoody/PTC' &&
                                         status.dunwoodyStatus && (
-                                          <div className="text-xs">
+                                          <div className="text-sm">
                                             {status.dunwoodyStatus.complete
                                               ? '✓✓'
                                               : '✗'}
@@ -1511,6 +1517,16 @@ export default function WeeklyMonitoringDashboard() {
               </div>
             )}
           </div>
+        </TabsContent>
+        <TabsContent value="contacts" className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Who gets each location's reminder</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CollectionReminderContacts />
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
@@ -1564,7 +1580,7 @@ export default function WeeklyMonitoringDashboard() {
                   • <strong>Stephanie OR Marcy</strong> entry
                 </li>
               </ul>
-              <p className="text-xs text-teal-600 mt-2">
+              <p className="text-sm text-teal-600 mt-2">
                 Both entries are needed for complete weekly data from this
                 location.
               </p>
@@ -1656,7 +1672,13 @@ export default function WeeklyMonitoringDashboard() {
       {sendSingleSMSMutation.isSuccess && (
         <Alert>
           <CheckCircle className="h-4 w-4" />
-          <AlertDescription>SMS reminder sent successfully!</AlertDescription>
+          <AlertDescription>
+            SMS reminder sent
+            {(sendSingleSMSMutation.data as any)?.details?.sentTo
+              ? ` to ${(sendSingleSMSMutation.data as any).details.sentTo}`
+              : ''}
+            .
+          </AlertDescription>
         </Alert>
       )}
       {/* Per-location missed-weeks export */}
@@ -1735,7 +1757,7 @@ export default function WeeklyMonitoringDashboard() {
                     </ul>
                   </>
                 )}
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-sm text-gray-500 mt-2">
                   Each date is the Wednesday of a missed week (Wed–Tue). The current week isn&apos;t counted yet.
                 </p>
               </div>

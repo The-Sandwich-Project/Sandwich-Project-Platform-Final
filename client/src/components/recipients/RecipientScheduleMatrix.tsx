@@ -120,7 +120,7 @@ function MatrixCell({ info }: { info: CellInfo }) {
         <span className="inline-flex flex-wrap items-center justify-center gap-1">
           {info.collects && (
             <span
-              className="relative inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold bg-[#007E8C] text-white"
+              className="relative inline-flex items-center justify-center w-6 h-6 rounded text-sm font-bold bg-[#007E8C] text-white"
               aria-label="Collection day"
             >
               C
@@ -134,7 +134,7 @@ function MatrixCell({ info }: { info: CellInfo }) {
           )}
           {info.feeds && (
             <span
-              className="relative inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold bg-[#FBAD3F] text-white"
+              className="relative inline-flex items-center justify-center w-6 h-6 rounded text-sm font-bold bg-[#FBAD3F] text-white"
               aria-label="Feeding day"
             >
               F
@@ -176,9 +176,9 @@ function DayStripSummary({
               <span className="text-sm font-semibold text-slate-800">
                 {DAY_ABBREV[day]}
               </span>
-              <span className="text-xs text-slate-400 tabular-nums">{total}</span>
+              <span className="text-sm text-slate-400 tabular-nums">{total}</span>
             </div>
-            <div className="flex items-center gap-3 mt-1 text-xs">
+            <div className="flex items-center gap-3 mt-1 text-sm">
               <span className="flex items-center gap-1 text-[#007E8C]">
                 <Truck className="w-3 h-3" />
                 <span className="tabular-nums font-semibold">{t.collects}</span>
@@ -254,7 +254,7 @@ function FilterBar({
             type="button"
             onClick={() => setScheduleType('collection')}
             aria-pressed={scheduleType === 'collection'}
-            className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 py-1 rounded text-sm font-medium flex items-center gap-1.5 transition-colors ${
               scheduleType === 'collection'
                 ? 'bg-[#007E8C] text-white'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -267,7 +267,7 @@ function FilterBar({
             type="button"
             onClick={() => setScheduleType('feeding')}
             aria-pressed={scheduleType === 'feeding'}
-            className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 py-1 rounded text-sm font-medium flex items-center gap-1.5 transition-colors ${
               scheduleType === 'feeding'
                 ? 'bg-[#FBAD3F] text-white'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -284,7 +284,7 @@ function FilterBar({
             type="button"
             onClick={() => setDay('any')}
             aria-pressed={day === 'any'}
-            className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
+            className={`px-2 py-1 rounded text-sm font-medium border transition-colors ${
               day === 'any'
                 ? 'bg-slate-700 text-white border-slate-700'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -302,7 +302,7 @@ function FilterBar({
                 type="button"
                 onClick={() => setDay(d)}
                 aria-pressed={active}
-                className={`px-2 py-1 rounded text-xs font-medium border transition-colors flex items-center gap-1 ${
+                className={`px-2 py-1 rounded text-sm font-medium border transition-colors flex items-center gap-1 ${
                   active
                     ? scheduleType === 'collection'
                       ? 'bg-[#007E8C] text-white border-[#007E8C]'
@@ -312,7 +312,7 @@ function FilterBar({
               >
                 <span>{DAY_ABBREV[d]}</span>
                 <span
-                  className={`text-[10px] tabular-nums ${
+                  className={`text-sm tabular-nums ${
                     active ? 'text-white/90' : 'text-slate-400'
                   }`}
                 >
@@ -323,7 +323,7 @@ function FilterBar({
           })}
         </div>
       </div>
-      <p className="text-xs text-slate-500 pl-6">
+      <p className="text-sm text-slate-500 pl-6">
         Pick a day to see just the orgs that {scheduleType === 'collection' ? 'we pick up from' : 'distribute that day'}, sorted by time.
       </p>
     </div>
@@ -354,14 +354,14 @@ function FilteredList({
     <div className={`rounded-lg border ${accent} overflow-hidden`}>
       <div className="px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold text-white ${tag.bg}`}>
+          <span className={`inline-flex items-center justify-center w-6 h-6 rounded text-sm font-bold text-white ${tag.bg}`}>
             {scheduleType === 'collection' ? 'C' : 'F'}
           </span>
           <span className="text-sm font-semibold text-slate-800">
             {tag.label} on {day}
           </span>
         </div>
-        <span className="text-xs text-slate-500 tabular-nums">
+        <span className="text-sm text-slate-500 tabular-nums">
           {entries.length} {entries.length === 1 ? 'org' : 'orgs'}
         </span>
       </div>
@@ -385,7 +385,7 @@ function FilteredList({
                       {time}
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-400 italic">no time</div>
+                    <div className="text-sm text-slate-400 italic">no time</div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -393,12 +393,12 @@ function FilteredList({
                     {recipient.name}
                   </div>
                   {recipient.reportingGroup && (
-                    <div className="text-xs text-slate-500 truncate">
+                    <div className="text-sm text-slate-500 truncate">
                       {recipient.reportingGroup}
                     </div>
                   )}
                   {notes && (
-                    <div className="text-xs text-slate-600 italic flex items-start gap-1 mt-0.5">
+                    <div className="text-sm text-slate-600 italic flex items-start gap-1 mt-0.5">
                       <Info className="w-3 h-3 shrink-0 mt-px" />
                       <span>{notes}</span>
                     </div>
@@ -461,21 +461,21 @@ export function RecipientScheduleMatrix({
         <DayStripSummary totals={totals} />
 
         {/* Legend */}
-        <div className="flex items-center gap-4 text-xs text-slate-600 px-1 flex-wrap">
+        <div className="flex items-center gap-4 text-sm text-slate-600 px-1 flex-wrap">
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold bg-[#007E8C] text-white">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded text-sm font-bold bg-[#007E8C] text-white">
               C
             </span>
             <span>Collection (we pick up)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold bg-[#FBAD3F] text-white">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded text-sm font-bold bg-[#FBAD3F] text-white">
               F
             </span>
             <span>Feeding (they distribute)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="relative inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold bg-slate-400 text-white">
+            <span className="relative inline-flex items-center justify-center w-5 h-5 rounded text-sm font-bold bg-slate-400 text-white">
               C
               <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-white border border-slate-400" />
             </span>
@@ -503,7 +503,7 @@ export function RecipientScheduleMatrix({
                     >
                       <div className="flex flex-col items-center leading-tight">
                         <span>{DAY_ABBREV[d]}</span>
-                        <span className="text-[10px] font-normal text-slate-400">
+                        <span className="text-sm font-normal text-slate-400">
                           {totals[d].collects + totals[d].feeds}
                         </span>
                       </div>
@@ -529,7 +529,7 @@ export function RecipientScheduleMatrix({
                           {recipient.name}
                         </div>
                         {recipient.reportingGroup && (
-                          <div className="text-xs text-slate-500 truncate max-w-[260px]">
+                          <div className="text-sm text-slate-500 truncate max-w-[260px]">
                             {recipient.reportingGroup}
                           </div>
                         )}
@@ -552,7 +552,7 @@ export function RecipientScheduleMatrix({
         </div>
 
         {/* Footer hint */}
-        <p className="text-xs text-slate-500 px-1">
+        <p className="text-sm text-slate-500 px-1">
           Click any row to open the recipient's details. Hover a chip to see the
           scheduled time and any frequency note.
         </p>

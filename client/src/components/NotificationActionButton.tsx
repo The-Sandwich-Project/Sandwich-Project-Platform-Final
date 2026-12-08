@@ -142,7 +142,7 @@ export const NotificationActionButton: FC<NotificationActionButtonProps> = ({
         disabled={mutation.isPending || status === 'success'}
         variant={buttonVariant}
         size="sm"
-        className="gap-1 sm:gap-2 text-xs sm:text-sm"
+        className="gap-1 sm:gap-2 text-sm sm:text-sm"
         aria-label={`${actionText} notification action`}
         aria-busy={mutation.isPending}
         aria-live="polite"

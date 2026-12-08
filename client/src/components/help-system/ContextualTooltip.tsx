@@ -70,10 +70,10 @@ const typeConfig = {
   },
   feature: {
     icon: <Target className="w-4 h-4" />,
-    bgColor: 'bg-purple-50',
-    borderColor: 'border-purple-200',
-    textColor: 'text-purple-900',
-    iconColor: 'text-purple-600',
+    bgColor: 'bg-brand-tint',
+    borderColor: 'border-brand-light-blue/50',
+    textColor: 'text-brand-ink',
+    iconColor: 'text-brand-primary',
   },
   shortcut: {
     icon: <Zap className="w-4 h-4" />,
@@ -221,7 +221,7 @@ export function ContextualTooltip({
                   <h4 className="font-semibold text-sm">{content.title}</h4>
                   <Badge
                     variant="outline"
-                    className={`text-xs ${config.textColor} ${config.borderColor}`}
+                    className={`text-sm ${config.textColor} ${config.borderColor}`}
                   >
                     {content.type}
                   </Badge>
@@ -240,7 +240,7 @@ export function ContextualTooltip({
                     key={index}
                     variant={action.variant || 'outline'}
                     size="sm"
-                    className="text-xs h-7"
+                    className="text-sm h-7"
                     onClick={action.action}
                   >
                     {action.label}
@@ -251,7 +251,7 @@ export function ContextualTooltip({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-xs h-7"
+                    className="text-sm h-7"
                     onClick={() => window.open(content.learnMoreUrl, '_blank')}
                   >
                     Learn More
@@ -262,7 +262,7 @@ export function ContextualTooltip({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-xs h-7 ml-auto"
+                    className="text-sm h-7 ml-auto"
                     onClick={handleDismiss}
                   >
                     Got it

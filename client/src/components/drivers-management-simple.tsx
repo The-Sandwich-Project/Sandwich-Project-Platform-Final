@@ -61,6 +61,7 @@ import { usePageSession } from '@/hooks/usePageSession';
 import type { Driver, Host, DriverVehicle } from '@shared/schema';
 import { Textarea } from '@/components/ui/textarea';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 function getDriverLocationValue(driver: Driver): string {
   // Prefer the most specific address fields if present.
@@ -113,7 +114,7 @@ function getCoolerStatusDisplay(status: string | null | undefined): { label: str
   const statusMap: Record<string, { label: string; color: string }> = {
     'has_tsp_coolers': { label: 'Has TSP Coolers', color: 'bg-green-100 text-green-800 border-green-200' },
     'would_hold_tsp_coolers': { label: 'Would Hold TSP Coolers', color: 'bg-blue-100 text-blue-800 border-blue-200' },
-    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-brand-tint text-brand-ink border-brand-light-blue/50' },
     'has_own_coolers': { label: 'Has Own Coolers', color: 'bg-teal-100 text-teal-800 border-teal-200' },
     'cannot_hold_coolers': { label: 'Cannot Hold Coolers', color: 'bg-gray-100 text-gray-700 border-gray-200' },
   };
@@ -643,7 +644,7 @@ export default function DriversManagement() {
                     variant="secondary"
                     onClick={handleBatchGeocode}
                     disabled={isGeocoding}
-                    className="text-xs sm:text-sm"
+                    className="text-sm sm:text-sm"
                   >
                     {isGeocoding ? (
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -661,7 +662,7 @@ export default function DriversManagement() {
                     variant="outline"
                     onClick={handleResetAndGeocode}
                     disabled={isGeocoding}
-                    className="text-xs sm:text-sm border-orange-300 text-orange-700 hover:bg-orange-50"
+                    className="text-sm sm:text-sm border-orange-300 text-orange-700 hover:bg-orange-50"
                   >
                     {isGeocoding ? (
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -681,7 +682,7 @@ export default function DriversManagement() {
                 variant="outline"
                 onClick={handleExport}
                 disabled={!canExport || !drivers || drivers.length === 0}
-                className="text-xs sm:text-sm"
+                className="text-sm sm:text-sm"
               >
                 <Download className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Export CSV</span>
@@ -689,7 +690,7 @@ export default function DriversManagement() {
               </Button>
               <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
                 <DialogTrigger asChild>
-                  <Button disabled={!canEdit} className="text-xs sm:text-sm">
+                  <Button disabled={!canEdit} className="text-sm sm:text-sm">
                     <Plus className="w-4 h-4 mr-2" />
                     <span className="hidden sm:inline">Add Driver</span>
                     <span className="sm:hidden">Add</span>
@@ -1047,7 +1048,7 @@ export default function DriversManagement() {
                             </SelectItem>
                           </SelectContent>
                         </Select>
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className="text-sm text-muted-foreground mt-1">
                           {newDriver.availabilityStatus === 'available' && 'Driver can be scheduled for events'}
                           {newDriver.availabilityStatus === 'unavailable' && 'Driver won\'t appear in assignment lists'}
                           {newDriver.availabilityStatus === 'pending_checkin' && 'Driver needs to be contacted to confirm availability'}
@@ -1068,7 +1069,7 @@ export default function DriversManagement() {
                                   setNewDriver({ ...newDriver, unavailableStartDate: e.target.value })
                                 }
                               />
-                              <p className="text-xs text-muted-foreground mt-1">Leave blank if already unavailable</p>
+                              <p className="text-sm text-muted-foreground mt-1">Leave blank if already unavailable</p>
                             </div>
                             <div>
                               <Label htmlFor="checkInDate">Check-in Date</Label>
@@ -1080,7 +1081,7 @@ export default function DriversManagement() {
                                   setNewDriver({ ...newDriver, checkInDate: e.target.value })
                                 }
                               />
-                              <p className="text-xs text-muted-foreground mt-1">When to reach out</p>
+                              <p className="text-sm text-muted-foreground mt-1">When to reach out</p>
                             </div>
                           </div>
 
@@ -1313,7 +1314,7 @@ export default function DriversManagement() {
           {showFilters && (
             <div className="flex flex-col md:flex-row gap-3 pt-3 border-t border-slate-200">
               <div className="flex flex-col space-y-2">
-                <Label className="text-xs font-medium text-slate-600">
+                <Label className="text-sm font-medium text-slate-600">
                   Status
                 </Label>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -1336,7 +1337,7 @@ export default function DriversManagement() {
               </div>
 
               <div className="flex flex-col space-y-2">
-                <Label className="text-xs font-medium text-slate-600">
+                <Label className="text-sm font-medium text-slate-600">
                   Agreement
                 </Label>
                 <Select
@@ -1360,7 +1361,7 @@ export default function DriversManagement() {
               </div>
 
               <div className="flex flex-col space-y-2">
-                <Label className="text-xs font-medium text-slate-600">
+                <Label className="text-sm font-medium text-slate-600">
                   Van Status
                 </Label>
                 <Select value={vanFilter} onValueChange={setVanFilter}>
@@ -1377,7 +1378,7 @@ export default function DriversManagement() {
               </div>
 
               <div className="flex flex-col space-y-2">
-                <Label className="text-xs font-medium text-slate-600">
+                <Label className="text-sm font-medium text-slate-600">
                   Driver Type
                 </Label>
                 <Select value={driverTypeFilter} onValueChange={setDriverTypeFilter}>
@@ -1393,7 +1394,7 @@ export default function DriversManagement() {
               </div>
 
               <div className="flex flex-col space-y-2">
-                <Label className="text-xs font-medium text-slate-600">
+                <Label className="text-sm font-medium text-slate-600">
                   Driver Survey
                 </Label>
                 <Select value={surveyFilter} onValueChange={setSurveyFilter}>
@@ -1805,7 +1806,7 @@ export default function DriversManagement() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     {(editingDriver as any).availabilityStatus === 'available' && 'Driver can be scheduled for events'}
                     {(editingDriver as any).availabilityStatus === 'unavailable' && 'Driver won\'t appear in assignment lists'}
                     {(editingDriver as any).availabilityStatus === 'pending_checkin' && 'Driver needs to be contacted to confirm availability'}
@@ -1830,7 +1831,7 @@ export default function DriversManagement() {
                             } as any)
                           }
                         />
-                        <p className="text-xs text-muted-foreground mt-1">Leave blank if already unavailable</p>
+                        <p className="text-sm text-muted-foreground mt-1">Leave blank if already unavailable</p>
                       </div>
                       <div>
                         <Label htmlFor="edit-checkInDate">Check-in Date</Label>
@@ -1845,7 +1846,7 @@ export default function DriversManagement() {
                             } as any)
                           }
                         />
-                        <p className="text-xs text-muted-foreground mt-1">When to reach out</p>
+                        <p className="text-sm text-muted-foreground mt-1">When to reach out</p>
                       </div>
                     </div>
 
@@ -2004,7 +2005,7 @@ export default function DriversManagement() {
                       <SelectItem value="other">Other</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     This helps track why drivers become inactive
                   </p>
                 </div>
@@ -2127,41 +2128,41 @@ export default function DriversManagement() {
                           </h3>
                           <div className="flex items-center gap-2 flex-wrap">
                             {driver.isActive ? (
-                              <Badge variant="secondary" className="text-xs">
+                              <Badge variant="secondary" className="text-sm">
                                 <CheckCircle className="w-3 h-3 mr-1" />
                                 Active
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-xs" title={(driver as any).inactiveReason ? `Reason: ${getInactiveReasonLabel((driver as any).inactiveReason)}` : undefined}>
+                              <Badge variant="outline" className="text-sm" title={(driver as any).inactiveReason ? `Reason: ${getInactiveReasonLabel((driver as any).inactiveReason)}` : undefined}>
                                 <XCircle className="w-3 h-3 mr-1" />
                                 Inactive{(driver as any).inactiveReason && ` - ${getInactiveReasonLabel((driver as any).inactiveReason)}`}
                               </Badge>
                             )}
                             {driver.temporarilyUnavailable && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-red-100 text-red-800 border-red-200' : 'border-red-200 text-red-600 bg-red-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-red-100 text-red-800 border-red-200' : 'border-red-200 text-red-600 bg-red-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <PauseCircle className="w-3 h-3 mr-1" />
                                 Temporarily Unavailable
                               </Badge>
                             )}
                             {driver.isWeeklyDriver && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-purple-100 text-purple-800 border-purple-200' : 'border-purple-200 text-purple-600 bg-purple-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Calendar className="w-3 h-3 mr-1" />
                                 Weekly Driver
                               </Badge>
                             )}
                             {driver.isEventDriver && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'border-indigo-200 text-indigo-600 bg-indigo-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Truck className="w-3 h-3 mr-1" />
                                 Event Driver
                               </Badge>
                             )}
                             {driver.emailAgreementSent ? (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-green-100 text-green-800 border-green-200' : 'border-green-200 text-green-600 bg-green-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-green-100 text-green-800 border-green-200' : 'border-green-200 text-green-600 bg-green-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <FileCheck className="w-3 h-3 mr-1" />
                                 Agreement Signed
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className={`text-xs ${driver.isActive ? 'border-orange-300 text-orange-700 bg-orange-50' : 'border-orange-200 text-orange-600 bg-orange-50'}`}>
+                              <Badge variant="outline" className={`text-sm ${driver.isActive ? 'border-orange-300 text-orange-700 bg-orange-50' : 'border-orange-200 text-orange-600 bg-orange-50'}`}>
                                 <AlertTriangle className="w-3 h-3 mr-1" />
                                 Missing Agreement
                               </Badge>
@@ -2175,14 +2176,14 @@ export default function DriversManagement() {
                                 Missing Agreement badge above already
                                 covers that case). */}
                             {driver.agreementInDatabase ? (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'border-emerald-200 text-emerald-600 bg-emerald-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'border-emerald-200 text-emerald-600 bg-emerald-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Database className="w-3 h-3 mr-1" />
                                 Agreement in DB
                               </Badge>
                             ) : driver.emailAgreementSent ? (
                               <Badge
                                 variant="outline"
-                                className={`text-xs ${driver.isActive ? 'border-red-300 text-red-700 bg-red-50' : 'border-red-200 text-red-600 bg-red-50'}`}
+                                className={`text-sm ${driver.isActive ? 'border-red-300 text-red-700 bg-red-50' : 'border-red-200 text-red-600 bg-red-50'}`}
                                 data-testid={`badge-agreement-not-in-db-${driver.id}`}
                               >
                                 <AlertTriangle className="w-3 h-3 mr-1" />
@@ -2190,7 +2191,7 @@ export default function DriversManagement() {
                               </Badge>
                             ) : null}
                             {driver.vanApproved && driver.isActive && (
-                              <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary text-xs">
+                              <Badge className="bg-brand-primary-light text-brand-primary-dark border-brand-primary text-sm">
                                 <CheckCircle className="w-3 h-3 mr-1" />
                                 Van Approved
                               </Badge>
@@ -2202,14 +2203,14 @@ export default function DriversManagement() {
                                 silently absent from the row of green
                                 pills. */}
                             {driver.licenseNumber && driver.licenseNumber.trim().length > 0 ? (
-                              <Badge variant={driver.isActive ? 'secondary' : 'outline'} className={`text-xs ${driver.isActive ? 'bg-slate-100 text-slate-700' : 'border-slate-200 text-slate-600 bg-slate-50'}`} data-testid={`badge-dl-on-file-${driver.id}`}>
+                              <Badge variant={driver.isActive ? 'secondary' : 'outline'} className={`text-sm ${driver.isActive ? 'bg-slate-100 text-slate-700' : 'border-slate-200 text-slate-600 bg-slate-50'}`} data-testid={`badge-dl-on-file-${driver.id}`}>
                                 <FileCheck className="w-3 h-3 mr-1" />
                                 DL# on file
                               </Badge>
                             ) : driver.isActive ? (
                               <Badge
                                 variant="outline"
-                                className="text-xs border-amber-300 text-amber-700 bg-amber-50"
+                                className="text-sm border-amber-300 text-amber-700 bg-amber-50"
                                 data-testid={`badge-dl-missing-${driver.id}`}
                               >
                                 <AlertTriangle className="w-3 h-3 mr-1" />
@@ -2217,37 +2218,37 @@ export default function DriversManagement() {
                               </Badge>
                             ) : null}
                             {driver.wantsTextAlerts && (
-                              <Badge variant="outline" className={`text-xs ${driver.isActive ? 'border-cyan-300 text-cyan-700 bg-cyan-50' : 'border-cyan-200 text-cyan-600 bg-cyan-50'}`}>
+                              <Badge variant="outline" className={`text-sm ${driver.isActive ? 'border-cyan-300 text-cyan-700 bg-cyan-50' : 'border-cyan-200 text-cyan-600 bg-cyan-50'}`}>
                                 <Smartphone className="w-3 h-3 mr-1" />
                                 Text Alerts
                               </Badge>
                             )}
                             {driver.wantsAppWalkthrough && (
-                              <Badge variant="outline" className={`text-xs ${driver.isActive ? 'border-amber-300 text-amber-700 bg-amber-50' : 'border-amber-200 text-amber-600 bg-amber-50'}`}>
+                              <Badge variant="outline" className={`text-sm ${driver.isActive ? 'border-amber-300 text-amber-700 bg-amber-50' : 'border-amber-200 text-amber-600 bg-amber-50'}`}>
                                 <MessageSquare className="w-3 h-3 mr-1" />
                                 Needs Walkthrough
                               </Badge>
                             )}
                             {getCoolerStatusDisplay(driver.coolerStatus) && (
-                              <Badge className={`text-xs ${driver.isActive ? getCoolerStatusDisplay(driver.coolerStatus)!.color : 'border-gray-200 text-gray-600 bg-gray-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? getCoolerStatusDisplay(driver.coolerStatus)!.color : 'border-gray-200 text-gray-600 bg-gray-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Package className="w-3 h-3 mr-1" />
                                 {getCoolerStatusDisplay(driver.coolerStatus)!.label}
                               </Badge>
                             )}
                             {driver.neverFullyOnboarded && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-rose-100 text-rose-800 border-rose-200' : 'border-rose-200 text-rose-600 bg-rose-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-rose-100 text-rose-800 border-rose-200' : 'border-rose-200 text-rose-600 bg-rose-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <UserX className="w-3 h-3 mr-1" />
                                 Never Onboarded
                               </Badge>
                             )}
                             {driver.wantsToRestart && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-sky-100 text-sky-800 border-sky-200' : 'border-sky-200 text-sky-600 bg-sky-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-sky-100 text-sky-800 border-sky-200' : 'border-sky-200 text-sky-600 bg-sky-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <RefreshCw className="w-3 h-3 mr-1" />
                                 Wants to Restart Driving
                               </Badge>
                             )}
                             {driver.interestedInVanDriving && (
-                              <Badge className={`text-xs ${driver.isActive ? 'bg-orange-100 text-orange-800 border-orange-200' : 'border-orange-200 text-orange-600 bg-orange-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-orange-100 text-orange-800 border-orange-200' : 'border-orange-200 text-orange-600 bg-orange-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Truck className="w-3 h-3 mr-1" />
                                 Van Interest
                               </Badge>
@@ -2266,7 +2267,7 @@ export default function DriversManagement() {
                               <div className="flex items-start gap-2">
                                 <MapPin className={`w-5 h-5 mt-0.5 flex-shrink-0 ${driver.isActive ? 'text-brand-primary' : 'text-gray-600'}`} />
                                 <div className="min-w-0">
-                                  <div className={`text-xs font-medium uppercase tracking-wide ${driver.isActive ? 'text-brand-primary-dark' : 'text-gray-600'}`}>
+                                  <div className={`text-sm font-medium uppercase tracking-wide ${driver.isActive ? 'text-brand-primary-dark' : 'text-gray-600'}`}>
                                     Location
                                   </div>
                                   <div className={`text-sm font-normal break-words ${driver.isActive ? 'text-gray-900' : 'text-gray-700'}`}>
@@ -2277,7 +2278,7 @@ export default function DriversManagement() {
                                       href={mapsUrl}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className={`text-xs font-medium hover:underline inline-flex items-center gap-1 ${driver.isActive ? 'text-brand-primary-dark' : 'text-gray-700'}`}
+                                      className={`text-sm font-medium hover:underline inline-flex items-center gap-1 ${driver.isActive ? 'text-brand-primary-dark' : 'text-gray-700'}`}
                                     >
                                       <ExternalLink className="w-3.5 h-3.5" />
                                       Maps
@@ -2287,7 +2288,7 @@ export default function DriversManagement() {
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        className="h-6 px-2 text-xs"
+                                        className="h-6 px-2 text-sm"
                                         onClick={() => setAddressDialogDriver(driver)}
                                       >
                                         View full address
@@ -2307,9 +2308,9 @@ export default function DriversManagement() {
                               <div className="flex items-center gap-2">
                                 <Phone className={`w-4 h-4 flex-shrink-0 ${driver.isActive ? 'text-[#007E8C]' : 'text-slate-600'}`} />
                                 <div className="min-w-0">
-                                  <div className={`text-xs font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Phone</div>
+                                  <div className={`text-sm font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Phone</div>
                                   <a href={`tel:${driver.phone}`} className={`text-sm font-semibold ${driver.isActive ? 'text-gray-900 hover:text-[#007E8C]' : 'text-slate-700 hover:text-gray-900'}`}>
-                                    {driver.phone}
+                                    {formatPhoneDisplay(driver.phone)}
                                   </a>
                                 </div>
                               </div>
@@ -2320,7 +2321,7 @@ export default function DriversManagement() {
                               <div className="flex items-center gap-2">
                                 <Mail className={`w-4 h-4 flex-shrink-0 ${driver.isActive ? 'text-[#007E8C]' : 'text-slate-600'}`} />
                                 <div className="min-w-0 overflow-hidden">
-                                  <div className={`text-xs font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Email</div>
+                                  <div className={`text-sm font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Email</div>
                                   <a href={`mailto:${driver.email}`} className={`text-sm font-semibold truncate block ${driver.isActive ? 'text-gray-900 hover:text-[#007E8C]' : 'text-slate-700 hover:text-gray-900'}`}>
                                     {driver.email}
                                   </a>
@@ -2336,7 +2337,7 @@ export default function DriversManagement() {
                             <div className="flex items-start gap-2">
                               <Car className={`w-4 h-4 mt-0.5 flex-shrink-0 ${driver.isActive ? 'text-slate-600' : 'text-slate-500'}`} />
                               <div className="min-w-0 flex-1">
-                                <div className={`text-xs font-medium ${driver.isActive ? 'text-slate-600' : 'text-slate-500'}`}>Vehicle{(vehiclesByDriver.get(driver.id)?.length ?? 0) > 1 ? 's' : ''}</div>
+                                <div className={`text-sm font-medium ${driver.isActive ? 'text-slate-600' : 'text-slate-500'}`}>Vehicle{(vehiclesByDriver.get(driver.id)?.length ?? 0) > 1 ? 's' : ''}</div>
                                 <div className="space-y-1 mt-0.5">
                                   {vehiclesByDriver.get(driver.id)!.map((v) => (
                                     <div key={v.id} className="text-sm text-gray-900 flex items-center gap-2 flex-wrap">
@@ -2345,13 +2346,13 @@ export default function DriversManagement() {
                                       </span>
                                       {v.color && <span className="text-gray-500">({v.color})</span>}
                                       {v.coolerCapacity != null && v.coolerCapacity > 0 && (
-                                        <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                        <Badge variant="outline" className="text-sm px-1.5 py-0">
                                           <Package className="w-2.5 h-2.5 mr-0.5" />
                                           {v.coolerCapacity} cooler{v.coolerCapacity > 1 ? 's' : ''}
                                         </Badge>
                                       )}
                                       {v.isPrimary && (
-                                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">Primary</Badge>
+                                        <Badge variant="outline" className="text-sm px-1.5 py-0 border-blue-300 text-blue-700">Primary</Badge>
                                       )}
                                     </div>
                                   ))}
@@ -2367,7 +2368,7 @@ export default function DriversManagement() {
                             <div className="flex items-start gap-2">
                               <Clock className={`w-4 h-4 mt-0.5 flex-shrink-0 ${driver.isActive ? 'text-amber-600' : 'text-[#A31C41]'}`} />
                               <div>
-                                <div className={`text-xs font-medium ${driver.isActive ? 'text-amber-800' : 'text-[#A31C41]'}`}>Availability</div>
+                                <div className={`text-sm font-medium ${driver.isActive ? 'text-amber-800' : 'text-[#A31C41]'}`}>Availability</div>
                                 <div className={`text-sm ${driver.isActive ? 'text-amber-900' : 'text-gray-900'}`}>{driver.availability}</div>
                               </div>
                             </div>
@@ -2380,7 +2381,7 @@ export default function DriversManagement() {
                             <div className="flex items-start gap-2">
                               <PauseCircle className={`w-4 h-4 mt-0.5 flex-shrink-0 ${driver.isActive ? 'text-red-600' : 'text-red-500'}`} />
                               <div>
-                                <div className={`text-xs font-medium ${driver.isActive ? 'text-red-800' : 'text-red-700'}`}>Temporarily Unavailable</div>
+                                <div className={`text-sm font-medium ${driver.isActive ? 'text-red-800' : 'text-red-700'}`}>Temporarily Unavailable</div>
                                 {driver.unavailableFollowUp && (
                                   <div className={`text-sm font-medium ${driver.isActive ? 'text-red-900' : 'text-red-800'}`}>
                                     {driver.unavailableFollowUp === 'will_reach_out'

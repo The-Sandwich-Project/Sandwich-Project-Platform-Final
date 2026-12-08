@@ -93,13 +93,13 @@ const iconMap: Record<string, any> = {
 
 const categoryColors: Record<string, string> = {
   communication: 'bg-blue-100 text-blue-700 border-blue-200',
-  documentation: 'bg-purple-100 text-purple-700 border-purple-200',
+  documentation: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   team: 'bg-green-100 text-green-700 border-green-200',
-  productivity: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  productivity: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   operations: 'bg-orange-100 text-orange-700 border-orange-200',
   strategic: 'bg-pink-100 text-pink-700 border-pink-200',
   // Legacy categories for backward compatibility
-  documents: 'bg-purple-100 text-purple-700 border-purple-200',
+  documents: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   projects: 'bg-pink-100 text-pink-700 border-pink-200',
 };
 
@@ -387,17 +387,17 @@ export default function OnboardingChallenge({
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+            <Card className="bg-gradient-to-br from-brand-tint to-brand-tint border-brand-light-blue/50">
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
-                  <div className="bg-purple-500 p-2 rounded-lg">
+                  <div className="bg-brand-primary p-2 rounded-lg">
                     <TrendingUp className="h-5 w-5 text-white" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-purple-900">
+                    <p className="text-2xl font-bold text-brand-ink">
                       {stats.completionPercentage}%
                     </p>
-                    <p className="text-sm text-purple-700">Progress</p>
+                    <p className="text-sm text-brand-ink">Progress</p>
                   </div>
                 </div>
               </CardContent>
@@ -505,13 +505,13 @@ export default function OnboardingChallenge({
                                     </p>
                                   )}
                                   {challenge.isCompleted && challenge.completedAt && (
-                                    <p className="text-xs text-green-600 mt-2">
+                                    <p className="text-sm text-green-600 mt-2">
                                       ✓ Completed{' '}
                                       {new Date(challenge.completedAt).toLocaleDateString()}
                                     </p>
                                   )}
                                   {!challenge.isCompleted && challengeNavigation[challenge.actionKey] && (
-                                    <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 font-medium">
+                                    <div className="flex items-center gap-1 mt-2 text-sm text-blue-600 font-medium">
                                       <span>Click to navigate</span>
                                       <ArrowRight className="h-3 w-3" />
                                     </div>
@@ -566,7 +566,7 @@ export default function OnboardingChallenge({
                           <p className="text-2xl font-bold text-amber-600">
                             {entry.totalPoints}
                           </p>
-                          <p className="text-xs text-gray-500">points</p>
+                          <p className="text-sm text-gray-500">points</p>
                         </div>
                       </div>
                     </CardContent>

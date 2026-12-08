@@ -95,14 +95,14 @@ const CATEGORY_COLORS: Record<string, string> = {
   planning: 'bg-sky-100 text-sky-800 border-sky-300',
   'event-rush': 'bg-red-100 text-red-800 border-red-300',
   staffing: 'bg-orange-100 text-orange-800 border-orange-300',
-  board: 'bg-purple-100 text-purple-800 border-purple-300',
-  leadership_availability: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+  board: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
+  leadership_availability: 'bg-brand-ink text-white border-brand-ink',
   seasonal: 'bg-green-100 text-green-800 border-green-300',
   other: 'bg-gray-100 text-gray-800 border-gray-300',
   // Tracked calendar categories
   school_breaks: 'bg-amber-100 text-amber-800 border-amber-300',
   school_markers: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-  religious_holidays: 'bg-violet-100 text-violet-800 border-violet-300',
+  religious_holidays: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   holiday: 'bg-rose-100 text-rose-800 border-rose-300',
 };
 
@@ -956,7 +956,7 @@ export default function YearlyCalendar() {
               { key: 'external', label: 'External Factors', activeBg: 'bg-amber-500', activeText: 'text-white' },
               { key: 'tsp_activities', label: 'TSP Activities', activeBg: 'bg-teal-600', activeText: 'text-white' },
               { key: 'planning_reminders', label: 'Planning Reminders', activeBg: 'bg-sky-600', activeText: 'text-white' },
-              { key: 'leadership', label: 'Leadership', activeBg: 'bg-indigo-600', activeText: 'text-white' },
+              { key: 'leadership', label: 'Leadership', activeBg: 'bg-brand-ink', activeText: 'text-white' },
             ];
             return (
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -968,7 +968,7 @@ export default function YearlyCalendar() {
                       type="button"
                       onClick={() => toggleChip(chip.key)}
                       aria-pressed={isActive}
-                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium border transition-colors ${
+                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-sm font-medium border transition-colors ${
                         isActive
                           ? `${chip.activeBg} ${chip.activeText} border-transparent hover:opacity-90`
                           : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
@@ -1485,7 +1485,7 @@ export default function YearlyCalendar() {
                   value={formStartDate}
                   onChange={(e) => setFormStartDate(e.target.value)}
                 />
-                <p className="text-xs text-gray-500">For calendar grid display</p>
+                <p className="text-sm text-gray-500">For calendar grid display</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-end-date">End Date (optional)</Label>
@@ -1496,7 +1496,7 @@ export default function YearlyCalendar() {
                   onChange={(e) => setFormEndDate(e.target.value)}
                   min={formStartDate}
                 />
-                <p className="text-xs text-gray-500">Leave blank for single day</p>
+                <p className="text-sm text-gray-500">Leave blank for single day</p>
               </div>
             </div>
             {/* Recurrence Options */}
@@ -1561,7 +1561,7 @@ export default function YearlyCalendar() {
                     onChange={(e) => setFormRecurrenceEndDate(e.target.value)}
                     min={formStartDate || undefined}
                   />
-                  <p className="text-xs text-gray-500">Leave blank to recur indefinitely</p>
+                  <p className="text-sm text-gray-500">Leave blank to recur indefinitely</p>
                 </div>
               )}
             </div>
@@ -1622,7 +1622,7 @@ export default function YearlyCalendar() {
                 className="font-mono text-sm"
               />
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Items with matching IDs will be updated. New items will be created.
             </p>
           </div>
@@ -1676,7 +1676,7 @@ export default function YearlyCalendar() {
                 className="font-mono text-sm"
               />
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-gray-500">
               Items with matching IDs will be updated. New items will be created.
             </p>
           </div>
@@ -1687,7 +1687,7 @@ export default function YearlyCalendar() {
             <Button
               onClick={handleImportReligiousHolidays}
               disabled={importReligiousHolidaysMutation.isPending || !importHolidaysJsonText.trim()}
-              className="bg-violet-500 hover:bg-violet-600"
+              className="bg-brand-primary hover:bg-brand-primary-dark"
             >
               {importReligiousHolidaysMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Importing...</>
