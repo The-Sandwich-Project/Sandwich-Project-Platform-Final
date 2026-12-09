@@ -3,7 +3,7 @@
  * hours-only timesheets for individual contractors.
  * Internally each approval is a "pay run" (server/routes/work-log-pay.ts).
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -219,7 +219,7 @@ export function PayRunsPanel({
 
   return (
     <div className="space-y-6">
-      {overview.canPrepare && (
+      {overview.canPrepare && !(personId && overview.draftId) && (
         <PeriodEntries
           period={period}
           personId={personId}
@@ -228,7 +228,17 @@ export function PayRunsPanel({
             onPickPerson(id);
           }}
           onShift={(offset) => setPeriodEnd(shiftPeriod(period.end, offset, DEFAULT_PAY_SCHEDULE).end)}
-        />
+        >
+          {personId && (
+            <StartRun
+              key={personId}
+              overview={overview}
+              personId={personId}
+              period={period}
+              personName={personName ?? 'this person'}
+            />
+          )}
+        </PeriodEntries>
       )}
 
       {overview.canPrepare && !personId && (
@@ -240,19 +250,9 @@ export function PayRunsPanel({
         <DraftRun key={overview.legacyDraftId} runId={overview.legacyDraftId} />
       )}
 
-      {overview.canPrepare &&
-        personId &&
-        (overview.draftId ? (
-          <DraftRun key={overview.draftId} runId={overview.draftId} />
-        ) : (
-          <StartRun
-            key={personId}
-            overview={overview}
-            personId={personId}
-            period={period}
-            personName={personName ?? 'this person'}
-          />
-        ))}
+      {overview.canPrepare && personId && overview.draftId && (
+        <DraftRun key={overview.draftId} runId={overview.draftId} />
+      )}
 
       <Card className="shadow-sm">
         <CardHeader className="pb-2">
@@ -278,13 +278,17 @@ export function PayRunsPanel({
                       <span className="font-medium">
                         {run.isHistorical
                           ? run.workFrom && run.workTo
-                            ? `Paid before the app (work from ${formatPeriod(run.workFrom, run.workTo)})`
-                            : 'Paid before the app'
+                            ? `Already paid · Work from ${formatPeriod(run.workFrom, run.workTo)}`
+                            : 'Already paid'
                           : formatPeriod(run.periodStart, run.periodEnd)}
                       </span>
+                      {!run.isHistorical && run.workFrom && run.workTo &&
+                        (run.workFrom < run.periodStart || run.workTo > run.periodEnd) && (
+                          <span className="text-gray-600"> · Work from {formatPeriod(run.workFrom, run.workTo)}</span>
+                        )}
                       <span className="text-gray-600">
                         {' '}
-                        · {run.isHistorical ? 'paid' : 'payday'} {formatShortDay(run.payday)}
+                        · {run.isHistorical ? 'paid' : 'scheduled payday'} {formatShortDay(run.payday)}
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-2 text-sm">
@@ -315,11 +319,13 @@ function PeriodEntries({
   personId,
   onPickPerson,
   onShift,
+  children,
 }: {
   period: PayPeriod;
   personId: string | null;
   onPickPerson: (id: string) => void;
   onShift: (offset: number) => void;
+  children?: ReactNode;
 }) {
   const query = useQuery({
     queryKey: [KEY, 'period-entries', period.end, personId],
@@ -335,7 +341,7 @@ function PeriodEntries({
   return (
     <Card className="shadow-sm">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Pay period</CardTitle>
+        <CardTitle className="text-lg">Hours worked by week</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -344,7 +350,7 @@ function PeriodEntries({
           <Button variant="outline" size="sm" aria-label="Next pay period" onClick={() => onShift(1)}>→</Button>
           {query.isSuccess && <span className="text-sm text-gray-700">{decimalHours(total)} h logged</span>}
         </div>
-        <p className="text-sm text-gray-600">Weeks end Friday. Hours are due Saturday afternoon.</p>
+        {children}
         {query.isPending && <p className="text-sm text-gray-600">Loading work logs…</p>}
         {query.isError && <p role="alert" className="text-sm text-red-700">{query.error.message}</p>}
         {query.isSuccess && !people.length && <p className="text-sm text-gray-600">No hours logged in this pay period.</p>}
@@ -371,7 +377,12 @@ function PeriodEntries({
                         <span>{formatShortDay(log.workDate)}</span>
                         <span>{formatMinutesAsHours(log.minutes)}</span>
                         <PayStatusBadge status={log.status ?? 'outstanding'} />
-                        <span className="basis-full break-words">{log.description}</span>
+                        {log.description && (
+                          <details className="basis-full">
+                            <summary className="cursor-pointer text-brand-primary">Work description</summary>
+                            <p className="mt-1 whitespace-pre-wrap break-words">{log.description}</p>
+                          </details>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -480,53 +491,43 @@ function StartRun({
       toast({ title: 'Could not start payroll', description: err?.message, variant: 'destructive' }),
   });
 
+  if (overview.unpaidLogs.length === 0) return null;
+
+  const eligibleLogs = overview.unpaidLogs.filter((log) => log.workDate <= period.end);
+  const totals = splitMinutes(eligibleLogs, period.start);
+
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg font-semibold text-gray-900">Payroll for {personName}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <UnpaidPreview
+    <div className="space-y-2 border-t pt-3">
+      <p className="text-sm text-gray-600">
+        {decimalHours(totals.total)} unpaid hours eligible for this timesheet
+        {totals.backlog > 0 && ` · ${decimalHours(totals.backlog)} h from earlier periods`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="bg-brand-orange hover:bg-brand-orange-dark text-white"
+          disabled={start.isPending || eligibleLogs.length === 0}
+          onClick={() => start.mutate({ kind: 'regular', userId: personId, periodEnd: period.end })}
+        >
+          {start.isPending ? 'Starting...' : 'Prepare timesheet'}
+        </Button>
+        <RecordExistingPayment
           logs={overview.unpaidLogs}
-          period={period}
           personId={personId}
           personName={personName}
           today={overview.today}
         />
-        <p className="text-sm text-gray-600">
-          Preparing payroll checks every entry above worked on or before{' '}
-          {formatDayKey(period.end)}. You can uncheck anything that shouldn't be paid yet, then
-          finalize the timesheet. Selected entries are marked paid when you finalize.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            className="bg-brand-orange hover:bg-brand-orange-dark text-white"
-            disabled={start.isPending || !overview.unpaidLogs.some((log) => log.workDate <= period.end)}
-            onClick={() => start.mutate({ kind: 'regular', userId: personId, periodEnd: period.end })}
-          >
-            {start.isPending ? 'Starting...' : `Prepare payroll for ${formatPeriod(period.start, period.end)}`}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
-/**
- * The person's hours not in payroll yet: what payroll for the chosen period
- * would include. "Mark already paid" turns the list into checkboxes for
- * hours paid before the app tracked it: check them, give the date they were
- * paid, done. Repeat for hours paid on another date.
- */
-function UnpaidPreview({
+function RecordExistingPayment({
   logs,
-  period,
   personId,
   personName,
   today,
 }: {
   logs: PayRunPerson['logs'];
-  period: PayPeriod;
   personId: string;
   personName: string;
   today: string;
@@ -534,7 +535,7 @@ function UnpaidPreview({
   const { toast } = useToast();
   const [marking, setMarking] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [paidOn, setPaidOn] = useState('');
+  const [paidOn, setPaidOn] = useState(today);
   // The request uses a snapshot of what was checked and the date at the
   // click, so a retry or the confirmation can't pick up later edits.
   const markPaid = useMutation({
@@ -545,26 +546,16 @@ function UnpaidPreview({
         title: `${result.marked} ${result.marked === 1 ? 'entry' : 'entries'} marked paid on ${formatShortDay(body.paidOn)}`,
         description: result.skipped
           ? `${result.skipped} couldn't be marked (already in payroll).`
-          : 'Undo it under Approved payroll if that was a mistake.',
+          : 'Undo it in Timesheet history if that was a mistake.',
       });
       setChecked(new Set());
+      setMarking(false);
       invalidateAll();
     },
     onError: (err: any) =>
       toast({ title: 'Could not mark them paid', description: err?.message, variant: 'destructive' }),
   });
 
-  if (logs.length === 0) {
-    return (
-      <div className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-        {personName} has no hours waiting to go into payroll. (Hours already approved and
-        waiting for payment are in Timesheet history below.)
-      </div>
-    );
-  }
-  const afterPeriod = logs.filter((l) => l.workDate > period.end);
-  const included = logs.filter((l) => l.workDate <= period.end);
-  const split = splitMinutes(included, period.start);
   const sum = (ls: typeof logs) => ls.reduce((t, l) => t + l.minutes, 0);
   const checkedLogs = logs.filter((l) => checked.has(l.id));
   const toggle = (id: number, on: boolean) =>
@@ -576,38 +567,22 @@ function UnpaidPreview({
     });
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="text-sm text-gray-900">
-          <span className="font-semibold">{decimalHours(sum(logs))} h not in payroll yet</span> across{' '}
-          {logs.length} {logs.length === 1 ? 'entry' : 'entries'}.{' '}
-          {!marking && (
-            <span className="text-gray-700">
-              This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
-              this period, {decimalHours(split.backlog)} h from earlier periods)
-              {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}.
-            </span>
-          )}
-        </div>
-        <Button
-          size="sm"
-          variant={marking ? 'default' : 'outline'}
-          onClick={() => {
-            setMarking((m) => !m);
-            setChecked(new Set());
-          }}
-        >
-          {marking ? 'Done marking paid' : 'Mark already paid…'}
-        </Button>
-      </div>
-
-      {marking && (
-        <div className="rounded border border-brand-light-blue bg-blue-50 p-3 space-y-2 text-sm text-gray-900">
-          <div>
-            Check the entries {personName} was already paid for before the app tracked payroll,
-            enter the date they were paid, and click Mark paid. Paid on different dates? Do one
-            date at a time.
-          </div>
+    <>
+      <Button variant="outline" onClick={() => {
+        setPaidOn(today);
+        setChecked(new Set());
+        setMarking(true);
+      }}>
+        Mark already paid…
+      </Button>
+      <Dialog open={marking} onOpenChange={setMarking}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Record a payment for {personName}</DialogTitle>
+            <DialogDescription>
+              Select the work entries the payment covered and enter the date it was received.
+            </DialogDescription>
+          </DialogHeader>
           <div className="flex flex-wrap items-end gap-2">
             <Button
               size="sm"
@@ -645,40 +620,34 @@ function UnpaidPreview({
                   : 'Mark paid'}
             </Button>
           </div>
-        </div>
-      )}
 
-      <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100 rounded border border-gray-200">
-        {logs.map((log) => (
-          <li key={log.id} className="px-3 py-2 flex items-start gap-3 text-sm">
-            {marking && (
-              <Checkbox
-                className="mt-1"
-                checked={checked.has(log.id)}
-                disabled={markPaid.isPending}
-                aria-label={`Already paid: ${formatShortDay(log.workDate)}, ${formatMinutesAsHours(log.minutes)}, ${log.description.slice(0, 80)}`}
-                onCheckedChange={(on) => toggle(log.id, on === true)}
-              />
-            )}
-            <div className="flex-1 min-w-0 flex flex-wrap items-start gap-2">
-              <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
-              <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
-              {marking ? null : log.workDate > period.end ? (
-                <span className="text-gray-600">· after this period</span>
-              ) : log.workDate < period.start ? (
-                <PayStatusBadge
-                  status="outstanding"
-                  earlierPeriod
-                  payPeriod={periodContaining(log.workDate, DEFAULT_PAY_SCHEDULE)}
+          <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100 rounded border border-gray-200">
+            {logs.map((log) => (
+              <li key={log.id} className="px-3 py-2 flex items-start gap-3 text-sm">
+                <Checkbox
+                  className="mt-1"
+                  checked={checked.has(log.id)}
+                  disabled={markPaid.isPending}
+                  aria-label={`Already paid: ${formatShortDay(log.workDate)}, ${formatMinutesAsHours(log.minutes)}, ${log.description.slice(0, 80)}`}
+                  onCheckedChange={(on) => toggle(log.id, on === true)}
                 />
-              ) : null}
-              {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
-              <span className="basis-full text-gray-800 break-words">{log.description}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+                <div className="flex-1 min-w-0 flex flex-wrap items-start gap-2">
+                  <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
+                  <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
+                  {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
+                  {log.description && (
+                    <details className="basis-full">
+                      <summary className="cursor-pointer text-brand-primary">Work description</summary>
+                      <p className="mt-1 whitespace-pre-wrap break-words">{log.description}</p>
+                    </details>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -1173,7 +1142,8 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
       ? undelivered.map((u) => u.recipient)
       : parseEmails(run.sentTo || '')
     ).join(', ');
-  const date = actualDate ?? run.payday;
+  const date = actualDate ?? overview.today;
+  const dateValid = Boolean(date) && date <= overview.today;
   const anyStarted = lines.some((l) => l.status === 'initiated' || l.status === 'paid');
   // Approved with no people: the approval was interrupted before it saved
   const unfinished = run.status !== 'draft' && lines.length === 0;
@@ -1321,7 +1291,7 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={recordLine.isPending || sourceMissing}
+                          disabled={recordLine.isPending || sourceMissing || !dateValid}
                           onClick={() => recordLine.mutate({ lineId: line.id, status: 'initiated', date })}
                         >
                           Initiated {formatShortDay(date, false)}
@@ -1331,10 +1301,20 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={recordLine.isPending || sourceMissing}
+                          disabled={recordLine.isPending || sourceMissing || !dateValid}
                           onClick={() => recordLine.mutate({ lineId: line.id, status: 'paid', date })}
                         >
                           Paid {formatShortDay(date, false)}
+                        </Button>
+                      )}
+                      {line.status === 'paid' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={recordLine.isPending || sourceMissing || !dateValid || !actualDate || date === line.paidOn}
+                          onClick={() => recordLine.mutate({ lineId: line.id, status: 'paid', date })}
+                        >
+                          Update paid date
                         </Button>
                       )}
                       {line.status !== 'issue' && (
@@ -1373,10 +1353,11 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
           <div className="text-sm font-medium text-gray-900">
             {run.status === 'paid' ? 'Correct a payment record' : 'Record payments'}
           </div>
+          <p className="text-sm text-gray-600">Choose the date, then use the payment action on the person's row above.</p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm font-medium text-gray-700">
-              Actual date
-              <Input type="date" value={date} onChange={(e) => setActualDate(e.target.value)} />
+              Actual payment date
+              <Input type="date" max={overview.today} value={date} onChange={(e) => setActualDate(e.target.value)} />
             </label>
             {needsSource && (
               <label className="text-sm font-medium text-gray-700 flex-1 min-w-64">

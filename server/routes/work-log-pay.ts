@@ -749,7 +749,7 @@ router.post('/mark-paid', async (req, res) => {
     const ids = idList(entryIds);
     const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL`;
     const localDate = sql`(l.work_date AT TIME ZONE 'America/New_York')::date`;
-    const note = `Paid ${paidOn}, before payroll was tracked in the app`;
+    const note = `Recorded an existing payment received on ${paidOn}`;
     // One statement: the record (already paid), its entries, the person's
     // line and the history. The chosen entries are locked first (and
     // re-checked as still not in payroll once locked), so the record's date
@@ -1276,6 +1276,9 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
   if ((status === 'initiated' || status === 'paid') && !date) {
     return res.status(400).json({ error: 'Enter the actual date' });
   }
+  if ((status === 'initiated' || status === 'paid') && date && date > getTodayString()) {
+    return res.status(400).json({ error: 'The payment date must be today or earlier' });
+  }
   if (status === 'issue' && !note) return res.status(400).json({ error: 'Describe the issue' });
   try {
     const who = await actor(req);
@@ -1283,15 +1286,18 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
       [status === 'issue' ? note : null, source ? `Source: ${source}` : null]
         .filter(Boolean)
         .join(' · ') || null;
-    // Keep the actual dates already recorded: marking paid keeps the
-    // initiation date (or uses the payment date when none was recorded);
-    // flagging an issue keeps both. Only "reset" clears them.
+    // Keep a distinct initiation date if it precedes the corrected paid date.
+    // A same-day initiation follows the recorded paid date when corrected.
     const set =
       status === 'initiated'
         ? sql`status = 'initiated', initiated_on = ${date ?? null}::date, paid_on = NULL, issue_note = NULL`
         : status === 'paid'
           ? sql`status = 'paid', paid_on = ${date ?? null}::date,
-                initiated_on = COALESCE(initiated_on, ${date ?? null}::date), issue_note = NULL`
+                initiated_on = CASE
+                  WHEN initiated_on IS NULL OR initiated_on = paid_on THEN ${date ?? null}::date
+                  WHEN initiated_on <= ${date ?? null}::date THEN initiated_on
+                  ELSE NULL END,
+                issue_note = NULL`
           : status === 'issue'
             ? sql`status = 'issue', issue_note = ${note ?? null}`
             : sql`status = 'pending', initiated_on = NULL, paid_on = NULL, issue_note = NULL`;
