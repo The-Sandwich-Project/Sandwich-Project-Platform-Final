@@ -21,6 +21,8 @@ import { ReviewerProvider } from '@/contexts/reviewer-context';
 import { ReviewerBlockedModal } from '@/components/reviewer-blocked-modal';
 import { FloatingViewsProvider } from '@/contexts/floating-views-context';
 import { IssueReportProvider } from '@/contexts/issue-report-context';
+import { WorkTimerProvider } from '@/components/work-log/WorkTimer';
+import { MobileShell } from '@/mobile/components/mobile-shell';
 
 import Dashboard from '@/pages/dashboard';
 import Landing from '@/pages/landing';
@@ -37,6 +39,7 @@ import YearlyCalendar from '@/pages/yearly-calendar';
 import { logger } from '@/lib/logger';
 
 // Mobile app lazy-loaded components
+const MobileWorkLog = lazyWithRetry(() => import('@/pages/work-log'));
 const MobileHome = lazyWithRetry(() => import('@/mobile/pages/mobile-home'));
 const MobileCollections = lazyWithRetry(() => import('@/mobile/pages/mobile-collections'));
 const MobileCollectionEntry = lazyWithRetry(() => import('@/mobile/pages/mobile-collection-entry'));
@@ -229,7 +232,7 @@ function Router() {
   }
 
   return (
-    <>
+    <WorkTimerProvider key={user?.id}>
       <ScrollToTop />
       {/* Mobile layout prompt - shows for mobile users on desktop routes */}
       <Suspense fallback={null}>
@@ -239,6 +242,13 @@ function Router() {
         {/* Mobile App Routes - /m/* */}
         <Route path="/m" nest>
           <Switch>
+            <Route path="/work-log">
+              <MobileShell title="Work Log" showBack showWorkTimer={false}>
+                <Suspense fallback={<MobileLoader />}>
+                  <div className="px-3"><MobileWorkLog /></div>
+                </Suspense>
+              </MobileShell>
+            </Route>
             <Route path="/collections">
               <Suspense fallback={<MobileLoader />}>
                 <MobileCollections />
@@ -503,7 +513,7 @@ function Router() {
         <Route path="/">{() => <Dashboard />}</Route>
         <Route component={NotFound} />
       </Switch>
-    </>
+    </WorkTimerProvider>
   );
 }
 

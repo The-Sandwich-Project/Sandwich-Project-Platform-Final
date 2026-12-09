@@ -1238,6 +1238,7 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         </div>
       )}
 
+      <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-gray-600 border-b">
@@ -1348,6 +1349,7 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
             ))}
         </tbody>
       </table>
+      </div>
 
       {canRecord && (
         <div className="rounded border border-gray-200 p-3 space-y-2">
