@@ -7,7 +7,9 @@
  *   POST   /runs                        start a draft run (or a catch-up run)
  *   GET    /runs/:id                    a run: its entries, plus (drafts) everything eligible
  *   PATCH  /runs/:id/entries            draft: add/remove entries
- *   DELETE /runs/:id                    discard a draft (its entries go back to outstanding)
+ *   DELETE /runs/:id                    discard a draft, or undo a paid-before-the-app record
+ *                                       (its entries go back to not paid)
+ *   POST   /mark-paid                   mark chosen entries paid on a date (before the app), one step
  *   POST   /runs/:id/approve            draft -> approved (snapshot + lock); optionally send
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
  *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
@@ -468,6 +470,12 @@ router.get('/runs', async (_req, res) => {
              b.approved_at AS "approvedAt", b.approved_by_name AS "approvedByName",
              b.sent_at AS "sentAt", b.sent_to AS "sentTo",
              (SELECT count(*) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS "entryCount",
+             -- The work its entries actually cover (older catch-up runs stored
+             -- a cutoff, not the span)
+             (SELECT to_char(min((l.work_date AT TIME ZONE 'America/New_York')::date), 'YYYY-MM-DD')
+              FROM work_logs l WHERE l.pay_batch_id = b.id) AS "workFrom",
+             (SELECT to_char(max((l.work_date AT TIME ZONE 'America/New_York')::date), 'YYYY-MM-DD')
+              FROM work_logs l WHERE l.pay_batch_id = b.id) AS "workTo",
              (SELECT count(DISTINCT l.user_id) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS "peopleCount",
              (SELECT COALESCE(sum(l.hours * 60 + l.minutes), 0) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS minutes,
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'paid')::int AS "paidCount",
@@ -717,11 +725,16 @@ router.delete('/runs/:id', async (req, res) => {
   try {
     // A reopened run has approval and delivery history; discarding it would
     // delete that, so only never-approved drafts can be discarded.
+    // Hours marked paid before the app (is_historical) can also be undone:
+    // that record only says "these were already paid", so removing it just
+    // puts the hours back to not paid.
     const deleted = await executeRawSql<{ id: number }>(sql`
       DELETE FROM work_log_pay_batches b
-      WHERE b.id = ${id} AND b.status = 'draft'
-        AND NOT EXISTS (SELECT 1 FROM work_log_pay_events e
-                        WHERE e.batch_id = b.id AND e.action = 'approved')
+      WHERE b.id = ${id}
+        AND ((b.status = 'draft'
+              AND NOT EXISTS (SELECT 1 FROM work_log_pay_events e
+                              WHERE e.batch_id = b.id AND e.action = 'approved'))
+             OR b.is_historical)
       RETURNING b.id
     `);
     if (!deleted.length) {
@@ -733,11 +746,94 @@ router.delete('/runs/:id', async (req, res) => {
             : 'Approved payroll can\'t be thrown away',
       });
     }
-    logger.log(`[PAY RUNS] #${id} draft discarded by ${(req as any).user?.id}`);
+    logger.log(`[PAY RUNS] #${id} discarded (or paid-before-the-app record undone) by ${(req as any).user?.id}`);
     res.status(204).send();
   } catch (error) {
     logger.error('Error discarding pay run:', error);
     res.status(500).json({ error: 'Failed to start over' });
+  }
+});
+
+const markPaidSchema = z.object({
+  userId: z.string().min(1),
+  entryIds: z.array(z.number().int().positive()).min(1).max(5000),
+  paidOn: z.string().refine(isDayKey),
+});
+
+/**
+ * Hours paid before payroll was tracked in the app: the chosen entries are
+ * recorded as paid on `paidOn` and locked, in one step (no draft). Entries
+ * already in payroll are skipped; a hold on a chosen entry is cleared, since
+ * it was paid. Undo = DELETE /runs/:id on the record this creates.
+ */
+router.post('/mark-paid', async (req, res) => {
+  if (!requirePrepare(req, res)) return;
+  const parsed = markPaidSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose entries and the date they were paid' });
+  const { userId, entryIds, paidOn } = parsed.data;
+  if (paidOn > getTodayString()) {
+    return res.status(400).json({ error: "The paid date can't be in the future" });
+  }
+  try {
+    const who = await actor(req);
+    const ids = idList(entryIds);
+    const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL`;
+    const localDate = sql`(l.work_date AT TIME ZONE 'America/New_York')::date`;
+    const note = `Paid ${paidOn}, before payroll was tracked in the app`;
+    // One statement: the record (already paid), its entries, the person's
+    // line and the history. The chosen entries are locked first (and
+    // re-checked as still not in payroll once locked), so the record's date
+    // range and the entries it takes are the same set.
+    const [result] = await executeRawSql<{ batchId: number | null; entries: number }>(sql`
+      WITH pick AS (
+        SELECT l.id, ${localDate} AS day FROM work_logs l WHERE ${eligible} FOR UPDATE
+      ), span AS (
+        SELECT min(day) AS first_day, max(day) AS last_day FROM pick
+      ), b AS (
+        INSERT INTO work_log_pay_batches
+          (user_id, period_start, period_end, payday, funds_expected_on, status, is_historical,
+           note, created_by_id, created_by_name, approved_at, approved_by_id, approved_by_name)
+        SELECT ${userId}, first_day, last_day, ${paidOn}::date, ${paidOn}::date, 'paid', true,
+               ${note}, ${who.id}, ${who.name}, now(), ${who.id}, ${who.name}
+        FROM span WHERE first_day IS NOT NULL
+        RETURNING id
+      ), moved AS (
+        UPDATE work_logs l SET pay_batch_id = (SELECT id FROM b), pay_hold_note = NULL
+        WHERE l.id IN (SELECT id FROM pick) AND EXISTS (SELECT 1 FROM b)
+        RETURNING l.hours * 60 + l.minutes AS minutes
+      ), line AS (
+        INSERT INTO work_log_pay_lines
+          (batch_id, user_id, person_name, period_minutes, backlog_minutes, entry_count,
+           status, initiated_on, paid_on)
+        SELECT (SELECT id FROM b), ${userId},
+               (SELECT ${PERSON_NAME} FROM users u WHERE u.id = ${userId}),
+               sum(minutes), 0, count(*), 'paid', ${paidOn}::date, ${paidOn}::date
+        FROM moved HAVING count(*) > 0
+        RETURNING id
+      ), ev AS (
+        INSERT INTO work_log_pay_events
+          (batch_id, action, user_id, effective_on, note, actor_id, actor_name)
+        SELECT (SELECT id FROM b), 'paid', ${userId}, ${paidOn}::date, ${note}, ${who.id}, ${who.name}
+        WHERE EXISTS (SELECT 1 FROM line)
+      )
+      SELECT (SELECT id FROM b) AS "batchId", (SELECT count(*) FROM moved)::int AS entries
+    `);
+    const entries = Number(result?.entries) || 0;
+    if (!entries) {
+      // Nothing was eligible after all (e.g. just put into payroll): drop
+      // the empty record if one was made.
+      if (result?.batchId) {
+        await executeRawSql(sql`DELETE FROM work_log_pay_batches WHERE id = ${result.batchId}`);
+      }
+      return res.status(409).json({
+        error: 'None of those entries can be marked paid (they may already be in payroll). Reload and try again.',
+      });
+    }
+    logger.log(`[PAY RUNS] #${result.batchId}: ${entries} entries of ${userId} marked paid ${paidOn} by ${who.id}`);
+    res.status(201).json({ id: result.batchId, marked: entries, skipped: entryIds.length - entries });
+  } catch (error) {
+    logger.error('Error marking entries paid:', error);
+    res.status(500).json({ error: 'Failed to mark those entries paid' });
   }
 });
 

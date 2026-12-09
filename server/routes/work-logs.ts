@@ -197,11 +197,14 @@ router.get('/', async (req, res) => {
         .select({ value: appSettings.value })
         .from(appSettings)
         .where(eq(appSettings.key, PAY_SCHEDULE_SETTING_KEY));
-      const currentPayPeriod = periodContaining(getTodayString(), parsePaySchedule(scheduleRow?.value));
+      const paySchedule = parsePaySchedule(scheduleRow?.value);
+      const currentPayPeriod = periodContaining(getTodayString(), paySchedule);
       return res.json({
         ...report,
         groups,
         currentPayPeriod,
+        // So each earlier entry can name the pay period it belongs to
+        paySchedule,
         nextWeek: report.groups.length > 50 ? groups[groups.length - 1].key : null,
       });
     }

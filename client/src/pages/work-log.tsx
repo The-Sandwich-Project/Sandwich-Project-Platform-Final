@@ -48,7 +48,12 @@ import {
 } from '@/components/ui/select';
 import { PayRunsPanel } from '@/components/work-log/PayRunsPanel';
 import { PayStatusBadge } from '@/components/work-log/pay-status';
-import { logPayStatus, type PayPeriod } from '@shared/work-log-pay';
+import {
+  logPayStatus,
+  periodContaining,
+  type PayPeriod,
+  type PaySchedule,
+} from '@shared/work-log-pay';
 
 /**
  * After any change to work logs: refresh the log list and the Pay Runs tab
@@ -63,6 +68,7 @@ type Report = {
   totals: { week: number; month: number; all: number; outstanding: number };
   anyInPayRuns: boolean;
   currentPayPeriod?: PayPeriod;
+  paySchedule?: PaySchedule;
   currentWeek: string;
   groups: { key: string; minutes: number; count: number }[];
   nextWeek: string | null;
@@ -271,6 +277,7 @@ export default function WorkLogPage() {
       },
       anyInPayRuns: logsResponse?.pages[0].anyInPayRuns ?? false,
       currentPayPeriod: logsResponse?.pages[0].currentPayPeriod,
+      paySchedule: logsResponse?.pages[0].paySchedule,
       currentWeek: logsResponse?.pages[0].currentWeek || '',
       groups: logsResponse?.pages.flatMap((page) => page.groups) || [],
     }),
@@ -918,6 +925,11 @@ export default function WorkLogPage() {
                                       !!summary.currentPayPeriod &&
                                       workLogDate(log.workDate) <
                                         summary.currentPayPeriod.start
+                                    }
+                                    payPeriod={
+                                      summary.paySchedule
+                                        ? periodContaining(workLogDate(log.workDate), summary.paySchedule)
+                                        : null
                                     }
                                     payday={log.payday}
                                     paidOn={log.paidOn}

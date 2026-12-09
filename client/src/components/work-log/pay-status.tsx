@@ -40,8 +40,11 @@ export function formatShortDay(key: string, withWeekday = true): string {
   });
 }
 
+/** 'Nov 22 – Dec 5, 2026'; both years when they differ ('Dec 20, 2026 – Jan 2, 2027'). */
 export function formatPeriod(start: string, end: string): string {
-  return `${formatDayKey(start, { month: 'short', day: 'numeric' })} – ${formatDayKey(end)}`;
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const from = sameYear ? formatDayKey(start, { month: 'short', day: 'numeric' }) : formatDayKey(start);
+  return `${from} – ${formatDayKey(end)}`;
 }
 
 export function formatWeekRange(weekStart: string): string {
@@ -71,6 +74,7 @@ const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof 
 export function PayStatusBadge({
   status,
   earlierPeriod = false,
+  payPeriod,
   payday,
   paidOn,
   initiatedOn,
@@ -79,6 +83,8 @@ export function PayStatusBadge({
   status: LogPayStatus;
   /** Outstanding and worked before the current pay period */
   earlierPeriod?: boolean;
+  /** The pay period the entry's work date falls in (named on earlier-period entries) */
+  payPeriod?: { start: string; end: string } | null;
   payday?: string | null;
   paidOn?: string | null;
   initiatedOn?: string | null;
@@ -87,7 +93,11 @@ export function PayStatusBadge({
   const key = status === 'outstanding' && earlierPeriod ? 'earlier' : status;
   const { className, Icon } = STYLE[key];
   let label: string = LOG_PAY_STATUS_LABEL[status];
-  if (key === 'earlier') label = 'Outstanding · earlier period';
+  if (key === 'earlier') {
+    label = payPeriod
+      ? `Unpaid · ${formatPeriod(payPeriod.start, payPeriod.end)} pay period`
+      : 'Unpaid · earlier pay period';
+  }
   if ((status === 'approved' || status === 'sent') && payday) {
     label += ` · payday ${formatShortDay(payday)}`;
   }
