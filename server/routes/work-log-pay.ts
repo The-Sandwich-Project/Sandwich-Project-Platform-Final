@@ -225,7 +225,7 @@ router.get('/overview', async (req, res) => {
         }>(sql`
           SELECT u.id AS "userId", ${PERSON_NAME} AS name,
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
-                   l.pay_batch_id IS NULL
+                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
                    OR b.status = 'draft'
                    OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')), 0)::int
                    AS "unpaidMinutes",
@@ -244,7 +244,7 @@ router.get('/overview', async (req, res) => {
              OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
           HAVING count(l.id) FILTER (WHERE
-                   l.pay_batch_id IS NULL
+                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
                    OR b.status = 'draft'
                    OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')) > 0
               OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
@@ -267,7 +267,7 @@ router.get('/overview', async (req, res) => {
       // One person: their entries waiting for payroll, newest first
       unpaidLogs:
         userId && canPrepare(req)
-          ? (await loadLogs(sql`l.user_id = ${userId} AND l.pay_batch_id IS NULL`)).map(
+          ? (await loadLogs(sql`l.user_id = ${userId} AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll`)).map(
               ({ name: _n, email: _e, ...log }) => log
             )
           : [],
@@ -307,7 +307,7 @@ router.get('/period-entries', async (req, res) => {
 
 type LogRow = PayRunLog & { name: string; email: string | null };
 type RawLogRow = Omit<LogRow, 'createdAt' | 'status'>
-  & Pick<LogPayInfo, 'batchStatus' | 'lineStatus'>
+  & Pick<LogPayInfo, 'batchStatus' | 'lineStatus' | 'excludedFromPayroll'>
   & { createdAt: string | Date | null };
 
 /** Work logs matching `where` (l = work_logs), newest work date first. */
@@ -320,6 +320,7 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
            to_char((l.work_date AT TIME ZONE 'America/New_York')::date, 'YYYY-MM-DD') AS "workDate",
            l.created_at AS "createdAt",
            l.pay_batch_id AS "payBatchId",
+           l.excluded_from_payroll AS "excludedFromPayroll",
            b.status AS "batchStatus",
            pl.status AS "lineStatus",
            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''), e.email) AS "enteredByName",
@@ -414,7 +415,7 @@ function latestApprovalId(batchId: SQL | number): SQL {
  * outstanding entries up to its period end (everyone's, for a run made
  * before payroll went per person). */
 function draftCandidatesWhere(batchId: number, periodEnd: string, userId: string | null): SQL {
-  return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL
+  return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
     AND (${userId}::varchar IS NULL OR l.user_id = ${userId})
     AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${periodEnd}::date))`;
 }
@@ -513,7 +514,8 @@ router.get('/runs/:id', async (req, res) => {
                      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
                               NULLIF(BTRIM(u.display_name), ''), u.email, l.user_id) AS name
               FROM work_logs l JOIN users u ON u.id = l.user_id
-              WHERE l.created_at > now() - interval '120 days' OR l.pay_batch_id IS NULL
+              WHERE NOT l.excluded_from_payroll
+                AND (l.created_at > now() - interval '120 days' OR l.pay_batch_id IS NULL)
             `)
           : [],
     });
@@ -610,7 +612,7 @@ router.post('/runs', async (req, res) => {
       const added = await executeRawSql<{ id: number }>(sql`
         WITH ${lockDraft(batchId)}
         UPDATE work_logs l SET pay_batch_id = ${batchId}
-        WHERE l.pay_batch_id IS NULL
+        WHERE l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
           AND l.user_id = ${parsed.data.userId}
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${values.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
@@ -661,7 +663,7 @@ router.patch('/runs/:id/entries', async (req, res) => {
       WITH ${lockDraft(id)}, added AS (
         UPDATE work_logs l SET pay_batch_id = ${id}
         WHERE ${add.length ? sql`l.id IN (${idList(add)})` : sql`false`}
-          AND l.pay_batch_id IS NULL
+          AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${batch.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
           AND EXISTS (SELECT 1 FROM lk WHERE lk.user_id IS NULL OR lk.user_id = l.user_id)
@@ -747,7 +749,7 @@ router.post('/mark-paid', async (req, res) => {
   try {
     const who = await actor(req);
     const ids = idList(entryIds);
-    const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL`;
+    const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll`;
     const localDate = sql`(l.work_date AT TIME ZONE 'America/New_York')::date`;
     const note = `Recorded an existing payment received on ${paidOn}`;
     // One statement: the record (already paid), its entries, the person's

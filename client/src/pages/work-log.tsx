@@ -911,10 +911,11 @@ export default function WorkLogPage() {
                                     Other user
                                   </span>
                                 )}
-                                {(summary.anyInPayRuns || log.payBatchId != null) && (
+                                {(summary.anyInPayRuns || log.payBatchId != null || log.excludedFromPayroll) && (
                                   <PayStatusBadge
                                     status={logPayStatus({
                                       payBatchId: log.payBatchId,
+                                      excludedFromPayroll: log.excludedFromPayroll,
                                       batchStatus: log.payBatchStatus,
                                       lineStatus: log.payLineStatus,
                                     })}

@@ -4404,7 +4404,8 @@ export const workLogs = pgTable('work_logs', {
   sharedWith: jsonb('shared_with').$type<string[]>().default([]), // specific user IDs who can view
   department: varchar('department', { length: 50 }), // for department-based visibility
   teamId: varchar('team_id'), // for team-based visibility
-  // The pay run this entry is in. NULL = outstanding.
+  excludedFromPayroll: boolean('excluded_from_payroll').notNull().default(false),
+  // The pay run this entry is in. Unassigned, payable entries are outstanding.
   payBatchId: integer('pay_batch_id').references(() => workLogPayBatches.id, {
     onDelete: 'set null',
   }),

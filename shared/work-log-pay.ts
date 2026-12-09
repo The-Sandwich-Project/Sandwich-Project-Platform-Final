@@ -108,6 +108,7 @@ export function suggestedRunPeriod(
 
 export type LogPayStatus =
   | 'outstanding'
+  | 'excluded'
   | 'in_draft'
   | 'approved'
   | 'sent'
@@ -117,6 +118,7 @@ export type LogPayStatus =
 
 export const LOG_PAY_STATUS_LABEL: Record<LogPayStatus, string> = {
   outstanding: 'Outstanding',
+  excluded: 'Outside payroll',
   in_draft: 'In draft pay run',
   approved: 'Approved',
   sent: 'Submitted for payment',
@@ -126,13 +128,14 @@ export const LOG_PAY_STATUS_LABEL: Record<LogPayStatus, string> = {
 };
 
 export interface LogPayInfo {
+  excludedFromPayroll?: boolean;
   payBatchId: number | null;
   batchStatus?: string | null;
   lineStatus?: string | null;
 }
 
 export function logPayStatus(info: LogPayInfo): LogPayStatus {
-  if (info.payBatchId == null) return 'outstanding';
+  if (info.payBatchId == null) return info.excludedFromPayroll ? 'excluded' : 'outstanding';
   if (info.batchStatus === 'draft') return 'in_draft';
   if (info.lineStatus === 'issue') return 'issue';
   if (info.lineStatus === 'paid' || info.batchStatus === 'paid') return 'paid';
