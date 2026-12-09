@@ -2,8 +2,8 @@ import type { IStorage } from './storage';
 import { GoogleSheetsSyncService } from './google-sheets-sync';
 import { getEventRequestsGoogleSheetsService } from './google-sheets-event-requests-sync';
 import { db } from './db.js';
-import { sql, and, or, eq, lt, isNull, isNotNull } from 'drizzle-orm';
 import { eventRequests } from '@shared/schema';
+import { backgroundSyncAutoCompleteWhere } from './utils/auto-complete-eligibility';
 import { createServiceLogger } from './utils/logger.js';
 import { logger } from './utils/production-safe-logger';
 import { ADMIN_EMAIL } from './config/organization';
@@ -357,9 +357,10 @@ Action Required:
       });
 
       // Use direct database query to ensure we get authoritative data
-      // WHERE logic:
-      // 1. Must be in 'scheduled' status
-      // 2. Event date must be in the past (Prefer scheduledEventDate, fallback to desiredEventDate)
+      // WHERE logic (see server/utils/auto-complete-eligibility.ts):
+      // 1. Not soft-deleted (deleted_at IS NULL) — never resurrect deleted events
+      // 2. Must be in 'scheduled' or 'rescheduled' status
+      // 3. Event date must be in the past (Prefer scheduledEventDate, fallback to desiredEventDate)
       // Use strict lt (<) not lte (<=) to prevent same-day transitions
       const transitionedEvents = await db
         .update(eventRequests)
@@ -367,18 +368,7 @@ Action Required:
           status: 'completed',
           updatedAt: now
         })
-        .where(
-          and(
-            or(
-              eq(eventRequests.status, 'scheduled'),
-              eq(eventRequests.status, 'rescheduled')
-            ),
-            or(
-              and(isNotNull(eventRequests.scheduledEventDate), lt(eventRequests.scheduledEventDate, cutoffDate)),
-              and(isNull(eventRequests.scheduledEventDate), lt(eventRequests.desiredEventDate, cutoffDate))
-            )
-          )
-        )
+        .where(backgroundSyncAutoCompleteWhere(cutoffDate))
         .returning({
           id: eventRequests.id,
           organizationName: eventRequests.organizationName,

@@ -17,6 +17,7 @@ import type { EventNotificationPreferences } from '@shared/types';
 import { generateImpactReport, saveImpactReport } from './ai-impact-reports';
 import { processWeeklyDigests } from './weekly-digest-service';
 import { isNotificationSuppressed } from '../utils/notification-suppression';
+import { nightlyAutoCompleteWhere, nightlyAutoCompleteRowWhere } from '../utils/auto-complete-eligibility';
 import { processAdminWeeklyDigest, processAdminWeeklySms } from './admin-weekly-digest-service';
 import { processPredictionAlerts } from './prediction-alert-service';
 import { processCheckInReminders, isCheckInReminderDryRun } from './check-in-reminder-service';
@@ -880,26 +881,27 @@ export async function autoCompletePassedEvents(): Promise<{
     const passedEvents = await db
       .select()
       .from(eventRequests)
-      .where(
-        and(
-          sql`${eventRequests.status} IN ('scheduled', 'rescheduled')`,
-          sql`${eventRequests.scheduledEventDate} < ${today}`,
-          isNull(eventRequests.deletedAt)
-        )
-      );
+      .where(nightlyAutoCompleteWhere(today));
 
     cronLogger.info(`Found ${passedEvents.length} scheduled/rescheduled events with passed dates to auto-complete`);
 
     for (const event of passedEvents) {
       try {
-        // Update the event status to completed
-        await db
+        // Update the event status to completed. The row guard re-checks
+        // deleted_at so an event deleted after the select isn't resurrected.
+        const updated = await db
           .update(eventRequests)
           .set({
             status: 'completed',
             updatedAt: new Date(),
           })
-          .where(eq(eventRequests.id, event.id));
+          .where(nightlyAutoCompleteRowWhere(event.id))
+          .returning({ id: eventRequests.id });
+
+        if (updated.length === 0) {
+          cronLogger.info(`Skipped auto-complete for event ${event.id}: deleted before it could be updated`);
+          continue;
+        }
 
         eventsCompleted++;
         cronLogger.info(`Auto-completed event ${event.id} (${event.organizationName}) - event date was ${event.scheduledEventDate}`);
