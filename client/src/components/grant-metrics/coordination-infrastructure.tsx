@@ -10,13 +10,13 @@ const intake = [
 
 const cohort = {
   total: 532,
-  outreach: 347,
-  toolkit: 340,
+  recordedNonEvents: 28,
+  documentedRepeatAttempts: 126,
   repeatedAttemptsOnCancelledOrDeclined: 38,
   outcomes: [
     { label: 'Completed', count: 353, color: '#176261' },
     { label: 'Cancelled or declined', count: 72, color: '#a33152' },
-    { label: 'Other recorded statuses', count: 107, color: '#64748b' },
+    { label: 'Other statuses (including non-events)', count: 107, color: '#64748b' },
   ],
 };
 
@@ -60,7 +60,7 @@ export function CoordinationInfrastructure({
     },
     {
       title: 'Dedicated event coordination',
-      text: `The Sandwich Project recorded a median of ${median} new event requests per month from January through November 2026. Event records document multiple outreach attempts on ${cohort.repeatedAttemptsOnCancelledOrDeclined} requests that ultimately were cancelled or declined. Dedicated coordination would give groups a consistent point of contact for preparation, scheduling and changes, including requests that ultimately do not go ahead.`,
+      text: `The Sandwich Project responds to every legitimate event inquiry as standard practice. From January through November 2026, TSP recorded ${monthlyTotal} intake records. The app documents repeated outreach on at least ${cohort.documentedRepeatAttempts} records, including ${cohort.repeatedAttemptsOnCancelledOrDeclined} requests that were later cancelled or declined. Dedicated coordination helps TSP respond consistently, guide groups through preparation and keep event plans current.`,
     },
     {
       title: 'Transportation coordination',
@@ -96,14 +96,14 @@ export function CoordinationInfrastructure({
           <div>
             <h3 className="text-lg font-bold text-[#17485c]">Mobilizing community participation</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
-              From January through November 2026, TSP recorded {monthlyTotal} requests, with a median of {median} per month. Coordinators respond to inquiries, share preparation guidance and help groups turn interest into events. TSP recorded outreach on {cohort.outreach} requests and marked toolkits sent on {cohort.toolkit}. A request can appear in both counts.
+              From January through November 2026, TSP recorded {monthlyTotal} requests, with a median of {median} per month. TSP’s standard practice is to respond to every legitimate inquiry. Coordinators answer questions, share preparation guidance and help groups plan events. The app documents repeated outreach on at least {cohort.documentedRepeatAttempts} intake records. Calls, emails and texts can involve additional work beyond what is logged.
             </p>
           </div>
           <figure aria-label="Monthly event request records, January through November 2026">
-            <figcaption className="mb-2 text-sm font-semibold text-slate-800">New request records · Jan–Nov 2026</figcaption>
-            <div className="grid grid-cols-11 gap-1 sm:gap-2">
+            <figcaption className="mb-2 text-sm font-semibold text-slate-800">Incoming request records · Jan–Nov 2026</figcaption>
+            <div className="grid grid-cols-6 gap-2 sm:grid-cols-11">
               {intake.map(([month, count]) => (
-                <div key={month} className="flex min-w-0 flex-col items-center justify-end gap-1 text-[10px] sm:text-xs">
+                <div key={month} className="flex min-w-0 flex-col items-center justify-end gap-1 text-sm">
                   <span className="font-semibold tabular-nums">{count}</span>
                   <div aria-hidden="true" className="w-full max-w-8 rounded-t-sm bg-[#236383] print:border print:border-slate-500" style={{ height: count / peak * 68 }} />
                   <span>{month}</span>
@@ -117,7 +117,7 @@ export function CoordinationInfrastructure({
           <div>
             <h3 className="text-lg font-bold text-[#17485c]">Managing an ongoing coordination pipeline</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
-              New inquiries enter alongside requests already in progress and events approaching their scheduled date. Event records document multiple outreach attempts on {cohort.repeatedAttemptsOnCancelledOrDeclined} January–November requests that ultimately were cancelled or declined. A coordinator can spend time responding, preparing or following up even when an event yields no sandwiches.
+              New inquiries enter alongside requests already in progress and events approaching their scheduled date. By December 9, {cohort.outcomes[1].count} January–November requests had been cancelled or declined. At least {cohort.repeatedAttemptsOnCancelledOrDeclined} involved multiple documented outreach attempts. These requests create work even when an event yields no sandwiches.
             </p>
           </div>
           <figure>
@@ -152,7 +152,7 @@ export function CoordinationInfrastructure({
           </p>
           <div className="mt-4 rounded-lg border border-slate-200 p-4 text-sm">
             <p className="font-semibold text-slate-800">{fiscalYear.period} · Complete fiscal year</p>
-            <p className="text-xs text-slate-600">{sandwichTotal === undefined ? 'December 9, 2026 Replit snapshot' : 'Live collection totals · Event count from December 9, 2026 snapshot'}</p>
+            <p className="text-sm text-slate-600">{sandwichTotal === undefined ? 'December 9, 2026 Replit snapshot' : 'Live collection totals · Event count from December 9, 2026 snapshot'}</p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div><dt>Sandwiches logged</dt><dd className="text-xl font-bold tabular-nums">{output}</dd></div>
               <div><dt>Collection records</dt><dd className="text-xl font-bold tabular-nums">{(fiscalCollections?.length || fiscalYear.records).toLocaleString()}</dd></div>
@@ -177,8 +177,8 @@ export function CoordinationInfrastructure({
           <details className="mt-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-700">
             <summary className="cursor-pointer font-semibold text-slate-900">Methodology and data limitations</summary>
             <div className="mt-2 space-y-2">
-              <p>The request and audit figures come from Replit exports dated December 9, 2026. This section uses its labeled periods independently of the page filters. Intake groups non-deleted requests by creation date and uses status at export. Four Jan–Nov records were flagged as backdated. Other statuses include ongoing requests and records marked as non-events. A historical active caseload requires a reliable sequence of status changes.</p>
-              <p>Outreach means a recorded contact attempt or a populated attempt log. Toolkit sent is a recorded flag. Cancelled and declined outcomes reflect status at export. The export captures entries in the app. Missing outreach entries leave contact history unknown, and a recorded attempt does not establish that someone was reached. The audit comparison counts distinct records per field with two populated values, and requires a different calendar date for scheduled dates.</p>
+              <p>The request and audit figures come from Replit exports dated December 9, 2026. This section uses its labeled periods independently of the page filters. Intake groups non-deleted requests by creation date and uses status at export. Four Jan–Nov records were flagged as backdated. The intake chart includes {cohort.recordedNonEvents} records marked as non-events, leaving {cohort.total - cohort.recordedNonEvents} in the inquiry baseline after that exclusion. This is a status-based estimate of legitimate inquiries. Other statuses also include ongoing requests. A historical active caseload requires a reliable sequence of status changes.</p>
+              <p>TSP confirmed its practice of responding to every legitimate inquiry. The repeat-attempt count is a documented minimum across intake records. Missing communication or toolkit entries reflect limits in what the app captures. The response practice applies at the organizational level, and the export cannot verify every individual interaction. Cancelled and declined outcomes reflect status at export. The audit comparison counts distinct records per field with two populated values, and requires a different calendar date for scheduled dates.</p>
               <p>The fiscal snapshot uses the shared sandwich-count calculation on live collection rows when the feed extends beyond June 2026. Otherwise it uses the verified December 9 Replit figures. Completed events are the December 9 snapshot count, grouped by service date with desired date as fallback. Recorded collections, completed statuses, and planned assignments alone cannot establish confirmed deliveries or staff hours.</p>
             </div>
           </details>
