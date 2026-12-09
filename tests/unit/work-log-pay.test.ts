@@ -1,6 +1,7 @@
 import {
   buildPayRunCsv,
   DEFAULT_PAY_SCHEDULE,
+  duePeriodEnd,
   groupLogsByPerson,
   isDayKey,
   isPayLocked,
@@ -63,6 +64,19 @@ describe('statuses and locking', () => {
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'pending' })).toBe('sent');
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'paid' })).toBe('paid');
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'issue' })).toBe('issue');
+  });
+
+  it('marks unassigned hours outstanding only once their scheduled payday arrives', () => {
+    const workDate = '2026-12-08';
+    const beforePayday = { workDate, dueThrough: duePeriodEnd('2026-12-19') };
+    expect(duePeriodEnd('2026-12-06')).toBe('2026-12-04');
+    expect(duePeriodEnd('2026-12-19')).toBe('2026-12-04');
+    expect(duePeriodEnd('2026-12-20')).toBe('2026-12-18');
+    expect(duePeriodEnd('2026-12-21')).toBe('2026-12-18');
+    expect(logPayStatus({ payBatchId: null }, beforePayday)).toBe('not_due');
+    expect(logPayStatus({ payBatchId: null }, { workDate, dueThrough: duePeriodEnd('2026-12-20') })).toBe('outstanding');
+    expect(logPayStatus({ payBatchId: null, excludedFromPayroll: true }, beforePayday)).toBe('excluded');
+    expect(logPayStatus({ payBatchId: 1, lineStatus: 'paid' }, beforePayday)).toBe('paid');
   });
 
   it('initiated is its own status, between submitted and paid', () => {
