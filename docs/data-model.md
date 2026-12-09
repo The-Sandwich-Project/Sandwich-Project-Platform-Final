@@ -580,8 +580,10 @@ erDiagram
     }
     work_log_timers {
         serial id PK
-        varchar user_id "UNIQUE: one running timer per person"
+        varchar user_id "UNIQUE: one running or paused timer per person"
         timestamptz started_at
+        timestamptz paused_at
+        bigint paused_milliseconds
     }
 ```
 
@@ -591,7 +593,7 @@ erDiagram
 | `work_log_pay_batches` | One person's payroll for one pay period (or their hours marked as paid before the app tracked it). On screen this is "Payroll"; in code it's a "pay run" | Payroll goes one contractor at a time: `user_id` is whose hours the run holds, and the payer gets one email per person. Runs made before that have `user_id` NULL and cover everyone. Lifecycle: draft (entries selectable; at most one draft per person, by unique index on `COALESCE(user_id, '')`) → approved (lines snapshotted, entries locked) → sent (report delivered; `sent_at`/`sent_to`/`sent_by_id`) → initiated (every line initiated or paid) → paid (every line paid). `payday` and `funds_expected_on` are the scheduled dates, fixed at creation; actual dates live on the lines. The report goes as one email per recipient; each attempt is a `report_sent` or `report_failed` event with its address in `recipient`, `sent_to` lists only who actually got it, and a retry goes only to recipients still missing. A recipient is "still missing" when their attempts since the latest approval all failed: a later success for someone else doesn't hide it, and a failed "send again" to someone who already got it doesn't count. A failure leaves the status alone. `send_claimed_at` stops two sends at once; `send_claim_token` says which send holds it (it is renewed before each email, each email is given 2 minutes, and only its holder releases it). Re-sending to someone already delivered to needs an explicit resend. Recording any payment sets `payment_recorded_at` (never cleared); a run with it set can't be reopened. Draft entry changes and approval are serialized on the run's own row (see the header of `server/routes/work-log-pay.ts`). Approval is two statements: leaving draft (which sets `approval_token`), then the snapshot, which only runs while the row still has that token. Sending and payments wait for the snapshot (the run has lines). An approval that left draft over two minutes ago without a snapshot is "unfinished": approving again finishes it, or it can be reopened (catch-up runs too). Discarding a draft deletes the row and `ON DELETE SET NULL` returns its entries to outstanding. Reopening an approved/sent run with no payment ever recorded sends it back to draft, deletes its lines and clears the current delivery (the events keep the history); a run that was ever approved can't then be discarded, since that would delete its history. A catch-up run (`is_historical`) is approved straight to paid on the date given. |
 | `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
-| `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |
+| `work_log_timers` | A running "Start work" stopwatch | Exists while running or paused. Paused time is excluded from the elapsed total. Stopping it turns the tracked time into a `work_logs` row and removes the timer in one statement. |
 
 ## Application settings
 

@@ -64,6 +64,7 @@ const startTimerSchema = z.object({
 });
 
 const stopTimerSchema = z.object({
+  timerId: z.number().int().positive().optional(),
   description: z.string().max(2000).optional(),
 });
 
@@ -421,7 +422,7 @@ router.get(
         .select()
         .from(workLogTimers)
         .where(eq(workLogTimers.userId, req.user.id));
-      res.json({ timer: timer || null });
+      res.set('Cache-Control', 'no-store').json({ timer: timer || null });
     } catch (error) {
       logger.error('Error fetching work log timer:', error);
       res.status(500).json({ error: 'Failed to fetch work log timer' });
@@ -461,13 +462,47 @@ router.post(
           .where(eq(workLogTimers.userId, req.user.id));
         return res
           .status(409)
-          .json({ error: 'A timer is already running', timer: existing || null });
+          .json({ error: 'A timer already exists', timer: existing || null });
       }
 
       res.status(201).json({ timer });
     } catch (error) {
       logger.error('Error starting work log timer:', error);
       res.status(500).json({ error: 'Failed to start work log timer' });
+    }
+  }
+);
+
+const changeTimerSchema = z.object({ timerId: z.number().int().positive() });
+
+router.post(
+  '/timer/:action(pause|resume)',
+  requirePermission(PERMISSIONS.WORK_LOGS_ADD),
+  async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Authentication required' });
+    const parsed = changeTimerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid timer' });
+    const pause = req.params.action === 'pause';
+
+    try {
+      const [timer] = await db
+        .update(workLogTimers)
+        .set(pause ? { pausedAt: sql`clock_timestamp()` } : {
+          pausedAt: null,
+          pausedMilliseconds: sql`${workLogTimers.pausedMilliseconds} +
+            ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - ${workLogTimers.pausedAt})) * 1000)::bigint`,
+        })
+        .where(and(
+          eq(workLogTimers.userId, req.user.id),
+          eq(workLogTimers.id, parsed.data.timerId),
+          pause ? sql`${workLogTimers.pausedAt} IS NULL` : sql`${workLogTimers.pausedAt} IS NOT NULL`
+        ))
+        .returning();
+      if (!timer) return res.status(409).json({ error: 'The timer has changed. Try again.' });
+      res.json({ timer });
+    } catch (error) {
+      logger.error('Error updating work log timer:', error);
+      res.status(500).json({ error: 'Failed to update work log timer' });
     }
   }
 );
@@ -494,25 +529,23 @@ router.post(
         capped: boolean;
       }>(sql`
         WITH active_timer AS (
-          SELECT id, started_at, description
+          SELECT id, started_at, description, paused_at, paused_milliseconds
           FROM work_log_timers
           WHERE user_id = ${req.user.id}
+            AND (${result.data.timerId ?? null}::int IS NULL OR id = ${result.data.timerId ?? null})
           FOR UPDATE
         ),
-        timer_duration AS (
-          SELECT
-            id,
-            started_at,
-            description,
-            GREATEST(
-              0,
-              ROUND(EXTRACT(EPOCH FROM NOW() - started_at))
-            )::integer AS elapsed_seconds,
-            GREATEST(
-              1,
-              ROUND(EXTRACT(EPOCH FROM NOW() - started_at) / 60.0)
-            )::integer AS raw_minutes
+        elapsed AS (
+          SELECT id, started_at, description, GREATEST(0,
+            EXTRACT(EPOCH FROM (COALESCE(paused_at, clock_timestamp()) - started_at))
+              - paused_milliseconds / 1000.0
+          ) AS seconds
           FROM active_timer
+        ),
+        timer_duration AS (
+          SELECT id, started_at, description, ROUND(seconds)::integer AS elapsed_seconds,
+            GREATEST(1, ROUND(seconds / 60.0))::integer AS raw_minutes
+          FROM elapsed
         ),
         created_log AS (
           INSERT INTO work_logs (
@@ -588,8 +621,15 @@ router.delete(
     if (!req.user?.id) {
       return res.status(400).json({ error: 'User context missing' });
     }
+    const parsed = stopTimerSchema.pick({ timerId: true }).safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid timer' });
     try {
-      await db.delete(workLogTimers).where(eq(workLogTimers.userId, req.user.id));
+      const timerId = parsed.data.timerId;
+      const [discarded] = await db.delete(workLogTimers).where(and(
+        eq(workLogTimers.userId, req.user.id),
+        timerId == null ? undefined : eq(workLogTimers.id, timerId)
+      )).returning({ id: workLogTimers.id });
+      if (timerId != null && !discarded) return res.status(409).json({ error: 'The timer has changed. Try again.' });
       res.status(204).send();
     } catch (error) {
       logger.error('Error discarding work log timer:', error);
