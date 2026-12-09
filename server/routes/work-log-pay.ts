@@ -289,6 +289,14 @@ router.get('/overview', async (req, res) => {
           )[0]?.id ?? null)
         : null,
       outstandingEntries: outstanding,
+      // One person: their unpaid entries (not in any payroll yet, holds
+      // included), newest first, so they can be checked before preparing
+      unpaidLogs:
+        userId && canPrepare(req)
+          ? (await loadLogs(sql`l.user_id = ${userId} AND l.pay_batch_id IS NULL`)).map(
+              ({ name: _n, email: _e, ...log }) => log
+            )
+          : [],
       people,
       canPrepare: canPrepare(req),
       canConfirm: canConfirm(req),
