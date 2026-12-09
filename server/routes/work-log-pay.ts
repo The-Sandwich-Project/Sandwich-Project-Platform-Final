@@ -150,6 +150,7 @@ function snapshotReady(batchId: SQL | number): SQL {
  * `r` is the work_log_pay_batches alias.
  */
 const STALLED_APPROVAL = sql`(r.status IN ('approved', 'paid')
+  AND r.payment_recorded_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM work_log_pay_lines sl WHERE sl.batch_id = r.id)
   AND r.approved_at < now() - interval '2 minutes')`;
 
@@ -940,9 +941,9 @@ router.post('/runs/:id/approve', async (req, res) => {
       // overtaken approval snapshots nothing.
       const [result] = await executeRawSql<{ lines: number }>(sql`
         WITH lk AS (
-          UPDATE work_log_pay_batches SET status = status
+          SELECT id FROM work_log_pay_batches
           WHERE id = ${id} AND status IN ('approved', 'paid') AND approval_token = ${token}
-          RETURNING id
+          FOR UPDATE
         ), lines AS (
           INSERT INTO work_log_pay_lines
             (batch_id, user_id, person_name, period_minutes, backlog_minutes, entry_count,
@@ -966,6 +967,11 @@ router.post('/runs/:id/approve', async (req, res) => {
                    u.first_name, u.last_name, u.display_name, u.email
           ON CONFLICT (batch_id, user_id) DO NOTHING
           RETURNING id
+        ), payment AS (
+          UPDATE work_log_pay_batches b
+          SET payment_recorded_at = COALESCE(b.payment_recorded_at, now())
+          WHERE b.id IN (SELECT id FROM lk) AND ${paidOn}::date IS NOT NULL
+            AND EXISTS (SELECT 1 FROM lines)
         ), ev AS (
           INSERT INTO work_log_pay_events
             (batch_id, action, user_id, effective_on, note, actor_id, actor_name)
@@ -1120,7 +1126,17 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     }
 
     const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
-    const email = buildPayRunEmail({ run: batch, arrives: batch.fundsExpectedOn, people });
+    const payments = await db
+      .select({ userId: workLogPayLines.userId, status: workLogPayLines.status, paidOn: workLogPayLines.paidOn })
+      .from(workLogPayLines)
+      .where(eq(workLogPayLines.batchId, id));
+    const email = buildPayRunEmail({
+      run: batch,
+      arrives: batch.fundsExpectedOn,
+      people,
+      paymentRecorded: batch.paymentRecordedAt != null || batch.status === 'paid',
+      payments,
+    });
     const sender = buildUserSender(who.user);
     const attachment = {
       content: Buffer.from(email.csv, 'utf8').toString('base64'),
