@@ -476,8 +476,8 @@ function StartRun({
         </div>
         <UnpaidPreview logs={overview.unpaidLogs} period={period} personName={personName} />
         <p className="text-sm text-gray-600">
-          Preparing payroll checks every unpaid entry above worked on or before{' '}
-          {formatDayKey(period.end)}. You can uncheck anything that shouldn't be paid yet, then
+          Preparing payroll checks every entry above worked on or before{' '}
+          {formatDayKey(period.end)}, except those on hold. You can uncheck anything that shouldn't be paid yet, then
           approve. Nothing is marked paid until the payment is recorded.
         </p>
         <div className="flex flex-wrap gap-2">
@@ -518,7 +518,8 @@ function UnpaidPreview({
   if (logs.length === 0) {
     return (
       <div className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-        {personName} has no unpaid hours.
+        {personName} has no hours waiting to go into payroll. (Hours already approved and
+        waiting for payment are under Approved payroll below.)
       </div>
     );
   }
@@ -530,7 +531,7 @@ function UnpaidPreview({
   return (
     <div className="space-y-2">
       <div className="text-sm text-gray-900">
-        <span className="font-semibold">{decimalHours(sum(logs))} h unpaid</span> across{' '}
+        <span className="font-semibold">{decimalHours(sum(logs))} h not in payroll yet</span> across{' '}
         {logs.length} {logs.length === 1 ? 'entry' : 'entries'}.{' '}
         <span className="text-gray-700">
           This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
