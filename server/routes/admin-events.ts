@@ -7,6 +7,8 @@
 
 import { Router } from 'express';
 import { normalizeIncomingStatus, statusTransitionEffects } from '../utils/status-transition-effects';
+import { validateStatusChange } from '../utils/status-change-validation';
+import { getReasonField, type EventStatus } from '@shared/event-status-workflow';
 import { db } from '../db';
 import { eventRequests, users, tspContactFollowups } from '@shared/schema';
 import { eq, ilike, or, and, desc, sql } from 'drizzle-orm';
@@ -234,6 +236,27 @@ export function createAdminEventsRouter(deps: { isAuthenticated: any }) {
 
       const oldStatus = currentEvent.status;
 
+      // Same status rules as the edit form. The admin's `reason` counts as the
+      // required reason for declined/cancelled/non_event, and is saved in the
+      // structured reason column when that column is still empty (it used to
+      // go only to the server log).
+      const reasonText = typeof reason === 'string' ? reason.trim() : '';
+      const reasonField = getReasonField(status as EventStatus);
+      const storedReason = reasonField ? (currentEvent as Record<string, unknown>)[reasonField] : undefined;
+      const reasonUpdates: Record<string, string> =
+        reasonField && reasonText && !(typeof storedReason === 'string' && storedReason.trim() !== '')
+          ? { [reasonField]: reasonText }
+          : {};
+      const statusError = validateStatusChange({
+        fromStatus: oldStatus,
+        toStatus: status,
+        updates: reasonUpdates,
+        original: currentEvent as Record<string, unknown>,
+      });
+      if (statusError) {
+        return res.status(400).json(statusError);
+      }
+
       // Update the event, with the same status side effects as the edit form
       // (standby stamp + default check-back date, "needs new date" marker).
       const now = new Date();
@@ -241,6 +264,7 @@ export function createAdminEventsRouter(deps: { isAuthenticated: any }) {
         .update(eventRequests)
         .set({
           status,
+          ...reasonUpdates,
           ...(status !== oldStatus ? { statusChangedAt: now } : {}),
           ...(status === 'standby' && standbyExpectedDate !== undefined ? { standbyExpectedDate } : {}),
           ...statusTransitionEffects({

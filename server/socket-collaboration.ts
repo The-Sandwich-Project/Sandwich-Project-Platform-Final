@@ -7,6 +7,30 @@ import { AuditLogger } from './audit-logger';
 import { extractMentions } from '@shared/mention-utils';
 import { checkPermission } from '@shared/unified-auth-utils';
 import { canWriteFlags, FLAGS_READ_ONLY_ERROR, loadCommentEvent } from './services/event-flags';
+import { eventRequestPatchSchema } from '@shared/event-request-patch';
+
+/**
+ * Event fields the live-edit `field-update` socket must never write: status
+ * (its rules and side effects live in PATCH /api/event-requests/:id) and the
+ * identity, audit, deletion and sync markers.
+ */
+export const SOCKET_PROTECTED_FIELDS = new Set<string>([
+  'status',
+  'statusChangedAt',
+  'externalId',
+  'createdBy',
+  'deletedAt',
+  'deletedBy',
+  'version',
+  'googleSheetRowId',
+  'lastSyncedAt',
+  'declinedAt',
+  'declinedBy',
+  'cancelledAt',
+  'cancelledBy',
+  'nonEventAt',
+  'nonEventBy',
+]);
 
 /**
  * Event Collaboration Socket.IO Module
@@ -822,7 +846,27 @@ export function setupSocketCollaboration(httpServer: HttpServer, io: SocketServe
           return;
         }
 
-        const updateData = { [fieldName]: value };
+        // Only real, editable event fields, and only values that pass that
+        // field's own rule. Status (and the stamps/markers below) can't be set
+        // here: status changes need the reason/date checks and side effects of
+        // PATCH /api/event-requests/:id, which this one-field write skips.
+        const fieldSchema = Object.prototype.hasOwnProperty.call(eventRequestPatchSchema.shape, fieldName)
+          ? (eventRequestPatchSchema.shape as Record<string, z.ZodTypeAny>)[fieldName]
+          : undefined;
+        if (!fieldSchema || SOCKET_PROTECTED_FIELDS.has(fieldName)) {
+          socket.emit('error', { message: `Field "${fieldName}" can't be edited here` });
+          logger.warn(`[Collaboration] Rejected field-update for "${fieldName}" on event ${eventRequestId} by ${authenticatedUser.email}`);
+          return;
+        }
+        const parsedValue = fieldSchema.safeParse(value);
+        if (!parsedValue.success) {
+          socket.emit('error', {
+            message: `Invalid value for "${fieldName}": ${parsedValue.error.issues.map((i) => i.message).join('; ')}`,
+          });
+          return;
+        }
+
+        const updateData = { [fieldName]: parsedValue.data };
 
         try {
           // Get original event data before update for audit logging

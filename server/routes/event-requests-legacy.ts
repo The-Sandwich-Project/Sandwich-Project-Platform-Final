@@ -39,7 +39,8 @@ function upcomingDayRange(days: number): { start: string; end: string } {
   endDate.setDate(endDate.getDate() + days);
   return { start, end: toDateOnlyString(endDate) };
 }
-import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
+import { getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
+import { validateStatusChange } from '../utils/status-change-validation';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
 import { requirePermission } from '../middleware/auth';
@@ -2633,6 +2634,20 @@ router.patch(
         return res.status(404).json({ message: 'Event request not found' });
       }
 
+      // This route is for event details only. A status change here would skip
+      // the status rules and side effects (reason, date, stamps), so send it
+      // through PATCH /:id instead. Re-sending the current status is harmless.
+      if (
+        updates.status !== undefined &&
+        normalizeIncomingStatus(updates.status) !== originalEvent.status
+      ) {
+        return res.status(400).json({
+          message: 'Status can\'t be changed here. Use the event\'s status action (PATCH /api/event-requests/:id).',
+          error: 'STATUS_CHANGE_NOT_ALLOWED',
+        });
+      }
+      delete updates.status;
+
       // Process pickup time fields for data migration
       const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch(processPickupTimeFields(updates, originalEvent))), originalEvent), originalEvent);
 
@@ -2977,67 +2992,20 @@ router.patch(
         processedUpdates.status &&
         processedUpdates.status !== originalEvent.status
       ) {
-        // Validate the status transition
+        // Validate the status change: allowed target, a reason for declined/
+        // cancelled/non_event, a date for scheduled. Shared with PUT, the
+        // external API and the admin status endpoint (status-change-validation).
         const fromStatus = originalEvent.status as EventStatus;
         const toStatus = processedUpdates.status as EventStatus;
-        if (!isValidTransition(fromStatus, toStatus)) {
-          const errorMsg = getTransitionError(fromStatus, toStatus);
-          logger.warn(`[PATCH /:id] Invalid status transition for event ${id}: ${fromStatus} → ${toStatus}`);
-          return res.status(400).json({
-            message: errorMsg,
-            error: 'INVALID_STATUS_TRANSITION',
-            currentStatus: fromStatus,
-            requestedStatus: toStatus,
-          });
-        }
-
-        // Enforce that reason-required transitions actually record a reason.
-        // Single source of truth: the shared workflow lists every field that can
-        // satisfy the requirement — the structured reason column (filled by the
-        // card-action dialogs) OR the matching/general notes (the full-form
-        // scheduling path documents the reason there). The requirement is met if
-        // ANY of those is non-empty after this PATCH (incoming value if provided,
-        // otherwise what's already on the record).
-        if (requiresReason(toStatus)) {
-          const satisfied = getReasonSatisfyingFields(toStatus).some((field) => {
-            const incoming = (processedUpdates as any)[field];
-            const effective = incoming !== undefined ? incoming : (originalEvent as any)[field];
-            return typeof effective === 'string' && effective.trim() !== '';
-          });
-          if (!satisfied) {
-            logger.warn(`[PATCH /:id] Missing required reason for event ${id}: ${fromStatus} → ${toStatus}`);
-            return res.status(400).json({
-              message: `A reason or note is required to mark this event as "${toStatus}".`,
-              error: 'MISSING_REASON',
-              requestedStatus: toStatus,
-              reasonField: getReasonField(toStatus),
-            });
-          }
-        }
-
-        // Guard: an event can't land on the calendar without a date. With
-        // transition restrictions disabled (July 2026), 'scheduled' and
-        // 'rescheduled' are reachable from ANY status via the form dropdown,
-        // so enforce the one invariant that still matters — a scheduled/
-        // rescheduled event must have an event date (scheduled or desired).
-        // Resolve with `!== undefined` so an explicit null clear in this same
-        // PATCH is respected instead of falling back to the stored value.
-        if (toStatus === 'scheduled' || toStatus === 'rescheduled') {
-          const dateForCalendar =
-            (processedUpdates.scheduledEventDate !== undefined
-              ? processedUpdates.scheduledEventDate
-              : originalEvent.scheduledEventDate) ??
-            (processedUpdates.desiredEventDate !== undefined
-              ? processedUpdates.desiredEventDate
-              : originalEvent.desiredEventDate);
-          if (!dateForCalendar) {
-            logger.warn(`[PATCH /:id] Missing event date for event ${id}: ${fromStatus} → ${toStatus}`);
-            return res.status(400).json({
-              message: `An event date is required to mark this event as "${toStatus}". Please add an event date first.`,
-              error: 'MISSING_EVENT_DATE',
-              requestedStatus: toStatus,
-            });
-          }
+        const statusError = validateStatusChange({
+          fromStatus,
+          toStatus,
+          updates: processedUpdates as Record<string, unknown>,
+          original: originalEvent as Record<string, unknown>,
+        });
+        if (statusError) {
+          logger.warn(`[PATCH /:id] ${statusError.error} for event ${id}: ${fromStatus} → ${toStatus}`);
+          return res.status(400).json(statusError);
         }
 
         processedUpdates.statusChangedAt = new Date();
@@ -3726,9 +3694,23 @@ router.put(
         processedUpdates.status &&
         processedUpdates.status !== originalEvent.status
       ) {
-        processedUpdates.statusChangedAt = new Date();
-
         const toStatus = processedUpdates.status as EventStatus;
+
+        // Same status rules as PATCH (allowed target, reason, date). PUT used
+        // to skip them, so a decline/cancel/non-event could be saved with no
+        // reason and an unknown status could be stored.
+        const statusError = validateStatusChange({
+          fromStatus: originalEvent.status,
+          toStatus,
+          updates: processedUpdates as Record<string, unknown>,
+          original: originalEvent as Record<string, unknown>,
+        });
+        if (statusError) {
+          logger.warn(`[PUT /:id] ${statusError.error} for event ${id}: ${originalEvent.status} → ${toStatus}`);
+          return res.status(400).json(statusError);
+        }
+
+        processedUpdates.statusChangedAt = new Date();
 
         // Keep PUT behavior aligned with PATCH: when an event becomes scheduled
         // or rescheduled, the date is considered confirmed unless explicitly
