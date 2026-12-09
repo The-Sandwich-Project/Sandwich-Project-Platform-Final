@@ -3,6 +3,7 @@ import {
   text,
   serial,
   integer,
+  bigint,
   boolean,
   timestamp,
   varchar,
@@ -4430,9 +4431,7 @@ export const workLogsRelations = relations(workLogs, ({ one }) => ({
 export type WorkLog = typeof workLogs.$inferSelect;
 export type InsertWorkLog = typeof workLogs.$inferInsert;
 
-// Running "start work / stop work" stopwatch. A row exists only while a timer is
-// running; stopping it converts the elapsed time into a work_logs row and deletes
-// the row here. The unique index enforces at most one running timer per user.
+// One running or paused stopwatch per user. Stopping it writes a work log and removes the timer.
 export const workLogTimers = pgTable(
   'work_log_timers',
   {
@@ -4441,7 +4440,9 @@ export const workLogTimers = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true })
       .defaultNow()
       .notNull(),
-    description: text('description'), // optional note captured when the timer started
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    pausedMilliseconds: bigint('paused_milliseconds', { mode: 'number' }).notNull().default(0),
+    description: text('description'),
   },
   (table) => [uniqueIndex('work_log_timers_user_unique').on(table.userId)]
 );
