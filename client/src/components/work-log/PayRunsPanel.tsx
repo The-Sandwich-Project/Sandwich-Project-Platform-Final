@@ -63,7 +63,8 @@ type PayPersonSummary = {
   userId: string;
   name: string;
   /** Not paid yet: not in payroll, being prepared, or approved awaiting payment */
-  unpaidMinutes: number;
+  dueMinutes: number;
+  notDueMinutes: number;
   /** Of those, approved and waiting for the payment to be recorded */
   awaitingPaymentMinutes: number;
   draftId: number | null;
@@ -407,17 +408,18 @@ function PeopleSummary({
   return (
     <Card className="shadow-sm">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg font-semibold text-gray-900">Hours waiting to be paid</CardTitle>
+        <CardTitle className="text-lg font-semibold text-gray-900">Unpaid payroll hours</CardTitle>
       </CardHeader>
       <CardContent>
         {people.length === 0 ? (
-          <div className="py-4 text-gray-500">Everyone's hours are paid.</div>
+          <div className="py-4 text-gray-500">No unpaid payroll hours.</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-gray-600 border-b">
                 <th className="py-1 pr-2 font-medium">Person</th>
-                <th className="py-1 px-2 font-medium text-right">Not paid yet</th>
+                <th className="py-1 px-2 font-medium text-right">Outstanding</th>
+                <th className="py-1 px-2 font-medium text-right">Not due yet</th>
                   <th className="py-1 pl-2 font-medium"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
@@ -426,13 +428,16 @@ function PeopleSummary({
                 <tr key={p.userId} className="border-b border-gray-100">
                   <td className="py-2 pr-2 font-medium text-gray-900">{p.name}</td>
                   <td className="py-2 px-2 text-right tabular-nums">
-                    {decimalHours(p.unpaidMinutes)} h
+                    {p.dueMinutes ? `${decimalHours(p.dueMinutes)} h` : '–'}
                     {p.awaitingPaymentMinutes > 0 && (
                       <span className="text-gray-600">
                         {' '}
                         ({decimalHours(p.awaitingPaymentMinutes)} approved, awaiting payment)
                       </span>
                     )}
+                  </td>
+                  <td className="py-2 px-2 text-right tabular-nums">
+                    {p.notDueMinutes ? `${decimalHours(p.notDueMinutes)} h` : '–'}
                   </td>
                   <td className="py-2 pl-2 text-right">
                     <Button size="sm" variant={p.draftId ? 'default' : 'outline'} onClick={() => onPick(p.userId)}>
@@ -659,7 +664,7 @@ const FILTERS: [Filter, string][] = [
   ['all', 'All entries'],
   ['selected', 'Selected'],
   ['unselected', 'Not selected'],
-  ['earlier', 'Earlier-period outstanding'],
+  ['earlier', 'Earlier-period entries'],
 ];
 
 function DraftRun({ runId }: { runId: number }) {
@@ -805,7 +810,7 @@ function DraftRun({ runId }: { runId: number }) {
         </div>
 
         {people.length === 0 && (
-          <div className="py-6 text-center text-gray-500">No outstanding entries.</div>
+          <div className="py-6 text-center text-gray-500">No eligible entries.</div>
         )}
 
         <Accordion type="multiple" value={open} onValueChange={setOpen}>
@@ -822,7 +827,7 @@ function DraftRun({ runId }: { runId: number }) {
                     <span className="font-medium text-gray-900">{person.name}</span>
                     <span className="text-sm text-gray-700">
                       {person.logs.length === 0
-                        ? 'No outstanding hours'
+                        ? 'No eligible hours'
                         : `${decimalHours(sel.total)} h selected of ${decimalHours(person.logs.reduce((s, l) => s + l.minutes, 0))} h`}
                     </span>
                   </span>
@@ -834,7 +839,7 @@ function DraftRun({ runId }: { runId: number }) {
                       className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-1 hover:bg-amber-100"
                       onClick={() => setFilter('earlier')}
                     >
-                      {decimalHours(earlierMinutes)} outstanding hours from earlier pay periods across{' '}
+                      {decimalHours(earlierMinutes)} hours from earlier pay periods across{' '}
                       {earlier.length} {earlier.length === 1 ? 'entry' : 'entries'}: show only these
                     </button>
                   )}
@@ -897,7 +902,7 @@ function DraftRun({ runId }: { runId: number }) {
                                 <PayStatusBadge status="in_draft" />
                               ) : (
                                 <PayStatusBadge
-                                  status="outstanding"
+                                  status={log.status ?? 'outstanding'}
                                   earlierPeriod={isEarlier(log)}
                                   payPeriod={periodContaining(log.workDate, DEFAULT_PAY_SCHEDULE)}
                                 />

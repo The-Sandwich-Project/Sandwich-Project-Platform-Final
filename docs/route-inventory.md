@@ -413,7 +413,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/host-resources/${guide.id} | 1 | client/src/pages/resources.tsx |
 | /api/host-resources/${id} | 2 | client/src/pages/host-resources.tsx<br>client/src/pages/resources.tsx |
 | /api/host-resources/upload | 2 | client/src/pages/host-resources.tsx<br>client/src/pages/resources.tsx |
-| /api/hosts | 32 | client/src/components/compact-collection-form.tsx<br>client/src/components/donation-tracking.tsx<br>client/src/components/drivers-management-simple.tsx<br>client/src/components/event-requests/hooks/useEventQueries.ts |
+| /api/hosts | 34 | client/src/components/compact-collection-form.tsx<br>client/src/components/donation-tracking.tsx<br>client/src/components/drivers-management-simple.tsx<br>client/src/components/event-requests/hooks/useEventQueries.ts |
 | /api/hosts-with-contacts | 29 | client/src/components/event-requests/dialogs/AssignmentDialog.tsx<br>client/src/components/event-requests/hooks/useEventQueries.ts<br>client/src/components/hosts-management-consolidated.tsx<br>client/src/components/volunteer-management.tsx |
 | /api/hosts/${data.id} | 1 | client/src/components/hosts-management-consolidated.tsx |
 | /api/hosts/${id} | 1 | client/src/components/hosts-management-consolidated.tsx |
@@ -653,7 +653,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/sandwich-collections/historical-import/template | 1 | client/src/pages/historical-import.tsx |
 | /api/sandwich-collections/historical-import/upload | 1 | client/src/pages/historical-import.tsx |
 | /api/sandwich-collections/hybrid-stats | 1 | client/src/hooks/useCollectionsData.ts |
-| /api/sandwich-collections/stats | 18 | client/src/components/collective-learning-auto-log-card.tsx<br>client/src/components/compact-collection-form.tsx<br>client/src/components/dashboard-overview.tsx<br>client/src/components/sandwich-collection-log.tsx |
+| /api/sandwich-collections/stats | 17 | client/src/components/collective-learning-auto-log-card.tsx<br>client/src/components/compact-collection-form.tsx<br>client/src/components/dashboard-overview.tsx<br>client/src/components/sandwich-collection-log.tsx |
 | /api/sandwich-collections/unlinked-groups | 1 | client/src/pages/event-impact-reports.tsx |
 | /api/sandwich-collections?eventRequestId=${eventRequest?.id} | 1 | client/src/components/event-requests/EventCollectionLog.tsx |
 | /api/sandwich-collections?limit=100 | 2 | client/src/mobile/pages/mobile-collection-entry.tsx<br>client/src/mobile/pages/mobile-collections.tsx |

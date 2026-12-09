@@ -9,6 +9,7 @@ import {
 } from '@shared/schema';
 import {
   DEFAULT_PAY_SCHEDULE,
+  duePeriodEnd,
   periodContaining,
 } from '@shared/work-log-pay';
 import { getTodayString } from '@shared/date-utils';
@@ -155,6 +156,8 @@ router.get('/', async (req, res) => {
       }
       // Aggregate the full authorized history, but return at most 50 week headings.
       // Work-log history uses Sunday–Saturday weeks.
+      const today = getTodayString();
+      const dueThrough = duePeriodEnd(today);
       const [report] = await executeRawSql<{
         totals: { week: number; month: number; all: number; outstanding: number };
         anyInPayRuns: boolean;
@@ -183,7 +186,7 @@ router.get('/', async (req, res) => {
           'week', COALESCE(SUM(minutes) FILTER (WHERE day >= periods.week AND day < periods.week + 7), 0),
           'month', COALESCE(SUM(minutes) FILTER (WHERE date_trunc('month', day) = date_trunc('month', periods.today)), 0),
           'all', COALESCE(SUM(minutes), 0),
-          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day IS NOT NULL AND pay_batch_id IS NULL AND NOT excluded_from_payroll), 0)
+          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day <= ${dueThrough}::date AND pay_batch_id IS NULL AND NOT excluded_from_payroll), 0)
         ) AS totals,
         COALESCE(bool_or(pay_batch_id IS NOT NULL), false) AS "anyInPayRuns",
         to_char(periods.week, 'YYYY-MM-DD') AS "currentWeek",
@@ -192,11 +195,12 @@ router.get('/', async (req, res) => {
       `);
       const groups = report.groups.slice(0, 50);
       // So outstanding entries from earlier pay periods can be marked as such
-      const currentPayPeriod = periodContaining(getTodayString(), DEFAULT_PAY_SCHEDULE);
+      const currentPayPeriod = periodContaining(today, DEFAULT_PAY_SCHEDULE);
       return res.json({
         ...report,
         groups,
         currentPayPeriod,
+        dueThrough,
         // So each earlier entry can name the pay period it belongs to
         paySchedule: DEFAULT_PAY_SCHEDULE,
         nextWeek: report.groups.length > 50 ? groups[groups.length - 1].key : null,

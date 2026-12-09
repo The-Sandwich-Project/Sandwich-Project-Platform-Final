@@ -103,11 +103,18 @@ export function suggestedRunPeriod(
   return periodEndingOn(end, schedule);
 }
 
+/** Last scheduled period whose payday has arrived in Eastern time. */
+export function duePeriodEnd(today: string, schedule: PaySchedule = DEFAULT_PAY_SCHEDULE): string {
+  const period = suggestedRunPeriod(today, null, schedule);
+  return period.payday === today ? period.end : shiftPeriod(period.end, -1, schedule).end;
+}
+
 // ---------------------------------------------------------------------------
 // Statuses
 
 export type LogPayStatus =
   | 'outstanding'
+  | 'not_due'
   | 'excluded'
   | 'in_draft'
   | 'approved'
@@ -118,6 +125,7 @@ export type LogPayStatus =
 
 export const LOG_PAY_STATUS_LABEL: Record<LogPayStatus, string> = {
   outstanding: 'Outstanding',
+  not_due: 'Not due yet',
   excluded: 'Outside payroll',
   in_draft: 'In draft pay run',
   approved: 'Approved',
@@ -134,8 +142,14 @@ export interface LogPayInfo {
   lineStatus?: string | null;
 }
 
-export function logPayStatus(info: LogPayInfo): LogPayStatus {
-  if (info.payBatchId == null) return info.excludedFromPayroll ? 'excluded' : 'outstanding';
+export function logPayStatus(
+  info: LogPayInfo,
+  timing?: { workDate: string; dueThrough: string }
+): LogPayStatus {
+  if (info.excludedFromPayroll && info.payBatchId == null) return 'excluded';
+  if (info.payBatchId == null) {
+    return timing && timing.workDate > timing.dueThrough ? 'not_due' : 'outstanding';
+  }
   if (info.batchStatus === 'draft') return 'in_draft';
   if (info.lineStatus === 'issue') return 'issue';
   if (info.lineStatus === 'paid' || info.batchStatus === 'paid') return 'paid';

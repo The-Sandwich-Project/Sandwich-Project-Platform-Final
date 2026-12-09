@@ -42,6 +42,7 @@ import { PERMISSIONS } from '@shared/auth-utils';
 import { getTodayString } from '@shared/date-utils';
 import {
   DEFAULT_PAY_SCHEDULE,
+  duePeriodEnd,
   groupLogsByPerson,
   logPayStatus,
   isDayKey,
@@ -212,26 +213,27 @@ router.get('/overview', async (req, res) => {
           SELECT id FROM work_log_pay_batches WHERE status = 'draft' AND user_id = ${userId} LIMIT 1
         `)
       : [];
-    // Everyone view. "Unpaid" means not paid yet, wherever the hours are:
-    // not in payroll yet, in payroll being prepared, or approved but not
-    // marked paid.
+    const unpaid = sql`((l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
+      OR (b.id IS NOT NULL AND COALESCE(pl.status, 'pending') <> 'paid'))`;
+    const due = sql`CASE WHEN b.id IS NULL
+      THEN l.work_date < ((${duePeriodEnd(today)}::date + 1)::timestamp AT TIME ZONE 'America/New_York')
+      ELSE b.payday <= ${today}::date END`;
     const people = canPrepare(req)
       ? await executeRawSql<{
           userId: string;
           name: string;
-          unpaidMinutes: number;
+          dueMinutes: number;
+          notDueMinutes: number;
           awaitingPaymentMinutes: number;
           draftId: number | null;
         }>(sql`
           SELECT u.id AS "userId", ${PERSON_NAME} AS name,
+                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE ${unpaid} AND (${due})), 0)::int
+                   AS "dueMinutes",
+                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE ${unpaid} AND NOT (${due})), 0)::int
+                   AS "notDueMinutes",
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
-                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
-                   OR b.status = 'draft'
-                   OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')), 0)::int
-                   AS "unpaidMinutes",
-                 COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
-                   b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid'), 0)::int
-                   AS "awaitingPaymentMinutes",
+                   ${unpaid} AND (${due}) AND b.status <> 'draft'), 0)::int AS "awaitingPaymentMinutes",
                  (SELECT d.id FROM work_log_pay_batches d
                   WHERE d.user_id = u.id AND d.status = 'draft' LIMIT 1) AS "draftId"
           FROM users u
@@ -243,10 +245,7 @@ router.get('/overview', async (req, res) => {
           WHERE l.id IS NOT NULL
              OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
-          HAVING count(l.id) FILTER (WHERE
-                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
-                   OR b.status = 'draft'
-                   OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')) > 0
+          HAVING count(l.id) FILTER (WHERE ${unpaid}) > 0
               OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           ORDER BY 2
         `)
@@ -339,6 +338,7 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
     WHERE ${where}
     ORDER BY (l.work_date AT TIME ZONE 'America/New_York')::date DESC, l.id DESC
   `);
+  const dueThrough = duePeriodEnd(getTodayString());
   return rows.map((r) => ({
     id: Number(r.id),
     userId: r.userId,
@@ -347,7 +347,7 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
     workDate: r.workDate,
     createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
     payBatchId: r.payBatchId == null ? null : Number(r.payBatchId),
-    status: logPayStatus(r),
+    status: logPayStatus(r, { workDate: r.workDate, dueThrough }),
     enteredByName: r.enteredByName ?? null,
     name: r.name,
     email: r.email ?? null,

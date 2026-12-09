@@ -68,6 +68,7 @@ type Report = {
   totals: { week: number; month: number; all: number; outstanding: number };
   anyInPayRuns: boolean;
   currentPayPeriod?: PayPeriod;
+  dueThrough?: string;
   paySchedule?: PaySchedule;
   currentWeek: string;
   groups: { key: string; minutes: number; count: number }[];
@@ -277,6 +278,7 @@ export default function WorkLogPage() {
       },
       anyInPayRuns: logsResponse?.pages[0].anyInPayRuns ?? false,
       currentPayPeriod: logsResponse?.pages[0].currentPayPeriod,
+      dueThrough: logsResponse?.pages[0].dueThrough,
       paySchedule: logsResponse?.pages[0].paySchedule,
       currentWeek: logsResponse?.pages[0].currentWeek || '',
       groups: logsResponse?.pages.flatMap((page) => page.groups) || [],
@@ -918,7 +920,10 @@ export default function WorkLogPage() {
                                       excludedFromPayroll: log.excludedFromPayroll,
                                       batchStatus: log.payBatchStatus,
                                       lineStatus: log.payLineStatus,
-                                    })}
+                                    }, summary.dueThrough ? {
+                                      workDate: workLogDate(log.workDate),
+                                      dueThrough: summary.dueThrough,
+                                    } : undefined)}
                                     earlierPeriod={
                                       !!summary.currentPayPeriod &&
                                       workLogDate(log.workDate) <
