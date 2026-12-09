@@ -789,14 +789,14 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/volunteers/${id} | 1 | client/src/components/volunteer-management.tsx |
 | /api/volunteers/export | 1 | client/src/components/volunteer-management.tsx |
 | /api/work-log-pay | 3 | client/src/components/work-log/PayRunsPanel.tsx<br>client/src/components/work-log/WorkTimer.tsx<br>client/src/pages/work-log.tsx |
-| /api/work-logs | 12 | client/src/components/work-log/PayRunsPanel.tsx<br>client/src/components/work-log/WorkTimer.tsx<br>client/src/pages/work-log.tsx<br>tests/unit/work-logs-history-routes.test.ts |
+| /api/work-logs | 13 | client/src/components/work-log/PayRunsPanel.tsx<br>client/src/components/work-log/WorkTimer.tsx<br>client/src/pages/work-log.tsx<br>tests/integration/work-log-timer.postgres.cjs |
 | /api/work-logs/${editingLog.id} | 1 | client/src/pages/work-log.tsx |
 | /api/work-logs/${id} | 1 | client/src/pages/work-log.tsx |
 | /api/work-logs/${log.id} | 6 | tests/unit/work-logs-timer-routes.test.ts |
 | /api/work-logs/not-a-number | 1 | tests/unit/work-logs-timer-routes.test.ts |
 | /api/work-logs/people | 3 | client/src/pages/work-log.tsx |
 | /api/work-logs/people?all=true | 1 | client/src/pages/work-log.tsx |
-| /api/work-logs/timer | 5 | client/src/components/work-log/WorkTimer.tsx<br>tests/unit/work-logs-timer-routes.test.ts |
+| /api/work-logs/timer | 6 | client/src/components/work-log/WorkTimer.tsx<br>tests/integration/work-log-timer.postgres.cjs<br>tests/unit/work-logs-timer-routes.test.ts |
 | /api/work-logs/timer/start | 9 | tests/unit/work-logs-timer-routes.test.ts |
 | /api/work-logs/timer/stop | 5 | tests/unit/work-logs-timer-routes.test.ts |
 | /api/work-logs?${params} | 3 | client/src/pages/work-log.tsx<br>tests/unit/work-logs-history-routes.test.ts |

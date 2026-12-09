@@ -28,7 +28,7 @@ function useTimerController() {
   const { canAdd } = useResourcePermissions('WORK_LOGS');
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [description, setDescription] = useState('');
+  const [draft, setDraft] = useState<{ timerId: number | null; description: string } | null>(null);
   const key = [TIMER_URL, user?.id] as const;
   const query = useQuery({
     queryKey: key,
@@ -39,6 +39,13 @@ function useTimerController() {
     refetchOnReconnect: 'always',
   });
   const timer = query.data?.timer ?? null;
+  const timerId = timer?.id ?? null;
+  const description = draft?.timerId === timerId ? draft.description : '';
+  const setDescription = (value: string) => setDraft({ timerId, description: value });
+
+  useEffect(() => {
+    if (query.isSuccess) setDraft((current) => current?.timerId === timerId ? current : null);
+  }, [query.isSuccess, timerId]);
   const action = useMutation({
     onMutate: () => queryClient.cancelQueries({ queryKey: key }),
     mutationFn: async (kind: Action): Promise<TimerResponse> => {
@@ -52,7 +59,7 @@ function useTimerController() {
     },
     onSuccess: (result, kind) => {
       queryClient.setQueryData<TimerResponse>(key, { timer: result.timer ?? null });
-      if (kind === 'stop' || kind === 'discard') setDescription('');
+      if (kind === 'start' || kind === 'stop' || kind === 'discard') setDraft(null);
       if (kind === 'stop') {
         void queryClient.invalidateQueries({ queryKey: ['/api/work-logs'] });
         void queryClient.invalidateQueries({ queryKey: ['/api/work-log-pay'] });
