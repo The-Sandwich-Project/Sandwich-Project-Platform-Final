@@ -507,18 +507,13 @@ erDiagram
 ## 9. Work logs and pay runs
 
 Contractors (and anyone with a work-log permission) log their hours on the
-Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) turn each pay period's
-outstanding hours into a pay run on the page's Pay Runs tab, approve it and
-send it to whoever cuts the checks. Each person's payment is then recorded as
-initiated and paid, with the actual dates, by someone with
-`WORK_LOGS_CONFIRM_PAYMENTS`, or by payroll staff on that person's behalf with
-a required source note ("per Noel's email"). Approvers may approve their own
-hours; the audit trail notes it. **Hours only: no pay rates or amounts are
-stored.** The pay schedule (period length and alignment, payday, deposit lag,
-deadlines, report recipients) is configuration in `app_settings` under
-`work_log_pay_schedule`, edited on that tab; nothing about Saturday/Sunday is
-hardcoded. Helpers: `shared/work-log-pay.ts`. Routes:
-`server/routes/work-logs.ts`, `server/routes/work-log-pay.ts`.
+Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) review work by
+Eastern Saturday–Friday weeks in fixed two-week periods. Finalizing a
+timesheet locks its selected entries and records them as paid. The
+hours-only CSV is available from timesheet history. Earlier entries that
+have never been included can carry forward into the next timesheet.
+Helpers are in `shared/work-log-pay.ts`. The routes are
+`server/routes/work-logs.ts` and `server/routes/work-log-pay.ts`.
 
 ```mermaid
 erDiagram
@@ -595,3 +590,7 @@ erDiagram
 | `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
 | `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |
+
+## Application settings
+
+The `app_settings` table stores application-wide key–value settings such as the annual sandwich goal. The setting key is the primary key. Each row records its most recent update time and editor.

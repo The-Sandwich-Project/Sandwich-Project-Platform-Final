@@ -2,15 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { eq, desc, sql, and, or, lt, getTableColumns } from 'drizzle-orm';
 import {
-  appSettings,
   workLogs,
   workLogTimers,
   workLogPayBatches,
   workLogPayLines,
 } from '@shared/schema';
 import {
-  parsePaySchedule,
-  PAY_SCHEDULE_SETTING_KEY,
+  DEFAULT_PAY_SCHEDULE,
   periodContaining,
 } from '@shared/work-log-pay';
 import { getTodayString } from '@shared/date-utils';
@@ -193,18 +191,13 @@ router.get('/', async (req, res) => {
       `);
       const groups = report.groups.slice(0, 50);
       // So outstanding entries from earlier pay periods can be marked as such
-      const [scheduleRow] = await db
-        .select({ value: appSettings.value })
-        .from(appSettings)
-        .where(eq(appSettings.key, PAY_SCHEDULE_SETTING_KEY));
-      const paySchedule = parsePaySchedule(scheduleRow?.value);
-      const currentPayPeriod = periodContaining(getTodayString(), paySchedule);
+      const currentPayPeriod = periodContaining(getTodayString(), DEFAULT_PAY_SCHEDULE);
       return res.json({
         ...report,
         groups,
         currentPayPeriod,
         // So each earlier entry can name the pay period it belongs to
-        paySchedule,
+        paySchedule: DEFAULT_PAY_SCHEDULE,
         nextWeek: report.groups.length > 50 ? groups[groups.length - 1].key : null,
       });
     }

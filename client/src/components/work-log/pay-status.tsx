@@ -52,11 +52,6 @@ export function formatWeekRange(weekStart: string): string {
 }
 
 /** '15:00' -> '3:00pm' */
-export function formatTimeOfDay(time: string): string {
-  const [h, m] = time.split(':').map(Number);
-  const suffix = h >= 12 ? 'pm' : 'am';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')}${suffix}`;
-}
 
 // Color is never the only signal: every badge has an icon and words.
 const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof CircleDot }> = {

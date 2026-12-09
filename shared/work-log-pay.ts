@@ -1,18 +1,4 @@
-/**
- * Pay runs built from work logs (hours only; no pay rates are stored).
- *
- * The pay schedule (period length, where periods fall, payday, deadlines,
- * report recipients) is configuration, stored in app_settings under
- * PAY_SCHEDULE_SETTING_KEY, not hardcoded. Periods are a fixed length and
- * line up with `anchorPeriodEnd`: every period ends anchorPeriodEnd ± k ×
- * periodDays.
- *
- * Every date here is a day key, 'YYYY-MM-DD', in Eastern time. Arithmetic on
- * keys is done in UTC so it never shifts a day.
- */
-import { z } from 'zod';
-
-export const PAY_SCHEDULE_SETTING_KEY = 'work_log_pay_schedule';
+/** Hours-only payroll dates are Eastern day keys. Date arithmetic uses UTC. */
 export const PAY_TIME_ZONE = 'America/New_York';
 
 // ---------------------------------------------------------------------------
@@ -43,65 +29,19 @@ export function dayOfWeek(key: string): number {
   return new Date(`${key}T00:00:00Z`).getUTCDay();
 }
 
-/** The Sunday that starts the week containing `key` (weeks run Sunday–Saturday). */
+/** Saturday is the first day of each payroll week. */
 export function weekStartKey(key: string): string {
-  return addDaysToKey(key, -dayOfWeek(key));
+  return addDaysToKey(key, -((dayOfWeek(key) + 1) % 7));
 }
 
-// ---------------------------------------------------------------------------
-// Schedule
-
-const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-
-export const paySchedulesSchema = z.object({
-  /** Length of a pay period in days (14 = biweekly). */
-  periodDays: z.number().int().min(7).max(31),
-  /** Any date a pay period ends on; the others are periodDays apart. */
-  anchorPeriodEnd: z.string().refine(isDayKey, 'Expected a date (YYYY-MM-DD)'),
-  /** Payday (when payment is initiated) = period end + this many days. */
-  paydayOffsetDays: z.number().int().min(0).max(14),
-  /** Money arrives in accounts this many days after payday. */
-  depositLagDays: z.number().int().min(0).max(7),
-  /** Hours due: period end + offset (may be negative), at this time. */
-  submissionDeadlineOffsetDays: z.number().int().min(-14).max(14),
-  submissionDeadlineTime: timeOfDay,
-  /** Run approved and sent: period end + offset, at this time. */
-  approvalDeadlineOffsetDays: z.number().int().min(-14).max(14),
-  approvalDeadlineTime: timeOfDay,
-  /** Who gets the approved run's report (e.g. whoever cuts the checks). */
-  reportRecipients: z.array(z.string().trim().email()).max(5),
-});
-
-export type PaySchedule = z.infer<typeof paySchedulesSchema>;
-
-/**
- * TSP's schedule as of Dec 2026: two-week periods Sunday–Saturday (one ended
- * Sat Dec 5), hours due Saturday 3pm, payday Sunday, money arrives Monday.
- * Only a starting point: edited on the Work Log page's Pay Runs tab.
- */
-export const DEFAULT_PAY_SCHEDULE: PaySchedule = {
+export const DEFAULT_PAY_SCHEDULE = {
   periodDays: 14,
-  anchorPeriodEnd: '2026-12-05',
-  paydayOffsetDays: 1,
+  anchorPeriodEnd: '2026-12-04',
+  paydayOffsetDays: 2,
   depositLagDays: 1,
-  submissionDeadlineOffsetDays: 0,
-  submissionDeadlineTime: '15:00',
-  approvalDeadlineOffsetDays: 1,
-  approvalDeadlineTime: '10:00',
-  reportRecipients: [],
 };
 
-/** Stored JSON -> schedule; anything missing or invalid falls back to the default. */
-export function parsePaySchedule(raw: string | null | undefined): PaySchedule {
-  if (!raw) return DEFAULT_PAY_SCHEDULE;
-  try {
-    const merged = { ...DEFAULT_PAY_SCHEDULE, ...JSON.parse(raw) };
-    const parsed = paySchedulesSchema.safeParse(merged);
-    return parsed.success ? parsed.data : DEFAULT_PAY_SCHEDULE;
-  } catch {
-    return DEFAULT_PAY_SCHEDULE;
-  }
-}
+export type PaySchedule = typeof DEFAULT_PAY_SCHEDULE;
 
 export interface PayPeriod {
   start: string;
@@ -110,8 +50,6 @@ export interface PayPeriod {
   payday: string;
   /** When it lands in accounts */
   arrives: string;
-  submissionDeadline: { date: string; time: string };
-  approvalDeadline: { date: string; time: string };
 }
 
 function mod(a: number, n: number) {
@@ -135,14 +73,6 @@ export function periodEndingOn(end: string, schedule: PaySchedule): PayPeriod {
     end,
     payday,
     arrives: addDaysToKey(payday, schedule.depositLagDays),
-    submissionDeadline: {
-      date: addDaysToKey(end, schedule.submissionDeadlineOffsetDays),
-      time: schedule.submissionDeadlineTime,
-    },
-    approvalDeadline: {
-      date: addDaysToKey(end, schedule.approvalDeadlineOffsetDays),
-      time: schedule.approvalDeadlineTime,
-    },
   };
 }
 
@@ -242,6 +172,7 @@ export interface PayRunLog {
   payBatchId: number | null;
   payHoldNote: string | null;
   enteredByName: string | null;
+  status?: LogPayStatus;
 }
 
 export interface PayRunPerson {

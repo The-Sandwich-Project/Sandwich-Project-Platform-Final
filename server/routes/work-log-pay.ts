@@ -1,8 +1,8 @@
 /**
  * Pay runs: biweekly contractor pay runs built from work logs (hours only).
  *
- *   GET    /overview                    schedule, current/suggested period, open draft
- *   PUT    /schedule                    edit the pay schedule (app_settings)
+ *   GET    /overview                    suggested period, open draft
+ *   GET    /period-entries              worked hours and payment status for a pay period
  *   GET    /runs                        all runs, newest first
  *   POST   /runs                        start a draft run (or a catch-up run)
  *   GET    /runs/:id                    a run: its entries, plus (drafts) everything eligible
@@ -10,7 +10,7 @@
  *   DELETE /runs/:id                    discard a draft, or undo a paid-before-the-app record
  *                                       (its entries go back to not paid)
  *   POST   /mark-paid                   mark chosen entries paid on a date (before the app), one step
- *   POST   /runs/:id/approve            draft -> approved (snapshot + lock); optionally send
+ *   POST   /runs/:id/approve            finalize selected hours, optionally mark paid and send
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
  *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
  *   POST   /runs/:id/lines/:lineId      record one person's payment initiated / paid / issue
@@ -36,7 +36,6 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import {
-  appSettings,
   workLogPayBatches,
   workLogPayEvents,
   workLogPayLines,
@@ -44,17 +43,15 @@ import {
 import { PERMISSIONS } from '@shared/auth-utils';
 import { getTodayString } from '@shared/date-utils';
 import {
+  DEFAULT_PAY_SCHEDULE,
   groupLogsByPerson,
+  logPayStatus,
   isDayKey,
   isPeriodEnd,
-  parsePaySchedule,
-  PAY_SCHEDULE_SETTING_KEY,
-  paySchedulesSchema,
-  periodContaining,
   periodEndingOn,
   suggestedRunPeriod,
+  type LogPayInfo,
   type PayRunLog,
-  type PaySchedule,
 } from '@shared/work-log-pay';
 import { db, executeRawSql } from '../db';
 import { storage } from '../storage';
@@ -183,15 +180,7 @@ async function actor(req: Request) {
 }
 
 // ---------------------------------------------------------------------------
-// Schedule
-
-async function loadSchedule(): Promise<PaySchedule> {
-  const [row] = await db
-    .select({ value: appSettings.value })
-    .from(appSettings)
-    .where(eq(appSettings.key, PAY_SCHEDULE_SETTING_KEY));
-  return parsePaySchedule(row?.value);
-}
+// Periods
 
 /** `?userId=` from a query string, or null. */
 function personParam(req: Request): string | null {
@@ -204,7 +193,7 @@ function personParam(req: Request): string | null {
 // outstanding hours or an open draft, for the "Everyone" view.
 router.get('/overview', async (req, res) => {
   try {
-    const schedule = await loadSchedule();
+    const schedule = DEFAULT_PAY_SCHEDULE;
     const today = getTodayString();
     const userId = personParam(req);
     const [latest] = userId
@@ -224,14 +213,9 @@ router.get('/overview', async (req, res) => {
           SELECT id FROM work_log_pay_batches WHERE status = 'draft' AND user_id = ${userId} LIMIT 1
         `)
       : [];
-    const [{ outstanding }] = await executeRawSql<{ outstanding: number }>(sql`
-      SELECT count(*)::int AS outstanding FROM work_logs
-      WHERE pay_batch_id IS NULL AND (${userId}::varchar IS NULL OR user_id = ${userId})
-    `);
     // Everyone view. "Unpaid" means not paid yet, wherever the hours are:
     // not in payroll yet, in payroll being prepared, or approved but not
-    // marked paid. "Paid through" is the latest period with this person
-    // marked paid (older everyone runs included).
+    // marked paid.
     const people = canPrepare(req)
       ? await executeRawSql<{
           userId: string;
@@ -240,7 +224,6 @@ router.get('/overview', async (req, res) => {
           awaitingPaymentMinutes: number;
           onHold: number;
           draftId: number | null;
-          lastPaidThrough: string | null;
         }>(sql`
           SELECT u.id AS "userId", ${PERSON_NAME} AS name,
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
@@ -254,10 +237,7 @@ router.get('/overview', async (req, res) => {
                  count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NOT NULL)::int
                    AS "onHold",
                  (SELECT d.id FROM work_log_pay_batches d
-                  WHERE d.user_id = u.id AND d.status = 'draft' LIMIT 1) AS "draftId",
-                 (SELECT to_char(max(pb.period_end), 'YYYY-MM-DD')
-                  FROM work_log_pay_lines pp JOIN work_log_pay_batches pb ON pb.id = pp.batch_id
-                  WHERE pp.user_id = u.id AND pp.status = 'paid') AS "lastPaidThrough"
+                  WHERE d.user_id = u.id AND d.status = 'draft' LIMIT 1) AS "draftId"
           FROM users u
           -- LEFT: someone with payroll in progress stays listed even if
           -- their entries were all deleted, so the draft can be finished
@@ -277,8 +257,6 @@ router.get('/overview', async (req, res) => {
       : [];
     res.json({
       today,
-      schedule,
-      currentPeriod: periodContaining(today, schedule),
       suggestedPeriod: suggestedRunPeriod(today, latest?.periodEnd ?? null, schedule),
       draftId: draft?.id ?? null,
       // A draft from before payroll went per person (covers everyone), so it
@@ -290,7 +268,6 @@ router.get('/overview', async (req, res) => {
             `)
           )[0]?.id ?? null)
         : null,
-      outstandingEntries: outstanding,
       // One person: their unpaid entries (not in any payroll yet, holds
       // included), newest first, so they can be checked before preparing
       unpaidLogs:
@@ -309,31 +286,24 @@ router.get('/overview', async (req, res) => {
   }
 });
 
-router.put('/schedule', async (req, res) => {
+router.get('/period-entries', async (req, res) => {
   if (!requirePrepare(req, res)) return;
-  const parsed = paySchedulesSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid schedule' });
+  const end = req.query.end;
+  if (!isDayKey(end) || !isPeriodEnd(end, DEFAULT_PAY_SCHEDULE)) {
+    return res.status(400).json({ error: 'Invalid pay period end' });
   }
+  const userId = personParam(req);
+  const { start } = periodEndingOn(end, DEFAULT_PAY_SCHEDULE);
   try {
-    const value = JSON.stringify(parsed.data);
-    await db
-      .insert(appSettings)
-      .values({
-        key: PAY_SCHEDULE_SETTING_KEY,
-        value,
-        description: 'Contractor pay schedule (Work Log > Pay Runs)',
-        updatedBy: (req as any).user?.id ?? null,
-      })
-      .onConflictDoUpdate({
-        target: appSettings.key,
-        set: { value, updatedAt: new Date(), updatedBy: (req as any).user?.id ?? null },
-      });
-    logger.log(`[PAY RUNS] Schedule updated by ${(req as any).user?.id}: ${value}`);
-    res.json({ schedule: parsed.data });
+    const rows = await loadLogs(sql`
+      (${userId}::varchar IS NULL OR l.user_id = ${userId})
+      AND l.work_date >= (${start}::date::timestamp AT TIME ZONE 'America/New_York')
+      AND l.work_date < ((${end}::date + 1)::timestamp AT TIME ZONE 'America/New_York')
+    `);
+    res.json({ people: toPeople(rows) });
   } catch (error) {
-    logger.error('Error saving pay schedule:', error);
-    res.status(500).json({ error: 'Failed to save the schedule' });
+    logger.error('Error loading payroll period entries:', error);
+    res.status(500).json({ error: 'Failed to load work logs for this pay period' });
   }
 });
 
@@ -341,10 +311,13 @@ router.put('/schedule', async (req, res) => {
 // Loading runs
 
 type LogRow = PayRunLog & { name: string; email: string | null };
+type RawLogRow = Omit<LogRow, 'createdAt' | 'status'>
+  & Pick<LogPayInfo, 'batchStatus' | 'lineStatus'>
+  & { createdAt: string | Date | null };
 
 /** Work logs matching `where` (l = work_logs), newest work date first. */
 async function loadLogs(where: SQL): Promise<LogRow[]> {
-  const rows = await executeRawSql<Record<string, any>>(sql`
+  const rows = await executeRawSql<RawLogRow>(sql`
     SELECT l.id,
            l.user_id AS "userId",
            l.description,
@@ -353,6 +326,8 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
            l.created_at AS "createdAt",
            l.pay_batch_id AS "payBatchId",
            l.pay_hold_note AS "payHoldNote",
+           b.status AS "batchStatus",
+           pl.status AS "lineStatus",
            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''), e.email) AS "enteredByName",
            COALESCE(
              NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
@@ -364,6 +339,8 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
     FROM work_logs l
     JOIN users u ON u.id = l.user_id
     LEFT JOIN users e ON e.id = l.entered_by_id
+    LEFT JOIN work_log_pay_batches b ON b.id = l.pay_batch_id
+    LEFT JOIN work_log_pay_lines pl ON pl.batch_id = l.pay_batch_id AND pl.user_id = l.user_id
     WHERE ${where}
     ORDER BY (l.work_date AT TIME ZONE 'America/New_York')::date DESC, l.id DESC
   `);
@@ -376,6 +353,7 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
     createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
     payBatchId: r.payBatchId == null ? null : Number(r.payBatchId),
     payHoldNote: r.payHoldNote ?? null,
+    status: logPayStatus(r),
     enteredByName: r.enteredByName ?? null,
     name: r.name,
     email: r.email ?? null,
@@ -578,7 +556,7 @@ router.post('/runs', async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid payroll request' });
   try {
-    const schedule = await loadSchedule();
+    const schedule = DEFAULT_PAY_SCHEDULE;
     const who = await actor(req);
     const person = await storage.getUser(parsed.data.userId);
     if (!person) return res.status(400).json({ error: 'That person was not found' });
@@ -876,6 +854,7 @@ router.post('/entries/:logId/hold', async (req, res) => {
 const approveSchema = z.object({
   note: z.string().trim().max(2000).optional(),
   sendTo: z.array(z.string().trim().email()).max(5).default([]),
+  markPaid: z.boolean().default(false),
 });
 
 router.post('/runs/:id/approve', async (req, res) => {
@@ -896,16 +875,16 @@ router.post('/runs/:id/approve', async (req, res) => {
     const [flipped] = await executeRawSql<Record<string, any>>(sql`
       WITH f AS (
         UPDATE work_log_pay_batches r
-        SET status = CASE WHEN r.is_historical THEN 'paid' ELSE 'approved' END,
+        SET status = CASE WHEN r.is_historical OR r.status = 'paid' OR ${parsed.data.markPaid}::boolean THEN 'paid' ELSE 'approved' END,
             approved_at = now(), approved_by_id = ${who.id}, approved_by_name = ${who.name},
             note = COALESCE(${parsed.data.note || null}, r.note),
             approval_token = ${token}
         WHERE r.id = ${id} AND (r.status = 'draft' OR ${STALLED_APPROVAL})
-        RETURNING r.id, r.is_historical, r.payday
+        RETURNING r.id, r.is_historical, r.payday, r.status
       ), stale AS (
         DELETE FROM work_log_pay_lines WHERE batch_id IN (SELECT id FROM f) RETURNING id
       )
-      SELECT id, is_historical AS "isHistorical", to_char(payday, 'YYYY-MM-DD') AS payday,
+      SELECT id, is_historical AS "isHistorical", to_char(payday, 'YYYY-MM-DD') AS payday, status,
              (SELECT count(*) FROM stale)::int AS stale
       FROM f
     `);
@@ -920,6 +899,7 @@ router.post('/runs/:id/approve', async (req, res) => {
       });
     }
     const isHistorical = flipped.isHistorical === true || flipped.isHistorical === 't';
+    const paidOn = isHistorical ? flipped.payday : flipped.status === 'paid' ? getTodayString() : null;
     if (Number(flipped.stale)) {
       logger.warn(`[PAY RUNS] #${id} approval removed ${flipped.stale} stale payment lines`);
     }
@@ -953,7 +933,7 @@ router.post('/runs/:id/approve', async (req, res) => {
         ? `Catch-up recorded as paid on ${flipped.payday}`
         : [ownNote, parsed.data.note || null].filter(Boolean).join(' · ') || null;
       // Step 2: snapshot each person's hours and record the approval, in one
-      // statement. A catch-up run is recorded as paid on its payday. It locks
+      // statement. A catch-up run uses its supplied paid date. This locks
       // the run's row first and re-checks it's still approved by this
       // approval (same token), so a reopen either lands before (nothing is
       // snapshotted) or waits until the snapshot is committed, and an
@@ -975,9 +955,9 @@ router.post('/runs/:id/approve', async (req, res) => {
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (
                    WHERE (l.work_date AT TIME ZONE 'America/New_York')::date < b.period_start), 0),
                  count(*),
-                 CASE WHEN b.is_historical THEN 'paid' ELSE 'pending' END,
-                 CASE WHEN b.is_historical THEN b.payday END,
-                 CASE WHEN b.is_historical THEN b.payday END
+                 CASE WHEN ${paidOn}::date IS NOT NULL THEN 'paid' ELSE 'pending' END,
+                 ${paidOn}::date,
+                 ${paidOn}::date
           FROM work_log_pay_batches b
           JOIN work_logs l ON l.pay_batch_id = b.id
           JOIN users u ON u.id = l.user_id
