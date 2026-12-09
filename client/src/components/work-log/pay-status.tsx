@@ -53,6 +53,7 @@ export function formatWeekRange(weekStart: string): string {
 
 // Color is never the only signal: every badge has an icon and words.
 const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof CircleDot }> = {
+  not_due: { className: 'bg-gray-50 text-gray-700 border-gray-300', Icon: Clock },
   outstanding: { className: 'bg-blue-50 text-blue-800 border-blue-200', Icon: CircleDot },
   excluded: { className: 'bg-gray-50 text-gray-700 border-gray-300', Icon: CircleDot },
   earlier: { className: 'bg-amber-50 text-amber-900 border-amber-300', Icon: History },
