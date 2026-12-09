@@ -181,7 +181,7 @@ function parseEmails(value: string): string[] {
 export function PayRunsPanel({ personId }: { personId: string | null }) {
   const [chosenEnd, setPeriodEnd] = useState<string | null>(null);
   const [openHistory, setOpenHistory] = useState<string[]>([]);
-  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const historyHeading = useRef<HTMLDivElement>(null);
   const showApprovedRun = (id: number) => {
     setOpenHistory((open) => [...new Set([...open, String(id)])]);
     requestAnimationFrame(() => historyHeading.current?.scrollIntoView({ block: 'start' }));
