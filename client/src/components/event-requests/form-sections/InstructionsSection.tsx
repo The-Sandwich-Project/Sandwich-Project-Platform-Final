@@ -9,6 +9,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { EventFormData } from './types';
 
+/**
+ * Driver / volunteer instructions are hidden until volunteer sign-up
+ * (the volunteer hub) is live. Flip to true to bring the form section and
+ * the Scheduled card's Add/Edit Instructions button back. Saved
+ * instructions are not touched while hidden.
+ */
+export const SHOW_VOLUNTEER_INSTRUCTIONS = false;
+
 interface InstructionsSectionProps {
   formData: EventFormData;
   setFormData: React.Dispatch<React.SetStateAction<any>>;
