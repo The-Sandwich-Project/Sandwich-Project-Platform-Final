@@ -74,6 +74,7 @@ const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof 
 export function PayStatusBadge({
   status,
   earlierPeriod = false,
+  payPeriod,
   payday,
   paidOn,
   initiatedOn,
@@ -82,6 +83,8 @@ export function PayStatusBadge({
   status: LogPayStatus;
   /** Outstanding and worked before the current pay period */
   earlierPeriod?: boolean;
+  /** The pay period the entry's work date falls in (named on earlier-period entries) */
+  payPeriod?: { start: string; end: string } | null;
   payday?: string | null;
   paidOn?: string | null;
   initiatedOn?: string | null;
@@ -90,7 +93,11 @@ export function PayStatusBadge({
   const key = status === 'outstanding' && earlierPeriod ? 'earlier' : status;
   const { className, Icon } = STYLE[key];
   let label: string = LOG_PAY_STATUS_LABEL[status];
-  if (key === 'earlier') label = 'Outstanding · earlier period';
+  if (key === 'earlier') {
+    label = payPeriod
+      ? `Unpaid · ${formatPeriod(payPeriod.start, payPeriod.end)} pay period`
+      : 'Unpaid · earlier pay period';
+  }
   if ((status === 'approved' || status === 'sent') && payday) {
     label += ` · payday ${formatShortDay(payday)}`;
   }

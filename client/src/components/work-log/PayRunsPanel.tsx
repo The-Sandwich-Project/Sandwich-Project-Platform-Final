@@ -39,6 +39,7 @@ import {
   type PayPeriod,
   type PayRunPerson,
   type PaySchedule,
+  periodContaining,
 } from '@shared/work-log-pay';
 import {
   formatDayKey,
@@ -481,6 +482,7 @@ function StartRun({
           personId={personId}
           personName={personName}
           today={overview.today}
+          schedule={overview.schedule}
         />
         <p className="text-sm text-gray-600">
           Preparing payroll checks every entry above worked on or before{' '}
@@ -513,12 +515,14 @@ function UnpaidPreview({
   personId,
   personName,
   today,
+  schedule,
 }: {
   logs: PayRunPerson['logs'];
   period: PayPeriod;
   personId: string;
   personName: string;
   today: string;
+  schedule: PaySchedule;
 }) {
   const { toast } = useToast();
   const [marking, setMarking] = useState(false);
@@ -659,7 +663,11 @@ function UnpaidPreview({
               ) : marking ? null : log.workDate > period.end ? (
                 <span className="text-gray-600">· after this period</span>
               ) : log.workDate < period.start ? (
-                <PayStatusBadge status="outstanding" earlierPeriod />
+                <PayStatusBadge
+                  status="outstanding"
+                  earlierPeriod
+                  payPeriod={periodContaining(log.workDate, schedule)}
+                />
               ) : null}
               {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
               <span className="basis-full text-gray-800 break-words">{log.description}</span>
@@ -934,11 +942,21 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
                               ) : checked ? (
                                 <PayStatusBadge status="in_draft" />
                               ) : (
-                                <PayStatusBadge status="outstanding" earlierPeriod={isEarlier(log)} />
+                                <PayStatusBadge
+                                  status="outstanding"
+                                  earlierPeriod={isEarlier(log)}
+                                  payPeriod={periodContaining(log.workDate, schedule)}
+                                />
                               )}
-                              {checked && isEarlier(log) && (
-                                <PayStatusBadge status="outstanding" earlierPeriod />
-                              )}
+                              {checked && isEarlier(log) && (() => {
+                                // In this payroll: just say which pay period it's from
+                                const p = periodContaining(log.workDate, schedule);
+                                return (
+                                  <span className="text-sm text-amber-900">
+                                    · from the {formatPeriod(p.start, p.end)} pay period
+                                  </span>
+                                );
+                              })()}
                               {addedLate && (
                                 <span className="text-sm text-gray-600">· added after this draft started</span>
                               )}
