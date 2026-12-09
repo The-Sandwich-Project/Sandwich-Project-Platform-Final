@@ -931,18 +931,26 @@ function DraftRun({ runId, schedule }: { runId: number; schedule: PaySchedule })
                             </div>
                             <div className="text-sm text-gray-800 break-words">{log.description}</div>
                           </div>
+                          {/* Actions, styled as buttons so they don't read as a status */}
                           {log.payHoldNote ? (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="outline"
+                              className="shrink-0"
                               disabled={hold.isPending}
                               onClick={() => hold.mutate({ logId: log.id, note: null })}
                             >
                               Clear hold
                             </Button>
                           ) : (
-                            <Button size="sm" variant="ghost" onClick={() => setHoldFor(log.id)}>
-                              Hold
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="shrink-0 text-gray-600"
+                              title="Keep this entry out of payroll until a question about it is answered"
+                              onClick={() => setHoldFor(log.id)}
+                            >
+                              Put on hold…
                             </Button>
                           )}
                         </li>
