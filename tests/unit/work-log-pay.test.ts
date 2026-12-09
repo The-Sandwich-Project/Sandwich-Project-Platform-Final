@@ -6,10 +6,8 @@ import {
   isPayLocked,
   isPeriodEnd,
   logPayStatus,
-  parsePaySchedule,
   periodContaining,
   periodEndOnOrAfter,
-  periodEndingOn,
   splitMinutes,
   suggestedRunPeriod,
   weekStartKey,
@@ -17,75 +15,43 @@ import {
 } from '../../shared/work-log-pay';
 import { isWorkLogLocked } from '../../shared/auth-utils';
 
-const S = DEFAULT_PAY_SCHEDULE; // 14-day periods ending Sat Dec 5 2026, payday +1, arrives +1
+const S = DEFAULT_PAY_SCHEDULE;
 
 describe('pay periods', () => {
-  it('lines periods up with the anchor, both directions', () => {
-    expect(periodEndOnOrAfter('2026-12-05', S)).toBe('2026-12-05');
-    expect(periodEndOnOrAfter('2026-12-06', S)).toBe('2026-12-19');
-    expect(periodEndOnOrAfter('2026-12-19', S)).toBe('2026-12-19');
-    expect(periodEndOnOrAfter('2026-11-22', S)).toBe('2026-12-05');
-    expect(periodEndOnOrAfter('2026-11-21', S)).toBe('2026-11-21');
-    expect(isPeriodEnd('2026-12-19', S)).toBe(true);
-    expect(isPeriodEnd('2026-12-18', S)).toBe(false);
+  it('puts Friday and Saturday in different biweekly periods', () => {
+    expect(periodEndOnOrAfter('2026-12-04', S)).toBe('2026-12-04');
+    expect(periodEndOnOrAfter('2026-12-05', S)).toBe('2026-12-18');
+    expect(periodEndOnOrAfter('2026-11-20', S)).toBe('2026-11-20');
+    expect(isPeriodEnd('2026-12-18', S)).toBe(true);
+    expect(isPeriodEnd('2026-12-19', S)).toBe(false);
   });
 
-  it('gives TSP dates: Dec 6–19, payday Sun Dec 20, arrives Mon Dec 21, hours due Sat 3pm', () => {
+  it('keeps the existing payout cadence while ending the period Friday', () => {
     expect(periodContaining('2026-12-08', S)).toEqual({
-      start: '2026-12-06',
-      end: '2026-12-19',
+      start: '2026-12-05',
+      end: '2026-12-18',
       payday: '2026-12-20',
       arrives: '2026-12-21',
-      submissionDeadline: { date: '2026-12-19', time: '15:00' },
-      approvalDeadline: { date: '2026-12-20', time: '10:00' },
     });
   });
 
-  it('suggests the period whose payday has not passed', () => {
-    expect(suggestedRunPeriod('2026-12-08', null, S).end).toBe('2026-12-19');
-    // On payday itself, the period that just ended
-    expect(suggestedRunPeriod('2026-12-20', null, S).end).toBe('2026-12-19');
-    expect(suggestedRunPeriod('2026-12-21', null, S).end).toBe('2027-01-02');
+  it('offers the period that just ended over the submission weekend', () => {
+    expect(suggestedRunPeriod('2026-12-19', null, S).end).toBe('2026-12-18');
+    expect(suggestedRunPeriod('2026-12-20', null, S).end).toBe('2026-12-18');
+    expect(suggestedRunPeriod('2026-12-21', null, S).end).toBe('2027-01-01');
   });
 
-  it('never suggests a period at or before the latest run', () => {
-    expect(suggestedRunPeriod('2026-12-20', '2026-12-19', S).end).toBe('2027-01-02');
-    // A skipped period isn't resurrected: its hours come along as earlier-period
-    expect(suggestedRunPeriod('2027-01-03', '2026-12-05', S).end).toBe('2027-01-02');
+  it('suggests a later run after finalization so late entries can carry forward', () => {
+    expect(suggestedRunPeriod('2026-12-20', '2026-12-18', S).end).toBe('2027-01-01');
+    expect(suggestedRunPeriod('2027-01-03', '2026-12-04', S).end).toBe('2027-01-01');
   });
 
-  it('follows a changed schedule (weekly, Friday end, payday +2)', () => {
-    const weekly = { ...S, periodDays: 7, anchorPeriodEnd: '2026-12-04', paydayOffsetDays: 2 };
-    const p = periodContaining('2026-12-08', weekly);
-    expect([p.start, p.end, p.payday, p.arrives]).toEqual([
-      '2026-12-05',
-      '2026-12-11',
-      '2026-12-13',
-      '2026-12-14',
-    ]);
-    expect(periodEndingOn('2026-12-11', { ...S, submissionDeadlineOffsetDays: -1 }).submissionDeadline.date).toBe(
-      '2026-12-10'
-    );
-  });
-
-  it('weeks start on Sunday; day keys are validated', () => {
-    expect(weekStartKey('2026-12-05')).toBe('2026-11-29'); // Saturday
-    expect(weekStartKey('2026-12-06')).toBe('2026-12-06'); // Sunday
+  it('groups Saturday through Friday into the same week', () => {
+    expect(weekStartKey('2026-12-04')).toBe('2026-11-28');
+    expect(weekStartKey('2026-12-05')).toBe('2026-12-05');
+    expect(weekStartKey('2026-12-11')).toBe('2026-12-05');
     expect(isDayKey('2026-02-30')).toBe(false);
     expect(isDayKey('2026-12-06')).toBe(true);
-  });
-});
-
-describe('parsePaySchedule', () => {
-  it('falls back to the default for missing or bad JSON', () => {
-    expect(parsePaySchedule(null)).toEqual(S);
-    expect(parsePaySchedule('not json')).toEqual(S);
-    expect(parsePaySchedule(JSON.stringify({ periodDays: 2 }))).toEqual(S);
-  });
-  it('keeps valid overrides and fills in new fields', () => {
-    const s = parsePaySchedule(JSON.stringify({ reportRecipients: ['noel@example.org'] }));
-    expect(s.reportRecipients).toEqual(['noel@example.org']);
-    expect(s.periodDays).toBe(14);
   });
 });
 

@@ -507,18 +507,13 @@ erDiagram
 ## 9. Work logs and pay runs
 
 Contractors (and anyone with a work-log permission) log their hours on the
-Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) turn each pay period's
-outstanding hours into a pay run on the page's Pay Runs tab, approve it and
-send it to whoever cuts the checks. Each person's payment is then recorded as
-initiated and paid, with the actual dates, by someone with
-`WORK_LOGS_CONFIRM_PAYMENTS`, or by payroll staff on that person's behalf with
-a required source note ("per Noel's email"). Approvers may approve their own
-hours; the audit trail notes it. **Hours only: no pay rates or amounts are
-stored.** The pay schedule (period length and alignment, payday, deposit lag,
-deadlines, report recipients) is configuration in `app_settings` under
-`work_log_pay_schedule`, edited on that tab; nothing about Saturday/Sunday is
-hardcoded. Helpers: `shared/work-log-pay.ts`. Routes:
-`server/routes/work-logs.ts`, `server/routes/work-log-pay.ts`.
+Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) review work by
+Eastern Saturday–Friday weeks in fixed two-week periods. Finalizing a
+timesheet locks its selected entries and records them as paid. The
+hours-only CSV is available from timesheet history. Earlier entries that
+have never been included can carry forward into the next timesheet.
+Helpers are in `shared/work-log-pay.ts`. The routes are
+`server/routes/work-logs.ts` and `server/routes/work-log-pay.ts`.
 
 ```mermaid
 erDiagram
