@@ -379,7 +379,13 @@ export default function WorkLogPage() {
     },
   });
 
-  const { timer, query: timerQuery, description: timerDescription, setDescription: setTimerDescription } = useWorkTimer();
+  const {
+    timer,
+    query: timerQuery,
+    action: timerAction,
+    description: timerDescription,
+    setDescription: setTimerDescription,
+  } = useWorkTimer();
 
   return (
     <div className="max-w-4xl mx-auto py-6 space-y-6">
@@ -494,6 +500,7 @@ export default function WorkLogPage() {
               </label>
               <Textarea
                 id="timer-description"
+                disabled={timerAction.isPending}
                 value={timerDescription}
                 onChange={(e) => setTimerDescription(e.target.value)}
                 placeholder={
