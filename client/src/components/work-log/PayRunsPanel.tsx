@@ -97,6 +97,9 @@ type Run = {
 
 type RunListItem = Run & {
   entryCount: number;
+  /** First and last work date of its entries (null when it has none) */
+  workFrom: string | null;
+  workTo: string | null;
   peopleCount: number;
   minutes: number;
   paidCount: number;
@@ -293,7 +296,9 @@ export function PayRunsPanel({
                       )}
                       <span className="font-medium">
                         {run.isHistorical
-                          ? `Paid before the app (work from ${formatPeriod(run.periodStart, run.periodEnd)})`
+                          ? run.workFrom && run.workTo
+                            ? `Paid before the app (work from ${formatPeriod(run.workFrom, run.workTo)})`
+                            : 'Paid before the app'
                           : formatPeriod(run.periodStart, run.periodEnd)}
                       </span>
                       <span className="text-gray-600">
@@ -642,7 +647,7 @@ function UnpaidPreview({
                 className="mt-1"
                 checked={checked.has(log.id)}
                 disabled={markPaid.isPending}
-                aria-label={`Already paid: ${formatShortDay(log.workDate)} entry`}
+                aria-label={`Already paid: ${formatShortDay(log.workDate)}, ${formatMinutesAsHours(log.minutes)}, ${log.description.slice(0, 80)}`}
                 onCheckedChange={(on) => toggle(log.id, on === true)}
               />
             )}

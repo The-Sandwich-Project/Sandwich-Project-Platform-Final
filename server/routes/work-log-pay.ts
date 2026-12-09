@@ -470,6 +470,12 @@ router.get('/runs', async (_req, res) => {
              b.approved_at AS "approvedAt", b.approved_by_name AS "approvedByName",
              b.sent_at AS "sentAt", b.sent_to AS "sentTo",
              (SELECT count(*) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS "entryCount",
+             -- The work its entries actually cover (older catch-up runs stored
+             -- a cutoff, not the span)
+             (SELECT to_char(min((l.work_date AT TIME ZONE 'America/New_York')::date), 'YYYY-MM-DD')
+              FROM work_logs l WHERE l.pay_batch_id = b.id) AS "workFrom",
+             (SELECT to_char(max((l.work_date AT TIME ZONE 'America/New_York')::date), 'YYYY-MM-DD')
+              FROM work_logs l WHERE l.pay_batch_id = b.id) AS "workTo",
              (SELECT count(DISTINCT l.user_id) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS "peopleCount",
              (SELECT COALESCE(sum(l.hours * 60 + l.minutes), 0) FROM work_logs l WHERE l.pay_batch_id = b.id)::int AS minutes,
              (SELECT count(*) FROM work_log_pay_lines pl WHERE pl.batch_id = b.id AND pl.status = 'paid')::int AS "paidCount",
