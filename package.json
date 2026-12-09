@@ -50,7 +50,8 @@
     "test:coverage:server": "jest --coverage --config jest.config.js",
     "test:ci": "npm run test:unit && npm run test:integration",
     "inventory:routes": "node scripts/route-inventory.js",
-    "inventory:routes:check": "node scripts/route-inventory.js --check"
+    "inventory:routes:check": "node scripts/route-inventory.js --check",
+    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
@@ -181,6 +182,7 @@
     "zod-validation-error": "^3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.35.0",
     "@playwright/test": "^1.56.1",
     "@replit/vite-plugin-cartographer": "^0.4.4",
