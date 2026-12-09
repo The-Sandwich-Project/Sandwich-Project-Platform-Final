@@ -40,8 +40,11 @@ export function formatShortDay(key: string, withWeekday = true): string {
   });
 }
 
+/** 'Nov 22 – Dec 5, 2026'; both years when they differ ('Dec 20, 2026 – Jan 2, 2027'). */
 export function formatPeriod(start: string, end: string): string {
-  return `${formatDayKey(start, { month: 'short', day: 'numeric' })} – ${formatDayKey(end)}`;
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const from = sameYear ? formatDayKey(start, { month: 'short', day: 'numeric' }) : formatDayKey(start);
+  return `${from} – ${formatDayKey(end)}`;
 }
 
 export function formatWeekRange(weekStart: string): string {
