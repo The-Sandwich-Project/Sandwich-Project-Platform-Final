@@ -110,7 +110,7 @@ export function participation(activity: GroupEventActivity[], period: GroupEvent
 
 export function recipientNetwork(recipients: Recipient[], hosts: Host[]) {
   const active = recipients.filter(row => row.status === 'active');
-  const sites = hosts.filter(row => row.status === 'active');
+  const hostDirectoryRegions = hosts.filter(row => row.status === 'active');
   const focus = new Map<string, number>();
   function regions(rows: Array<Pick<Recipient, 'latitude' | 'longitude'>>) {
     const counts = new Map<string, number>();
@@ -134,8 +134,8 @@ export function recipientNetwork(recipients: Recipient[], hosts: Host[]) {
     return range && range.min >= 0 && range.max >= range.min ? [range] : [];
   });
   return {
-    active: active.length, sites: sites.length, focus,
-    recipientRegions: regions(active), siteRegions: regions(sites),
+    active: active.length, activeHostDirectoryRegions: hostDirectoryRegions.length, focus,
+    recipientRegions: regions(active), hostDirectoryGeography: regions(hostDirectoryRegions),
     weekly: weekly.length, covered: ranges.length,
     minimum: ranges.reduce((sum, range) => sum + range.min, 0),
     upperPlan: ranges.reduce((sum, range) => sum + range.max, 0),

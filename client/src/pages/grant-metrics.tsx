@@ -167,7 +167,7 @@ export default function GrantMetrics() {
   const cases = {
     hunger: { label: 'Hunger relief', title: 'Support a recurring supply of food', text: needText, evidence: '#need', evidenceLabel: 'Weekly planning baseline and coverage' },
     operations: { label: 'General operations and capacity', title: 'Protect the reliability of volunteer-powered service', text: modelNarrative + ' Dedicated coordination would provide consistent coverage for scheduling, partner communication and follow-up as staff and volunteer availability changes.', evidence: '#capacity', evidenceLabel: 'Group activity and coordination workload' },
-    logistics: { label: 'Transportation and logistics', title: 'Move perishable food reliably between sites and partners', text: 'Routing, cold storage and transportation capacity support timely hand-offs between dispersed collection sites and recipients. A logistics proposal can connect today’s network footprint to a specific transport or storage requirement.', evidence: '#network', evidenceLabel: 'Collection sites and recipient geography' },
+    logistics: { label: 'Transportation and logistics', title: 'Move perishable food reliably between sites and partners', text: 'Routing, cold storage and transportation capacity support timely hand-offs between dispersed collection sites and recipients. A logistics proposal can connect today’s network footprint to a specific transport or storage requirement.', evidence: '#network', evidenceLabel: 'Host-directory regions and recipient geography' },
     technology: { label: 'Technology and systems', title: 'Maintain the systems behind coordination and reporting', text: 'The Sandwich Project’s internal platform tracks collections, events and partner information. Funding for hosting, software maintenance and secure integrations would support continuity for staff and volunteers who rely on these records to coordinate service and prepare reports.', evidence: '#reporting', evidenceLabel: 'Recorded activity and reporting definitions' },
     volunteers: { label: 'Volunteerism, corporate and school service', title: 'Make community service repeatable', text: engagementText, evidence: '#participation', evidenceLabel: 'Repeat participation and event activity' },
     partners: { label: 'Community partnerships', title: 'Work through organizations already serving local communities', text: 'The Sandwich Project’s recipient relationships connect volunteer production to organizations with local distribution practices and knowledge of the people they serve. This structure allows The Sandwich Project to focus on organizing supply and transportation while partners connect food with their communities.', evidence: '#network', evidenceLabel: 'Active recipient organizations and focus areas' },
@@ -207,7 +207,7 @@ export default function GrantMetrics() {
           [lifetime ? format(lifetime.total) : unavailable(collections), 'Lifetime sandwiches recorded'],
           [lifetime ? format(lifetime.weeks.size) : unavailable(collections), 'Lifetime weeks with collections'],
           [recipients.data ? format(network.active) : unavailable(recipients), 'Current active recipient records'],
-          [hosts.data ? format(network.sites) : unavailable(hosts), 'Current active collection sites'],
+          [hosts.data ? format(network.activeHostDirectoryRegions) : unavailable(hosts), 'Active host-directory regions'],
         ]} />
       </header>
       <div className="grant-layout">
@@ -282,12 +282,12 @@ export default function GrantMetrics() {
             <details><summary>Geographic footprint and recipient focus areas</summary>
               {recipients.data && <DataTable caption="Active recipients by region" headers={['Region', 'Records']}
                 rows={[...network.recipientRegions].sort((a, b) => b[1] - a[1]).map(([name, count]) => [name, format(count)])} />}
-              {hosts.data && <DataTable caption="Active collection sites by region" headers={['Region', 'Records']}
-                rows={[...network.siteRegions].sort((a, b) => b[1] - a[1]).map(([name, count]) => [name, format(count)])} />}
+              {hosts.data && <DataTable caption="Active host-directory region records by geographic area" headers={['Geographic area', 'Region records']}
+                rows={[...network.hostDirectoryGeography].sort((a, b) => b[1] - a[1]).map(([name, count]) => [name, format(count)])} />}
               {recipients.data && <DataTable caption="Active recipient organizations by focus area" headers={['Focus area', 'Records']}
                 rows={[...network.focus].sort((a, b) => b[1] - a[1]).map(([name, count]) => [name, format(count)])} />}
               {(!recipients.data || !hosts.data) && <p>Some directory details are unavailable.</p>}
-              <p>Regions come from directory coordinates. Focus areas describe recipient organizations and can overlap. Individual demographics and unique people served require separate evidence.</p>
+              <p>Geographic areas come from directory coordinates. Host coordinates describe region records. Each host-directory region can include multiple collection addresses. Focus areas describe recipient organizations and can overlap. Individual demographics and unique people served require separate evidence.</p>
             </details>
           </Section>
 
@@ -363,8 +363,8 @@ export default function GrantMetrics() {
               <p>Event activity pairs event requests with collection entries by explicit link or organization and date using the Event Impact Reports logic. Pairing is performed across the available history before applying the period. Completed requests and requests backed by recorded group output count once on their event dates. Unmatched positive group entries count on their collection dates. Participation figures rely on normalized names and available event history. First seen describes the earliest appearance in those records.</p>
               <p>Event average and median use only collection-backed activity. Recorded group production always comes from the collection log by collection date. A request estimate never enters that production total. This distinction matters when a drop-off and its event fall in different reporting periods.</p>
             </details>
-            <details><summary>Recipient and collection-site sources</summary>
-              <p>Current counts use active records in the recipient and host directories. The weekly baseline is a calculation of current plans with numeric quantities. Surplus listings describe potential distribution options. Historical partner status, region coverage beyond geocoded records, and individual demographics cannot be inferred from these fields.</p>
+            <details><summary>Recipient and host-directory sources</summary>
+              <p>Current counts use active recipient organizations and active host-directory region records. Individual collection locations are recorded separately on host contacts. The weekly baseline is a calculation of current plans with numeric quantities. Surplus listings describe potential distribution options. Historical partner status, region coverage beyond geocoded records, and individual demographics cannot be inferred from these fields.</p>
             </details>
             <details><summary>Ingredients, sandwich-making labor and participation estimates</summary>
               <p>Ingredients use TSP’s manually maintained {money(DELI_INGREDIENT_BASELINE)} deli-equivalent grocery baseline for bread, cheese, deli meat and a sandwich bag. PB&amp;J uses lower-cost ingredients. Historical type records are incomplete, so applying one deli rate across mixed production can overstate ingredient value.</p>
@@ -391,7 +391,7 @@ export default function GrantMetrics() {
             totalCollections: selected?.rows,
             totalSandwiches: selected?.total,
             uniqueGroups: selectedParticipation?.organizations,
-            currentActiveCollectionSites: hosts.data ? network.sites : undefined,
+            currentActiveHostDirectoryRegions: hosts.data ? network.activeHostDirectoryRegions : undefined,
             currentActiveRecipients: recipients.data ? network.active : undefined,
           },
         }}
