@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { storage } from '../storage-wrapper';
 import {
   insertEventRequestSchema,
+  eventRequestCrossFieldIssues,
   insertOrganizationSchema,
   insertEventVolunteerSchema,
   importFromSheetsSchema,
@@ -2128,6 +2129,17 @@ router.post(
           error: 'Validation failed',
           details: errorDetails,
           message: specificMessage || 'Please check your input and try again.',
+        });
+      }
+
+      // Rules that compare two fields (estimate min/max, attendance breakdown,
+      // end time after start) — see eventRequestCrossFieldIssues.
+      const crossFieldIssues = eventRequestCrossFieldIssues(validatedData);
+      if (crossFieldIssues.length > 0) {
+        return res.status(400).json({
+          error: 'Validation failed',
+          details: crossFieldIssues,
+          message: `${crossFieldIssues[0].message} (field: ${crossFieldIssues[0].path})`,
         });
       }
 

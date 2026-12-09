@@ -18,6 +18,8 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { sql, relations } from 'drizzle-orm';
+import { EVENT_STATUSES } from './event-status-workflow';
+import { timeToMinutes } from './van-rules';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
@@ -3618,6 +3620,86 @@ export const eventEditRevisions = pgTable(
   })
 );
 
+// ---- Field rules shared by the event-request schemas -----------------------
+// Each rule only checks a value that is actually filled in: null, undefined and
+// '' (where the field allows text) still pass, so partly-filled forms save.
+
+/** A count: whole number, not negative. */
+const countField = z
+  .number()
+  .int('Must be a whole number')
+  .min(0, "Can't be negative");
+
+/** A time the app can read: "13:30", "1:30 PM", "1pm", "9 am" (see timeToMinutes). */
+const timeField = z
+  .string()
+  .nullable()
+  .optional()
+  .refine((v) => v == null || v.trim() === '' || timeToMinutes(v) !== null, {
+    message: 'Enter a time like 9:30 AM or 13:30',
+  });
+
+/** A coordinate stored as text: a number within `limit` of zero. */
+const coordinateField = (limit: number, label: string) =>
+  z
+    .string()
+    .nullable()
+    .optional()
+    .refine((v) => {
+      if (v == null || v.trim() === '') return true;
+      const n = Number(v);
+      return Number.isFinite(n) && Math.abs(n) <= limit;
+    }, { message: `${label} must be a number between -${limit} and ${limit}` });
+
+/** A web link; "instagram.com/p/abc" is accepted as if it started with https://. */
+export function isWebLink(value: string): boolean {
+  const v = value.trim();
+  if (!v || /\s/.test(v)) return false;
+  try {
+    const url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rules that compare two fields. They can't live on insertEventRequestSchema
+ * itself: a whole-object refine turns it into a ZodEffects, which breaks
+ * `.partial()` (eventRequestPatchSchema) and `.shape`. Routes call this after
+ * parsing; each issue names the field to fix.
+ */
+export function eventRequestCrossFieldIssues(data: {
+  estimatedSandwichCountMin?: number | null;
+  estimatedSandwichCountMax?: number | null;
+  actualAttendance?: number | null;
+  attendanceAdults?: number | null;
+  attendanceTeens?: number | null;
+  attendanceKids?: number | null;
+  eventStartTime?: string | null;
+  eventEndTime?: string | null;
+}): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+  const min = data.estimatedSandwichCountMin;
+  const max = data.estimatedSandwichCountMax;
+  if (min != null && max != null && min > max) {
+    issues.push({ path: 'estimatedSandwichCountMax', message: 'The highest sandwich estimate must be at least the lowest' });
+  }
+  const parts = [data.attendanceAdults, data.attendanceTeens, data.attendanceKids];
+  if (data.actualAttendance != null && parts.some((p) => p != null)) {
+    const sum = parts.reduce<number>((acc, p) => acc + (p ?? 0), 0);
+    if (sum > data.actualAttendance) {
+      issues.push({ path: 'actualAttendance', message: 'Adults, teens and kids add up to more than the total attendance' });
+    }
+  }
+  const start = timeToMinutes(data.eventStartTime);
+  const end = timeToMinutes(data.eventEndTime);
+  if (start !== null && end !== null && end < start) {
+    issues.push({ path: 'eventEndTime', message: 'The end time is before the start time' });
+  }
+  return issues;
+}
+
 export const insertEventRequestSchema = createInsertSchema(eventRequests)
   .omit({
     id: true,
@@ -3674,7 +3756,16 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     organizationName: z.string().nullable().optional(),
     manualEntrySource: z.string().nullable().optional(),
     previouslyHosted: z.string().optional(),
-    status: z.string().optional(),
+    // A known status (see shared/event-status-workflow.ts). Blank means "not
+    // sent" so the column default ('new') applies.
+    status: z
+      .string()
+      .trim()
+      .transform((v) => (v === '' ? undefined : v))
+      .refine((v) => v === undefined || (EVENT_STATUSES as readonly string[]).includes(v), {
+        message: `Status must be one of: ${EVENT_STATUSES.join(', ')}`,
+      })
+      .optional(),
     // Allow desiredEventDate to be either a Date object or a string that can be converted to a Date
     desiredEventDate: z
       .union([
@@ -3714,8 +3805,8 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
       .nullable()
       .optional(),
     // Make all the new event planning fields optional and nullable
-    eventStartTime: z.string().nullable().optional(),
-    eventEndTime: z.string().nullable().optional(),
+    eventStartTime: timeField,
+    eventEndTime: timeField,
     pickupTime: z.string().nullable().optional(),
     pickupDateTime: z.string().nullable().optional(), // Stored as local datetime string to avoid timezone conversion
     customTspContact: z.string().nullable().optional(),
@@ -3728,18 +3819,31 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     overnightHoldingLocation: z.string().nullable().optional(),
     overnightPickupTime: z.string().nullable().optional(),
     nextDayPickup: z.enum(['no', 'option', 'planned']).nullable().optional(),
-    estimatedSandwichCount: z.number().nullable().optional(),
-    estimatedSandwichCountMin: z.number().nullable().optional(),
-    estimatedSandwichCountMax: z.number().nullable().optional(),
+    estimatedSandwichCount: countField.nullable().optional(),
+    estimatedSandwichCountMin: countField.nullable().optional(),
+    estimatedSandwichCountMax: countField.nullable().optional(),
     estimatedSandwichRangeType: z.string().nullable().optional(),
+    actualSandwichCount: countField.nullable().optional(),
     // Attendance tracking fields
-    actualAttendance: z.number().nullable().optional(),
-    estimatedAttendance: z.number().nullable().optional(),
+    actualAttendance: countField.nullable().optional(),
+    estimatedAttendance: countField.nullable().optional(),
     estimatedAttendanceMin: z.number().int().nonnegative().nullable().optional(),
     estimatedAttendanceMax: z.number().int().nonnegative().nullable().optional(),
-    attendanceAdults: z.number().nullable().optional(),
-    attendanceTeens: z.number().nullable().optional(),
-    attendanceKids: z.number().nullable().optional(),
+    attendanceAdults: countField.nullable().optional(),
+    attendanceTeens: countField.nullable().optional(),
+    attendanceKids: countField.nullable().optional(),
+    // How many drivers/speakers/volunteers the event needs
+    driversNeeded: countField.nullable().optional(),
+    volunteersNeeded: countField.nullable().optional(),
+    latitude: coordinateField(90, 'Latitude'),
+    longitude: coordinateField(180, 'Longitude'),
+    socialMediaPostLink: z
+      .string()
+      .nullable()
+      .optional()
+      .refine((v) => v == null || v.trim() === '' || isWebLink(v), {
+        message: 'Enter a web link, e.g. https://instagram.com/p/…',
+      }),
     attendanceNotes: z.string().nullable().optional(),
     driversArranged: z.boolean().nullable().optional(),
     selfTransport: z.boolean().nullable().optional(), // Organization transporting sandwiches themselves
@@ -3902,11 +4006,14 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
       .optional(),
     speakersNeeded: z
       .union([
-        z.number(),
-        z.string().transform((str) => {
-          const num = parseInt(str, 10);
-          return isNaN(num) ? 0 : num;
-        }),
+        countField,
+        z
+          .string()
+          .transform((str) => {
+            const num = parseInt(str, 10);
+            return isNaN(num) ? 0 : num;
+          })
+          .pipe(countField),
         z.null(),
       ])
       .optional(),
@@ -4355,15 +4462,35 @@ export type StreamThread = typeof streamThreads.$inferSelect;
 export type InsertStreamThread = z.infer<typeof insertStreamThreadSchema>;
 
 // Event volunteers schema types
-export const insertEventVolunteerSchema = createInsertSchema(
-  eventVolunteers
-).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  signedUpAt: true,
-  confirmedAt: true,
-});
+/** Roles and statuses an event volunteer row can have (matches the Volunteer Hub's checks). */
+export const EVENT_VOLUNTEER_ROLES = ['driver', 'general'] as const;
+export const EVENT_VOLUNTEER_STATUSES = ['pending', 'confirmed', 'declined', 'assigned'] as const;
+
+export const insertEventVolunteerSchema = createInsertSchema(eventVolunteers)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+    signedUpAt: true,
+    confirmedAt: true,
+  })
+  .extend({
+    role: z.enum(EVENT_VOLUNTEER_ROLES, {
+      errorMap: () => ({ message: 'Role must be driver or general' }),
+    }),
+    status: z
+      .enum(EVENT_VOLUNTEER_STATUSES, {
+        errorMap: () => ({ message: `Status must be one of: ${EVENT_VOLUNTEER_STATUSES.join(', ')}` }),
+      })
+      .optional(),
+    volunteerEmail: z
+      .string()
+      .nullable()
+      .optional()
+      .refine((v) => v == null || v.trim() === '' || z.string().email().safeParse(v.trim()).success, {
+        message: 'Please enter a valid email address',
+      }),
+  });
 
 export type EventVolunteer = typeof eventVolunteers.$inferSelect;
 export type InsertEventVolunteer = z.infer<typeof insertEventVolunteerSchema>;
