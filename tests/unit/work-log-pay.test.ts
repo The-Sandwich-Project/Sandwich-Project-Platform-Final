@@ -143,6 +143,7 @@ describe('payroll email', () => {
     approvedByName: 'Christine',
     approvedAt: null,
   };
+  const pending = { paymentRecorded: false, payments: [] };
   const person = (userId: string, name: string) => ({
     userId,
     name,
@@ -153,7 +154,7 @@ describe('payroll email', () => {
   });
 
   it("names the person in a one-person payroll's subject and heading", () => {
-    const email = buildPayRunEmail({ run, arrives: '2026-12-07', people: [person('u1', 'Casey One')] });
+    const email = buildPayRunEmail({ ...pending, run, arrives: '2026-12-07', people: [person('u1', 'Casey One')] });
     expect(email.subject).toMatch(/^Hours to pay Casey One: /);
     expect(email.subject).toContain('[#7]');
     expect(email.html).toContain('Hours to pay Casey One');
@@ -162,10 +163,38 @@ describe('payroll email', () => {
 
   it('keeps a neutral title for an older everyone run', () => {
     const email = buildPayRunEmail({
+      ...pending,
       run,
       arrives: '2026-12-07',
       people: [person('u1', 'Casey One'), person('u2', 'Corey Two')],
     });
     expect(email.subject).toMatch(/^Hours to pay: /);
+  });
+  it('sends finalized payroll as a paid record with the recorded date', () => {
+    const email = buildPayRunEmail({
+      run,
+      arrives: '2026-12-07',
+      people: [person('u1', 'Casey One')],
+      paymentRecorded: true,
+      payments: [{ userId: 'u1', status: 'paid', paidOn: '2026-12-09' }],
+    });
+    expect(email.subject).toMatch(/^Paid hours for Casey One: /);
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain('Dec 9, 2026');
+      expect(body).not.toMatch(/Hours to pay|Once payments go out/i);
+    }
+  });
+
+  it('keeps a corrected payment report informational after a reset', () => {
+    const email = buildPayRunEmail({
+      run,
+      arrives: '2026-12-07',
+      people: [person('u1', 'Casey One')],
+      paymentRecorded: true,
+      payments: [{ userId: 'u1', status: 'pending', paidOn: null }],
+    });
+    expect(email.subject).toMatch(/^Payroll status/);
+    expect(email.text).toContain('Payment pending');
+    expect(email.text).not.toContain('Once payments go out');
   });
 });

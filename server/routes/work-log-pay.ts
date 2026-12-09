@@ -1126,7 +1126,17 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     }
 
     const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
-    const email = buildPayRunEmail({ run: batch, arrives: batch.fundsExpectedOn, people });
+    const payments = await db
+      .select({ userId: workLogPayLines.userId, status: workLogPayLines.status, paidOn: workLogPayLines.paidOn })
+      .from(workLogPayLines)
+      .where(eq(workLogPayLines.batchId, id));
+    const email = buildPayRunEmail({
+      run: batch,
+      arrives: batch.fundsExpectedOn,
+      people,
+      paymentRecorded: batch.paymentRecordedAt != null || batch.status === 'paid',
+      payments,
+    });
     const sender = buildUserSender(who.user);
     const attachment = {
       content: Buffer.from(email.csv, 'utf8').toString('base64'),

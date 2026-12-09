@@ -23,6 +23,8 @@ export interface PayRunEmailInput {
     approvedAt: Date | string | null;
   };
   arrives: string;
+  paymentRecorded: boolean;
+  payments: { userId: string; status: string; paidOn: string | null }[];
   people: PayRunPerson[];
 }
 
@@ -47,7 +49,17 @@ export function formatDayKey(key: string, withWeekday = false): string {
 }
 
 export function buildPayRunEmail(input: PayRunEmailInput) {
-  const { run, people } = input;
+  const { run, people, payments } = input;
+  const allPaid = payments.length > 0 && payments.every((payment) => payment.status === 'paid');
+  const referenceOnly = input.paymentRecorded || payments.some((payment) => payment.status !== 'pending');
+  const paymentByPerson = new Map(payments.map((payment) => [payment.userId, payment]));
+  const paymentSummary = (userId: string) => {
+    const payment = paymentByPerson.get(userId);
+    const label = { paid: 'Marked paid', initiated: 'Payment initiated', issue: 'Payment issue' }[
+      payment?.status as 'paid' | 'initiated' | 'issue'
+    ] ?? 'Payment pending';
+    return payment?.paidOn ? `${label} · recorded paid date ${formatDayKey(payment.paidOn, true)}` : label;
+  };
   const period = `${formatDayKey(run.periodStart)} – ${formatDayKey(run.periodEnd)}`;
   const totals = people.reduce(
     (acc, p) => {
@@ -61,8 +73,15 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
   const total = totals.period + totals.backlog;
   // Payroll is approved one person at a time, so the title names them.
   const who = people.length === 1 ? people[0].name : null;
-  const title = who ? `Hours to pay ${who}: ${period}` : `Hours to pay: ${period}`;
-  const subject = `${title} (payday ${formatDayKey(run.payday, true)}) [#${run.id}]`;
+  const reportTitle = allPaid ? 'Paid hours' : referenceOnly ? 'Payroll status' : 'Hours to pay';
+  const title = who ? `${reportTitle}${referenceOnly ? ' for' : ''} ${who}: ${period}` : `${reportTitle}: ${period}`;
+  const subject = referenceOnly ? `${title} [#${run.id}]` : `${title} (payday ${formatDayKey(run.payday, true)}) [#${run.id}]`;
+  const statusLine = referenceOnly
+    ? 'For your records. Check the Payroll tab for any payment corrections.'
+    : `Payday ${formatDayKey(run.payday, true)} · arrives ${formatDayKey(input.arrives, true)}`;
+  const csvMessage = referenceOnly
+    ? 'An hours-only CSV is attached for your records.'
+    : "A spreadsheet version (CSV) is attached. Once payments go out, mark the run paid on the Work Log page’s Payroll tab (or reply with the payment date).";
 
   const cell = 'padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;';
   const head = `${cell}text-align:left;background:#f3f4f6;font-weight:600;`;
@@ -72,7 +91,7 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
     .map((p) => {
       const m = splitMinutes(p.logs, run.periodStart);
       return `<tr>
-        <td style="${cell}">${escapeHtml(p.name)}</td>
+        <td style="${cell}">${escapeHtml(p.name)}${referenceOnly ? `<br>${escapeHtml(paymentSummary(p.userId))}` : ''}</td>
         <td style="${num}">${decimalHours(m.period)}</td>
         <td style="${num}">${m.backlog ? decimalHours(m.backlog) : '–'}</td>
         <td style="${num}font-weight:600;">${decimalHours(m.total)}</td>
@@ -111,22 +130,22 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
 
   const html = `<div style="font-family:Arial,sans-serif;color:#111827;max-width:720px;">
     <h2 style="font-size:20px;margin:0 0 8px;">${escapeHtml(title)}</h2>
-    <p style="font-size:14px;margin:0 0 4px;">Payday <strong>${formatDayKey(run.payday, true)}</strong> · arrives ${formatDayKey(input.arrives, true)}</p>
+    <p style="font-size:14px;margin:0 0 4px;">${escapeHtml(statusLine)}</p>
     <p style="font-size:14px;margin:0 0 4px;">Approved${run.approvedByName ? ` by ${escapeHtml(run.approvedByName)}` : ''}${approved ? ` on ${approved}` : ''}.</p>
-    <p style="font-size:14px;margin:0 0 16px;">${people.length} ${people.length === 1 ? 'person' : 'people'} · <strong>${decimalHours(total)} hours</strong> total. "Earlier period" hours were worked before ${formatDayKey(run.periodStart)} and hadn't been paid yet.</p>
+    <p style="font-size:14px;margin:0 0 16px;">${people.length} ${people.length === 1 ? 'person' : 'people'} · <strong>${decimalHours(total)} hours</strong> total. "Earlier period" hours were worked before ${formatDayKey(run.periodStart)}.</p>
     ${run.note ? `<p style="font-size:14px;"><strong>Note:</strong> ${escapeHtml(run.note)}</p>` : ''}
     <table style="border-collapse:collapse;width:100%;">
       <tr><th style="${head}">Person</th><th style="${head}text-align:right;">Period hours</th><th style="${head}text-align:right;">Earlier-period hours</th><th style="${head}text-align:right;">Total hours</th></tr>
       ${summaryRows}
       <tr><td style="${cell}font-weight:600;">Total</td><td style="${num}">${decimalHours(totals.period)}</td><td style="${num}">${decimalHours(totals.backlog)}</td><td style="${num}font-weight:600;">${decimalHours(total)}</td></tr>
     </table>
-    <p style="font-size:14px;">A spreadsheet version (CSV) is attached. Once payments go out, mark it paid on the Work Log page's Payroll tab (or reply to say when it went out).</p>
+    <p style="font-size:14px;">${escapeHtml(csvMessage)}</p>
     ${details}
   </div>`;
 
   const text = [
     title,
-    `Payday ${formatDayKey(run.payday, true)}, arrives ${formatDayKey(input.arrives, true)}.`,
+    statusLine,
     run.approvedByName ? `Approved by ${run.approvedByName}${approved ? ` on ${approved}` : ''}.` : '',
     run.note ? `Note: ${run.note}` : '',
     '',
@@ -134,12 +153,12 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
       const m = splitMinutes(p.logs, run.periodStart);
       return `${p.name}: ${decimalHours(m.total)} hours (${decimalHours(m.period)} this period${
         m.backlog ? `, ${decimalHours(m.backlog)} earlier period` : ''
-      })`;
+      })${referenceOnly ? ` · ${paymentSummary(p.userId)}` : ''}`;
     }),
     '',
     `Total: ${decimalHours(total)} hours`,
     '',
-    'A spreadsheet version (CSV) is attached.',
+    csvMessage,
   ]
     .filter((line, i, all) => line !== '' || all[i - 1] !== '')
     .join('\n');
