@@ -292,7 +292,7 @@ export default function GrantMetrics() {
             </details>
           </Section>
 
-          <CoordinationInfrastructure collections={collectionData} />
+          <CoordinationInfrastructure rows={rows} />
 
           <Section id="reporting" label="Selected-period impact" title="Build a report for the period your grant requires">
             <div className="grant-filters grant-screen">

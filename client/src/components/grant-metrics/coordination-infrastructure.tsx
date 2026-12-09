@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { calculateTotalSandwiches, parseCollectionDate } from '@/lib/analytics-utils';
-import type { AnalyticsCollectionsResponse } from '@/hooks/useCollectionsData';
+import { production, reportPeriod, type recordedCollections } from '@/lib/grant-report';
 
 const intake = [
   ['Jan', 70], ['Feb', 63], ['Mar', 61], ['Apr', 40], ['May', 27], ['Jun', 46],
@@ -20,6 +19,8 @@ const cohort = {
   ],
 };
 
+const fiscalPeriod = reportPeriod(2025, 'fiscal');
+
 const fiscalYear = {
   period: 'July 2025–June 2026',
   sandwiches: 518732,
@@ -29,9 +30,9 @@ const fiscalYear = {
 };
 
 export function CoordinationInfrastructure({
-  collections,
+  rows,
 }: {
-  collections: AnalyticsCollectionsResponse['collections'] | undefined;
+  rows: ReturnType<typeof recordedCollections>;
 }) {
   const [copyStatus, setCopyStatus] = useState('');
   const [showText, setShowText] = useState(false);
@@ -39,19 +40,11 @@ export function CoordinationInfrastructure({
   const monthlyTotal = monthlyCounts.reduce((sum, count) => sum + count, 0);
   const median = [...monthlyCounts].sort((a, b) => a - b)[Math.floor(intake.length / 2)];
   const peak = Math.max(...monthlyCounts);
-  const periodStart = new Date(2025, 6, 1);
-  const periodEnd = new Date(2026, 6, 1);
-  const feedCoversFiscalYear = collections?.some(({ collectionDate }) =>
-    parseCollectionDate(collectionDate) >= periodEnd,
-  );
-  const fiscalCollections = feedCoversFiscalYear ? collections?.filter(({ collectionDate }) => {
-    const date = parseCollectionDate(collectionDate);
-    return date >= periodStart && date < periodEnd;
-  }) : undefined;
-  const sandwichTotal = fiscalCollections?.length
-    ? fiscalCollections.reduce((sum, collection) => sum + calculateTotalSandwiches(collection), 0)
+  const fiscalProduction = rows.some(({ day }) => day >= fiscalPeriod.endDayExclusive)
+    ? production(rows, fiscalPeriod, fiscalPeriod.endDayExclusive)
     : undefined;
-  const output = (sandwichTotal ?? fiscalYear.sandwiches).toLocaleString();
+  const liveTotals = fiscalProduction?.rows ? fiscalProduction : undefined;
+  const output = (liveTotals?.total ?? fiscalYear.sandwiches).toLocaleString();
 
   const grantParagraphs = [
     {
@@ -101,7 +94,7 @@ export function CoordinationInfrastructure({
           </div>
           <figure aria-label="Monthly event request records, January through November 2026">
             <figcaption className="mb-2 text-sm font-semibold text-slate-800">Incoming request records · Jan–Nov 2026</figcaption>
-            <div className="grid grid-cols-6 gap-2 sm:grid-cols-11">
+            <div className="grid keep-cols grid-cols-6 gap-2 sm:grid-cols-11">
               {intake.map(([month, count]) => (
                 <div key={month} className="flex min-w-0 flex-col items-center justify-end gap-1 text-sm">
                   <span className="font-semibold tabular-nums">{count}</span>
@@ -152,10 +145,10 @@ export function CoordinationInfrastructure({
           </p>
           <div className="mt-4 rounded-lg border border-slate-200 p-4 text-sm">
             <p className="font-semibold text-slate-800">{fiscalYear.period} · Complete fiscal year</p>
-            <p className="text-sm text-slate-600">{sandwichTotal === undefined ? 'December 9, 2026 Replit snapshot' : 'Live collection totals · Event count from December 9, 2026 snapshot'}</p>
+            <p className="text-sm text-slate-600">{!liveTotals ? 'December 9, 2026 Replit snapshot' : 'Live collection totals · Event count from December 9, 2026 snapshot'}</p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div><dt>Sandwiches logged</dt><dd className="text-xl font-bold tabular-nums">{output}</dd></div>
-              <div><dt>Collection records</dt><dd className="text-xl font-bold tabular-nums">{(fiscalCollections?.length || fiscalYear.records).toLocaleString()}</dd></div>
+              <div><dt>Collection records</dt><dd className="text-xl font-bold tabular-nums">{(liveTotals?.rows ?? fiscalYear.records).toLocaleString()}</dd></div>
               <div><dt>Completed event records</dt><dd className="text-xl font-bold tabular-nums">{fiscalYear.completed}</dd></div>
             </dl>
           </div>
