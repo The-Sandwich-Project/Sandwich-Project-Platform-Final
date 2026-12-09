@@ -378,10 +378,23 @@ export default function GrantMetrics() {
     </article>
     <div className="grant-screen">
       <FloatingAIChat contextType="collections" title="Grant Metrics Assistant" subtitle="Ask about impact metrics and data"
-        contextData={{ currentView: 'grant-metrics', filters: { yearType, selectedYear: year || 'all', selectedQuarter: quarter || 'all' },
-          reportingPeriod: periodLabel,
-          summaryStats: { totalCollections: selected?.rows, totalSandwiches: selected?.total, uniqueGroups: selectedParticipation?.organizations },
-          currentDirectory: { activeHosts: hosts.data ? network.sites : undefined, activeRecipients: recipients.data ? network.active : undefined } }}
+        contextData={{
+          currentView: 'grant-metrics',
+          filters: {
+            yearType,
+            selectedYear: year || 'all',
+            selectedQuarter: quarter || 'all',
+            reportingPeriod: periodLabel,
+            asOf,
+          },
+          summaryStats: {
+            totalCollections: selected?.rows,
+            totalSandwiches: selected?.total,
+            uniqueGroups: selectedParticipation?.organizations,
+            currentActiveCollectionSites: hosts.data ? network.sites : undefined,
+            currentActiveRecipients: recipients.data ? network.active : undefined,
+          },
+        }}
         getFullContext={() => ({
           rawData: (collectionData ?? []).filter(row => {
             const day = toDayKey(row.collectionDate);

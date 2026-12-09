@@ -76,6 +76,8 @@ export function production(rows: ReturnType<typeof recordedCollections>, period:
   return { ...summary, total, ingredients, labor, combined: ingredients + labor, estimate };
 }
 
+const GENERIC_ORGANIZATION_NAMES = new Set(['group', 'groups', 'unnamed groups']);
+
 export function participation(activity: GroupEventActivity[], period: GroupEventPeriod | null, asOf: string) {
   const events = activity.filter(row => inReport(row.day, period, asOf));
   const earlier = new Set(activity.filter(row => period && row.day < period.startDay)
@@ -83,7 +85,7 @@ export function participation(activity: GroupEventActivity[], period: GroupEvent
   const organizations = new Map<string, { events: number; years: Set<number> }>();
   events.forEach(row => {
     const name = normalizeOrgNameForMatch(row.organization);
-    if (!name) return;
+    if (!name || GENERIC_ORGANIZATION_NAMES.has(name)) return;
     const entry = organizations.get(name) ?? { events: 0, years: new Set<number>() };
     entry.events++;
     entry.years.add(reportYear(row.day, 'calendar'));
