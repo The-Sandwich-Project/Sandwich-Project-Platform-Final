@@ -519,16 +519,14 @@ function UnpaidPreview({
   const [marking, setMarking] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [paidOn, setPaidOn] = useState('');
+  // The request uses a snapshot of what was checked and the date at the
+  // click, so a retry or the confirmation can't pick up later edits.
   const markPaid = useMutation({
-    mutationFn: async () =>
-      (await apiRequest('POST', `${KEY}/mark-paid`, {
-        userId: personId,
-        entryIds: [...checked],
-        paidOn,
-      })) as { marked: number; skipped: number },
-    onSuccess: (result) => {
+    mutationFn: async (body: { userId: string; entryIds: number[]; paidOn: string }) =>
+      (await apiRequest('POST', `${KEY}/mark-paid`, body)) as { marked: number; skipped: number },
+    onSuccess: (result, body) => {
       toast({
-        title: `${result.marked} ${result.marked === 1 ? 'entry' : 'entries'} marked paid on ${formatShortDay(paidOn)}`,
+        title: `${result.marked} ${result.marked === 1 ? 'entry' : 'entries'} marked paid on ${formatShortDay(body.paidOn)}`,
         description: result.skipped
           ? `${result.skipped} couldn't be marked (already in payroll).`
           : 'Undo it under Approved payroll if that was a mistake.',
@@ -597,21 +595,34 @@ function UnpaidPreview({
             date at a time.
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => setChecked(new Set(logs.map((l) => l.id)))}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={markPaid.isPending}
+              onClick={() => setChecked(new Set(logs.map((l) => l.id)))}
+            >
               Check all
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setChecked(new Set())}>
+            <Button size="sm" variant="outline" disabled={markPaid.isPending} onClick={() => setChecked(new Set())}>
               Clear
             </Button>
             <label className="text-sm font-medium text-gray-700">
               Paid on
-              <Input type="date" max={today} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+              <Input
+                type="date"
+                max={today}
+                value={paidOn}
+                disabled={markPaid.isPending}
+                onChange={(e) => setPaidOn(e.target.value)}
+              />
             </label>
             <Button
               size="sm"
               className="bg-brand-orange hover:bg-brand-orange-dark text-white"
               disabled={checkedLogs.length === 0 || !paidOn || paidOn > today || markPaid.isPending}
-              onClick={() => markPaid.mutate()}
+              onClick={() =>
+                markPaid.mutate({ userId: personId, entryIds: [...checked], paidOn })
+              }
             >
               {markPaid.isPending
                 ? 'Saving...'
@@ -630,6 +641,7 @@ function UnpaidPreview({
               <Checkbox
                 className="mt-1"
                 checked={checked.has(log.id)}
+                disabled={markPaid.isPending}
                 aria-label={`Already paid: ${formatShortDay(log.workDate)} entry`}
                 onCheckedChange={(on) => toggle(log.id, on === true)}
               />

@@ -775,11 +775,14 @@ router.post('/mark-paid', async (req, res) => {
     const localDate = sql`(l.work_date AT TIME ZONE 'America/New_York')::date`;
     const note = `Paid ${paidOn}, before payroll was tracked in the app`;
     // One statement: the record (already paid), its entries, the person's
-    // line and the history.
+    // line and the history. The chosen entries are locked first (and
+    // re-checked as still not in payroll once locked), so the record's date
+    // range and the entries it takes are the same set.
     const [result] = await executeRawSql<{ batchId: number | null; entries: number }>(sql`
-      WITH span AS (
-        SELECT min(${localDate}) AS first_day, max(${localDate}) AS last_day
-        FROM work_logs l WHERE ${eligible}
+      WITH pick AS (
+        SELECT l.id, ${localDate} AS day FROM work_logs l WHERE ${eligible} FOR UPDATE
+      ), span AS (
+        SELECT min(day) AS first_day, max(day) AS last_day FROM pick
       ), b AS (
         INSERT INTO work_log_pay_batches
           (user_id, period_start, period_end, payday, funds_expected_on, status, is_historical,
@@ -790,7 +793,7 @@ router.post('/mark-paid', async (req, res) => {
         RETURNING id
       ), moved AS (
         UPDATE work_logs l SET pay_batch_id = (SELECT id FROM b), pay_hold_note = NULL
-        WHERE ${eligible} AND EXISTS (SELECT 1 FROM b)
+        WHERE l.id IN (SELECT id FROM pick) AND EXISTS (SELECT 1 FROM b)
         RETURNING l.hours * 60 + l.minutes AS minutes
       ), line AS (
         INSERT INTO work_log_pay_lines
