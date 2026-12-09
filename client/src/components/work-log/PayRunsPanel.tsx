@@ -57,6 +57,8 @@ type Overview = {
   draftId: number | null;
   legacyDraftId: number | null;
   outstandingEntries: number;
+  /** The selected person's entries not in any payroll yet (holds included) */
+  unpaidLogs: PayRunPerson['logs'];
   people: PayPersonSummary[];
   canPrepare: boolean;
   canConfirm: boolean;
@@ -472,10 +474,11 @@ function StartRun({
             →
           </Button>
         </div>
+        <UnpaidPreview logs={overview.unpaidLogs} period={period} personName={personName} />
         <p className="text-sm text-gray-600">
-          Shows {personName}'s unpaid hours worked on or before {formatDayKey(period.end)}, all
-          checked, including older hours that were never paid. Uncheck anything that shouldn't be
-          paid yet, then approve. Nothing is marked paid until the payment is recorded.
+          Preparing payroll checks every entry above worked on or before{' '}
+          {formatDayKey(period.end)}, except those on hold. You can uncheck anything that shouldn't be paid yet, then
+          approve. Nothing is marked paid until the payment is recorded.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -499,6 +502,62 @@ function StartRun({
         />
       )}
     </Card>
+  );
+}
+
+/** The person's unpaid hours, before payroll is prepared: what it would include. */
+function UnpaidPreview({
+  logs,
+  period,
+  personName,
+}: {
+  logs: PayRunPerson['logs'];
+  period: PayPeriod;
+  personName: string;
+}) {
+  if (logs.length === 0) {
+    return (
+      <div className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+        {personName} has no hours waiting to go into payroll. (Hours already approved and
+        waiting for payment are under Approved payroll below.)
+      </div>
+    );
+  }
+  const onHold = logs.filter((l) => l.payHoldNote);
+  const afterPeriod = logs.filter((l) => !l.payHoldNote && l.workDate > period.end);
+  const included = logs.filter((l) => !l.payHoldNote && l.workDate <= period.end);
+  const split = splitMinutes(included, period.start);
+  const sum = (ls: typeof logs) => ls.reduce((t, l) => t + l.minutes, 0);
+  return (
+    <div className="space-y-2">
+      <div className="text-sm text-gray-900">
+        <span className="font-semibold">{decimalHours(sum(logs))} h not in payroll yet</span> across{' '}
+        {logs.length} {logs.length === 1 ? 'entry' : 'entries'}.{' '}
+        <span className="text-gray-700">
+          This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
+          this period, {decimalHours(split.backlog)} h from earlier periods)
+          {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}
+          {onHold.length > 0 && `; ${onHold.length} on hold`}.
+        </span>
+      </div>
+      <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100 rounded border border-gray-200">
+        {logs.map((log) => (
+          <li key={log.id} className="px-3 py-2 flex flex-wrap items-start gap-2 text-sm">
+            <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
+            <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
+            {log.payHoldNote ? (
+              <PayStatusBadge status="on_hold" holdNote={log.payHoldNote} />
+            ) : log.workDate > period.end ? (
+              <span className="text-gray-600">· after this period</span>
+            ) : log.workDate < period.start ? (
+              <PayStatusBadge status="outstanding" earlierPeriod />
+            ) : null}
+            {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
+            <span className="basis-full text-gray-800 break-words">{log.description}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
