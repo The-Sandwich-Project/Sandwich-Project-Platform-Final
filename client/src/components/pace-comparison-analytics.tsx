@@ -246,8 +246,9 @@ export default function PaceComparisonAnalytics() {
     toISODate(new Date(new Date().getFullYear(), 0, 1))
   );
   const [customEnd, setCustomEnd] = useState<string>(toISODate(new Date()));
-  // Stop the comparison at the last fully logged date (see completeness below)
-  const [throughComplete, setThroughComplete] = useState(false);
+  // Stop the comparison at the last fully logged date (see completeness below).
+  // On by default; "Include all dates" turns it off until the window changes.
+  const [throughComplete, setThroughComplete] = useState(true);
   const ANNUAL_GOAL = useAnnualSandwichGoal();
   const { user } = useAuth();
   const canEditGoal = !!user && ['admin', 'super_admin', 'admin_coordinator'].includes((user as any).role);
@@ -594,7 +595,7 @@ export default function PaceComparisonAnalytics() {
                 className={preset === k ? 'bg-[#236383] hover:bg-[#007e8c]' : ''}
                 onClick={() => {
                   setPreset(k);
-                  setThroughComplete(false);
+                  setThroughComplete(true);
                 }}
               >
                 {label}
@@ -611,7 +612,7 @@ export default function PaceComparisonAnalytics() {
                   value={customStart}
                   onChange={(e) => {
                     setCustomStart(e.target.value);
-                    setThroughComplete(false);
+                    setThroughComplete(true);
                   }}
                   className="w-44"
                 />
@@ -624,7 +625,7 @@ export default function PaceComparisonAnalytics() {
                   value={customEnd}
                   onChange={(e) => {
                     setCustomEnd(e.target.value);
-                    setThroughComplete(false);
+                    setThroughComplete(true);
                   }}
                   className="w-44"
                 />
