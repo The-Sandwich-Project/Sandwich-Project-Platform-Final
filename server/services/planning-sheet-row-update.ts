@@ -487,7 +487,7 @@ export function sandwichTypeFamily(type: string): string {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  pbj: 'PBJ',
+  pbj: 'PB&J',
   deli: 'Deli',
   deli_turkey: 'Turkey',
   deli_ham: 'Ham',
