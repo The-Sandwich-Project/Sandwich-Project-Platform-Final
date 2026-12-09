@@ -14,7 +14,6 @@
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
  *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
  *   POST   /runs/:id/lines/:lineId      record one person's payment initiated / paid / issue
- *   POST   /runs/:id/confirm-all        record everyone not yet there as initiated or paid
  *
  * Preparing and approving needs WORK_LOGS_TIMESHEETS; approvers may approve
  * their own hours (the audit trail notes it). Recording payments needs
@@ -1339,76 +1338,6 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     logger.error('Error recording payment:', error);
-    res.status(500).json({ error: 'Failed to save' });
-  }
-});
-
-const allSchema = z.object({
-  status: z.enum(['initiated', 'paid']),
-  date: z.string().refine(isDayKey),
-  source: z.string().trim().max(500).optional(),
-});
-
-// Everyone not yet at `status` (and not flagged with an issue) moves to it.
-router.post('/runs/:id/confirm-all', async (req, res) => {
-  const id = parseId(req.params.id);
-  const parsed = allSchema.safeParse(req.body);
-  if (!id || !parsed.success) return res.status(400).json({ error: 'Enter the actual date' });
-  const { status, date, source } = parsed.data;
-  if (!paymentRecorder(req, res, source || undefined)) return;
-  try {
-    const who = await actor(req);
-    const set =
-      status === 'initiated'
-        ? sql`status = 'initiated', initiated_on = ${date}::date`
-        : sql`status = 'paid', paid_on = ${date}::date, initiated_on = COALESCE(initiated_on, ${date}::date)`;
-    const from = status === 'initiated' ? sql`('pending')` : sql`('pending', 'initiated')`;
-    // One statement: lock the run, move the lines, record an event for each.
-    // The run is marked as having a payment only if some line will move
-    // (e.g. not when everyone left is flagged with an issue).
-    const rows = await executeRawSql<{ userId: string }>(sql`
-      WITH b AS (
-        UPDATE work_log_pay_batches r
-        SET payment_recorded_at = CASE
-              WHEN EXISTS (SELECT 1 FROM work_log_pay_lines pl
-                           WHERE pl.batch_id = r.id AND pl.status IN ${from})
-              THEN COALESCE(r.payment_recorded_at, now())
-              ELSE r.payment_recorded_at END
-        WHERE r.id = ${id} AND r.status <> 'draft' AND NOT r.is_historical
-          AND ${snapshotReady(sql`r.id`)}
-        RETURNING r.id
-      ), l AS (
-        UPDATE work_log_pay_lines SET ${set}
-        WHERE batch_id IN (SELECT id FROM b) AND status IN ${from}
-        RETURNING user_id
-      ), ev AS (
-        INSERT INTO work_log_pay_events
-          (batch_id, action, user_id, effective_on, note, actor_id, actor_name)
-        SELECT ${eventValues(id, status, who, {
-          userId: sql`l.user_id`,
-          effectiveOn: date,
-          note: source ? `Source: ${source}` : null,
-        })} FROM l
-      )
-      SELECT user_id AS "userId" FROM l
-    `);
-    if (!rows.length) {
-      const batch = await getBatch(id);
-      if (!batch || batch.status === 'draft' || batch.isHistorical) {
-        return res.status(409).json({ error: 'Payments can only be recorded once the hours are approved' });
-      }
-      const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
-      if (!ready?.ok) {
-        return res
-          .status(409)
-          .json({ error: 'The approval is still being saved. Try again in a moment.' });
-      }
-    }
-    await syncBatchStatus(id);
-    logger.log(`[PAY RUNS] #${id} ${rows.length} lines -> ${status} by ${who.id}`);
-    res.json({ updated: rows.length });
-  } catch (error) {
-    logger.error('Error recording payments:', error);
     res.status(500).json({ error: 'Failed to save' });
   }
 });

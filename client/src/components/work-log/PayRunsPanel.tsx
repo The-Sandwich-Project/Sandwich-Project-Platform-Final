@@ -1158,17 +1158,6 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     onError: (err: any) =>
       toast({ title: 'Could not save', description: err?.message, variant: 'destructive' }),
   });
-  const recordAll = useMutation({
-    mutationFn: async (body: { status: 'initiated' | 'paid'; date: string }) =>
-      apiRequest('POST', `${KEY}/runs/${runId}/confirm-all`, {
-        ...body,
-        source: source.trim() || undefined,
-      }),
-    onSuccess: () => invalidateAll(),
-    onError: (err: any) =>
-      toast({ title: 'Could not save', description: err?.message, variant: 'destructive' }),
-  });
-
   const data = query.data;
   if (query.isError) return <p role="alert">{query.error.message}</p>;
   if (query.isLoading || !data) return <div className="text-gray-500">Loading...</div>;
@@ -1400,30 +1389,6 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
               </label>
             )}
           </div>
-          {run.status !== 'paid' && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={recordAll.isPending || sourceMissing}
-                onClick={() => recordAll.mutate({ status: 'initiated', date })}
-              >
-                Mark everyone not started as initiated
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={recordAll.isPending || sourceMissing}
-                onClick={() => recordAll.mutate({ status: 'paid', date })}
-              >
-                Mark everyone not yet paid as paid
-              </Button>
-            </div>
-          )}
-          <p className="text-sm text-gray-600">
-            People flagged with an issue are left alone by the "everyone" buttons. Every change is
-            recorded with your name{needsSource ? ' and the source' : ''}.
-          </p>
         </div>
       )}
 
