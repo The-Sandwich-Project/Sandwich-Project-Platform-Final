@@ -85,7 +85,7 @@ export function CoordinationInfrastructure({
   return (
     <section id="capacity" aria-labelledby="coordination-heading" className="mb-8 overflow-hidden rounded-xl border border-[#236383]/25 bg-white shadow-lg print:shadow-none">
       <header className="bg-[#17485c] px-5 py-7 text-white sm:px-8 print:bg-white print:text-black">
-        <h2 id="coordination-heading" className="text-2xl font-bold sm:text-3xl">The Infrastructure Behind Every Sandwich</h2>
+        <h2 id="coordination-heading" className="text-2xl font-bold text-white sm:text-3xl print:text-black">The Infrastructure Behind Every Sandwich</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed sm:text-base">
           Volunteers turn community contributions into food assistance. Coordinators turn interest into workable plans, keep those plans current, and connect collections with recipient organizations. Operating support helps sustain that work and the service it makes possible.
         </p>
