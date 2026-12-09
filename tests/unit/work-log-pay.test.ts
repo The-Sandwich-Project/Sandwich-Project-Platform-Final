@@ -58,7 +58,6 @@ describe('pay periods', () => {
 describe('statuses and locking', () => {
   it('derives an entry status', () => {
     expect(logPayStatus({ payBatchId: null })).toBe('outstanding');
-    expect(logPayStatus({ payBatchId: null, payHoldNote: 'what?' })).toBe('on_hold');
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'draft' })).toBe('in_draft');
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'approved', lineStatus: 'pending' })).toBe('approved');
     expect(logPayStatus({ payBatchId: 1, batchStatus: 'sent', lineStatus: 'pending' })).toBe('sent');
@@ -97,7 +96,6 @@ describe('grouping and CSV', () => {
     workDate: '2026-12-08',
     createdAt: null,
     payBatchId: null,
-    payHoldNote: null,
     enteredByName: null,
     ...over,
   });
@@ -149,7 +147,7 @@ describe('payroll email', () => {
     name,
     email: null,
     logs: [
-      { id: 1, userId, description: 'Work', minutes: 90, workDate: '2026-11-23', createdAt: null, payBatchId: 7, payHoldNote: null, enteredByName: null },
+      { id: 1, userId, description: 'Work', minutes: 90, workDate: '2026-11-23', createdAt: null, payBatchId: 7, enteredByName: null },
     ],
   });
 

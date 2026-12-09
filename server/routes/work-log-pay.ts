@@ -14,8 +14,6 @@
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
  *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
  *   POST   /runs/:id/lines/:lineId      record one person's payment initiated / paid / issue
- *   POST   /runs/:id/confirm-all        record everyone not yet there as initiated or paid
- *   POST   /entries/:logId/hold         put an entry on hold (or clear it)
  *
  * Preparing and approving needs WORK_LOGS_TIMESHEETS; approvers may approve
  * their own hours (the audit trail notes it). Recording payments needs
@@ -223,20 +221,17 @@ router.get('/overview', async (req, res) => {
           name: string;
           unpaidMinutes: number;
           awaitingPaymentMinutes: number;
-          onHold: number;
           draftId: number | null;
         }>(sql`
           SELECT u.id AS "userId", ${PERSON_NAME} AS name,
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
-                   (l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL)
+                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
                    OR b.status = 'draft'
                    OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')), 0)::int
                    AS "unpaidMinutes",
                  COALESCE(sum(l.hours * 60 + l.minutes) FILTER (WHERE
                    b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid'), 0)::int
                    AS "awaitingPaymentMinutes",
-                 count(l.id) FILTER (WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NOT NULL)::int
-                   AS "onHold",
                  (SELECT d.id FROM work_log_pay_batches d
                   WHERE d.user_id = u.id AND d.status = 'draft' LIMIT 1) AS "draftId"
           FROM users u
@@ -249,7 +244,7 @@ router.get('/overview', async (req, res) => {
              OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
           GROUP BY u.id, u.first_name, u.last_name, u.display_name, u.email
           HAVING count(l.id) FILTER (WHERE
-                   l.pay_batch_id IS NULL
+                   (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll)
                    OR b.status = 'draft'
                    OR (b.status <> 'draft' AND COALESCE(pl.status, 'pending') <> 'paid')) > 0
               OR EXISTS (SELECT 1 FROM work_log_pay_batches d WHERE d.user_id = u.id AND d.status = 'draft')
@@ -269,11 +264,10 @@ router.get('/overview', async (req, res) => {
             `)
           )[0]?.id ?? null)
         : null,
-      // One person: their unpaid entries (not in any payroll yet, holds
-      // included), newest first, so they can be checked before preparing
+      // One person: their entries waiting for payroll, newest first
       unpaidLogs:
         userId && canPrepare(req)
-          ? (await loadLogs(sql`l.user_id = ${userId} AND l.pay_batch_id IS NULL`)).map(
+          ? (await loadLogs(sql`l.user_id = ${userId} AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll`)).map(
               ({ name: _n, email: _e, ...log }) => log
             )
           : [],
@@ -313,7 +307,7 @@ router.get('/period-entries', async (req, res) => {
 
 type LogRow = PayRunLog & { name: string; email: string | null };
 type RawLogRow = Omit<LogRow, 'createdAt' | 'status'>
-  & Pick<LogPayInfo, 'batchStatus' | 'lineStatus'>
+  & Pick<LogPayInfo, 'batchStatus' | 'lineStatus' | 'excludedFromPayroll'>
   & { createdAt: string | Date | null };
 
 /** Work logs matching `where` (l = work_logs), newest work date first. */
@@ -326,7 +320,7 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
            to_char((l.work_date AT TIME ZONE 'America/New_York')::date, 'YYYY-MM-DD') AS "workDate",
            l.created_at AS "createdAt",
            l.pay_batch_id AS "payBatchId",
-           l.pay_hold_note AS "payHoldNote",
+           l.excluded_from_payroll AS "excludedFromPayroll",
            b.status AS "batchStatus",
            pl.status AS "lineStatus",
            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''), e.email) AS "enteredByName",
@@ -353,7 +347,6 @@ async function loadLogs(where: SQL): Promise<LogRow[]> {
     workDate: r.workDate,
     createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
     payBatchId: r.payBatchId == null ? null : Number(r.payBatchId),
-    payHoldNote: r.payHoldNote ?? null,
     status: logPayStatus(r),
     enteredByName: r.enteredByName ?? null,
     name: r.name,
@@ -422,7 +415,7 @@ function latestApprovalId(batchId: SQL | number): SQL {
  * outstanding entries up to its period end (everyone's, for a run made
  * before payroll went per person). */
 function draftCandidatesWhere(batchId: number, periodEnd: string, userId: string | null): SQL {
-  return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL
+  return sql`(l.pay_batch_id = ${batchId} OR (l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
     AND (${userId}::varchar IS NULL OR l.user_id = ${userId})
     AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${periodEnd}::date))`;
 }
@@ -484,7 +477,7 @@ router.get('/runs/:id', async (req, res) => {
   try {
     const batch = await getBatch(id);
     if (!batch) return res.status(404).json({ error: 'Payroll not found' });
-    // A draft lists everyone's outstanding and held hours: payroll staff only.
+    // A draft lists everyone's outstanding hours: payroll staff only.
     if (batch.status === 'draft' && !requirePrepare(req, res)) return;
     const where =
       batch.status === 'draft'
@@ -521,7 +514,8 @@ router.get('/runs/:id', async (req, res) => {
                      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
                               NULLIF(BTRIM(u.display_name), ''), u.email, l.user_id) AS name
               FROM work_logs l JOIN users u ON u.id = l.user_id
-              WHERE l.created_at > now() - interval '120 days' OR l.pay_batch_id IS NULL
+              WHERE NOT l.excluded_from_payroll
+                AND (l.created_at > now() - interval '120 days' OR l.pay_batch_id IS NULL)
             `)
           : [],
     });
@@ -618,7 +612,7 @@ router.post('/runs', async (req, res) => {
       const added = await executeRawSql<{ id: number }>(sql`
         WITH ${lockDraft(batchId)}
         UPDATE work_logs l SET pay_batch_id = ${batchId}
-        WHERE l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
+        WHERE l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
           AND l.user_id = ${parsed.data.userId}
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${values.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
@@ -669,7 +663,7 @@ router.patch('/runs/:id/entries', async (req, res) => {
       WITH ${lockDraft(id)}, added AS (
         UPDATE work_logs l SET pay_batch_id = ${id}
         WHERE ${add.length ? sql`l.id IN (${idList(add)})` : sql`false`}
-          AND l.pay_batch_id IS NULL AND l.pay_hold_note IS NULL
+          AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll
           AND (l.work_date AT TIME ZONE 'America/New_York')::date <= ${batch.periodEnd}::date
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)
           AND EXISTS (SELECT 1 FROM lk WHERE lk.user_id IS NULL OR lk.user_id = l.user_id)
@@ -742,8 +736,7 @@ const markPaidSchema = z.object({
 /**
  * Hours paid before payroll was tracked in the app: the chosen entries are
  * recorded as paid on `paidOn` and locked, in one step (no draft). Entries
- * already in payroll are skipped; a hold on a chosen entry is cleared, since
- * it was paid. Undo = DELETE /runs/:id on the record this creates.
+ * already in payroll are skipped. DELETE /runs/:id undoes this record.
  */
 router.post('/mark-paid', async (req, res) => {
   if (!requirePrepare(req, res)) return;
@@ -756,9 +749,9 @@ router.post('/mark-paid', async (req, res) => {
   try {
     const who = await actor(req);
     const ids = idList(entryIds);
-    const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL`;
+    const eligible = sql`l.id IN (${ids}) AND l.user_id = ${userId} AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll`;
     const localDate = sql`(l.work_date AT TIME ZONE 'America/New_York')::date`;
-    const note = `Paid ${paidOn}, before payroll was tracked in the app`;
+    const note = `Recorded an existing payment received on ${paidOn}`;
     // One statement: the record (already paid), its entries, the person's
     // line and the history. The chosen entries are locked first (and
     // re-checked as still not in payroll once locked), so the record's date
@@ -777,7 +770,7 @@ router.post('/mark-paid', async (req, res) => {
         FROM span WHERE first_day IS NOT NULL
         RETURNING id
       ), moved AS (
-        UPDATE work_logs l SET pay_batch_id = (SELECT id FROM b), pay_hold_note = NULL
+        UPDATE work_logs l SET pay_batch_id = (SELECT id FROM b)
         WHERE l.id IN (SELECT id FROM pick) AND EXISTS (SELECT 1 FROM b)
         RETURNING l.hours * 60 + l.minutes AS minutes
       ), line AS (
@@ -813,39 +806,6 @@ router.post('/mark-paid', async (req, res) => {
   } catch (error) {
     logger.error('Error marking entries paid:', error);
     res.status(500).json({ error: 'Failed to mark those entries paid' });
-  }
-});
-
-const holdSchema = z.object({ note: z.string().trim().max(1000).nullable() });
-
-router.post('/entries/:logId/hold', async (req, res) => {
-  if (!requirePrepare(req, res)) return;
-  const logId = parseId(req.params.logId);
-  const parsed = holdSchema.safeParse(req.body);
-  if (!logId || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
-  const note = parsed.data.note || null;
-  try {
-    // Holding an entry takes it out of a draft run; locked entries can't be held.
-    const rows = await executeRawSql<{ id: number }>(sql`
-      WITH lk AS (
-        UPDATE work_log_pay_batches SET status = status
-        WHERE id = (SELECT pay_batch_id FROM work_logs WHERE id = ${logId}) AND status = 'draft'
-        RETURNING id
-      )
-      UPDATE work_logs l
-      SET pay_hold_note = ${note},
-          pay_batch_id = CASE WHEN ${note}::text IS NOT NULL THEN NULL ELSE l.pay_batch_id END
-      WHERE l.id = ${logId}
-        AND (l.pay_batch_id IS NULL OR l.pay_batch_id IN (SELECT id FROM lk))
-      RETURNING l.id
-    `);
-    if (!rows.length) {
-      return res.status(409).json({ error: 'That entry is in approved payroll and is locked' });
-    }
-    res.json({ success: true });
-  } catch (error) {
-    logger.error('Error holding work log:', error);
-    res.status(500).json({ error: 'Failed to update the entry' });
   }
 });
 
@@ -1318,6 +1278,9 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
   if ((status === 'initiated' || status === 'paid') && !date) {
     return res.status(400).json({ error: 'Enter the actual date' });
   }
+  if ((status === 'initiated' || status === 'paid') && date && date > getTodayString()) {
+    return res.status(400).json({ error: 'The payment date must be today or earlier' });
+  }
   if (status === 'issue' && !note) return res.status(400).json({ error: 'Describe the issue' });
   try {
     const who = await actor(req);
@@ -1325,15 +1288,18 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
       [status === 'issue' ? note : null, source ? `Source: ${source}` : null]
         .filter(Boolean)
         .join(' · ') || null;
-    // Keep the actual dates already recorded: marking paid keeps the
-    // initiation date (or uses the payment date when none was recorded);
-    // flagging an issue keeps both. Only "reset" clears them.
+    // Keep a distinct initiation date if it precedes the corrected paid date.
+    // A same-day initiation follows the recorded paid date when corrected.
     const set =
       status === 'initiated'
         ? sql`status = 'initiated', initiated_on = ${date ?? null}::date, paid_on = NULL, issue_note = NULL`
         : status === 'paid'
           ? sql`status = 'paid', paid_on = ${date ?? null}::date,
-                initiated_on = COALESCE(initiated_on, ${date ?? null}::date), issue_note = NULL`
+                initiated_on = CASE
+                  WHEN initiated_on IS NULL OR initiated_on = paid_on THEN ${date ?? null}::date
+                  WHEN initiated_on <= ${date ?? null}::date THEN initiated_on
+                  ELSE NULL END,
+                issue_note = NULL`
           : status === 'issue'
             ? sql`status = 'issue', issue_note = ${note ?? null}`
             : sql`status = 'pending', initiated_on = NULL, paid_on = NULL, issue_note = NULL`;
@@ -1380,76 +1346,6 @@ router.post('/runs/:id/lines/:lineId', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     logger.error('Error recording payment:', error);
-    res.status(500).json({ error: 'Failed to save' });
-  }
-});
-
-const allSchema = z.object({
-  status: z.enum(['initiated', 'paid']),
-  date: z.string().refine(isDayKey),
-  source: z.string().trim().max(500).optional(),
-});
-
-// Everyone not yet at `status` (and not flagged with an issue) moves to it.
-router.post('/runs/:id/confirm-all', async (req, res) => {
-  const id = parseId(req.params.id);
-  const parsed = allSchema.safeParse(req.body);
-  if (!id || !parsed.success) return res.status(400).json({ error: 'Enter the actual date' });
-  const { status, date, source } = parsed.data;
-  if (!paymentRecorder(req, res, source || undefined)) return;
-  try {
-    const who = await actor(req);
-    const set =
-      status === 'initiated'
-        ? sql`status = 'initiated', initiated_on = ${date}::date`
-        : sql`status = 'paid', paid_on = ${date}::date, initiated_on = COALESCE(initiated_on, ${date}::date)`;
-    const from = status === 'initiated' ? sql`('pending')` : sql`('pending', 'initiated')`;
-    // One statement: lock the run, move the lines, record an event for each.
-    // The run is marked as having a payment only if some line will move
-    // (e.g. not when everyone left is flagged with an issue).
-    const rows = await executeRawSql<{ userId: string }>(sql`
-      WITH b AS (
-        UPDATE work_log_pay_batches r
-        SET payment_recorded_at = CASE
-              WHEN EXISTS (SELECT 1 FROM work_log_pay_lines pl
-                           WHERE pl.batch_id = r.id AND pl.status IN ${from})
-              THEN COALESCE(r.payment_recorded_at, now())
-              ELSE r.payment_recorded_at END
-        WHERE r.id = ${id} AND r.status <> 'draft' AND NOT r.is_historical
-          AND ${snapshotReady(sql`r.id`)}
-        RETURNING r.id
-      ), l AS (
-        UPDATE work_log_pay_lines SET ${set}
-        WHERE batch_id IN (SELECT id FROM b) AND status IN ${from}
-        RETURNING user_id
-      ), ev AS (
-        INSERT INTO work_log_pay_events
-          (batch_id, action, user_id, effective_on, note, actor_id, actor_name)
-        SELECT ${eventValues(id, status, who, {
-          userId: sql`l.user_id`,
-          effectiveOn: date,
-          note: source ? `Source: ${source}` : null,
-        })} FROM l
-      )
-      SELECT user_id AS "userId" FROM l
-    `);
-    if (!rows.length) {
-      const batch = await getBatch(id);
-      if (!batch || batch.status === 'draft' || batch.isHistorical) {
-        return res.status(409).json({ error: 'Payments can only be recorded once the hours are approved' });
-      }
-      const [ready] = await executeRawSql<{ ok: boolean }>(sql`SELECT ${snapshotReady(id)} AS ok`);
-      if (!ready?.ok) {
-        return res
-          .status(409)
-          .json({ error: 'The approval is still being saved. Try again in a moment.' });
-      }
-    }
-    await syncBatchStatus(id);
-    logger.log(`[PAY RUNS] #${id} ${rows.length} lines -> ${status} by ${who.id}`);
-    res.json({ updated: rows.length });
-  } catch (error) {
-    logger.error('Error recording payments:', error);
     res.status(500).json({ error: 'Failed to save' });
   }
 });

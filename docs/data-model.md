@@ -511,7 +511,9 @@ Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) review work by
 Eastern Saturday–Friday weeks in fixed two-week periods. Finalizing a
 timesheet locks its selected entries and records them as paid. The
 hours-only CSV is available from timesheet history. Earlier entries that
-have never been included can carry forward into the next timesheet.
+have never been included can carry forward into the next timesheet. The retired
+`pay_hold_note` column remains in existing databases for historical notes.
+Payroll treats previously held entries as ordinary outstanding hours.
 Helpers are in `shared/work-log-pay.ts`. The routes are
 `server/routes/work-logs.ts` and `server/routes/work-log-pay.ts`.
 
@@ -532,8 +534,8 @@ erDiagram
         int hours
         int minutes
         timestamptz work_date "the day the work was done (Eastern)"
-        int pay_batch_id FK "NULL = outstanding"
-        text pay_hold_note "set = on hold, kept out of runs"
+        int pay_batch_id FK "pay run containing this entry"
+        boolean excluded_from_payroll "work log retained outside payroll"
         varchar entered_by_id FK "who typed it, when logged for someone else"
     }
     work_log_pay_batches {
@@ -585,7 +587,7 @@ erDiagram
 
 | Table | One row is | Notes |
 |---|---|---|
-| `work_logs` | One stretch of work one person logged on one day | Weeks on the Work Log page run Sunday–Saturday. `pay_batch_id` NULL = outstanding; set = in that pay run. One column means an entry can never be in two runs. Entries in an approved (or later) run are locked: nobody can edit or delete them until the run is reopened (`isWorkLogLocked()` in `shared/auth-utils.ts`; the routes also guard the UPDATE/DELETE in SQL). Entries in a draft run stay editable, since approval takes the snapshot. Backdated entries keep their work date and just show as outstanding until a run picks them up. `status`, `approved_by` and `approved_at` are unused leftovers from a planned approval step; don't build on them. |
+| `work_logs` | One stretch of work one person logged on one day | Weeks on the Work Log page run Sunday–Saturday. `pay_batch_id` identifies the pay run. An unassigned entry counts as outstanding unless `excluded_from_payroll` is set by a data correction. One column means an entry can never be in two runs. Entries in an approved (or later) run are locked: nobody can edit or delete them until the run is reopened (`isWorkLogLocked()` in `shared/auth-utils.ts`; the routes also guard the UPDATE/DELETE in SQL). Entries in a draft run stay editable, since approval takes the snapshot. Backdated entries keep their work date and just show as outstanding until a run picks them up. `status`, `approved_by` and `approved_at` are unused leftovers from a planned approval step; don't build on them. |
 | `work_log_pay_batches` | One person's payroll for one pay period (or their hours marked as paid before the app tracked it). On screen this is "Payroll"; in code it's a "pay run" | Payroll goes one contractor at a time: `user_id` is whose hours the run holds, and the payer gets one email per person. Runs made before that have `user_id` NULL and cover everyone. Lifecycle: draft (entries selectable; at most one draft per person, by unique index on `COALESCE(user_id, '')`) → approved (lines snapshotted, entries locked) → sent (report delivered; `sent_at`/`sent_to`/`sent_by_id`) → initiated (every line initiated or paid) → paid (every line paid). `payday` and `funds_expected_on` are the scheduled dates, fixed at creation; actual dates live on the lines. The report goes as one email per recipient; each attempt is a `report_sent` or `report_failed` event with its address in `recipient`, `sent_to` lists only who actually got it, and a retry goes only to recipients still missing. A recipient is "still missing" when their attempts since the latest approval all failed: a later success for someone else doesn't hide it, and a failed "send again" to someone who already got it doesn't count. A failure leaves the status alone. `send_claimed_at` stops two sends at once; `send_claim_token` says which send holds it (it is renewed before each email, each email is given 2 minutes, and only its holder releases it). Re-sending to someone already delivered to needs an explicit resend. Recording any payment sets `payment_recorded_at` (never cleared); a run with it set can't be reopened. Draft entry changes and approval are serialized on the run's own row (see the header of `server/routes/work-log-pay.ts`). Approval is two statements: leaving draft (which sets `approval_token`), then the snapshot, which only runs while the row still has that token. Sending and payments wait for the snapshot (the run has lines). An approval that left draft over two minutes ago without a snapshot is "unfinished": approving again finishes it, or it can be reopened (catch-up runs too). Discarding a draft deletes the row and `ON DELETE SET NULL` returns its entries to outstanding. Reopening an approved/sent run with no payment ever recorded sends it back to draft, deletes its lines and clears the current delivery (the events keep the history); a run that was ever approved can't then be discarded, since that would delete its history. A catch-up run (`is_historical`) is approved straight to paid on the date given. |
 | `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |

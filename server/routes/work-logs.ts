@@ -154,7 +154,7 @@ router.get('/', async (req, res) => {
         return res.status(400).json({ error: 'Invalid week cursor' });
       }
       // Aggregate the full authorized history, but return at most 50 week headings.
-      // Weeks run Sunday–Saturday (the app's week, and the biweekly pay period's).
+      // Work-log history uses Sunday–Saturday weeks.
       const [report] = await executeRawSql<{
         totals: { week: number; month: number; all: number; outstanding: number };
         anyInPayRuns: boolean;
@@ -168,7 +168,8 @@ router.get('/', async (req, res) => {
         ), entries AS (
           SELECT (${workLogs.workDate} AT TIME ZONE 'America/New_York')::date AS day,
                  ${workLogs.hours} * 60 + ${workLogs.minutes} AS minutes,
-                 ${workLogs.payBatchId} AS pay_batch_id
+                 ${workLogs.payBatchId} AS pay_batch_id,
+                 ${workLogs.excludedFromPayroll} AS excluded_from_payroll
           FROM ${workLogs} WHERE ${scope}
         ), weeks AS (
           SELECT day - EXTRACT(DOW FROM day)::int AS week,
@@ -182,7 +183,7 @@ router.get('/', async (req, res) => {
           'week', COALESCE(SUM(minutes) FILTER (WHERE day >= periods.week AND day < periods.week + 7), 0),
           'month', COALESCE(SUM(minutes) FILTER (WHERE date_trunc('month', day) = date_trunc('month', periods.today)), 0),
           'all', COALESCE(SUM(minutes), 0),
-          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day IS NOT NULL AND pay_batch_id IS NULL), 0)
+          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day IS NOT NULL AND pay_batch_id IS NULL AND NOT excluded_from_payroll), 0)
         ) AS totals,
         COALESCE(bool_or(pay_batch_id IS NOT NULL), false) AS "anyInPayRuns",
         to_char(periods.week, 'YYYY-MM-DD') AS "currentWeek",
@@ -558,7 +559,8 @@ router.post(
             'sharedWith', created_log.shared_with,
             'department', created_log.department,
             'teamId', created_log.team_id,
-            'payBatchId', created_log.pay_batch_id
+            'payBatchId', created_log.pay_batch_id,
+            'excludedFromPayroll', created_log.excluded_from_payroll
           ) AS log,
           timer_duration.elapsed_seconds AS "elapsedSeconds",
           (timer_duration.raw_minutes > 1440) AS capped
