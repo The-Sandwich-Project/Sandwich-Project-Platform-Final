@@ -511,7 +511,9 @@ Work Log page. Payroll staff (`WORK_LOGS_TIMESHEETS`) review work by
 Eastern Saturday–Friday weeks in fixed two-week periods. Finalizing a
 timesheet locks its selected entries and records them as paid. The
 hours-only CSV is available from timesheet history. Earlier entries that
-have never been included can carry forward into the next timesheet.
+have never been included can carry forward into the next timesheet. The retired
+`pay_hold_note` column remains in existing databases for historical notes.
+Payroll treats previously held entries as ordinary outstanding hours.
 Helpers are in `shared/work-log-pay.ts`. The routes are
 `server/routes/work-logs.ts` and `server/routes/work-log-pay.ts`.
 
@@ -533,7 +535,6 @@ erDiagram
         int minutes
         timestamptz work_date "the day the work was done (Eastern)"
         int pay_batch_id FK "NULL = outstanding"
-        text pay_hold_note "set = on hold, kept out of runs"
         varchar entered_by_id FK "who typed it, when logged for someone else"
     }
     work_log_pay_batches {

@@ -52,7 +52,7 @@ type Overview = {
   suggestedPeriod: PayPeriod;
   draftId: number | null;
   legacyDraftId: number | null;
-  /** The selected person's entries not in any payroll yet (holds included) */
+  /** The selected person's entries waiting for payroll */
   unpaidLogs: PayRunPerson['logs'];
   people: PayPersonSummary[];
   canPrepare: boolean;
@@ -66,7 +66,6 @@ type PayPersonSummary = {
   unpaidMinutes: number;
   /** Of those, approved and waiting for the payment to be recorded */
   awaitingPaymentMinutes: number;
-  onHold: number;
   draftId: number | null;
 };
 
@@ -371,7 +370,7 @@ function PeriodEntries({
                       <li key={log.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
                         <span>{formatShortDay(log.workDate)}</span>
                         <span>{formatMinutesAsHours(log.minutes)}</span>
-                        <PayStatusBadge status={log.status ?? 'outstanding'} holdNote={log.payHoldNote} />
+                        <PayStatusBadge status={log.status ?? 'outstanding'} />
                         <span className="basis-full break-words">{log.description}</span>
                       </li>
                     ))}
@@ -423,7 +422,6 @@ function PeopleSummary({
                         ({decimalHours(p.awaitingPaymentMinutes)} approved, awaiting payment)
                       </span>
                     )}
-                    {p.onHold > 0 && <span className="text-amber-800"> · {p.onHold} on hold</span>}
                   </td>
                   <td className="py-2 pl-2 text-right">
                     <Button size="sm" variant={p.draftId ? 'default' : 'outline'} onClick={() => onPick(p.userId)}>
@@ -497,13 +495,13 @@ function StartRun({
         />
         <p className="text-sm text-gray-600">
           Preparing payroll checks every entry above worked on or before{' '}
-          {formatDayKey(period.end)}, except those on hold. You can uncheck anything that shouldn't be paid yet, then
+          {formatDayKey(period.end)}. You can uncheck anything that shouldn't be paid yet, then
           finalize the timesheet. Selected entries are marked paid when you finalize.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
             className="bg-brand-orange hover:bg-brand-orange-dark text-white"
-            disabled={start.isPending || !overview.unpaidLogs.some((log) => !log.payHoldNote && log.workDate <= period.end)}
+            disabled={start.isPending || !overview.unpaidLogs.some((log) => log.workDate <= period.end)}
             onClick={() => start.mutate({ kind: 'regular', userId: personId, periodEnd: period.end })}
           >
             {start.isPending ? 'Starting...' : `Prepare payroll for ${formatPeriod(period.start, period.end)}`}
@@ -564,9 +562,8 @@ function UnpaidPreview({
       </div>
     );
   }
-  const onHold = logs.filter((l) => l.payHoldNote);
-  const afterPeriod = logs.filter((l) => !l.payHoldNote && l.workDate > period.end);
-  const included = logs.filter((l) => !l.payHoldNote && l.workDate <= period.end);
+  const afterPeriod = logs.filter((l) => l.workDate > period.end);
+  const included = logs.filter((l) => l.workDate <= period.end);
   const split = splitMinutes(included, period.start);
   const sum = (ls: typeof logs) => ls.reduce((t, l) => t + l.minutes, 0);
   const checkedLogs = logs.filter((l) => checked.has(l.id));
@@ -588,8 +585,7 @@ function UnpaidPreview({
             <span className="text-gray-700">
               This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
               this period, {decimalHours(split.backlog)} h from earlier periods)
-              {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}
-              {onHold.length > 0 && `; ${onHold.length} on hold`}.
+              {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}.
             </span>
           )}
         </div>
@@ -667,9 +663,7 @@ function UnpaidPreview({
             <div className="flex-1 min-w-0 flex flex-wrap items-start gap-2">
               <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
               <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
-              {log.payHoldNote ? (
-                <PayStatusBadge status="on_hold" holdNote={log.payHoldNote} />
-              ) : marking ? null : log.workDate > period.end ? (
+              {marking ? null : log.workDate > period.end ? (
                 <span className="text-gray-600">· after this period</span>
               ) : log.workDate < period.start ? (
                 <PayStatusBadge
@@ -691,13 +685,12 @@ function UnpaidPreview({
 // ---------------------------------------------------------------------------
 // Draft editor
 
-type Filter = 'all' | 'selected' | 'unselected' | 'earlier' | 'on_hold';
+type Filter = 'all' | 'selected' | 'unselected' | 'earlier';
 const FILTERS: [Filter, string][] = [
   ['all', 'All entries'],
   ['selected', 'Selected'],
   ['unselected', 'Not selected'],
   ['earlier', 'Earlier-period outstanding'],
-  ['on_hold', 'On hold'],
 ];
 
 function DraftRun({ runId }: { runId: number }) {
@@ -714,7 +707,6 @@ function DraftRun({ runId }: { runId: number }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<string[]>([]);
   const [approveOpen, setApproveOpen] = useState(false);
-  const [holdFor, setHoldFor] = useState<number | null>(null);
 
   const change = useMutation({
     mutationFn: async (body: { add?: number[]; remove?: number[] }) =>
@@ -722,16 +714,6 @@ function DraftRun({ runId }: { runId: number }) {
     onSuccess: () => invalidateAll(),
     onError: (err: any) =>
       toast({ title: 'Could not update payroll', description: err?.message, variant: 'destructive' }),
-  });
-  const hold = useMutation({
-    mutationFn: async ({ logId, note }: { logId: number; note: string | null }) =>
-      apiRequest('POST', `${KEY}/entries/${logId}/hold`, { note }),
-    onSuccess: () => {
-      setHoldFor(null);
-      invalidateAll();
-    },
-    onError: (err: any) =>
-      toast({ title: 'Could not update the entry', description: err?.message, variant: 'destructive' }),
   });
   const discard = useMutation({
     mutationFn: async () => apiRequest('DELETE', `${KEY}/runs/${runId}`),
@@ -741,7 +723,7 @@ function DraftRun({ runId }: { runId: number }) {
   // While an entry change is saving, or totals are reloading after one, the
   // screen may not match the server: don't let anyone approve from it.
   // A failed refetch keeps the old data on screen: treat that as stale too.
-  const syncing = change.isPending || hold.isPending || query.isFetching || query.isError;
+  const syncing = change.isPending || query.isFetching || query.isError;
 
   const data = query.data;
   const people = useMemo(() => {
@@ -761,7 +743,6 @@ function DraftRun({ runId }: { runId: number }) {
   const who = run.userId ? data.everyone.find((p) => p.userId === run.userId)?.name ?? null : null;
   const isSelected = (log: { payBatchId: number | null }) => log.payBatchId === run.id;
   const isEarlier = (log: { workDate: string }) => !run.isHistorical && log.workDate < run.periodStart;
-  const eligible = (log: { payHoldNote: string | null }) => !log.payHoldNote;
 
   const allLogs = people.flatMap((p) => p.logs);
   const selected = allLogs.filter(isSelected);
@@ -774,23 +755,21 @@ function DraftRun({ runId }: { runId: number }) {
       case 'selected':
         return isSelected(log);
       case 'unselected':
-        return !isSelected(log) && eligible(log);
+        return !isSelected(log);
       case 'earlier':
-        return isEarlier(log) && eligible(log);
-      case 'on_hold':
-        return !!log.payHoldNote;
+        return isEarlier(log);
       default:
         return true;
     }
   };
 
   const select = (logs: PayRunPerson['logs'], on: boolean) => {
-    const ids = logs.filter((l) => eligible(l) && isSelected(l) !== on).map((l) => l.id);
+    const ids = logs.filter((l) => isSelected(l) !== on).map((l) => l.id);
     if (ids.length) change.mutate(on ? { add: ids } : { remove: ids });
   };
   /** Select exactly `keep` out of `logs`: add what's missing, remove the rest. */
   const selectOnly = (logs: PayRunPerson['logs'], keep: (l: PayRunPerson['logs'][number]) => boolean) => {
-    const add = logs.filter((l) => eligible(l) && keep(l) && !isSelected(l)).map((l) => l.id);
+    const add = logs.filter((l) => keep(l) && !isSelected(l)).map((l) => l.id);
     const remove = logs.filter((l) => isSelected(l) && !keep(l)).map((l) => l.id);
     if (add.length || remove.length) change.mutate({ add, remove });
   };
@@ -864,8 +843,7 @@ function DraftRun({ runId }: { runId: number }) {
           {people.map((person) => {
             const personSelected = person.logs.filter(isSelected);
             const sel = splitMinutes(personSelected, run.periodStart);
-            const outstanding = person.logs.filter(eligible);
-            const earlier = outstanding.filter(isEarlier);
+            const earlier = person.logs.filter(isEarlier);
             const earlierMinutes = earlier.reduce((s, l) => s + l.minutes, 0);
             const shown = person.logs.filter(visible);
             return (
@@ -876,7 +854,7 @@ function DraftRun({ runId }: { runId: number }) {
                     <span className="text-sm text-gray-700">
                       {person.logs.length === 0
                         ? 'No outstanding hours'
-                        : `${decimalHours(sel.total)} h selected of ${decimalHours(outstanding.reduce((s, l) => s + l.minutes, 0))} h`}
+                        : `${decimalHours(sel.total)} h selected of ${decimalHours(person.logs.reduce((s, l) => s + l.minutes, 0))} h`}
                     </span>
                   </span>
                 </AccordionTrigger>
@@ -934,7 +912,7 @@ function DraftRun({ runId }: { runId: number }) {
                           <Checkbox
                             className="mt-1"
                             checked={checked}
-                            disabled={!eligible(log) || change.isPending}
+                            disabled={change.isPending}
                             aria-label={`Include ${formatDayKey(log.workDate)} entry`}
                             onCheckedChange={(on) => change.mutate(on ? { add: [log.id] } : { remove: [log.id] })}
                           />
@@ -946,9 +924,7 @@ function DraftRun({ runId }: { runId: number }) {
                               <span className="text-brand-orange font-medium">
                                 {formatMinutesAsHours(log.minutes)}
                               </span>
-                              {log.payHoldNote ? (
-                                <PayStatusBadge status="on_hold" holdNote={log.payHoldNote} />
-                              ) : checked ? (
+                              {checked ? (
                                 <PayStatusBadge status="in_draft" />
                               ) : (
                                 <PayStatusBadge
@@ -975,28 +951,6 @@ function DraftRun({ runId }: { runId: number }) {
                             </div>
                             <div className="text-sm text-gray-800 break-words">{log.description}</div>
                           </div>
-                          {/* Actions, styled as buttons so they don't read as a status */}
-                          {log.payHoldNote ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="shrink-0"
-                              disabled={hold.isPending}
-                              onClick={() => hold.mutate({ logId: log.id, note: null })}
-                            >
-                              Clear hold
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="shrink-0 text-gray-600"
-                              title="Keep this entry out of payroll until a question about it is answered"
-                              onClick={() => setHoldFor(log.id)}
-                            >
-                              Put on hold…
-                            </Button>
-                          )}
                         </li>
                       );
                     })}
@@ -1034,53 +988,7 @@ function DraftRun({ runId }: { runId: number }) {
           onClose={() => setApproveOpen(false)}
         />
       )}
-      {holdFor !== null && (
-        <HoldDialog
-          pending={hold.isPending}
-          onClose={() => setHoldFor(null)}
-          onSave={(note) => hold.mutate({ logId: holdFor, note })}
-        />
-      )}
     </Card>
-  );
-}
-
-function HoldDialog({
-  pending,
-  onClose,
-  onSave,
-}: {
-  pending: boolean;
-  onClose: () => void;
-  onSave: (note: string) => void;
-}) {
-  const [note, setNote] = useState('');
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Put this entry on hold</DialogTitle>
-          <DialogDescription>
-            It stays unpaid and out of payroll until you clear the hold. The person sees the
-            note on their own log.
-          </DialogDescription>
-        </DialogHeader>
-        <Textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="What needs clarifying?"
-          rows={3}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={!note.trim() || pending} onClick={() => onSave(note.trim())}>
-            Put on hold
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

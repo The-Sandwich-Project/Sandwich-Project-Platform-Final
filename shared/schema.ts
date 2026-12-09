@@ -4408,7 +4408,6 @@ export const workLogs = pgTable('work_logs', {
   payBatchId: integer('pay_batch_id').references(() => workLogPayBatches.id, {
     onDelete: 'set null',
   }),
-  payHoldNote: text('pay_hold_note'), // set = on hold, kept out of pay runs
   // Who typed it in, when someone logs hours for another person
   enteredById: varchar('entered_by_id').references(() => users.id, {
     onDelete: 'set null',

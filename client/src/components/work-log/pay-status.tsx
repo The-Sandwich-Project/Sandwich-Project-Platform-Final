@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   BadgeCheck,
   CheckCircle2,
   CircleDot,
@@ -51,13 +50,11 @@ export function formatWeekRange(weekStart: string): string {
   return formatPeriod(weekStart, addDaysToKey(weekStart, 6));
 }
 
-/** '15:00' -> '3:00pm' */
 
 // Color is never the only signal: every badge has an icon and words.
 const STYLE: Record<LogPayStatus | 'earlier', { className: string; Icon: typeof CircleDot }> = {
   outstanding: { className: 'bg-blue-50 text-blue-800 border-blue-200', Icon: CircleDot },
   earlier: { className: 'bg-amber-50 text-amber-900 border-amber-300', Icon: History },
-  on_hold: { className: 'bg-orange-50 text-orange-900 border-orange-300', Icon: AlertTriangle },
   in_draft: { className: 'bg-brand-tint text-brand-ink border-brand-light-blue/50', Icon: ListChecks },
   approved: { className: 'bg-white text-brand-primary border-brand-primary/40', Icon: BadgeCheck },
   sent: { className: 'bg-white text-brand-primary border-brand-primary/40', Icon: Send },
@@ -73,7 +70,6 @@ export function PayStatusBadge({
   payday,
   paidOn,
   initiatedOn,
-  holdNote,
 }: {
   status: LogPayStatus;
   /** Outstanding and worked before the current pay period */
@@ -83,7 +79,6 @@ export function PayStatusBadge({
   payday?: string | null;
   paidOn?: string | null;
   initiatedOn?: string | null;
-  holdNote?: string | null;
 }) {
   const key = status === 'outstanding' && earlierPeriod ? 'earlier' : status;
   const { className, Icon } = STYLE[key];
@@ -101,11 +96,9 @@ export function PayStatusBadge({
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm ${className}`}
-      title={holdNote ? `On hold: ${holdNote}` : undefined}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       {label}
-      {status === 'on_hold' && holdNote ? `: ${holdNote}` : ''}
     </span>
   );
 }

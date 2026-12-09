@@ -911,13 +911,10 @@ export default function WorkLogPage() {
                                     Other user
                                   </span>
                                 )}
-                                {(summary.anyInPayRuns ||
-                                  log.payBatchId != null ||
-                                  log.payHoldNote) && (
+                                {(summary.anyInPayRuns || log.payBatchId != null) && (
                                   <PayStatusBadge
                                     status={logPayStatus({
                                       payBatchId: log.payBatchId,
-                                      payHoldNote: log.payHoldNote,
                                       batchStatus: log.payBatchStatus,
                                       lineStatus: log.payLineStatus,
                                     })}
@@ -934,7 +931,6 @@ export default function WorkLogPage() {
                                     payday={log.payday}
                                     paidOn={log.paidOn}
                                     initiatedOn={log.initiatedOn}
-                                    holdNote={log.payHoldNote}
                                   />
                                 )}
                                 {log.enteredById &&
