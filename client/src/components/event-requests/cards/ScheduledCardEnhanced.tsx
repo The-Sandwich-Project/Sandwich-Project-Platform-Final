@@ -81,7 +81,7 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { MultiRecipientSelector } from '@/components/ui/multi-recipient-selector';
 import { getMissingIntakeInfo } from '@/lib/event-request-validation';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
-import { InstructionsSection } from '../form-sections/InstructionsSection';
+import { InstructionsSection, SHOW_VOLUNTEER_INSTRUCTIONS } from '../form-sections/InstructionsSection';
 import { MlkDayBadge } from '@/components/event-requests/MlkDayBadge';
 import { MissingDriverTimeBadge } from '@/components/event-requests/MissingDriverTimeBadge';
 import { RefrigerationWarningBadge } from '@/components/event-requests/RefrigerationWarningBadge';
@@ -3788,8 +3788,8 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
 
             {/* Group 3 — Team coordination. (The "Message" button was removed:
                 the team doesn't message about events from here.) */}
-            {canEdit && <div className="h-6 w-px bg-slate-200 mx-0.5" aria-hidden="true" />}
-            {canEdit && (
+            {canEdit && SHOW_VOLUNTEER_INSTRUCTIONS && <div className="h-6 w-px bg-slate-200 mx-0.5" aria-hidden="true" />}
+            {canEdit && SHOW_VOLUNTEER_INSTRUCTIONS && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
