@@ -590,3 +590,7 @@ erDiagram
 | `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
 | `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |
+
+## Application settings
+
+The `app_settings` table stores application-wide key–value settings such as the annual sandwich goal. The setting key is the primary key. Each row records its most recent update time and editor.
