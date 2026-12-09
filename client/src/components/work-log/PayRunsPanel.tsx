@@ -293,7 +293,7 @@ export function PayRunsPanel({
                       )}
                       <span className="font-medium">
                         {run.isHistorical
-                          ? `Paid before the app, through ${formatDayKey(run.periodEnd)}`
+                          ? `Paid before the app (work from ${formatPeriod(run.periodStart, run.periodEnd)})`
                           : formatPeriod(run.periodStart, run.periodEnd)}
                       </span>
                       <span className="text-gray-600">
@@ -432,14 +432,10 @@ function StartRun({
     ? chosenEnd
     : overview.suggestedPeriod.end;
   const period = shiftPeriod(periodEnd, 0, overview.schedule);
-  const [catchUpOpen, setCatchUpOpen] = useState(false);
 
   const start = useMutation({
     mutationFn: async (body: object) => apiRequest('POST', `${KEY}/runs`, body),
-    onSuccess: () => {
-      setCatchUpOpen(false);
-      invalidateAll();
-    },
+    onSuccess: () => invalidateAll(),
     onError: (err: any) =>
       toast({ title: 'Could not start payroll', description: err?.message, variant: 'destructive' }),
   });
@@ -474,7 +470,13 @@ function StartRun({
             →
           </Button>
         </div>
-        <UnpaidPreview logs={overview.unpaidLogs} period={period} personName={personName} />
+        <UnpaidPreview
+          logs={overview.unpaidLogs}
+          period={period}
+          personId={personId}
+          personName={personName}
+          today={overview.today}
+        />
         <p className="text-sm text-gray-600">
           Preparing payroll checks every entry above worked on or before{' '}
           {formatDayKey(period.end)}, except those on hold. You can uncheck anything that shouldn't be paid yet, then
@@ -488,33 +490,56 @@ function StartRun({
           >
             {start.isPending ? 'Starting...' : `Prepare payroll for ${formatPeriod(period.start, period.end)}`}
           </Button>
-          <Button variant="outline" onClick={() => setCatchUpOpen(true)}>
-            Mark hours already paid (before the app)
-          </Button>
         </div>
       </CardContent>
-      {catchUpOpen && (
-        <CatchUpDialog
-          personName={personName}
-          pending={start.isPending}
-          onClose={() => setCatchUpOpen(false)}
-          onStart={(through, paidOn) => start.mutate({ kind: 'catch_up', userId: personId, through, paidOn })}
-        />
-      )}
     </Card>
   );
 }
 
-/** The person's unpaid hours, before payroll is prepared: what it would include. */
+/**
+ * The person's hours not in payroll yet: what payroll for the chosen period
+ * would include. "Mark already paid" turns the list into checkboxes for
+ * hours paid before the app tracked it: check them, give the date they were
+ * paid, done. Repeat for hours paid on another date.
+ */
 function UnpaidPreview({
   logs,
   period,
+  personId,
   personName,
+  today,
 }: {
   logs: PayRunPerson['logs'];
   period: PayPeriod;
+  personId: string;
   personName: string;
+  today: string;
 }) {
+  const { toast } = useToast();
+  const [marking, setMarking] = useState(false);
+  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [paidOn, setPaidOn] = useState('');
+  const markPaid = useMutation({
+    mutationFn: async () =>
+      (await apiRequest('POST', `${KEY}/mark-paid`, {
+        userId: personId,
+        entryIds: [...checked],
+        paidOn,
+      })) as { marked: number; skipped: number },
+    onSuccess: (result) => {
+      toast({
+        title: `${result.marked} ${result.marked === 1 ? 'entry' : 'entries'} marked paid on ${formatShortDay(paidOn)}`,
+        description: result.skipped
+          ? `${result.skipped} couldn't be marked (already in payroll).`
+          : 'Undo it under Approved payroll if that was a mistake.',
+      });
+      setChecked(new Set());
+      invalidateAll();
+    },
+    onError: (err: any) =>
+      toast({ title: 'Could not mark them paid', description: err?.message, variant: 'destructive' }),
+  });
+
   if (logs.length === 0) {
     return (
       <div className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
@@ -528,85 +553,104 @@ function UnpaidPreview({
   const included = logs.filter((l) => !l.payHoldNote && l.workDate <= period.end);
   const split = splitMinutes(included, period.start);
   const sum = (ls: typeof logs) => ls.reduce((t, l) => t + l.minutes, 0);
+  const checkedLogs = logs.filter((l) => checked.has(l.id));
+  const toggle = (id: number, on: boolean) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   return (
     <div className="space-y-2">
-      <div className="text-sm text-gray-900">
-        <span className="font-semibold">{decimalHours(sum(logs))} h not in payroll yet</span> across{' '}
-        {logs.length} {logs.length === 1 ? 'entry' : 'entries'}.{' '}
-        <span className="text-gray-700">
-          This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
-          this period, {decimalHours(split.backlog)} h from earlier periods)
-          {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}
-          {onHold.length > 0 && `; ${onHold.length} on hold`}.
-        </span>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="text-sm text-gray-900">
+          <span className="font-semibold">{decimalHours(sum(logs))} h not in payroll yet</span> across{' '}
+          {logs.length} {logs.length === 1 ? 'entry' : 'entries'}.{' '}
+          {!marking && (
+            <span className="text-gray-700">
+              This payroll would include {decimalHours(split.total)} h ({decimalHours(split.period)} h in
+              this period, {decimalHours(split.backlog)} h from earlier periods)
+              {afterPeriod.length > 0 && `; ${decimalHours(sum(afterPeriod))} h worked after ${formatShortDay(period.end)} waits for the next one`}
+              {onHold.length > 0 && `; ${onHold.length} on hold`}.
+            </span>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant={marking ? 'default' : 'outline'}
+          onClick={() => {
+            setMarking((m) => !m);
+            setChecked(new Set());
+          }}
+        >
+          {marking ? 'Done marking paid' : 'Mark already paid…'}
+        </Button>
       </div>
+
+      {marking && (
+        <div className="rounded border border-brand-light-blue bg-blue-50 p-3 space-y-2 text-sm text-gray-900">
+          <div>
+            Check the entries {personName} was already paid for before the app tracked payroll,
+            enter the date they were paid, and click Mark paid. Paid on different dates? Do one
+            date at a time.
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setChecked(new Set(logs.map((l) => l.id)))}>
+              Check all
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setChecked(new Set())}>
+              Clear
+            </Button>
+            <label className="text-sm font-medium text-gray-700">
+              Paid on
+              <Input type="date" max={today} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            </label>
+            <Button
+              size="sm"
+              className="bg-brand-orange hover:bg-brand-orange-dark text-white"
+              disabled={checkedLogs.length === 0 || !paidOn || paidOn > today || markPaid.isPending}
+              onClick={() => markPaid.mutate()}
+            >
+              {markPaid.isPending
+                ? 'Saving...'
+                : checkedLogs.length
+                  ? `Mark ${checkedLogs.length} paid (${decimalHours(sum(checkedLogs))} h)${paidOn ? ` on ${formatShortDay(paidOn)}` : ''}`
+                  : 'Mark paid'}
+            </Button>
+          </div>
+        </div>
+      )}
+
       <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100 rounded border border-gray-200">
         {logs.map((log) => (
-          <li key={log.id} className="px-3 py-2 flex flex-wrap items-start gap-2 text-sm">
-            <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
-            <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
-            {log.payHoldNote ? (
-              <PayStatusBadge status="on_hold" holdNote={log.payHoldNote} />
-            ) : log.workDate > period.end ? (
-              <span className="text-gray-600">· after this period</span>
-            ) : log.workDate < period.start ? (
-              <PayStatusBadge status="outstanding" earlierPeriod />
-            ) : null}
-            {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
-            <span className="basis-full text-gray-800 break-words">{log.description}</span>
+          <li key={log.id} className="px-3 py-2 flex items-start gap-3 text-sm">
+            {marking && (
+              <Checkbox
+                className="mt-1"
+                checked={checked.has(log.id)}
+                aria-label={`Already paid: ${formatShortDay(log.workDate)} entry`}
+                onCheckedChange={(on) => toggle(log.id, on === true)}
+              />
+            )}
+            <div className="flex-1 min-w-0 flex flex-wrap items-start gap-2">
+              <span className="font-medium text-gray-900 whitespace-nowrap">{formatShortDay(log.workDate)}</span>
+              <span className="text-brand-orange font-medium">{formatMinutesAsHours(log.minutes)}</span>
+              {log.payHoldNote ? (
+                <PayStatusBadge status="on_hold" holdNote={log.payHoldNote} />
+              ) : marking ? null : log.workDate > period.end ? (
+                <span className="text-gray-600">· after this period</span>
+              ) : log.workDate < period.start ? (
+                <PayStatusBadge status="outstanding" earlierPeriod />
+              ) : null}
+              {log.enteredByName && <span className="text-gray-600">· entered by {log.enteredByName}</span>}
+              <span className="basis-full text-gray-800 break-words">{log.description}</span>
+            </div>
           </li>
         ))}
       </ul>
     </div>
-  );
-}
-
-function CatchUpDialog({
-  personName,
-  pending,
-  onClose,
-  onStart,
-}: {
-  personName: string;
-  pending: boolean;
-  onClose: () => void;
-  onStart: (through: string, paidOn: string) => void;
-}) {
-  const [through, setThrough] = useState('');
-  const [paidOn, setPaidOn] = useState('');
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Mark {personName}'s hours already paid</DialogTitle>
-          <DialogDescription>
-            For hours {personName} was already paid for before payroll was tracked in the app.
-            Next you'll see their entries up to the date below and check exactly which ones were
-            paid (check all, then uncheck any that weren't). Those are marked paid on the date you
-            give and locked. Anything left unchecked stays unpaid. Repeat for each past payment
-            date if they were paid more than once.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <label className="block text-sm font-medium text-gray-700">
-            Show entries worked on or before
-            <Input type="date" value={through} onChange={(e) => setThrough(e.target.value)} />
-          </label>
-          <label className="block text-sm font-medium text-gray-700">
-            They were paid on
-            <Input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-          </label>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={!through || !paidOn || pending} onClick={() => onStart(through, paidOn)}>
-            Continue
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -1126,6 +1170,16 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
     onError: (err: any) =>
       toast({ title: 'Could not reopen', description: err?.message, variant: 'destructive' }),
   });
+  // Hours marked paid before the app: undo puts them back to not paid
+  const undoPaid = useMutation({
+    mutationFn: async () => apiRequest('DELETE', `${KEY}/runs/${runId}`),
+    onSuccess: () => {
+      invalidateAll();
+      toast({ title: 'Undone: those hours are back to not paid' });
+    },
+    onError: (err: any) =>
+      toast({ title: 'Could not undo', description: err?.message, variant: 'destructive' }),
+  });
   // An approval that stopped partway (approved, but its snapshot never saved)
   const finishApproval = useMutation({
     mutationFn: async () => apiRequest('POST', `${KEY}/runs/${runId}/approve`, {}),
@@ -1427,6 +1481,19 @@ function RunDetailView({ runId, overview }: { runId: number; overview: Overview 
         >
           Download CSV
         </Button>
+        {overview.canPrepare && run.isHistorical && (
+          <Button
+            variant="ghost"
+            className="text-gray-600"
+            disabled={undoPaid.isPending}
+            onClick={() => {
+              if (window.confirm('Undo this? These hours go back to not paid, and this record is removed.'))
+                undoPaid.mutate();
+            }}
+          >
+            Undo (back to not paid)
+          </Button>
+        )}
         {overview.canPrepare && !run.isHistorical && !anyStarted && (
           <Button
             variant="ghost"
