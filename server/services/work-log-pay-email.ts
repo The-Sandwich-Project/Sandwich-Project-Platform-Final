@@ -80,8 +80,8 @@ export function buildPayRunEmail(input: PayRunEmailInput) {
     ? 'For your records. Check the Payroll tab for any payment corrections.'
     : `Payday ${formatDayKey(run.payday, true)} · arrives ${formatDayKey(input.arrives, true)}`;
   const csvMessage = referenceOnly
-    ? 'An hours-only CSV is attached for your records.'
-    : "A spreadsheet version (CSV) is attached. Once payments go out, mark the run paid on the Work Log page’s Payroll tab (or reply with the payment date).";
+    ? 'A printable timesheet PDF and an hours-only CSV are attached for your records.'
+    : "A printable timesheet PDF and a CSV are attached. Once payments go out, mark the run paid on the Work Log page’s Payroll tab (or reply with the payment date).";
 
   const cell = 'padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;';
   const head = `${cell}text-align:left;background:#f3f4f6;font-weight:600;`;

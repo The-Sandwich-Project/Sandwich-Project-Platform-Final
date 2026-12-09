@@ -542,8 +542,7 @@ export default function WorkLogPage() {
       )}
 
       {tab === 'pay' && showPayRuns ? (
-        // Payroll goes one person at a time: the dropdown above picks whose
-        <PayRunsPanel personId={personId} onPickPerson={setPersonId} />
+        <PayRunsPanel personId={personId} />
       ) : (
       <>
 
