@@ -1412,7 +1412,7 @@ export default function Dashboard({
           <div className="flex-1 overflow-hidden w-full md:w-auto relative z-10 bg-[#F6F9FA] min-w-0 min-h-0 flex flex-col">
             {/* Multi-View Toolbar */}
             <MultiViewToolbar currentSection={activeSection} />
-            {activeSection !== 'work-log' && <WorkTimerBanner href="/dashboard/work-log" />}
+            {activeSection !== 'work-log' && <WorkTimerBanner href="/?section=work-log" />}
 
             {/* Content Area */}
             <div className="flex-1 min-h-0 overflow-hidden">
