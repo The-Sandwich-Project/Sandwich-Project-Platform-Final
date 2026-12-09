@@ -1526,7 +1526,9 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 formData={formData as EventFormData}
                 setFormData={setFormData}
                 eventRequestId={eventRequest?.id}
-                showDestination={['scheduled', 'rescheduled', 'completed'].includes(formData.status)}
+                // Intake doesn't know destinations until the day before (Nov 11 review),
+                // so only show them once the event is completed.
+                showDestination={formData.status === 'completed'}
               />
 
               {/* Refrigeration */}
