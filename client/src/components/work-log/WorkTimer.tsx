@@ -147,8 +147,10 @@ export function WorkTimerControls({ allowDiscard = false }: { allowDiscard?: boo
 }
 
 export function WorkTimerBanner({ href }: { href: string }) {
-  const { canAdd, timer, query } = useWorkTimer();
-  if (!canAdd) return null;
+  // The mobile shell is also used by public pages.
+  const controller = useContext(WorkTimerContext);
+  if (!controller?.canAdd) return null;
+  const { timer, query } = controller;
 
   return (
     <section aria-label="Work timer" className="shrink-0 border-b border-brand-light-blue bg-brand-tint px-3 py-1.5 text-brand-ink">
