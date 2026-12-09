@@ -21,6 +21,7 @@ import { sql, relations } from 'drizzle-orm';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { toDateOnlyKey } from './date-utils';
+import { EVENT_STATUSES } from './event-status-workflow';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?$/;
@@ -971,7 +972,11 @@ export const sandwichCollections = pgTable('sandwich_collections', {
   deletedAt: timestamp('deleted_at'), // When this record was soft-deleted
   deletedBy: text('deleted_by'), // User ID who deleted this record
   // Link to event request (for group events that came from formal event requests)
-  eventRequestId: integer('event_request_id'), // Links collection to event request
+  // Links collection to event request. SET NULL: collections are the source
+  // of truth for sandwich counts and must survive if the event row goes.
+  eventRequestId: integer('event_request_id').references((): AnyPgColumn => eventRequests.id, {
+    onDelete: 'set null',
+  }),
 });
 
 // Authoritative weekly collections from Scott's Excel tracking system
@@ -3291,6 +3296,13 @@ export const eventRequests = pgTable(
     ),
     createdAtIdx: index('idx_event_requests_created_at').on(table.createdAt),
     scheduledDateIdx: index('idx_event_requests_scheduled_date').on(table.scheduledEventDate),
+    // Limits which VALUES status can hold, not which transitions happen: staff
+    // can still move any event to any status (e.g. new -> completed).
+    // migrations/20261213_event_domain_foreign_keys.sql
+    statusCheck: check(
+      'event_requests_status_check',
+      sql.raw(`status IN (${EVENT_STATUSES.map((s) => `'${s}'`).join(', ')})`)
+    ),
   })
 );
 
@@ -3352,8 +3364,14 @@ export const eventVolunteers = pgTable(
   'event_volunteers',
   {
     id: serial('id').primaryKey(),
-    eventRequestId: integer('event_request_id').notNull(), // Reference to event_requests.id
-    volunteerUserId: varchar('volunteer_user_id'), // Reference to users.id for registered users
+    // A signup means nothing without its event: CASCADE.
+    eventRequestId: integer('event_request_id')
+      .notNull()
+      .references((): AnyPgColumn => eventRequests.id, { onDelete: 'cascade' }),
+    // Registered user, if any. Optional link (volunteer_name keeps who it was): SET NULL.
+    volunteerUserId: varchar('volunteer_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     volunteerName: varchar('volunteer_name'), // Name for non-registered volunteers
     volunteerEmail: varchar('volunteer_email'), // Email for non-registered volunteers
     volunteerPhone: varchar('volunteer_phone'), // Phone for non-registered volunteers
@@ -3389,8 +3407,13 @@ export const eventVolunteerDeclines = pgTable(
   'event_volunteer_declines',
   {
     id: serial('id').primaryKey(),
-    eventRequestId: integer('event_request_id').notNull(),
-    volunteerUserId: varchar('volunteer_user_id').notNull(),
+    // "I can't help with this event": meaningless without the event or the person.
+    eventRequestId: integer('event_request_id')
+      .notNull()
+      .references((): AnyPgColumn => eventRequests.id, { onDelete: 'cascade' }),
+    volunteerUserId: varchar('volunteer_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     volunteerName: varchar('volunteer_name'),
     volunteerEmail: varchar('volunteer_email'),
     volunteerPhone: varchar('volunteer_phone'),
@@ -3413,12 +3436,17 @@ export const eventReminders = pgTable(
   'event_reminders',
   {
     id: serial('id').primaryKey(),
-    eventRequestId: integer('event_request_id').notNull(), // Reference to event_requests.id
+    eventRequestId: integer('event_request_id')
+      .notNull()
+      .references((): AnyPgColumn => eventRequests.id, { onDelete: 'cascade' }),
     title: varchar('title').notNull(), // Brief description of the reminder
     description: text('description'), // Detailed notes about what needs to be done
     reminderType: varchar('reminder_type').notNull(), // 'follow_up', 'toolkit_send', 'post_event', 'postponed_followup', 'custom'
     dueDate: timestamp('due_date').notNull(), // When this reminder should trigger
-    assignedToUserId: varchar('assigned_to_user_id'), // User ID responsible for this task
+    // User responsible for this task. Optional (assigned_to_name keeps the name): SET NULL.
+    assignedToUserId: varchar('assigned_to_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     assignedToName: varchar('assigned_to_name'), // Name of assigned person
     status: varchar('status').notNull().default('pending'), // 'pending', 'in_progress', 'completed', 'cancelled'
     priority: varchar('priority').notNull().default('medium'), // 'low', 'medium', 'high', 'urgent'
@@ -3455,8 +3483,13 @@ export const eventCheckInReminders = pgTable(
   'event_check_in_reminders',
   {
     id: serial('id').primaryKey(),
-    eventRequestId: integer('event_request_id').notNull(),
-    userId: varchar('user_id').notNull(), // TSP contact who set and receives the reminder
+    // Per-person alert settings for one event: CASCADE from both sides.
+    eventRequestId: integer('event_request_id')
+      .notNull()
+      .references((): AnyPgColumn => eventRequests.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // TSP contact who set and receives the reminder
     ruleType: varchar('rule_type').notNull().default('general_checkin'), // Type of reminder rule
     enabled: boolean('enabled').notNull().default(true),
     thresholdDays: integer('threshold_days').default(7), // Days threshold for condition (e.g., "no contact in X days", "X days before event")
@@ -3516,8 +3549,13 @@ export const eventReminderSnoozes = pgTable(
   'event_reminder_snoozes',
   {
     id: serial('id').primaryKey(),
-    eventRequestId: integer('event_request_id').notNull(),
-    userId: varchar('user_id').notNull(),
+    // A person's snooze on one event's alerts: CASCADE from both sides.
+    eventRequestId: integer('event_request_id')
+      .notNull()
+      .references((): AnyPgColumn => eventRequests.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     snoozeType: varchar('snooze_type').notNull(), // 'timed', 'until_date', 'until_contact'
     // Which alert this snooze silences ("remind me again in N days" on one
     // alert in the daily email). NULL = every alert for the event (legacy).
@@ -3571,10 +3609,16 @@ export const eventCollaborationComments = pgTable(
   {
     id: serial('id').primaryKey(),
     eventRequestId: integer('event_request_id').notNull().references(() => eventRequests.id, { onDelete: 'cascade' }),
-    userId: varchar('user_id').notNull().references(() => users.id),
+    // History: RESTRICT (deactivate the user instead of deleting them).
+    userId: varchar('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
     userName: varchar('user_name').notNull(),
     content: text('content').notNull(),
-    parentCommentId: integer('parent_comment_id'), // For threaded replies
+    // For threaded replies. SET NULL: deleting a comment keeps its replies
+    // (they become top-level) instead of deleting other people's words.
+    parentCommentId: integer('parent_comment_id').references(
+      (): AnyPgColumn => eventCollaborationComments.id,
+      { onDelete: 'set null' }
+    ),
     editedAt: timestamp('edited_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -3593,7 +3637,7 @@ export const eventPostEventNotes = pgTable(
   {
     id: serial('id').primaryKey(),
     eventRequestId: integer('event_request_id').notNull().references(() => eventRequests.id, { onDelete: 'cascade' }),
-    userId: varchar('user_id').notNull().references(() => users.id),
+    userId: varchar('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }), // History
     userName: varchar('user_name').notNull(),
     content: text('content').notNull(),
     editedAt: timestamp('edited_at'),
@@ -3631,7 +3675,8 @@ export const eventFieldLocks = pgTable(
     id: serial('id').primaryKey(),
     eventRequestId: integer('event_request_id').notNull().references(() => eventRequests.id, { onDelete: 'cascade' }),
     fieldName: varchar('field_name').notNull(), // Name of the field being edited
-    lockedBy: varchar('locked_by').notNull().references(() => users.id),
+    // Locks expire after minutes; a leftover one must not block deleting a user.
+    lockedBy: varchar('locked_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
     lockedByName: varchar('locked_by_name').notNull(),
     lockedAt: timestamp('locked_at').defaultNow().notNull(),
     expiresAt: timestamp('expires_at').notNull(), // Auto-expire locks after 5 minutes
@@ -3652,7 +3697,7 @@ export const eventEditRevisions = pgTable(
     fieldName: varchar('field_name').notNull(), // Name of the field changed
     oldValue: text('old_value'), // Previous value (JSON-stringified for complex types)
     newValue: text('new_value'), // New value (JSON-stringified for complex types)
-    changedBy: varchar('changed_by').notNull().references(() => users.id),
+    changedBy: varchar('changed_by').notNull().references(() => users.id, { onDelete: 'restrict' }), // History
     changedByName: varchar('changed_by_name').notNull(),
     changeType: varchar('change_type').notNull(), // 'create', 'update', 'delete'
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -3663,6 +3708,89 @@ export const eventEditRevisions = pgTable(
     createdAtIdx: index('idx_event_edit_revisions_created_at').on(table.createdAt),
   })
 );
+
+// How the event tables connect (CLAUDE.md schema rule 3). Each one(...) is a
+// real foreign key, created in migrations/20261213_event_domain_foreign_keys.sql
+// or an earlier migration.
+export const eventRequestsRelations = relations(eventRequests, ({ many }) => ({
+  volunteers: many(eventVolunteers),
+  volunteerDeclines: many(eventVolunteerDeclines),
+  reminders: many(eventReminders),
+  checkInReminders: many(eventCheckInReminders),
+  reminderSnoozes: many(eventReminderSnoozes),
+  collections: many(sandwichCollections),
+  collaborationComments: many(eventCollaborationComments),
+  postEventNotes: many(eventPostEventNotes),
+  fieldLocks: many(eventFieldLocks),
+  editRevisions: many(eventEditRevisions),
+  proposedSheetChanges: many(proposedSheetChanges),
+  tspContactFollowups: many(tspContactFollowups),
+  emailLogs: many(emailLogs),
+}));
+
+export const eventVolunteersRelations = relations(eventVolunteers, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventVolunteers.eventRequestId], references: [eventRequests.id] }),
+  volunteerUser: one(users, { fields: [eventVolunteers.volunteerUserId], references: [users.id] }),
+}));
+
+export const eventVolunteerDeclinesRelations = relations(eventVolunteerDeclines, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventVolunteerDeclines.eventRequestId], references: [eventRequests.id] }),
+  volunteerUser: one(users, { fields: [eventVolunteerDeclines.volunteerUserId], references: [users.id] }),
+}));
+
+export const eventRemindersRelations = relations(eventReminders, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventReminders.eventRequestId], references: [eventRequests.id] }),
+  assignedToUser: one(users, { fields: [eventReminders.assignedToUserId], references: [users.id] }),
+}));
+
+export const eventCheckInRemindersRelations = relations(eventCheckInReminders, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventCheckInReminders.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventCheckInReminders.userId], references: [users.id] }),
+}));
+
+export const eventReminderSnoozesRelations = relations(eventReminderSnoozes, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventReminderSnoozes.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventReminderSnoozes.userId], references: [users.id] }),
+}));
+
+export const eventCollaborationCommentsRelations = relations(eventCollaborationComments, ({ one, many }) => ({
+  event: one(eventRequests, { fields: [eventCollaborationComments.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventCollaborationComments.userId], references: [users.id] }),
+  parentComment: one(eventCollaborationComments, {
+    fields: [eventCollaborationComments.parentCommentId],
+    references: [eventCollaborationComments.id],
+    relationName: 'commentReplies',
+  }),
+  replies: many(eventCollaborationComments, { relationName: 'commentReplies' }),
+  likes: many(eventCollaborationCommentLikes),
+}));
+
+export const eventCollaborationCommentLikesRelations = relations(eventCollaborationCommentLikes, ({ one }) => ({
+  comment: one(eventCollaborationComments, {
+    fields: [eventCollaborationCommentLikes.commentId],
+    references: [eventCollaborationComments.id],
+  }),
+  user: one(users, { fields: [eventCollaborationCommentLikes.userId], references: [users.id] }),
+}));
+
+export const eventPostEventNotesRelations = relations(eventPostEventNotes, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventPostEventNotes.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventPostEventNotes.userId], references: [users.id] }),
+}));
+
+export const eventFieldLocksRelations = relations(eventFieldLocks, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventFieldLocks.eventRequestId], references: [eventRequests.id] }),
+  lockedByUser: one(users, { fields: [eventFieldLocks.lockedBy], references: [users.id] }),
+}));
+
+export const eventEditRevisionsRelations = relations(eventEditRevisions, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventEditRevisions.eventRequestId], references: [eventRequests.id] }),
+  changedByUser: one(users, { fields: [eventEditRevisions.changedBy], references: [users.id] }),
+}));
+
+export const sandwichCollectionsRelations = relations(sandwichCollections, ({ one }) => ({
+  event: one(eventRequests, { fields: [sandwichCollections.eventRequestId], references: [eventRequests.id] }),
+}));
 
 export const insertEventRequestSchema = createInsertSchema(eventRequests)
   .omit({
@@ -4169,6 +4297,22 @@ export const proposedSheetChanges = pgTable('proposed_sheet_changes', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+// proposed_by / reviewed_by are legacy *_by names (baselined); their relations
+// carry relationName because both point at users.
+export const proposedSheetChangesRelations = relations(proposedSheetChanges, ({ one }) => ({
+  event: one(eventRequests, { fields: [proposedSheetChanges.eventRequestId], references: [eventRequests.id] }),
+  proposedByUser: one(users, {
+    fields: [proposedSheetChanges.proposedBy],
+    references: [users.id],
+    relationName: 'proposedSheetChangeProposedBy',
+  }),
+  reviewedByUser: one(users, {
+    fields: [proposedSheetChanges.reviewedBy],
+    references: [users.id],
+    relationName: 'proposedSheetChangeReviewedBy',
+  }),
+}));
 
 export const insertProposedSheetChangeSchema = createInsertSchema(proposedSheetChanges).omit({
   id: true,
@@ -5896,6 +6040,11 @@ export const emailLogs = pgTable('email_logs', {
   index('idx_email_logs_sent_by').on(table.sentBy),
 ]);
 
+export const emailLogsRelations = relations(emailLogs, ({ one }) => ({
+  event: one(eventRequests, { fields: [emailLogs.eventId], references: [eventRequests.id] }),
+  sentByUser: one(users, { fields: [emailLogs.sentBy], references: [users.id] }),
+}));
+
 export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
   id: true,
   sentAt: true,
@@ -5960,6 +6109,11 @@ export const tspContactFollowups = pgTable('tsp_contact_followups', {
   index('idx_tsp_followup_sent').on(table.sentAt),
   uniqueIndex('idx_tsp_followup_unique').on(table.eventRequestId, table.tspContactUserId, table.reminderType),
 ]);
+
+export const tspContactFollowupsRelations = relations(tspContactFollowups, ({ one }) => ({
+  event: one(eventRequests, { fields: [tspContactFollowups.eventRequestId], references: [eventRequests.id] }),
+  tspContactUser: one(users, { fields: [tspContactFollowups.tspContactUserId], references: [users.id] }),
+}));
 
 export const insertTspContactFollowupSchema = createInsertSchema(tspContactFollowups).omit({
   id: true,

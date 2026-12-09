@@ -312,7 +312,7 @@ erDiagram
     hosts ||--o{ drivers : "host_id (no FK)"
     hosts ||--o{ volunteers : "host_id (no FK)"
     drivers ||--o{ driver_vehicles : "driver_id (no FK)"
-    users ||--o{ event_volunteers : "volunteer_user_id (no FK)"
+    users ||--o{ event_volunteers : "volunteer_user_id (FK, set null)"
     recipients ||--o{ recipient_tsp_contacts : "recipient_id"
     users ||--o{ recipients : "tsp_contact_user_id (no FK)"
 ```
@@ -399,10 +399,10 @@ reminders"). Timing rules: `server/services/event-alerts/rules.ts`. Runner:
 
 ```mermaid
 erDiagram
-    event_requests ||--o{ event_check_in_reminders : "event_request_id (no FK yet)"
-    users ||--o{ event_check_in_reminders : "user_id (no FK yet)"
-    event_requests ||--o{ event_reminder_snoozes : "event_request_id (no FK yet)"
-    users ||--o{ event_reminder_snoozes : "user_id (no FK yet)"
+    event_requests ||--o{ event_check_in_reminders : "event_request_id (FK, cascade)"
+    users ||--o{ event_check_in_reminders : "user_id (FK, cascade)"
+    event_requests ||--o{ event_reminder_snoozes : "event_request_id (FK, cascade)"
+    users ||--o{ event_reminder_snoozes : "user_id (FK, cascade)"
     users ||--o{ event_alert_digest_sends : "user_id (FK, cascade)"
 
     event_check_in_reminders {
@@ -440,9 +440,10 @@ Sheet sync or cron jobs (which do bump `updated_at`). New events default to
 `npm run alerts:backfill` (dry run first); until then the alert falls back to
 `updated_at`.
 
-Both tables predate the schema rules: their `event_request_id` / `user_id`
-links have no foreign keys yet (listed in the baseline). Adding them needs a
-cleanup of orphaned rows first, so it's left for its own PR.
+Both tables' `event_request_id` / `user_id` links are foreign keys with
+`ON DELETE CASCADE` (`migrations/20261213_event_domain_foreign_keys.sql`):
+an alert's state means nothing without its event or its person. See
+section 10 for the rest of the event tables.
 
 ---
 
@@ -595,3 +596,64 @@ erDiagram
 | `work_log_pay_lines` | One person's hours and payment in one approved run | Snapshot taken at approval: hours inside the period and earlier-period hours, so later edits elsewhere can't change what was approved. Each person's payment is recorded separately: `initiated` (`initiated_on`), `paid` (`paid_on`; `initiated_on` kept), or `issue` (`issue_note`); CHECKs require the date or note. `user_id` restricts deletion: people with pay history are deactivated, not deleted. |
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
 | `work_log_timers` | A running "Start work" stopwatch | Exists only while running; stopping it turns the elapsed time into a `work_logs` row and deletes the timer row in one statement. |
+
+---
+
+## 10. Event requests and their child tables
+
+`event_requests` is the main table: one row per request from a group. The
+tables below hang off it. Links are foreign keys
+(`migrations/20261213_event_domain_foreign_keys.sql` and earlier ones), each
+with a deliberate delete rule:
+
+- **CASCADE** for rows that mean nothing without their event or person
+  (signups, "can't help" marks, alert state, edit locks).
+- **SET NULL** for rows worth keeping on their own (a collection keeps its
+  count, a reply keeps its text, a reminder or signup keeps the typed name).
+- **RESTRICT** for history (comments, post-event notes, edit revisions):
+  a user who wrote any of these can't be deleted; deactivate them instead.
+
+Events are normally soft-deleted (`deleted_at`), so the event-side delete
+rules only matter for a hard delete.
+
+```mermaid
+erDiagram
+    event_requests ||--o{ event_volunteers : "event_request_id (cascade)"
+    users ||--o{ event_volunteers : "volunteer_user_id (set null)"
+    event_requests ||--o{ event_volunteer_declines : "event_request_id (cascade)"
+    users ||--o{ event_volunteer_declines : "volunteer_user_id (cascade)"
+    event_requests ||--o{ event_reminders : "event_request_id (cascade)"
+    users ||--o{ event_reminders : "assigned_to_user_id (set null)"
+    event_requests ||--o{ sandwich_collections : "event_request_id (set null)"
+    event_requests ||--o{ event_collaboration_comments : "event_request_id (cascade)"
+    users ||--o{ event_collaboration_comments : "user_id (restrict)"
+    event_collaboration_comments ||--o{ event_collaboration_comments : "parent_comment_id (set null)"
+    event_collaboration_comments ||--o{ event_collaboration_comment_likes : "comment_id (cascade)"
+    users ||--o{ event_collaboration_comment_likes : "user_id (cascade)"
+    event_requests ||--o{ event_post_event_notes : "event_request_id (cascade)"
+    users ||--o{ event_post_event_notes : "user_id (restrict)"
+    event_requests ||--o{ event_field_locks : "event_request_id (cascade)"
+    users ||--o{ event_field_locks : "locked_by (cascade)"
+    event_requests ||--o{ event_edit_revisions : "event_request_id (cascade)"
+    users ||--o{ event_edit_revisions : "changed_by (restrict)"
+    event_requests ||--o{ proposed_sheet_changes : "event_request_id (cascade)"
+    event_requests ||--o{ tsp_contact_followups : "event_request_id (cascade)"
+    users ||--o{ tsp_contact_followups : "tsp_contact_user_id (cascade)"
+    event_requests ||--o{ email_logs : "event_id (set null)"
+    users ||--o{ email_logs : "sent_by (set null)"
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `event_requests` | One event request from a group | `status` has a CHECK limiting it to the values in `EVENT_STATUSES` (`shared/event-status-workflow.ts`). It limits values only: staff can still move any event to any status. Many `*_by` columns (`declined_by`, `deleted_by`, ...) hold user ids with no FK yet: rule 4 needs them renamed to `*_by_id` first, and the completed-event "Recorded By" box writes typed names into `actual_sandwich_count_recorded_by`. `assigned_*_ids` arrays and `assigned_van_driver_id` mix ids from several tables, so they can't be FKs (see section 2). |
+| `event_volunteers` | One person signed up for one role at one event (Volunteer Hub) | `volunteer_name` / `volunteer_email` keep who it was if the user link is cleared. |
+| `event_volunteer_declines` | One person saying they can't help with one event | So coordinators don't ask them again. Unique per event + person. |
+| `event_reminders` | One follow-up to-do on an event | Older to-do list; no rows in production as of 2026-12-08. `completed_by` / `created_by` are legacy `*_by` columns with no FK. |
+| `event_collaboration_comments` | One team comment on an event | `parent_comment_id` makes it a reply. Deleting a comment keeps its replies as top-level comments. |
+| `event_collaboration_comment_likes` | One person's like on one comment | Unique per comment + person. |
+| `event_post_event_notes` | One retrospective note on a completed event | Separate from comments (no replies or likes). |
+| `event_field_locks` | One person currently editing one field of an event | Expires after a few minutes; stops two people overwriting each other. |
+| `event_edit_revisions` | One field change on an event | Old and new value, who changed it, when. |
+| `proposed_sheet_changes` | One change the app wants to write to a Google Sheet | Waits for a person to approve it before it's written. `proposed_by` / `reviewed_by` are legacy `*_by` names (FK, no delete rule yet). |
+| `tsp_contact_followups` | One follow-up reminder sent to an event's TSP contact | Approaching-event and toolkit follow-ups; unique per event + contact + type. |
+| `email_logs` | One email a team member sent to an event's contact from one of their saved templates | Written by `server/routes/user-email-templates.ts`. Subject, body and recipient as sent. `sent_by` is a legacy `*_by` name. |
