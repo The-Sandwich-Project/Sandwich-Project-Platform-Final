@@ -209,7 +209,9 @@ export function PayRunsPanel({ personId }: { personId: string | null }) {
     );
   }
   const period = shiftPeriod(chosenEnd ?? overview.suggestedPeriod.end, 0, DEFAULT_PAY_SCHEDULE);
-  const pastRuns = (runsQuery.data ?? []).filter((r) => r.status !== 'draft');
+  const runs = runsQuery.data ?? [];
+  const pastRuns = runs.filter((r) => r.status !== 'draft');
+  const draftPeriods = new Map(runs.filter((r) => r.status === 'draft').map((r) => [r.id, r.periodEnd]));
   const personName = overview.people.find((p) => p.userId === personId)?.name;
 
   return (
@@ -219,6 +221,7 @@ export function PayRunsPanel({ personId }: { personId: string | null }) {
           period={period}
           personId={personId}
           overview={overview}
+          draftPeriods={draftPeriods}
           onReview={() => setPeriodEnd(period.end)}
           onApproved={showApprovedRun}
           onShift={(offset) => setPeriodEnd(shiftPeriod(period.end, offset, DEFAULT_PAY_SCHEDULE).end)}
@@ -293,6 +296,7 @@ function PeriodEntries({
   period,
   personId,
   overview,
+  draftPeriods,
   onReview,
   onApproved,
   onShift,
@@ -300,6 +304,7 @@ function PeriodEntries({
   period: PayPeriod;
   personId: string | null;
   overview: Overview;
+  draftPeriods: Map<number, string>;
   onReview: () => void;
   onApproved: (id: number) => void;
   onShift: (offset: number) => void;
@@ -341,7 +346,8 @@ function PeriodEntries({
         {people.map((person) => {
           const summary = summaries.get(person.userId);
           const draftId = summary?.draftId;
-          if (draftId) {
+          const draftEnd = draftId ? draftPeriods.get(draftId) : undefined;
+          if (draftId && draftEnd === period.end) {
             return <DraftRun key={draftId} runId={draftId} onApproved={onApproved} />;
           }
           const earlier = person.logs.filter((log) => log.workDate < period.start);
@@ -398,14 +404,23 @@ function PeriodEntries({
                   </ul>
                 </details>
               )}
-              <StartRun
-                logs={person.logs.filter((log) => log.payBatchId == null && log.status !== 'excluded')}
-                personId={person.userId}
-                personName={person.name}
-                period={period}
-                today={overview.today}
-                onReview={onReview}
-              />
+              {draftId ? (
+                <details className="rounded border p-2">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {draftEnd ? `Review draft ending ${formatDayKey(draftEnd)}` : 'Review existing draft'}
+                  </summary>
+                  <div className="mt-2"><DraftRun key={draftId} runId={draftId} onApproved={onApproved} /></div>
+                </details>
+              ) : (
+                <StartRun
+                  logs={person.logs.filter((log) => log.payBatchId == null && log.status !== 'excluded')}
+                  personId={person.userId}
+                  personName={person.name}
+                  period={period}
+                  today={overview.today}
+                  onReview={onReview}
+                />
+              )}
             </section>
           );
         })}

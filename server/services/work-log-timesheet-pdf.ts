@@ -16,10 +16,16 @@ export function buildTimesheetPdf(
   const statuses = new Map(payments.map((payment) => [payment.userId, payment]));
   const total = people.reduce((sum, person) => sum + person.logs.reduce((minutes, log) => minutes + log.minutes, 0), 0);
 
+  const workDates = run.isHistorical
+    ? people.flatMap((person) => person.logs.map((log) => log.workDate)).sort()
+    : [];
+  const firstDay = workDates[0] ?? run.periodStart;
+  const lastDay = workDates.at(-1) ?? run.periodEnd;
+
   pdf.setFontSize(20);
   pdf.text('Timesheet', margin, 52);
   pdf.setFontSize(11);
-  pdf.text(`${run.isHistorical ? 'Dates worked' : 'Pay period'}: ${formatDayKey(run.periodStart)} to ${formatDayKey(run.periodEnd)}`, margin, 73);
+  pdf.text(`${run.isHistorical ? 'Dates worked' : 'Pay period'}: ${formatDayKey(firstDay)} to ${formatDayKey(lastDay)}`, margin, 73);
   pdf.text(`Total hours: ${formatMinutesAsHours(total)}`, margin, 91);
   pdf.text(forRecords ? 'Payment record for your files' : 'Approved hours', margin, 109);
 
@@ -36,7 +42,7 @@ export function buildTimesheetPdf(
       return [
         ...[...person.logs].reverse().map((log) => [
           person.name,
-          `${formatDayKey(log.workDate)}${log.workDate < run.periodStart ? ' (earlier period)' : ''}`,
+          `${formatDayKey(log.workDate)}${!run.isHistorical && log.workDate < run.periodStart ? ' (earlier period)' : ''}`,
           formatMinutesAsHours(log.minutes),
         ]),
         [
