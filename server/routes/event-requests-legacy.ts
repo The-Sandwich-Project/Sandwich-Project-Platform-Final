@@ -41,6 +41,7 @@ function upcomingDayRange(days: number): { start: string; end: string } {
 }
 import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
+import { normalizeIdList, normalizeRecipientAllocations } from '../utils/assignment-input';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
 import { requirePermission } from '../middleware/auth';
 import { isAuthenticated } from '../auth';
@@ -4266,8 +4267,8 @@ router.patch('/:id/drivers', isAuthenticated, async (req, res) => {
   try {
     const eventId = parseInt(req.params.id);
     const {
-      assignedDriverIds,
-      tentativeDriverIds,
+      assignedDriverIds: rawAssignedDriverIds,
+      tentativeDriverIds: rawTentativeDriverIds,
       driverPickupTime,
       driverNotes,
       driversArranged,
@@ -4278,6 +4279,21 @@ router.patch('/:id/drivers', isAuthenticated, async (req, res) => {
       vanDriverNotes,
       isDhlVan,
     } = req.body;
+
+    // Driver IDs: trimmed, blanks dropped, duplicates removed; a non-list is
+    // refused (EF-21). Undefined means "not sent".
+    let assignedDriverIds: string[] | undefined;
+    let tentativeDriverIds: string[] | undefined;
+    for (const [raw, label] of [
+      [rawAssignedDriverIds, 'assignedDriverIds'],
+      [rawTentativeDriverIds, 'tentativeDriverIds'],
+    ] as const) {
+      if (raw === undefined) continue;
+      const parsed = normalizeIdList(raw, label);
+      if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+      if (label === 'assignedDriverIds') assignedDriverIds = parsed.value;
+      else tentativeDriverIds = parsed.value;
+    }
 
     // Validate that the event exists first
     const existingEvent = await storage.getEventRequestById(eventId);
@@ -4989,6 +5005,14 @@ router.patch('/:id/recipients', isAuthenticated, async (req, res) => {
       return res.status(403).json({ error: 'Insufficient permissions to assign recipients' });
     }
 
+    // Recipient IDs trimmed / de-duplicated; allocations need a recipient and
+    // a whole, non-negative count, with no recipient listed twice (EF-23).
+    const parsedIds = assignedRecipientIds !== undefined ? normalizeIdList(assignedRecipientIds, 'assignedRecipientIds') : undefined;
+    if (parsedIds && !parsedIds.ok) return res.status(400).json({ error: parsedIds.error });
+    const parsedAllocations =
+      recipientAllocations !== undefined ? normalizeRecipientAllocations(recipientAllocations) : undefined;
+    if (parsedAllocations && !parsedAllocations.ok) return res.status(400).json({ error: parsedAllocations.error });
+
     // Validate that the event exists
     const existingEvent = await storage.getEventRequestById(eventId);
     if (!existingEvent) {
@@ -5000,14 +5024,11 @@ router.patch('/:id/recipients', isAuthenticated, async (req, res) => {
       updatedAt: new Date(),
     };
 
-    // Update assignedRecipientIds if provided
-    if (assignedRecipientIds !== undefined) {
-      updateData.assignedRecipientIds = assignedRecipientIds || [];
+    if (parsedIds) {
+      updateData.assignedRecipientIds = parsedIds.value;
     }
-
-    // Update recipientAllocations if provided
-    if (recipientAllocations !== undefined) {
-      updateData.recipientAllocations = recipientAllocations || [];
+    if (parsedAllocations) {
+      updateData.recipientAllocations = parsedAllocations.value;
     }
 
     // Update the event with recipient assignment
