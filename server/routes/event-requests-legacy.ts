@@ -427,8 +427,6 @@ const validateSheetsApiKey = (req: any, res: any, next: any) => {
     logger.warn('⚠️ Google Sheets import API key validation failed', {
       hasApiKey: !!apiKey,
       apiKeyPrefix: apiKey ? `${apiKey.substring(0, 4)}...` : 'missing',
-      expectedKeyPrefix: expectedKey ? `${expectedKey.substring(0, 4)}...` : 'missing',
-      matches: apiKey === expectedKey,
       timestamp: new Date().toISOString(),
     });
     return res.status(401).json({ error: 'Invalid or missing API key' });
@@ -4114,72 +4112,9 @@ router.post(
 // Routes moved: POST /check-duplicates, GET /organizations/all, POST /organizations
 
 // Google Sheets Sync Routes - MOVED to ./event-requests/sync.ts
-// Routes moved: GET /debug/auth, POST /sync/to-sheets, POST /sync/from-sheets,
+// Routes moved: POST /sync/to-sheets, POST /sync/from-sheets,
 //               GET /sync/status, GET /sync/analyze, GET /sync/find-missing
 // NOTE: The import endpoint (/import-from-sheets) STAYS in this file - it's critical!
-
-// Get organizations catalog - aggregated data from event requests
-router.get('/orgs-catalog-test', async (req, res) => {
-  try {
-    const user = req.user;
-
-    // TEMP: Completely bypass auth for testing
-
-    // Get all event requests and aggregate by organization and contact
-    const allEventRequests = await storage.getAllEventRequests();
-
-    // Create a map to aggregate organizations and contacts
-    const organizationMap = new Map<string, any>();
-
-    allEventRequests.forEach((request) => {
-      const key = `${request.organizationName}-${request.email}`;
-
-      if (organizationMap.has(key)) {
-        const existing = organizationMap.get(key);
-        existing.totalRequests += 1;
-
-        // Update to latest request date if this one is newer
-        if (
-          new Date(request.createdAt) > new Date(existing.latestRequestDate)
-        ) {
-          existing.latestRequestDate = request.createdAt;
-          existing.status = request.status;
-        }
-
-        // If any request has been contacted, update status
-        if (request.contactedAt && existing.status === 'new') {
-          existing.status = 'contacted';
-        }
-      } else {
-        organizationMap.set(key, {
-          organizationName: request.organizationName,
-          firstName: request.firstName,
-          lastName: request.lastName,
-          email: request.email,
-          phone: request.phone,
-          department: request.department,
-          latestRequestDate: request.createdAt,
-          totalRequests: 1,
-          status: request.contactedAt ? 'contacted' : request.status,
-        });
-      }
-    });
-
-    // Convert map to array
-    const organizations = Array.from(organizationMap.values());
-
-    logActivity(
-      req,
-      res,
-      PERMISSIONS.ORGANIZATIONS_VIEW,
-      `Retrieved organizations catalog: ${organizations.length} organizations`
-    );
-    res.json(organizations);
-  } catch (error) {
-    logger.error('Error fetching organizations catalog:', error);
-    res.status(500).json({ message: 'Failed to fetch organizations catalog' });
-  }
-});
 
 // Mark follow-up as completed for an event
 router.patch(
