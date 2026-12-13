@@ -319,6 +319,9 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
   const [standbyReasonError, setStandbyReasonError] = useState(false);
   const [showStatusReasonDialog, setShowStatusReasonDialog] = useState(false);
   const [pendingReasonStatus, setPendingReasonStatus] = useState<'cancelled' | 'declined' | null>(null);
+  // Set when the user chose "Skip reason" in the reason dialog: Save then goes
+  // to the server, which asks "Save anyway?" and records the override.
+  const [reasonSkippedFor, setReasonSkippedFor] = useState<EventStatus | null>(null);
   // The check-back choice lives in formData (standbyCheckBackMode / Date), so
   // draft recovery and Discard include it. Clear the "missing" hints when the
   // status moves off Standby.
@@ -1102,7 +1105,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 : existing;
           return typeof effective === 'string' && effective.trim() !== '';
         });
-        if (!hasReason) {
+        if (!hasReason && reasonSkippedFor !== targetStatus) {
           logger.log('⛔ Save blocked: missing reason for', targetStatus);
           setIsSubmitting(false);
           // If they somehow picked cancelled/declined without going through the
@@ -1726,6 +1729,8 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
           onConfirm={async (_eventId, data) => {
             // Stash status + structured reason on the form; Save will send them
             // together and satisfy the server MISSING_REASON check (Susan's bug).
+            const skipped = !data.cancelledReason && !data.declinedReason;
+            setReasonSkippedFor(skipped ? (data.status as EventStatus) : null);
             setFormData((prev) => ({
               ...prev,
               status: data.status,
@@ -1737,8 +1742,12 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
             setShowStatusReasonDialog(false);
             setPendingReasonStatus(null);
             toast({
-              title: `${STATUS_DEFINITIONS[data.status as EventStatus]?.label || data.status} reason recorded`,
-              description: 'Click Save to apply the status change.',
+              title: skipped
+                ? `${STATUS_DEFINITIONS[data.status as EventStatus]?.label || data.status} without a reason`
+                : `${STATUS_DEFINITIONS[data.status as EventStatus]?.label || data.status} reason recorded`,
+              description: skipped
+                ? "Click Save; you'll be asked to confirm, and the override is recorded."
+                : 'Click Save to apply the status change.',
               duration: 6000,
             });
           }}

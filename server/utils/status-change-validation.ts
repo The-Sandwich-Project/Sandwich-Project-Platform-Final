@@ -6,6 +6,7 @@ import {
   requiresReason,
   type EventStatus,
 } from '@shared/event-status-workflow';
+import { STATUS_OVERRIDE_FLAG } from '@shared/status-override';
 
 /**
  * The rules every status change must pass, whichever path makes it.
@@ -87,4 +88,66 @@ export function validateStatusChange(args: {
   }
 
   return null;
+}
+
+/**
+ * First contact (toolkit sent, follow-up email or call logged) moves a NEW
+ * request into in_process. It must not move anything else: those routes used
+ * to set in_process unconditionally, so logging a call on a scheduled event, or
+ * marking the toolkit sent from a standby or cancelled card, quietly moved the
+ * event back to in_process.
+ * Returns 'in_process' when the status should change, otherwise null.
+ */
+export function statusAfterFirstContact(currentStatus: string | null | undefined): 'in_process' | null {
+  return currentStatus === 'new' ? 'in_process' : null;
+}
+
+/**
+ * Status rules are warnings staff can override, not hard blocks (the team's
+ * decision: they need to be able to correct or force a record). A request that
+ * breaks a rule gets back the rule's error with `canOverride: true`; the
+ * client asks "Save anyway?" and resends with this flag, and the change is
+ * saved and recorded in audit_logs as an override.
+ *
+ * Only an unknown or retired status value can't be overridden: that isn't a
+ * judgement call, and the database CHECK on status would refuse it anyway.
+ */
+export { STATUS_OVERRIDE_FLAG };
+
+export function isOverridableStatusError(error: StatusChangeError): boolean {
+  return error.error === 'MISSING_REASON' || error.error === 'MISSING_EVENT_DATE';
+}
+
+/**
+ * Removes the override flag from a request body (so it's never treated as an
+ * event field) and returns whether it was set to true.
+ */
+export function takeStatusOverride(body: Record<string, unknown> | null | undefined): boolean {
+  if (!body || typeof body !== 'object') return false;
+  const value = body[STATUS_OVERRIDE_FLAG];
+  delete body[STATUS_OVERRIDE_FLAG];
+  return value === true;
+}
+
+export type StatusRuleOutcome =
+  | { outcome: 'ok' }
+  | { outcome: 'overridden'; warning: StatusChangeError }
+  | { outcome: 'blocked'; response: StatusChangeError & { canOverride: boolean; overrideFlag?: string } };
+
+/**
+ * validateStatusChange plus the override decision. Routes respond 400 with
+ * `response` when blocked, and call recordStatusOverride when overridden.
+ */
+export function checkStatusChange(
+  args: Parameters<typeof validateStatusChange>[0] & { override: boolean },
+): StatusRuleOutcome {
+  const { override, ...rest } = args;
+  const error = validateStatusChange(rest);
+  if (!error) return { outcome: 'ok' };
+  const canOverride = isOverridableStatusError(error);
+  if (canOverride && override) return { outcome: 'overridden', warning: error };
+  return {
+    outcome: 'blocked',
+    response: canOverride ? { ...error, canOverride: true, overrideFlag: STATUS_OVERRIDE_FLAG } : { ...error, canOverride: false },
+  };
 }

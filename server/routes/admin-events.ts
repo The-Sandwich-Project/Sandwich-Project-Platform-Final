@@ -7,7 +7,8 @@
 
 import { Router } from 'express';
 import { normalizeIncomingStatus, statusTransitionEffects } from '../utils/status-transition-effects';
-import { validateStatusChange } from '../utils/status-change-validation';
+import { checkStatusChange, STATUS_OVERRIDE_FLAG } from '../utils/status-change-validation';
+import { recordStatusOverride } from '../utils/status-rule-override';
 import { getReasonField, type EventStatus } from '@shared/event-status-workflow';
 import { db } from '../db';
 import { eventRequests, users, tspContactFollowups } from '@shared/schema';
@@ -247,14 +248,25 @@ export function createAdminEventsRouter(deps: { isAuthenticated: any }) {
         reasonField && reasonText && !(typeof storedReason === 'string' && storedReason.trim() !== '')
           ? { [reasonField]: reasonText }
           : {};
-      const statusError = validateStatusChange({
+      const statusCheck = checkStatusChange({
         fromStatus: oldStatus,
         toStatus: status,
         updates: reasonUpdates,
         original: currentEvent as Record<string, unknown>,
+        override: req.body?.[STATUS_OVERRIDE_FLAG] === true,
       });
-      if (statusError) {
-        return res.status(400).json(statusError);
+      if (statusCheck.outcome === 'blocked') {
+        return res.status(400).json(statusCheck.response);
+      }
+      if (statusCheck.outcome === 'overridden') {
+        await recordStatusOverride({
+          eventId,
+          fromStatus: oldStatus,
+          toStatus: status,
+          warning: statusCheck.warning,
+          path: 'PATCH /api/admin/events/:id/status',
+          userId: req.user?.id,
+        });
       }
 
       // Update the event, with the same status side effects as the edit form
