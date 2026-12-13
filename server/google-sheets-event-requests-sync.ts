@@ -15,6 +15,13 @@ import { geocodeAddress } from './utils/geocoding';
 import { detectDateFlexibility } from './utils/date-flexibility-detection';
 import { normalizeSheetStatus } from './utils/sheet-status';
 import { isDateInPast } from '@shared/date-utils';
+import {
+  assertRecognizedHeaders,
+  describeSheetSyncResult,
+  eventSheetDataRange,
+  isImportableSheetRow,
+  mapEventSheetColumns,
+} from './utils/event-sheet-columns';
 
 export interface EventRequestSheetRow {
   externalId: string;
@@ -485,6 +492,10 @@ export class EventRequestsGoogleSheetsService {
     message: string;
     updated?: number;
     created?: number;
+    /** Rows with no organization, email or name (not imported). */
+    skippedUnusable?: number;
+    /** Rows whose insert threw; retried on the next sync. */
+    failed?: number;
   }> {
     try {
       await this.ensureInitialized();
@@ -510,8 +521,16 @@ export class EventRequestsGoogleSheetsService {
 
       let rowsWithExternalId = 0;
       let rowsWithoutExternalId = 0;
+      let unusableCount = 0;
+      let failedCount = 0;
 
       for (const row of sheetRows) {
+        if (!isImportableSheetRow(row)) {
+          unusableCount++;
+          logger.warn(`⚠️ Sheet row ${row.rowIndex} has no organization, email or name; not imported`);
+          continue;
+        }
+
         // Normalize values for hash generation
         const normalizedEmail = (row.email || 'no-email').trim().toLowerCase();
         const normalizedSubmittedOn = (row.submittedOn || 'no-date').trim();
@@ -803,7 +822,9 @@ export class EventRequestsGoogleSheetsService {
             submittedOn: row.submittedOn
           });
           logger.error(`❌ Error details:`, error);
-          // Continue processing other records
+          // Continue processing other records; the count goes in the result
+          // so a run that couldn't save some rows doesn't read as clean.
+          failedCount++;
         }
       }
 
@@ -815,11 +836,22 @@ export class EventRequestsGoogleSheetsService {
         logger.warn(`⚠️ This could indicate: 1) All rows already imported, 2) External ID generation issue, or 3) Conflict detection too aggressive`);
       }
 
+      if (failedCount > 0) {
+        logger.error(`❌ ${failedCount} sheet row(s) could not be saved this run`);
+      }
+
       return {
         success: true,
-        message: `Successfully synced from Google Sheets: ${createdCount} created, ${updatedCount} skipped (existing)`,
+        message: describeSheetSyncResult({
+          created: createdCount,
+          existing: updatedCount,
+          unusable: unusableCount,
+          failed: failedCount,
+        }),
         created: createdCount,
         updated: updatedCount,
+        skippedUnusable: unusableCount,
+        failed: failedCount,
       };
     } catch (error) {
       logger.error('Error syncing from Google Sheets:', error);
@@ -1001,43 +1033,8 @@ export class EventRequestsGoogleSheetsService {
 
     const headers = headerResponse.data.values?.[0] || [];
 
-    // Build header to index mapping (case-insensitive)
-    const headerMap = new Map<string, number>();
-    headers.forEach((header: string, index: number) => {
-      if (header && header.trim()) {
-        const normalizedHeader = header.trim().toLowerCase();
-        headerMap.set(normalizedHeader, index);
-      }
-    });
-
-    // Define expected headers and their possible variations
-    const getColumnIndex = (possibleHeaders: string[]): number => {
-      for (const header of possibleHeaders) {
-        const index = headerMap.get(header.toLowerCase());
-        if (index !== undefined) {
-          return index;
-        }
-      }
-      return -1;
-    };
-
-    // Map expected fields to their column indices - Updated for new sheet structure
-    const columnMapping = {
-      externalId: getColumnIndex(['external_id', 'external id', 'id', 'unique_id', 'unique id', 'record_id', 'record id']),
-      submittedOn: getColumnIndex(['submitted on', 'timestamp', 'submission date', 'date submitted', 'created']),
-      name: getColumnIndex(['name', 'full name', 'contact name', 'your name']), // Single name field
-      firstName: getColumnIndex(['first name', 'fname', 'first']), // Legacy support
-      lastName: getColumnIndex(['last name', 'lname', 'last']), // Legacy support
-      email: getColumnIndex(['your email', 'email', 'email address', 'e-mail', 'contact email']),
-      organizationName: getColumnIndex(['grouporganization name  department', 'grouporganization name', 'group/organization name', 'group organization name', 'grouporganization', 'organization', 'group', 'organization name', 'company', 'org name', 'group / organization name', 'group/organization', 'org']),
-      department: getColumnIndex(['department/team if applicable', 'department/team', 'department team', 'departmentteam', 'department', 'team', 'dept', 'division', 'department / team']),
-      eventLocation: getColumnIndex(['event location', 'location', 'event site', 'venue', 'sandwich location', 'where will the event take place?', 'event address']),
-      phone: getColumnIndex(['phone number', 'phone', 'contact phone', 'telephone', 'mobile', 'cell phone']),
-      desiredEventDate: getColumnIndex(['proposed event date', 'desired event date', 'event date', 'date requested', 'preferred date', 'requested date', 'preferred event date', 'date of event', 'event date requested', 'desired date', 'sandwich event date', 'host event date']),
-      previouslyHosted: getColumnIndex(['has your organization done an event with us before', 'has your organization done an event with us before?', 'previously hosted', 'previous event', 'hosted before', 'past event']),
-      message: getColumnIndex(['message', 'additional details', 'details', 'description', 'comments', 'notes', 'additional information']),
-      status: getColumnIndex(['status', 'current status', 'state', 'event status']),
-    };
+    // Header name -> column index (server/utils/event-sheet-columns.ts)
+    const columnMapping = mapEventSheetColumns(headers);
 
     // Log detected headers and column mapping for debugging (logger.info = visible in production)
     logger.info('📋 Detected sheet headers:', JSON.stringify(headers));
@@ -1052,30 +1049,11 @@ export class EventRequestsGoogleSheetsService {
       department: columnMapping.department >= 0 ? `Found at column ${columnMapping.department}` : 'NOT FOUND',
     }));
 
-    // Check if we failed to detect most headers - might need fallback to fixed positions
-    const mappedColumnsCount = Object.values(columnMapping).filter(idx => idx >= 0).length;
-    const useFixedPositions = mappedColumnsCount < 5; // If less than 5 columns were found, use fixed positions
+    // A header row we don't recognize stops the sync (it used to guess fixed
+    // column positions and import misaligned rows).
+    assertRecognizedHeaders(columnMapping, headers);
 
-    if (useFixedPositions) {
-      logger.warn('⚠️ Header detection failed for most columns. Using fallback fixed column positions.');
-      logger.warn('⚠️ Detected headers:', headers);
-      logger.warn('⚠️ This may indicate the Google Sheet headers have changed.');
-
-      // Common Squarespace form export column order (adjust based on your actual sheet)
-      // These are typical positions - you may need to adjust based on your actual sheet
-      columnMapping.submittedOn = 0; // Column A - Timestamp/Submitted On
-      columnMapping.name = 1; // Column B - Name
-      columnMapping.email = 2; // Column C - Email
-      columnMapping.phone = 3; // Column D - Phone
-      columnMapping.organizationName = 4; // Column E - Organization
-      columnMapping.department = 5; // Column F - Department
-      columnMapping.desiredEventDate = 6; // Column G - Desired Event Date
-      columnMapping.message = 7; // Column H - Message
-      columnMapping.previouslyHosted = 8; // Column I - Previously Hosted
-      columnMapping.status = 9; // Column J - Status (if exists)
-
-      logger.info('📋 Using FIXED column positions:', JSON.stringify(columnMapping));
-    } else if (columnMapping.desiredEventDate < 0) {
+    if (columnMapping.desiredEventDate < 0) {
       logger.warn('⚠️ desiredEventDate column NOT FOUND in sheet headers — event dates will be null for all rows');
       logger.warn('⚠️ Searched for variations of: desired event date, event date, date requested, preferred date, requested date, preferred event date, date of event, desired date, date');
     }
@@ -1083,7 +1061,7 @@ export class EventRequestsGoogleSheetsService {
     // Read data rows
     const response = await this.sheets.spreadsheets.values.get({
       spreadsheetId: this.spreadsheetId,
-      range: `${this.worksheetName}!A2:AZ1000`,
+      range: eventSheetDataRange(this.worksheetName),
     });
 
     const rows = response.data.values || [];
@@ -1233,7 +1211,7 @@ export class EventRequestsGoogleSheetsService {
 
       const dataResponse = await this.sheets.spreadsheets.values.get({
         spreadsheetId: this.spreadsheetId,
-        range: `${this.worksheetName}!A2:AZ1000`,
+        range: eventSheetDataRange(this.worksheetName),
       });
 
       const rowCount = dataResponse.data.values?.length || 0;
