@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { eventRequests } from '@shared/schema';
 
 /**
@@ -14,9 +14,16 @@ import { eventRequests } from '@shared/schema';
  * guard the sheet sync rewrote deleted rows every 30 minutes (status and
  * updated_at), which is how deleted events "came back" with new data.
  *
- * The two jobs intentionally keep their existing date rules (unchanged here):
- * the nightly cron only looks at scheduled_event_date; the sheet sync falls
- * back to desired_event_date when no scheduled date is set.
+ * "Past" means the event's calendar day is before TODAY IN EASTERN TIME
+ * (`todayKey`, a 'YYYY-MM-DD' string from getTodayString()). Event dates are
+ * stored as the day at UTC midnight, so comparing them to a UTC midnight made
+ * today's events "past" from 7pm Eastern (8pm in summer), when UTC has already
+ * rolled over: the 30-minute sync marked evening events completed while they
+ * were still happening.
+ *
+ * The two jobs keep their existing choice of date: the nightly cron only looks
+ * at scheduled_event_date; the sheet sync falls back to desired_event_date
+ * when no scheduled date is set.
  */
 
 /** Statuses either job is allowed to move to 'completed'. */
@@ -28,33 +35,42 @@ const AUTO_COMPLETABLE = or(
 /** Never write to a soft-deleted event. */
 export const notSoftDeleted = isNull(eventRequests.deletedAt);
 
+/** `column` is a calendar day strictly before `todayKey` ('YYYY-MM-DD', Eastern). */
+const dayBefore = (column: typeof eventRequests.scheduledEventDate, todayKey: string): SQL =>
+  sql`${column} < ${todayKey}::date`;
+
+/** Values to write when a job completes an event: the status and when it changed. */
+export function autoCompleteValues(now: Date) {
+  return { status: 'completed', statusChangedAt: now, updatedAt: now };
+}
+
 /**
  * 30-minute sheet sync: scheduled/rescheduled, not deleted, and the event day
- * (scheduled date, else requested date) is strictly before `cutoffDate`.
+ * (scheduled date, else requested date) is before today in Eastern time.
  * An event with neither date never matches (NULL < x is not true).
  */
-export function backgroundSyncAutoCompleteWhere(cutoffDate: Date): SQL {
+export function backgroundSyncAutoCompleteWhere(todayKey: string): SQL {
   return and(
     notSoftDeleted,
     AUTO_COMPLETABLE,
     or(
-      and(isNotNull(eventRequests.scheduledEventDate), lt(eventRequests.scheduledEventDate, cutoffDate)),
-      and(isNull(eventRequests.scheduledEventDate), lt(eventRequests.desiredEventDate, cutoffDate)),
+      and(isNotNull(eventRequests.scheduledEventDate), dayBefore(eventRequests.scheduledEventDate, todayKey)),
+      and(isNull(eventRequests.scheduledEventDate), dayBefore(eventRequests.desiredEventDate, todayKey)),
     ),
   )!;
 }
 
 /**
- * Nightly cron: scheduled/rescheduled, not deleted, scheduled date strictly
- * before `today`. Events without a scheduled date are left alone.
- * The status and date fragments are kept exactly as the cron always wrote
- * them (raw SQL, `today` passed straight to the driver) so moving them here
- * changes nothing about how the cutoff is compared.
+ * Nightly cron: scheduled/rescheduled, not deleted, scheduled date before
+ * today in Eastern time. Events without a scheduled date are left alone.
+ * (The cron runs at 12:05am Eastern, when UTC and Eastern agree on the day;
+ * the admin "run now" button can run it any time, so it needs the Eastern day
+ * too.)
  */
-export function nightlyAutoCompleteWhere(today: Date): SQL {
+export function nightlyAutoCompleteWhere(todayKey: string): SQL {
   return and(
     sql`${eventRequests.status} IN ('scheduled', 'rescheduled')`,
-    sql`${eventRequests.scheduledEventDate} < ${today}`,
+    dayBefore(eventRequests.scheduledEventDate, todayKey),
     notSoftDeleted,
   )!;
 }

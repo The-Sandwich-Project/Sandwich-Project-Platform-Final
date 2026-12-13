@@ -8,6 +8,9 @@
  * The 30-minute sync used to have no deleted_at filter, so it rewrote deleted
  * rows (status + updated_at) on every run.
  *
+ * Both jobs also decide "past" by the Eastern calendar day: comparing to a UTC
+ * midnight completed today's events from 7pm Eastern, while they were happening.
+ *
  * Postgres is not available to unit tests, so the WHERE clauses are rendered
  * with Drizzle's real Postgres dialect and checked exactly, and the jobs are
  * run against a mocked db to prove they use those clauses.
@@ -62,6 +65,7 @@ import {
   backgroundSyncAutoCompleteWhere,
   nightlyAutoCompleteWhere,
   nightlyAutoCompleteRowWhere,
+  autoCompleteValues,
 } from '../../server/utils/auto-complete-eligibility';
 import { BackgroundSyncService } from '../../server/background-sync-service';
 import { autoCompletePassedEvents } from '../../server/services/cron-jobs';
@@ -70,13 +74,15 @@ const dialect = new PgDialect();
 const render = (cond: unknown) => dialect.sqlToQuery(cond as SQL);
 
 const NOT_DELETED = '"event_requests"."deleted_at" is null';
-const CUTOFF = new Date('2026-12-02T00:00:00.000Z');
+const TODAY_KEY = '2026-12-02'; // Eastern calendar day
+// 8:30pm Eastern on Dec 2 = 01:30 UTC on Dec 3: UTC has already rolled over.
+const EVENING_EASTERN = new Date('2026-12-03T01:30:00.000Z');
 
 beforeEach(() => jest.clearAllMocks());
 
 // ---------------------------------------------------------------------------
 describe('30-minute background sync (autoTransitionPastEvents)', () => {
-  const cond = render(backgroundSyncAutoCompleteWhere(CUTOFF));
+  const cond = render(backgroundSyncAutoCompleteWhere(TODAY_KEY));
 
   it('a deleted past event is not marked completed: deleted_at IS NULL is ANDed at the top level', () => {
     // The whole condition is one AND whose first term is the deleted filter, so
@@ -85,37 +91,49 @@ describe('30-minute background sync (autoTransitionPastEvents)', () => {
     expect(cond.sql.endsWith(')')).toBe(true);
   });
 
-  it('an active past event keeps the intended auto-completion rule (status + strictly-before cutoff)', () => {
+  it('an active past event keeps the intended auto-completion rule (status + day strictly before today)', () => {
     expect(cond.sql).toBe(
       `(${NOT_DELETED} and ` +
         `("event_requests"."status" = $1 or "event_requests"."status" = $2) and ` +
-        `(("event_requests"."scheduled_event_date" is not null and "event_requests"."scheduled_event_date" < $3) or ` +
-        `("event_requests"."scheduled_event_date" is null and "event_requests"."desired_event_date" < $4)))`,
+        `(("event_requests"."scheduled_event_date" is not null and "event_requests"."scheduled_event_date" < $3::date) or ` +
+        `("event_requests"."scheduled_event_date" is null and "event_requests"."desired_event_date" < $4::date)))`,
     );
-    expect(cond.params.slice(0, 2)).toEqual(['scheduled', 'rescheduled']);
+    expect(cond.params).toEqual(['scheduled', 'rescheduled', TODAY_KEY, TODAY_KEY]);
   });
 
   it('an event with no scheduled date keeps the intended fallback to the requested date', () => {
     // scheduled_event_date NULL -> compare desired_event_date; both NULL -> no branch is true.
-    expect(cond.sql).toContain('"event_requests"."scheduled_event_date" is null and "event_requests"."desired_event_date" < $4');
-    expect(cond.params[2]).toBe(cond.params[3]); // same cutoff for both branches
+    expect(cond.sql).toContain('"event_requests"."scheduled_event_date" is null and "event_requests"."desired_event_date" < $4::date');
+    expect(cond.params[2]).toBe(cond.params[3]); // same day for both branches
   });
 
-  it('the job sends exactly this condition with status=completed and the UTC-midnight cutoff', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-12-02T05:47:10.000Z'));
+  it('in the evening (Eastern), today is still today: a same-day event is not completed mid-event', async () => {
+    jest.useFakeTimers().setSystemTime(EVENING_EASTERN);
     try {
       mockReturning.mockResolvedValue([]);
       const service = new BackgroundSyncService({} as any);
       await (service as any).autoTransitionPastEvents();
 
       expect(mockUpdate).toHaveBeenCalledTimes(1);
-      expect(mockSet.mock.calls[0][0]).toMatchObject({ status: 'completed' });
       const sent = render(mockUpdateWhere.mock.calls[0][0]);
       expect(sent.sql).toBe(cond.sql);
-      expect(sent.sql.startsWith(`(${NOT_DELETED} and `)).toBe(true);
-      // cutoff is the start of the current UTC day (unchanged behavior)
-      const expectedCutoff = new Date('2026-12-02T00:00:00.000Z');
-      expect(sent.params).toEqual(render(backgroundSyncAutoCompleteWhere(expectedCutoff)).params);
+      // Dec 2 in Eastern, not Dec 3 (UTC): Dec 2 events are not "before today".
+      expect(sent.params).toEqual(['scheduled', 'rescheduled', '2026-12-02', '2026-12-02']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('records when the status changed (status_changed_at), not just updated_at', async () => {
+    jest.useFakeTimers().setSystemTime(EVENING_EASTERN);
+    try {
+      mockReturning.mockResolvedValue([]);
+      await (new BackgroundSyncService({} as any) as any).autoTransitionPastEvents();
+      expect(mockSet.mock.calls[0][0]).toEqual({
+        status: 'completed',
+        statusChangedAt: EVENING_EASTERN,
+        updatedAt: EVENING_EASTERN,
+      });
     } finally {
       jest.useRealTimers();
     }
@@ -124,20 +142,17 @@ describe('30-minute background sync (autoTransitionPastEvents)', () => {
 
 // ---------------------------------------------------------------------------
 describe('nightly cron (autoCompletePassedEvents)', () => {
-  const TODAY = new Date('2026-12-02T00:00:00.000Z');
-
   it('a deleted past event is not selected: deleted_at IS NULL is part of the select', () => {
-    const cond = render(nightlyAutoCompleteWhere(TODAY));
-    // Same fragments the cron always used, plus the deleted filter it already had.
+    const cond = render(nightlyAutoCompleteWhere(TODAY_KEY));
     expect(cond.sql).toBe(
       `("event_requests"."status" IN ('scheduled', 'rescheduled') and ` +
-        `"event_requests"."scheduled_event_date" < $1 and ${NOT_DELETED})`,
+        `"event_requests"."scheduled_event_date" < $1::date and ${NOT_DELETED})`,
     );
-    expect(cond.params).toEqual([TODAY]); // raw Date passed to the driver, as before
+    expect(cond.params).toEqual([TODAY_KEY]);
   });
 
   it('an event with no scheduled date keeps the intended behavior: not auto-completed (no requested-date fallback)', () => {
-    const cond = render(nightlyAutoCompleteWhere(TODAY));
+    const cond = render(nightlyAutoCompleteWhere(TODAY_KEY));
     expect(cond.sql).not.toContain('desired_event_date');
   });
 
@@ -155,8 +170,16 @@ describe('nightly cron (autoCompletePassedEvents)', () => {
     // Row 1 updates; row 2's guarded update matches nothing (deleted after the select).
     mockReturning.mockResolvedValueOnce([{ id: 1 }]).mockResolvedValueOnce([]);
 
-    const result = await autoCompletePassedEvents();
+    jest.useFakeTimers().setSystemTime(EVENING_EASTERN); // e.g. an admin clicks "run now" at 8:30pm
+    let result;
+    try {
+      result = await autoCompletePassedEvents();
+    } finally {
+      jest.useRealTimers();
+    }
 
+    expect(render(mockSelectWhere.mock.calls[0][0]).params).toEqual(['2026-12-02']); // Eastern day, not UTC
+    expect(mockSet.mock.calls[0][0]).toEqual({ status: 'completed', statusChangedAt: EVENING_EASTERN, updatedAt: EVENING_EASTERN });
     expect(result.eventsCompleted).toBe(1);
     expect(result.errors).toBe(0);
     expect(render(mockSelectWhere.mock.calls[0][0]).sql).toContain(NOT_DELETED);
@@ -169,8 +192,15 @@ describe('nightly cron (autoCompletePassedEvents)', () => {
 // ---------------------------------------------------------------------------
 describe('consistency between the two jobs', () => {
   it('both auto-complete jobs exclude soft-deleted events', () => {
-    expect(render(backgroundSyncAutoCompleteWhere(CUTOFF)).sql).toContain(NOT_DELETED);
-    expect(render(nightlyAutoCompleteWhere(CUTOFF)).sql).toContain(NOT_DELETED);
+    expect(render(backgroundSyncAutoCompleteWhere(TODAY_KEY)).sql).toContain(NOT_DELETED);
+    expect(render(nightlyAutoCompleteWhere(TODAY_KEY)).sql).toContain(NOT_DELETED);
     expect(render(nightlyAutoCompleteRowWhere(1)).sql).toContain(NOT_DELETED);
+  });
+
+  it('both compare against the same Eastern day and write the same completion values', () => {
+    expect(render(backgroundSyncAutoCompleteWhere(TODAY_KEY)).params).toContain(TODAY_KEY);
+    expect(render(nightlyAutoCompleteWhere(TODAY_KEY)).params).toEqual([TODAY_KEY]);
+    const now = new Date('2026-12-02T12:00:00Z');
+    expect(autoCompleteValues(now)).toEqual({ status: 'completed', statusChangedAt: now, updatedAt: now });
   });
 });

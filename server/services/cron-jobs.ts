@@ -17,7 +17,8 @@ import type { EventNotificationPreferences } from '@shared/types';
 import { generateImpactReport, saveImpactReport } from './ai-impact-reports';
 import { processWeeklyDigests } from './weekly-digest-service';
 import { isNotificationSuppressed } from '../utils/notification-suppression';
-import { nightlyAutoCompleteWhere, nightlyAutoCompleteRowWhere } from '../utils/auto-complete-eligibility';
+import { nightlyAutoCompleteWhere, nightlyAutoCompleteRowWhere, autoCompleteValues } from '../utils/auto-complete-eligibility';
+import { getTodayString } from '../../shared/date-utils';
 import { processAdminWeeklyDigest, processAdminWeeklySms } from './admin-weekly-digest-service';
 import { processPredictionAlerts } from './prediction-alert-service';
 import { processCheckInReminders, isCheckInReminderDryRun } from './check-in-reminder-service';
@@ -873,15 +874,14 @@ export async function autoCompletePassedEvents(): Promise<{
   let errors = 0;
 
   try {
-    // Get the start of today (midnight) to compare against event dates
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Today's date in Eastern time; events whose day is before it are past
+    const todayKey = getTodayString();
 
     // Find all scheduled and rescheduled events where the scheduled date is before today
     const passedEvents = await db
       .select()
       .from(eventRequests)
-      .where(nightlyAutoCompleteWhere(today));
+      .where(nightlyAutoCompleteWhere(todayKey));
 
     cronLogger.info(`Found ${passedEvents.length} scheduled/rescheduled events with passed dates to auto-complete`);
 
@@ -891,10 +891,7 @@ export async function autoCompletePassedEvents(): Promise<{
         // deleted_at so an event deleted after the select isn't resurrected.
         const updated = await db
           .update(eventRequests)
-          .set({
-            status: 'completed',
-            updatedAt: new Date(),
-          })
+          .set(autoCompleteValues(new Date()))
           .where(nightlyAutoCompleteRowWhere(event.id))
           .returning({ id: eventRequests.id });
 

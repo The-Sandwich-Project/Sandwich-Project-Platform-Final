@@ -3,7 +3,8 @@ import { GoogleSheetsSyncService } from './google-sheets-sync';
 import { getEventRequestsGoogleSheetsService } from './google-sheets-event-requests-sync';
 import { db } from './db.js';
 import { eventRequests } from '@shared/schema';
-import { backgroundSyncAutoCompleteWhere } from './utils/auto-complete-eligibility';
+import { backgroundSyncAutoCompleteWhere, autoCompleteValues } from './utils/auto-complete-eligibility';
+import { getTodayString } from '@shared/date-utils';
 import { createServiceLogger } from './utils/logger.js';
 import { logger } from './utils/production-safe-logger';
 import { ADMIN_EMAIL } from './config/organization';
@@ -343,17 +344,16 @@ Action Required:
     try {
       syncLogger.info('Starting auto-transition of past events');
 
-      // Calculate cutoff date: events should transition at start of day AFTER they occur
-      // If event is Sept 30, it transitions Oct 1 at 00:00 (start of next day)
-      // Use UTC to ensure timezone consistency with database
+      // An event transitions once its day is over in EASTERN time: an event on
+      // Sept 30 completes on Oct 1. (This used a UTC midnight before, which made
+      // today's events "past" from 7pm Eastern and completed them mid-event.)
       const now = new Date();
-      const cutoffDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      const todayKey = getTodayString();
 
       syncLogger.debug('Auto-transition cutoff calculation', {
         now: now.toISOString(),
-        cutoffDate: cutoffDate.toISOString(),
-        cutoffUTC: `${cutoffDate.getUTCFullYear()}-${String(cutoffDate.getUTCMonth() + 1).padStart(2, '0')}-${String(cutoffDate.getUTCDate()).padStart(2, '0')}`,
-        explanation: 'Events with date < cutoffDate (strictly before today) will be transitioned to completed'
+        todayEastern: todayKey,
+        explanation: 'Events whose day is before today (Eastern) will be transitioned to completed'
       });
 
       // Use direct database query to ensure we get authoritative data
@@ -361,14 +361,11 @@ Action Required:
       // 1. Not soft-deleted (deleted_at IS NULL) — never resurrect deleted events
       // 2. Must be in 'scheduled' or 'rescheduled' status
       // 3. Event date must be in the past (Prefer scheduledEventDate, fallback to desiredEventDate)
-      // Use strict lt (<) not lte (<=) to prevent same-day transitions
+      // Strictly before today, so same-day events never transition
       const transitionedEvents = await db
         .update(eventRequests)
-        .set({
-          status: 'completed',
-          updatedAt: now
-        })
-        .where(backgroundSyncAutoCompleteWhere(cutoffDate))
+        .set(autoCompleteValues(now))
+        .where(backgroundSyncAutoCompleteWhere(todayKey))
         .returning({
           id: eventRequests.id,
           organizationName: eventRequests.organizationName,
