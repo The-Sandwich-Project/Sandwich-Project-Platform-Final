@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
   TrendingUp,
-  TrendingDown,
   ArrowRight,
   Calendar,
   Award,
@@ -503,7 +502,7 @@ export default function DashboardOverview({
     // No comparable window last year → nothing honest to show.
     if (lastSum <= 0) return null;
     const pct = Math.round(((thisSum - lastSum) / lastSum) * 100);
-    return { pct, lastYear };
+    return { pct, lastYear, gap: lastSum - thisSum };
   }, [allCollectionsData]);
 
   // Min/max for the trend chart — used in the legend strip so the reader
@@ -651,23 +650,29 @@ export default function DashboardOverview({
                   <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
-                  {/* YoY pace pill — running total vs the same window last year.
-                      Green when up, amber when down; only shown when there's a
-                      comparable prior-year window so we never invent a trend. */}
+                  {/* YoY pill — running total vs the same window last year.
+                      Framed positively on purpose: ahead shows green "+X%";
+                      behind shows, in brand color, how many sandwiches to go
+                      to match last year's pace (an opportunity, not a warning).
+                      Only shown when last year has a comparable window. */}
                   {ytdYoY && (
                     <p
                       className={`text-base sm:text-lg font-semibold mt-1 inline-flex items-center gap-1 ${
-                        ytdYoY.pct >= 0 ? 'text-green-600' : 'text-amber-600'
+                        ytdYoY.pct >= 0 ? 'text-green-600' : 'text-brand-primary'
                       }`}
                       title={`Year-to-date total vs Jan 1–today in ${ytdYoY.lastYear}`}
                     >
                       {ytdYoY.pct >= 0 ? (
-                        <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                        <>
+                          <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                          +{ytdYoY.pct}% ahead of this point in {ytdYoY.lastYear}
+                        </>
                       ) : (
-                        <TrendingDown className="w-5 h-5" aria-hidden="true" />
+                        <>
+                          <Target className="w-5 h-5" aria-hidden="true" />
+                          {ytdYoY.gap.toLocaleString()} to go to match {ytdYoY.lastYear}'s pace
+                        </>
                       )}
-                      {ytdYoY.pct >= 0 ? '+' : ''}
-                      {ytdYoY.pct}% vs this point in {ytdYoY.lastYear}
                     </p>
                   )}
                 </div>
@@ -703,6 +708,7 @@ export default function DashboardOverview({
                       ? Math.round(((ms.currentMonthSandwiches - lastYearToDate) / lastYearToDate) * 100)
                       : null;
                     const up = yoyPct != null && yoyPct >= 0;
+                    const gap = lastYearToDate != null ? lastYearToDate - ms.currentMonthSandwiches : 0;
 
                     return (
                       <>
@@ -711,11 +717,20 @@ export default function DashboardOverview({
                         </p>
                         {yoyPct != null && (
                           <p
-                            className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-amber-600'}`}
+                            className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-brand-primary'}`}
                             title={`${range}, ${ms.lastYearSameMonthYear}: ${lastYearToDate!.toLocaleString()} sandwiches`}
                           >
-                            {up ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
-                            {up ? '+' : ''}{yoyPct}% vs {range}, {ms.lastYearSameMonthYear}
+                            {up ? (
+                              <>
+                                <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                                +{yoyPct}% vs {range}, {ms.lastYearSameMonthYear}
+                              </>
+                            ) : (
+                              <>
+                                <Target className="w-5 h-5" aria-hidden="true" />
+                                {gap.toLocaleString()} to go to match {range}, {ms.lastYearSameMonthYear}
+                              </>
+                            )}
                           </p>
                         )}
                       </>
