@@ -1,11 +1,12 @@
 import { google } from 'googleapis';
+import { randomUUID } from 'crypto';
 import { totalFromFields } from '@shared/sandwich-estimate';
 import { parsePlanningStaffing, indexPeople } from './services/planning-sheet-row-update';
 import { loadAssigneesByIds } from './services/assignee-directory';
 import { extractNameFromAssignmentId } from '@shared/assignment-ids';
 import { JWT } from 'google-auth-library';
 import { db } from './db';
-import { eq, desc, inArray, and, gte, sql } from 'drizzle-orm';
+import { eq, desc, inArray, and, gte, sql, isNull, ne } from 'drizzle-orm';
 import { eventRequests, proposedSheetChanges, users } from '@shared/schema';
 import { logger } from './utils/production-safe-logger';
 import { getEffectiveEventDate } from '../shared/event-validation-utils';
@@ -15,9 +16,13 @@ import {
   newSheetRow,
   resolvePlanningHeaders,
   proposalTabMismatch,
+  normalizeSyncId,
+  SYNC_ID_LOGICAL_COLUMN,
   toLogicalRow,
   type PlanningHeaderMap,
 } from './services/planning-sheet-headers';
+import { pickPlanningRowForEvent, syncIdAction } from './services/planning-sheet-sync-match';
+import { storePlanningSheetSyncId } from './services/planning-sheet-sync-id-store';
 import {
   attendeeLine,
   formatNextDayCell,
@@ -1502,6 +1507,9 @@ export class PlanningSheetSyncService {
       }
     }
 
+    const eventId: number | null = proposal.eventRequestId ?? null;
+    const newSyncId = eventId ? await this.newRowSyncId() : null;
+
     const rowDate = this.parseSheetDate(rowData[PLANNING_SHEET_COLUMNS.DATE] || '');
     const placement = rowDate
       ? await this.findPlacement(
@@ -1519,9 +1527,11 @@ export class PlanningSheetSyncService {
       (await this.insertRowAt(
         placement.insertBeforeRow,
         rowData,
-        placement.formatFromRow
+        placement.formatFromRow,
+        newSyncId
       ))
     ) {
+      if (eventId && newSyncId) await storePlanningSheetSyncId(eventId, newSyncId);
       logger.info(
         `Applied new row to Planning Sheet for proposal ${proposal.id} at row ${placement.insertBeforeRow}`
       );
@@ -1531,7 +1541,8 @@ export class PlanningSheetSyncService {
       };
     }
 
-    const newRowIndex = await this.appendRow(rowData, placement?.formatFromRow ?? null);
+    const newRowIndex = await this.appendRow(rowData, placement?.formatFromRow ?? null, newSyncId);
+    if (eventId && newSyncId) await storePlanningSheetSyncId(eventId, newSyncId);
     logger.info(
       `Applied new row to Planning Sheet for proposal ${proposal.id} at row ${newRowIndex} (appended)`
     );
@@ -1652,7 +1663,7 @@ export class PlanningSheetSyncService {
    * The year this worksheet covers, taken from its name ("2026 Groups").
    * Date cells in the sheet often omit the year because the tab carries it.
    */
-  private sheetYearHint(): number | undefined {
+  sheetYearHint(): number | undefined {
     const match = this.worksheetName.match(/(20\d{2})/);
     return match ? parseInt(match[1], 10) : undefined;
   }
@@ -1781,10 +1792,11 @@ export class PlanningSheetSyncService {
    */
   private async appendRow(
     rowData: string[],
-    formatFromRow?: number | null
+    formatFromRow?: number | null,
+    syncId?: string | null
   ): Promise<number | undefined> {
     const headerMap = await this.readHeaderMap();
-    const sheetRow = newSheetRow(rowData, headerMap);
+    const sheetRow = newSheetRow(rowData, headerMap, syncId);
     const response = await this.sheets.spreadsheets.values.append({
       spreadsheetId: this.spreadsheetId,
       range: this.getSheetRange(`A:${planningSheetColumnLetter(sheetRow.length - 1)}`),
@@ -1861,7 +1873,8 @@ export class PlanningSheetSyncService {
   private async insertRowAt(
     rowIndex: number,
     rowData: string[],
-    formatFromRow?: number | null
+    formatFromRow?: number | null,
+    syncId?: string | null
   ): Promise<boolean> {
     const sheetId = await this.getWorksheetId();
     if (sheetId === null) return false;
@@ -1920,7 +1933,7 @@ export class PlanningSheetSyncService {
     });
 
     // Place each value under its header; sheet-owned columns stay blank.
-    const sheetRow = newSheetRow(rowData, headerMap);
+    const sheetRow = newSheetRow(rowData, headerMap, syncId);
     await this.sheets.spreadsheets.values.update({
       spreadsheetId: this.spreadsheetId,
       range: this.getSheetRange(`A${rowIndex}:${planningSheetColumnLetter(sheetRow.length - 1)}${rowIndex}`),
@@ -2070,6 +2083,8 @@ export class PlanningSheetSyncService {
           });
         }
 
+        await this.linkRowToEvent(eventId, existingRow, headerMap);
+
         logger.log(`[PlanningSheet] User ${userId} updated row ${existingRow.rowIndex} for event ${eventId}`);
         return {
           success: true,
@@ -2094,18 +2109,22 @@ export class PlanningSheetSyncService {
         const placement = await this.findPlacement(eventDateObj, eventTime);
         const insertBeforeRow = placement.insertBeforeRow;
         let placementNote = placement.note;
+        // The app picks a new row's ID, so it's linked from the start.
+        const newSyncId = await this.newRowSyncId();
 
         if (insertBeforeRow !== null) {
           const inserted = await this.insertRowAt(
             insertBeforeRow,
             rowData,
-            placement.formatFromRow
+            placement.formatFromRow,
+            newSyncId
           );
 
           if (!inserted) {
             placementNote = `Appended to the end: the worksheet "${this.worksheetName}" could not be identified, so the row could not be inserted at row ${insertBeforeRow} where it belongs.`;
             logger.warn(`[PlanningSheet] ${placementNote}`);
           } else {
+            if (newSyncId) await storePlanningSheetSyncId(eventId, newSyncId);
             logger.info(`[PlanningSheet] User ${userId} inserted new row at position ${insertBeforeRow} for event ${eventId} (chronological order)`);
             return {
               success: true,
@@ -2118,7 +2137,8 @@ export class PlanningSheetSyncService {
         }
 
         // Fallback: Append to end if no insertion point found or worksheet ID unavailable
-        const newRowIndex = await this.appendRow(rowData, placement.formatFromRow);
+        const newRowIndex = await this.appendRow(rowData, placement.formatFromRow, newSyncId);
+        if (newSyncId) await storePlanningSheetSyncId(eventId, newSyncId);
 
         logger.info(`[PlanningSheet] User ${userId} appended new row ${newRowIndex} for event ${eventId}. ${placementNote}`);
         return {
@@ -2203,21 +2223,92 @@ export class PlanningSheetSyncService {
     // (in principle) have more than one event on the same day. If we blindly
     // returned the first match, pushEventDirectly would overwrite that first
     // event's row with the second event's data. So only treat it as "the same
-    // event" when the match is unambiguous.
-    const sameOrgDate = sheetRows.filter(matchesOrgAndDate);
-    if (sameOrgDate.length === 0) return null;
-    if (sameOrgDate.length === 1) return sameOrgDate[0];
-
-    // Multiple rows for this org on this date: disambiguate by event start time
-    // (the sheet is also ordered by time within a date). If the start time
-    // can't single out exactly one row, return null so the caller inserts a
-    // NEW row instead of overwriting the wrong event.
+    // event" when the match is unambiguous: by start time (the sheet is also
+    // ordered by time within a date), else null so the caller inserts a NEW
+    // row instead of overwriting the wrong event.
     const eventStartMinutes = this.parseTimeToMinutes(String(e.eventStartTime || ''));
-    if (eventStartMinutes === null) return null;
-    const timeMatches = sameOrgDate.filter(
-      (row) => this.parseTimeToMinutes(row.eventStartTime) === eventStartMinutes
-    );
-    return timeMatches.length === 1 ? timeMatches[0] : null;
+    const disambiguate = (rows: PlanningSheetRow[]): PlanningSheetRow | null => {
+      if (eventStartMinutes === null) return null;
+      const timeMatches = rows.filter(
+        (row) => this.parseTimeToMinutes(row.eventStartTime) === eventStartMinutes
+      );
+      return timeMatches.length === 1 ? timeMatches[0] : null;
+    };
+
+    // The row's ID comes first: it holds when the name or date has changed.
+    // A name + date match never takes a row another event is linked to.
+    const candidateIds = sheetRows
+      .filter(matchesOrgAndDate)
+      .map((r) => normalizeSyncId(r.syncId))
+      .filter((id): id is string => !!id);
+    const claimedByOthers = new Set<string>();
+    if (candidateIds.length > 0) {
+      const holders = await db
+        .select({ syncId: eventRequests.planningSheetSyncId })
+        .from(eventRequests)
+        .where(
+          and(
+            inArray(eventRequests.planningSheetSyncId, candidateIds),
+            ne(eventRequests.id, eventId),
+            isNull(eventRequests.deletedAt)
+          )
+        );
+      for (const h of holders) if (h.syncId) claimedByOthers.add(h.syncId);
+    }
+
+    return pickPlanningRowForEvent({
+      rows: sheetRows,
+      storedSyncId: e.planningSheetSyncId,
+      nameDateMatches: matchesOrgAndDate,
+      disambiguate,
+      claimedByOthers,
+    }).row;
+  }
+
+  /** A new row ID when the sheet has a sync_id column, else null. */
+  private async newRowSyncId(): Promise<string | null> {
+    const headerMap = await this.readHeaderMap();
+    return headerMap.columns.has(SYNC_ID_LOGICAL_COLUMN) ? randomUUID() : null;
+  }
+
+  /**
+   * Make sure the event and the row it was just matched to share a row ID:
+   * adopt the row's ID, or, when the row has none, write a new one into its
+   * (blank) sync_id cell. An existing ID on the sheet is never overwritten.
+   * Best-effort: the push itself already succeeded.
+   */
+  private async linkRowToEvent(
+    eventId: number,
+    row: PlanningSheetRow,
+    headerMap: PlanningHeaderMap
+  ): Promise<void> {
+    try {
+      const [event] = await db
+        .select({ planningSheetSyncId: eventRequests.planningSheetSyncId })
+        .from(eventRequests)
+        .where(eq(eventRequests.id, eventId))
+        .limit(1);
+      if (!event) return;
+      const action = syncIdAction(row.syncId, event.planningSheetSyncId);
+      if (action.kind === 'adopt') {
+        await storePlanningSheetSyncId(eventId, action.id);
+        return;
+      }
+      if (action.kind !== 'stamp') return;
+      const col = headerMap.columns.get(SYNC_ID_LOGICAL_COLUMN);
+      // Only a blank cell: anything typed there belongs to the sheet.
+      if (col === undefined || String(row.syncId ?? '').trim() !== '') return;
+      const id = randomUUID();
+      await this.sheets.spreadsheets.values.update({
+        spreadsheetId: this.spreadsheetId,
+        range: this.getSheetRange(`${planningSheetColumnLetter(col)}${row.rowIndex}`),
+        valueInputOption: 'RAW',
+        resource: { values: [[id]] },
+      });
+      await storePlanningSheetSyncId(eventId, id);
+    } catch (error) {
+      logger.warn(`[PlanningSheet] Could not link row ${row.rowIndex} to event ${eventId} by row ID:`, error);
+    }
   }
 }
 

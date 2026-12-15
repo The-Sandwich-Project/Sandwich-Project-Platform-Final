@@ -21,6 +21,7 @@
     "people:repair-flags": "tsx scripts/repair-people-flags.ts",
     "volunteers:sync": "tsx scripts/sync-volunteer-sheet.ts",
     "alerts:backfill": "tsx scripts/backfill-last-human-update.ts",
+    "planning:link-sync-ids": "tsx scripts/link-planning-sheet-sync-ids.ts",
     "statuses:retire-rescheduled": "tsx scripts/retire-rescheduled-status.ts",
     "statuses:reconcile": "tsx scripts/reconcile-event-statuses.ts",
     "tsp-shopping:not-null": "tsx scripts/tsp-shopped-not-null.ts",

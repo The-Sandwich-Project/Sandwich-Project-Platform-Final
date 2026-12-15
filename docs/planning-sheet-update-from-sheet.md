@@ -306,16 +306,33 @@ function setApiKeyHelp() {
   P is "Follow-up email sent" (was Social Post), AA is `sync_id` (a per-row ID, was
   "Add'l Notes") and AB has no header (was "Waiting On"). The payload no longer sends
   AA as "Add'l Notes", the server ignores any note that's only an ID, and the app never
-  writes O, P, AA or AB (`SHEET_OWNED_COLUMNS`). Where `sync_id` comes from is still
-  being investigated; once it's known to be stable it can replace name + date matching.
-  On the "Preliminary 2027" tab the column is headed "Event ID" (AW); both headers are recognized.
+  writes O, P or AB (`SHEET_OWNED_COLUMNS`). See "Row IDs (`sync_id`)" below for AA.
 
-- **Use Update Row in App for rows already in the app.** Send Row to App only recognizes an
-  existing event when the group name *and* the date both match. If the date was changed on
-  the sheet, Send creates a **second** event instead of offering an update.
+- **Row IDs (`sync_id`).** Each event stores its sheet row's ID in
+  `event_requests.planning_sheet_sync_id` (lowercase UUID, unique). The column is found by
+  its header, `sync_id` (or "Event ID"); on the "Preliminary 2027" tab it's AW.
+  - **Push from the app:** matches the row by ID first, then by group name + date (never
+    taking a row another event is linked to). A new row gets a fresh ID written into its
+    `sync_id` cell. A matched row with a blank `sync_id` gets one too; an existing ID is never
+    overwritten, only adopted.
+  - **Send Row to App / Update Row in App:** accept an optional top-level `syncId` (the
+    row's `sync_id`; never send it as `eventId`, which is the app's numeric event id). Send
+    refuses a row already linked to an event (409, with its link) and links the new event.
+    Update's preview returns the linked event as `match: 'linked'` even if the date or name
+    changed, and apply links the event when it isn't yet.
+  - **In-app import** skips rows already linked to an event and links the ones it creates.
+  - **Existing events:** `npm run planning:link-sync-ids -- --dry-run` (then `--apply`) links
+    them to rows that already have an ID. Database from `TARGET_DATABASE_URL`.
+  - IDs on rows the app didn't write come from the sheet (its Apps Script stamps blank
+    `sync_id` cells); the app adopts them the first time it matches the row.
 
-- If the **group name** is changed on the sheet, the preview won't find the event by name.
-  The script can send `eventId` directly; a small "match by ID" prompt can be added if this comes up.
+- **Use Update Row in App for rows already in the app.** Until the script sends `syncId`,
+  Send Row to App only recognizes an existing event when the group name *and* the date both
+  match. If the date was changed on the sheet, Send creates a **second** event instead of
+  offering an update. Sending `syncId` closes this for rows linked to an event.
+
+- If the **group name** is changed on the sheet, the preview won't find the event by name
+  unless the row is linked by `syncId`. The script can also send `eventId` directly.
 - "Send row to app" (`/import-from-sheets`, the create path) reads Staffing and sandwich
   types with the same code as this update flow (`staffingForNewEvent`,
   `sandwichTypesForNewEvent`), so creating an event from a row and then updating it from the

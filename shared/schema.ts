@@ -3190,6 +3190,7 @@ export const eventRequests = pgTable(
     googleSheetRowId: text('google_sheet_row_id'), // Stable identifier: Google Sheets row number for duplicate detection
     externalId: varchar('external_id').notNull().unique(), // External ID from Google Sheets for duplicate prevention
     lastSyncedAt: timestamp('last_synced_at'), // When this record was last synced with Google Sheets
+    planningSheetSyncId: varchar('planning_sheet_sync_id').unique(), // The planning sheet row's sync_id (a UUID in the sync_id column), so the event and its row stay matched when the date or name changes. Not a DB link. Lowercase UUID; CHECK in migration.
     driverDetails: jsonb('driver_details'), // Additional driver assignment details
 
     // Pre-event critical flags (time-sensitive issues that need attention before event)
