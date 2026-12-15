@@ -55,13 +55,15 @@ describe('planning sheet columns are found by header', () => {
       'Total in App?', 'Social Post', 'Contact Name', 'Email Address', 'Contact Cell Number',
       'TSP Contact', 'Address', 'Planned Recipient/Host Home', 'After Event Notes',
       'Cancelled/\nPostponed', 'Notes', "Add'l Notes", 'Waiting On',
+      ...new Array(20).fill(''), 'Event ID', // AW
     ];
     const live = resolvePlanningHeaders(LIVE_HEADERS);
     const map = resolvePlanningHeaders(headers2027);
     for (const [logical, col] of live.columns) {
-      if (logical === 26) continue; // sync_id: not on the new tab
+      if (logical === 26) continue; // the ID column moved: checked below
       expect([logical, map.columns.get(logical)]).toEqual([logical, col]);
     }
+    expect(map.columns.get(26)).toBe(48); // "Event ID" in AW
   });
 
   it('still reads the old headers', () => {

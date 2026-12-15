@@ -41,7 +41,7 @@ export const PLANNING_HEADER_ALIASES: Record<number, { exact?: string[]; startsW
   23: { exact: ['notes on how the event went', 'after event notes'] },
   24: { exact: ['cancelled'], startsWith: ['cancelled/'] }, // "Cancelled/\nPostponed" on the 2027 tab
   25: { exact: ['blank column', 'notes'] }, // Z
-  26: { exact: ['sync_id'] },
+  26: { exact: ['sync_id', 'event id'] }, // "Event ID" on the 2027 tab (column AW)
   27: { exact: ['planning/contact notes', 'ab: planning/contact notes', 'waiting on'] }, // AB
   28: { exact: ['tsp shopping'] },
 };
