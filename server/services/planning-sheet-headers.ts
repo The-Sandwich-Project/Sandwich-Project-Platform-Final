@@ -133,3 +133,17 @@ export function appCellWrites(
   }
   return writes.sort((a, b) => a.column - b.column);
 }
+
+/**
+ * Why a proposal can't be applied to the configured tab, or null if it can.
+ * Proposals with no saved tab (none should exist) are allowed through.
+ */
+export function proposalTabMismatch(
+  proposalTab: string | null | undefined,
+  configuredTab: string
+): string | null {
+  const saved = (proposalTab ?? '').trim();
+  if (!saved) return null;
+  if (saved.toLowerCase() === configuredTab.trim().toLowerCase()) return null;
+  return `This proposal was made for the "${saved}" tab, but the app now writes to "${configuredTab}". It wasn't applied; reject it and propose the event again if it still needs to go on the sheet.`;
+}

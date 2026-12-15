@@ -4,6 +4,7 @@ import {
   newSheetRow,
   resolvePlanningHeaders,
   toLogicalRow,
+  proposalTabMismatch,
 } from '../../server/services/planning-sheet-headers';
 import {
   attendeeLine,
@@ -178,5 +179,17 @@ describe('#609 review fixes', () => {
     expect(writable).toEqual(expect.arrayContaining([0, 1, 2]));
     expect(writable).not.toContain(28); // TSP shopping
     expect(writable).not.toContain(16); // Toolkit Sent is the sheet's
+  });
+});
+
+describe('proposals are only applied to the tab they were made for', () => {
+  it('refuses a 2026 proposal once the app writes to the 2027 tab', () => {
+    expect(proposalTabMismatch('2026 Groups', 'Preliminary 2027')).toMatch(/"2026 Groups" tab/);
+  });
+  it('allows the same tab, ignoring case and spacing', () => {
+    expect(proposalTabMismatch('Preliminary 2027', 'preliminary 2027 ')).toBeNull();
+  });
+  it('allows a proposal with no saved tab', () => {
+    expect(proposalTabMismatch(null, 'Preliminary 2027')).toBeNull();
   });
 });
