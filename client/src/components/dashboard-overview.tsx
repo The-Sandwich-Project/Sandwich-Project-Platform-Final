@@ -704,33 +704,18 @@ export default function DashboardOverview({
                       ms.lastYearSameMonthToDateSandwiches != null && ms.lastYearSameMonthToDateSandwiches > 0
                         ? ms.lastYearSameMonthToDateSandwiches
                         : null;
-                    const yoyPct = lastYearToDate != null
-                      ? Math.round(((ms.currentMonthSandwiches - lastYearToDate) / lastYearToDate) * 100)
-                      : null;
-                    const up = yoyPct != null && yoyPct >= 0;
-                    const gap = lastYearToDate != null ? lastYearToDate - ms.currentMonthSandwiches : 0;
 
                     return (
                       <>
                         <p className="text-base sm:text-lg text-gray-600 mt-0.5">
                           {range} · day {eD} of {daysInMonth}
                         </p>
-                        {yoyPct != null && (
+                        {lastYearToDate != null && (
                           <p
-                            className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-brand-primary'}`}
-                            title={`${range}, ${ms.lastYearSameMonthYear}: ${lastYearToDate!.toLocaleString()} sandwiches`}
+                            className="text-base sm:text-lg font-semibold text-brand-primary mt-1"
+                            title={`${range}, ${ms.lastYearSameMonthYear}`}
                           >
-                            {up ? (
-                              <>
-                                <TrendingUp className="w-5 h-5" aria-hidden="true" />
-                                +{yoyPct}% vs {range}, {ms.lastYearSameMonthYear}
-                              </>
-                            ) : (
-                              <>
-                                <Target className="w-5 h-5" aria-hidden="true" />
-                                {gap.toLocaleString()} to go to match {range}, {ms.lastYearSameMonthYear}
-                              </>
-                            )}
+                            Same point in {ms.lastYearSameMonthYear}: {lastYearToDate.toLocaleString()}
                           </p>
                         )}
                       </>
