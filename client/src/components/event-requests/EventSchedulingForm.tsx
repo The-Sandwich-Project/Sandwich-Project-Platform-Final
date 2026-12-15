@@ -14,6 +14,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -1328,6 +1329,13 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
             <DialogTitle className="text-xl font-bold text-[#236383]">
               {isCreateMode ? 'Create New Event' : `${mode === 'edit' ? 'Edit Event Details:' : 'Schedule Event:'} ${eventRequest?.organizationName}`}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              {isCreateMode
+                ? 'Enter the details for a new event request, then save.'
+                : mode === 'edit'
+                  ? 'Update this event request\'s details, then save your changes.'
+                  : 'Set the date, time and logistics for this event, then save.'}
+            </DialogDescription>
             {isCollaborationEnabled && currentUser && (
               <div className="flex items-center gap-2" data-testid="presence-avatars-container">
                 <PresenceAvatars users={collaboration.presentUsers || []} currentUserId={currentUser.id} />
