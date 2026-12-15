@@ -675,9 +675,8 @@ export default function DashboardOverview({
                     {statsData.currentMonthName} {statsData.currentMonthYear}
                   </p>
                   {/* Month-to-date context. The current month is always partial,
-                      so it's compared ONLY to the same window of the same month
-                      last year (e.g. Dec 1–15 vs Dec 1–15 last year), never to
-                      last month's complete total. */}
+                      so it shows how far into the month we are, with no
+                      comparison to last month or last year. */}
                   {(() => {
                     const ms = statsData as any;
                     if (!ms || ms.currentMonthSandwiches == null) return null;
@@ -686,25 +685,10 @@ export default function DashboardOverview({
                     const monthAbbr = String(ms.currentMonthName ?? '').slice(0, 3);
                     const range = eD === 1 ? `${monthAbbr} 1` : `${monthAbbr} 1–${eD}`;
 
-                    const lastYearToDate: number | null =
-                      ms.lastYearSameMonthToDateSandwiches != null && ms.lastYearSameMonthToDateSandwiches > 0
-                        ? ms.lastYearSameMonthToDateSandwiches
-                        : null;
-
                     return (
-                      <>
-                        <p className="text-base sm:text-lg text-gray-600 mt-0.5">
-                          {range} · day {eD} of {daysInMonth}
-                        </p>
-                        {lastYearToDate != null && (
-                          <p
-                            className="text-base sm:text-lg font-semibold text-brand-primary mt-1"
-                            title={`${range}, ${ms.lastYearSameMonthYear}`}
-                          >
-                            Same point in {ms.lastYearSameMonthYear}: {lastYearToDate.toLocaleString()}
-                          </p>
-                        )}
-                      </>
+                      <p className="text-base sm:text-lg text-gray-600 mt-0.5">
+                        {range} · day {eD} of {daysInMonth}
+                      </p>
                     );
                   })()}
                 </div>
