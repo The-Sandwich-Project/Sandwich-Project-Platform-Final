@@ -683,75 +683,42 @@ export default function DashboardOverview({
                   <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     {statsData.currentMonthName} {statsData.currentMonthYear}
                   </p>
-                  {/* Trend signal — projected month-end with a smart benchmark.
-                      Computes TWO comparisons every render:
-                        MoM  — projected month-end vs LAST month total
-                        YoY  — running total today vs same window last year
-                               (last year day 1 → today's day-of-month, both
-                               apples-to-apples)
-                      Then picks whichever percentage is HIGHER (most favorable
-                      to current operations). The reasoning: for a seasonal
-                      nonprofit, comparing June (summer dip) to May isn't a
-                      fair benchmark — June vs last June is. Showing the more
-                      flattering of the two avoids penalizing a perfectly
-                      healthy June for not beating May, while still flagging
-                      genuine declines (both numbers down). The comparison
-                      label tells the user exactly which benchmark we're using
-                      so it's transparent, not spin. */}
+                  {/* Month-to-date context. The current month is always partial,
+                      so it's compared ONLY to the same window of the same month
+                      last year (e.g. Dec 1–15 vs Dec 1–15 last year), never to
+                      last month's complete total. */}
                   {(() => {
-                    const ms = statsData;
+                    const ms = statsData as any;
                     if (!ms || ms.currentMonthSandwiches == null) return null;
                     const [eY, eM, eD] = getTodayString().split('-').map(Number);
-                    const dayOfMonth = eD;
                     const daysInMonth = new Date(eY, eM, 0).getDate();
-                    if (dayOfMonth < 1) return null;
-                    const projected = Math.round((ms.currentMonthSandwiches / dayOfMonth) * daysInMonth);
+                    const monthAbbr = String(ms.currentMonthName ?? '').slice(0, 3);
+                    const range = eD === 1 ? `${monthAbbr} 1` : `${monthAbbr} 1–${eD}`;
 
-                    // Candidate 1: month-over-month. Project current to full
-                    // month, compare to last month's complete total.
-                    const momPct = (ms.lastMonthSandwiches != null && ms.lastMonthSandwiches > 0)
-                      ? Math.round(((projected - ms.lastMonthSandwiches) / ms.lastMonthSandwiches) * 100)
+                    const lastYearToDate: number | null =
+                      ms.lastYearSameMonthToDateSandwiches != null && ms.lastYearSameMonthToDateSandwiches > 0
+                        ? ms.lastYearSameMonthToDateSandwiches
+                        : null;
+                    const yoyPct = lastYearToDate != null
+                      ? Math.round(((ms.currentMonthSandwiches - lastYearToDate) / lastYearToDate) * 100)
                       : null;
-                    // Candidate 2: year-over-year, running total to-date.
-                    // Compares June 1–today to last June 1–today so partial-vs-
-                    // full doesn't poison the signal.
-                    const yoyPct = (
-                      (ms as any).lastYearSameMonthToDateSandwiches != null &&
-                      (ms as any).lastYearSameMonthToDateSandwiches > 0
-                    )
-                      ? Math.round(
-                          ((ms.currentMonthSandwiches - (ms as any).lastYearSameMonthToDateSandwiches) /
-                            (ms as any).lastYearSameMonthToDateSandwiches) * 100,
-                        )
-                      : null;
+                    const up = yoyPct != null && yoyPct >= 0;
 
-                    // Choose the better comparison. When both exist, prefer
-                    // the higher percentage. When only one exists, use it.
-                    let usingPct: number | null = null;
-                    let comparisonLabel = '';
-                    if (momPct != null && yoyPct != null) {
-                      if (yoyPct >= momPct) {
-                        usingPct = yoyPct;
-                        comparisonLabel = `vs ${(ms as any).lastYearSameMonthName} ${(ms as any).lastYearSameMonthYear} to date`;
-                      } else {
-                        usingPct = momPct;
-                        comparisonLabel = `vs ${ms.lastMonthName}`;
-                      }
-                    } else if (yoyPct != null) {
-                      usingPct = yoyPct;
-                      comparisonLabel = `vs ${(ms as any).lastYearSameMonthName} ${(ms as any).lastYearSameMonthYear} to date`;
-                    } else if (momPct != null) {
-                      usingPct = momPct;
-                      comparisonLabel = `vs ${ms.lastMonthName}`;
-                    }
-
-                    if (usingPct == null) return null;
-                    const up = usingPct >= 0;
                     return (
-                      <p className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-amber-600'}`}>
-                        {up ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
-                        on pace for ~{projected.toLocaleString()} ({up ? '+' : ''}{usingPct}% {comparisonLabel})
-                      </p>
+                      <>
+                        <p className="text-base sm:text-lg text-gray-600 mt-0.5">
+                          {range} · day {eD} of {daysInMonth}
+                        </p>
+                        {yoyPct != null && (
+                          <p
+                            className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-amber-600'}`}
+                            title={`${range}, ${ms.lastYearSameMonthYear}: ${lastYearToDate!.toLocaleString()} sandwiches`}
+                          >
+                            {up ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
+                            {up ? '+' : ''}{yoyPct}% vs {range}, {ms.lastYearSameMonthYear}
+                          </p>
+                        )}
+                      </>
                     );
                   })()}
                 </div>
