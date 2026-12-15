@@ -22,6 +22,7 @@ import {
   type PlanningHeaderMap,
 } from './services/planning-sheet-headers';
 import { pickPlanningRowForEvent, syncIdAction } from './services/planning-sheet-sync-match';
+import { planningSheetGroupName, sheetGroupNameMatchesEvent } from './services/planning-sheet-group-name';
 import { storePlanningSheetSyncId } from './services/planning-sheet-sync-id-store';
 import {
   attendeeLine,
@@ -1183,7 +1184,8 @@ export class PlanningSheetSyncService {
     const row: string[] = new Array(PLANNING_SHEET_COLUMN_COUNT).fill('');
     row[PLANNING_SHEET_COLUMNS.DATE] = dateStr;
     row[PLANNING_SHEET_COLUMNS.DAY_OF_WEEK] = dayOfWeek;
-    row[PLANNING_SHEET_COLUMNS.GROUP_NAME] = e.organizationName || '';
+    // Organization then department, space-separated, no dash.
+    row[PLANNING_SHEET_COLUMNS.GROUP_NAME] = planningSheetGroupName(e.organizationName, e.department);
     row[PLANNING_SHEET_COLUMNS.EVENT_START_TIME] = formatTime12Hour(e.eventStartTime);
     row[PLANNING_SHEET_COLUMNS.EVENT_END_TIME] = formatTime12Hour(e.eventEndTime);
     // F: N/D (+ next-day time), or the pickup time when it differs from the
@@ -2244,12 +2246,12 @@ export class PlanningSheetSyncService {
       year: 'numeric'
     }) : '';
 
-    // Match by organization name (case-insensitive) + date. Match the date in
-    // either format (2-digit or 4-digit year), with a parsed-date fallback.
+    // Match by group name + date. The name is the organization alone, else
+    // the organization and department together ("Emory University Biology
+    // Dept", punctuation ignored). Match the date in either format (2-digit or
+    // 4-digit year), with a parsed-date fallback.
     const matchesOrgAndDate = (row: PlanningSheetRow): boolean => {
-      const orgMatch =
-        row.groupName.toLowerCase().trim() ===
-        (e.organizationName || '').toLowerCase().trim();
+      const orgMatch = sheetGroupNameMatchesEvent(row.groupName, e);
       if (!orgMatch) return false;
       if (row.date === eventDateStr2Digit || row.date === eventDateStr4Digit) {
         return true;

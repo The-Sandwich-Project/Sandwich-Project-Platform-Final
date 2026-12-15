@@ -30,6 +30,7 @@ Both endpoints use the same `x-api-key` header (`GOOGLE_SHEETS_API_KEY` on the s
 | Field | Rule |
 |---|---|
 | Date | Updated. The app matches by group name and the nearest date, so a moved date still finds its event. |
+| Group name | Not changed. It matches the event's organization name, or else the organization and department together ("Emory University Biology Dept"; punctuation, case and `&`/"and" ignored). The app writes new rows' Group Name that way: organization, a space, department, no dash. |
 | Start, end and pick-up times | Updated, normalized to `HH:MM` |
 | Sandwich estimate | Updated (ranges like `200-300` are kept) |
 | Sandwich types | Updated when the *set* of types differs. If there are several types, the count is split evenly between them. |
