@@ -635,7 +635,7 @@ export default function DashboardOverview({
                   <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.lastMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-base sm:text-lg font-medium text-gray-700 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     {statsData.lastMonthName} {statsData.lastMonthYear}
                   </p>
                 </div>
@@ -648,7 +648,7 @@ export default function DashboardOverview({
                   <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.ytdSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-base sm:text-lg font-medium text-gray-700 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
                   {/* YoY pace pill — running total vs the same window last year.
@@ -656,15 +656,15 @@ export default function DashboardOverview({
                       comparable prior-year window so we never invent a trend. */}
                   {ytdYoY && (
                     <p
-                      className={`text-sm font-semibold mt-1 inline-flex items-center gap-0.5 ${
+                      className={`text-base sm:text-lg font-semibold mt-1 inline-flex items-center gap-1 ${
                         ytdYoY.pct >= 0 ? 'text-green-600' : 'text-amber-600'
                       }`}
                       title={`Year-to-date total vs Jan 1–today in ${ytdYoY.lastYear}`}
                     >
                       {ytdYoY.pct >= 0 ? (
-                        <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        <TrendingUp className="w-5 h-5" aria-hidden="true" />
                       ) : (
-                        <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        <TrendingDown className="w-5 h-5" aria-hidden="true" />
                       )}
                       {ytdYoY.pct >= 0 ? '+' : ''}
                       {ytdYoY.pct}% vs this point in {ytdYoY.lastYear}
@@ -680,7 +680,7 @@ export default function DashboardOverview({
                   <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
                     {(statsData.currentMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     {statsData.currentMonthName} {statsData.currentMonthYear}
                   </p>
                   {/* Trend signal — projected month-end with a smart benchmark.
@@ -748,8 +748,8 @@ export default function DashboardOverview({
                     if (usingPct == null) return null;
                     const up = usingPct >= 0;
                     return (
-                      <p className={`text-sm font-medium mt-0.5 flex items-center justify-center gap-0.5 ${up ? 'text-green-600' : 'text-amber-600'}`}>
-                        {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                      <p className={`text-base sm:text-lg font-semibold mt-1 flex items-center justify-center gap-1 ${up ? 'text-green-600' : 'text-amber-600'}`}>
+                        {up ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
                         on pace for ~{projected.toLocaleString()} ({up ? '+' : ''}{usingPct}% {comparisonLabel})
                       </p>
                     );
@@ -762,18 +762,18 @@ export default function DashboardOverview({
             {statsData?.ytdSandwiches != null && annualSandwichGoal > 0 && (() => {
               const goalPct = Math.min(100, Math.round((statsData.ytdSandwiches / annualSandwichGoal) * 100));
               return (
-                <div className="max-w-md mx-auto mb-4">
-                  <div className="flex items-center justify-between text-sm sm:text-sm text-gray-600 mb-1">
+                <div className="max-w-xl mx-auto mb-4">
+                  <div className="flex items-center justify-between text-base sm:text-lg text-gray-800 font-medium mb-2">
                     <span>{statsData.ytdYear} progress toward goal</span>
                     <span className="font-semibold text-brand-primary">
                       {statsData.ytdSandwiches.toLocaleString()} / {annualSandwichGoal.toLocaleString()} ({goalPct}%)
                     </span>
                   </div>
-                  <Progress value={goalPct} className="h-2" />
+                  <Progress value={goalPct} className="h-3" />
                 </div>
               );
             })()}
-            <div className="premium-text-body-sm text-gray-600">
+            <div className="text-base sm:text-lg text-gray-700">
               Live total from every collection logged to date
             </div>
           </div>
