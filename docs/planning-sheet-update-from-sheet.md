@@ -308,6 +308,7 @@ function setApiKeyHelp() {
   AA as "Add'l Notes", the server ignores any note that's only an ID, and the app never
   writes O, P, AA or AB (`SHEET_OWNED_COLUMNS`). Where `sync_id` comes from is still
   being investigated; once it's known to be stable it can replace name + date matching.
+  On the "Preliminary 2027" tab the column is headed "Event ID" (AW); both headers are recognized.
 
 - **Use Update Row in App for rows already in the app.** Send Row to App only recognizes an
   existing event when the group name *and* the date both match. If the date was changed on

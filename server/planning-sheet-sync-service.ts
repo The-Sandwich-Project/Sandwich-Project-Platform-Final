@@ -14,6 +14,7 @@ import {
   appCellWrites,
   newSheetRow,
   resolvePlanningHeaders,
+  proposalTabMismatch,
   toLogicalRow,
   type PlanningHeaderMap,
 } from './services/planning-sheet-headers';
@@ -1408,6 +1409,15 @@ export class PlanningSheetSyncService {
         return { success: false, message: `Cannot apply proposal with status: ${proposal.status}` };
       }
 
+      // A proposal is tied to the tab it was made for (a cell update stores a
+      // row number on that tab). If the configured tab has changed since, e.g.
+      // "2026 Groups" -> "Preliminary 2027", applying it here would write into
+      // an unrelated row or the wrong year's tab. Refuse and leave it pending.
+      const tabMismatch = proposalTabMismatch(proposal.targetSheetName, this.worksheetName);
+      if (tabMismatch) {
+        return { success: false, message: tabMismatch };
+      }
+
       // Mark as approved first
       await db
         .update(proposedSheetChanges)
@@ -2217,7 +2227,7 @@ export class PlanningSheetSyncService {
  */
 export function getPlanningSheetService(): PlanningSheetSyncService | null {
   const sheetId = process.env.PLANNING_SHEET_ID;
-  const worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || '2026 Groups';
+  const worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || 'Preliminary 2027';
   if (!sheetId) {
     logger.warn('PLANNING_SHEET_ID not configured');
     return null;
