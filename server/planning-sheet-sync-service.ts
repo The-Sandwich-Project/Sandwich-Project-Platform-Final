@@ -1510,6 +1510,12 @@ export class PlanningSheetSyncService {
     }
 
     const eventId: number | null = proposal.eventRequestId ?? null;
+    if (eventId) {
+      const elsewhere = await this.findRowOnOtherTab(eventId);
+      if (elsewhere) {
+        return { success: false, message: rowOnOtherTabMessage(elsewhere, this.worksheetName) };
+      }
+    }
     const newSyncId = eventId ? await this.newRowSyncId() : null;
 
     const rowDate = this.parseSheetDate(rowData[PLANNING_SHEET_COLUMNS.DATE] || '');
@@ -1665,6 +1671,11 @@ export class PlanningSheetSyncService {
    * The year this worksheet covers, taken from its name ("2026 Groups").
    * Date cells in the sheet often omit the year because the tab carries it.
    */
+  /** The tab this service reads and writes. */
+  getWorksheetName(): string {
+    return this.worksheetName;
+  }
+
   sheetYearHint(): number | undefined {
     const match = this.worksheetName.match(/(20\d{2})/);
     return match ? parseInt(match[1], 10) : undefined;
@@ -2002,6 +2013,37 @@ export class PlanningSheetSyncService {
    * - 'keep_sheet': keep the existing sheet value
    * - 'append': combine as "sheet value | app value"
    */
+  /**
+   * The event's row on a DIFFERENT year tab, found by its stored row ID.
+   * An event pushed to "2026 Groups" and then rescheduled into 2027 is routed
+   * to "Preliminary 2027", where its row isn't; adding a new row there would
+   * leave the old one behind with the old date. Callers refuse instead and ask
+   * the planner to move or delete the old row by hand.
+   */
+  async findRowOnOtherTab(
+    eventId: number
+  ): Promise<{ worksheetName: string; rowIndex: number } | null> {
+    const [event] = await db
+      .select({ syncId: eventRequests.planningSheetSyncId })
+      .from(eventRequests)
+      .where(eq(eventRequests.id, eventId))
+      .limit(1);
+    const id = normalizeSyncId(event?.syncId);
+    if (!id) return null;
+    const here = this.worksheetName.trim().toLowerCase();
+    for (const tab of knownPlanningWorksheets()) {
+      if (tab.trim().toLowerCase() === here) continue;
+      try {
+        const rows = await new PlanningSheetSyncService(this.spreadsheetId, tab).readPlanningSheet();
+        const row = rows.find((r) => normalizeSyncId(r.syncId) === id);
+        if (row) return { worksheetName: tab, rowIndex: row.rowIndex };
+      } catch (error) {
+        logger.warn(`[PlanningSheet] Could not check the "${tab}" tab for event ${eventId}'s row:`, error);
+      }
+    }
+    return null;
+  }
+
   async pushEventDirectly(
     eventId: number,
     userId: string,
@@ -2095,6 +2137,13 @@ export class PlanningSheetSyncService {
           isUpdate: true
         };
       } else {
+        // Its row may be on another year's tab (rescheduled across years).
+        // Don't add a second row: the planner moves or deletes the old one.
+        const elsewhere = await this.findRowOnOtherTab(eventId);
+        if (elsewhere) {
+          return { success: false, message: rowOnOtherTabMessage(elsewhere, this.worksheetName) };
+        }
+
         // Get event date for insertion point calculation
         const event = await db
           .select()
@@ -2315,12 +2364,52 @@ export class PlanningSheetSyncService {
 }
 
 /**
- * Get the Planning Sheet service instance for the test sheet
- * Uses environment variable for sheet ID
+ * Which tab of the planning sheet each event year goes on. Each year has its
+ * own tab, and while one year is winding down and the next is being planned,
+ * both are live: an event dated in 2026 belongs on "2026 Groups", one in 2027
+ * on "Preliminary 2027". Add a line here when a new year's tab is created.
  */
-export function getPlanningSheetService(): PlanningSheetSyncService | null {
+export const PLANNING_SHEET_TAB_BY_YEAR: Readonly<Record<number, string>> = {
+  2026: '2026 Groups',
+  2027: 'Preliminary 2027',
+};
+
+/**
+ * The tab used when an event's year has no tab of its own (or it has no date
+ * yet), and for sheet-wide reads such as the import. Overridable with
+ * PLANNING_SHEET_WORKSHEET_NAME.
+ */
+export function defaultPlanningWorksheetName(): string {
+  return process.env.PLANNING_SHEET_WORKSHEET_NAME || 'Preliminary 2027';
+}
+
+/** The tab for an event dated in `year` (see PLANNING_SHEET_TAB_BY_YEAR). */
+export function planningWorksheetForYear(year: number | null | undefined): string {
+  if (year != null && PLANNING_SHEET_TAB_BY_YEAR[year]) return PLANNING_SHEET_TAB_BY_YEAR[year];
+  return defaultPlanningWorksheetName();
+}
+
+/**
+ * The tab for an event, by its effective date (scheduled, else desired).
+ * Date-only columns arrive as midnight UTC, so the UTC year is the event's year.
+ */
+export function planningWorksheetForEvent(event: {
+  scheduledEventDate?: Date | null;
+  desiredEventDate?: Date | null;
+}): string {
+  const date = getEffectiveEventDate(event);
+  const year = date && !Number.isNaN(date.getTime()) ? date.getUTCFullYear() : null;
+  return planningWorksheetForYear(year);
+}
+
+/**
+ * Get the Planning Sheet service for one tab. With no tab named, it uses the
+ * default tab (PLANNING_SHEET_WORKSHEET_NAME, else "Preliminary 2027").
+ * Anything that writes one event's row should use
+ * getPlanningSheetServiceForEvent so the row lands on its year's tab.
+ */
+export function getPlanningSheetService(worksheetName?: string): PlanningSheetSyncService | null {
   const sheetId = process.env.PLANNING_SHEET_ID;
-  const worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || 'Preliminary 2027';
   if (!sheetId) {
     logger.warn('PLANNING_SHEET_ID not configured');
     return null;
@@ -2331,5 +2420,57 @@ export function getPlanningSheetService(): PlanningSheetSyncService | null {
     return null;
   }
 
-  return new PlanningSheetSyncService(sheetId, worksheetName);
+  return new PlanningSheetSyncService(sheetId, worksheetName || defaultPlanningWorksheetName());
+}
+
+/**
+ * The Planning Sheet service for the tab this event's year lives on.
+ * Falls back to the default tab when the event can't be found (the caller's
+ * own lookup then reports it as not found).
+ */
+export async function getPlanningSheetServiceForEvent(
+  eventId: number
+): Promise<PlanningSheetSyncService | null> {
+  const [event] = await db
+    .select({
+      scheduledEventDate: eventRequests.scheduledEventDate,
+      desiredEventDate: eventRequests.desiredEventDate,
+    })
+    .from(eventRequests)
+    .where(eq(eventRequests.id, eventId))
+    .limit(1);
+  return getPlanningSheetService(event ? planningWorksheetForEvent(event) : undefined);
+}
+
+/** Why a push was refused: the event's row is on another year's tab. */
+export function rowOnOtherTabMessage(
+  found: { worksheetName: string; rowIndex: number },
+  targetTab: string
+): string {
+  return `This event is already on the "${found.worksheetName}" tab (row ${found.rowIndex}), but its date now puts it on "${targetTab}". Move or delete that row in the sheet first, then push again.`;
+}
+
+/** Every tab the app writes to: each year's tab plus the default. */
+export function knownPlanningWorksheets(): string[] {
+  return [...new Set([...Object.values(PLANNING_SHEET_TAB_BY_YEAR), defaultPlanningWorksheetName()])];
+}
+
+/**
+ * The Planning Sheet service for the tab a proposal was made for, so a 2026
+ * event's proposal is applied to "2026 Groups" even though the default tab is
+ * 2027's. A proposal saved for a tab the app no longer writes to (e.g. the old
+ * "Schedule" default) gets the default tab, and applyApprovedProposal then
+ * refuses it as made for another tab rather than writing to a stale tab.
+ */
+export async function getPlanningSheetServiceForProposal(
+  proposalId: number
+): Promise<PlanningSheetSyncService | null> {
+  const [proposal] = await db
+    .select({ targetSheetName: proposedSheetChanges.targetSheetName })
+    .from(proposedSheetChanges)
+    .where(eq(proposedSheetChanges.id, proposalId))
+    .limit(1);
+  const saved = (proposal?.targetSheetName ?? '').trim().toLowerCase();
+  const tab = knownPlanningWorksheets().find((t) => t.trim().toLowerCase() === saved);
+  return getPlanningSheetService(tab);
 }
