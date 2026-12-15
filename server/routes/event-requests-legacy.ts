@@ -98,12 +98,12 @@ import { geocodeEventInBackground } from '../utils/geocode-event';
 import { rateLimiter } from '../utils/rate-limiter';
 import { normalizeSyncId } from '../services/planning-sheet-headers';
 import { findEventIdBySyncId, storePlanningSheetSyncId } from '../services/planning-sheet-sync-id-store';
+import { sheetGroupNameMatchesEvent, sheetGroupNameMatchesEventSql } from '../services/planning-sheet-group-name';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
 import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
-  normalizeGroupName,
   normalizeTime,
   normalizeSheetDate,
   planToken,
@@ -518,7 +518,8 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
         and(
           // Trim both sides: the name is stored trimmed, so an untrimmed resend
           // (or an older record saved with stray spaces) must still match.
-          sql`LOWER(TRIM(${eventRequests.organizationName})) = LOWER(TRIM(${data['Group Name']}))`,
+          // Organization alone, or organization + department ("Org Dept").
+          sheetGroupNameMatchesEventSql(String(data['Group Name'] ?? '')),
           // Check if either scheduledEventDate or desiredEventDate matches the target date
           or(
             sql`DATE(${eventRequests.scheduledEventDate}) = DATE(${eventDate.toISOString()})`,
@@ -831,7 +832,8 @@ const findSheetRowCandidates = async (groupName: string, sheetDateIso: string | 
     .from(eventRequests)
     .where(
       and(
-        sql`LOWER(REGEXP_REPLACE(TRIM(${eventRequests.organizationName}), '\\s+', ' ', 'g')) = ${normalizeGroupName(groupName)}`,
+        // Organization alone, or organization + department ("Org Dept").
+        sheetGroupNameMatchesEventSql(groupName),
         isNull(eventRequests.deletedAt),
         sql`${eventRequests.status} NOT IN ('declined', 'non_event')`
       )
@@ -902,7 +904,7 @@ router.post('/import-from-sheets/preview-update', validateSheetsApiKey, async (r
       const plan = buildRowUpdatePlan(event as unknown as RowUpdateEvent, row, allUsers);
       const appDate = toDateOnlyString(getEffectiveEventDate(event) as any);
       const notes = [...plan.notes];
-      if (normalizeGroupName(event.organizationName) !== normalizeGroupName(row['Group Name'])) {
+      if (!sheetGroupNameMatchesEvent(row['Group Name'], event)) {
         notes.unshift(`Group name differs (app: "${event.organizationName}"). The name was not changed.`);
       }
       return {
