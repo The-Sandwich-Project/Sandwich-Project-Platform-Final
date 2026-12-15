@@ -109,13 +109,35 @@ export function toLogicalRow(actual: unknown[], map: PlanningHeaderMap, logicalC
   return out;
 }
 
-/** A NEW sheet row (actual layout): only the app's columns filled, the rest blank. */
-export function newSheetRow(logical: string[], map: PlanningHeaderMap): string[] {
+/** Logical index of the sheet's row-ID column (header "sync_id"). */
+export const SYNC_ID_LOGICAL_COLUMN = 26;
+
+/**
+ * A NEW sheet row (actual layout): only the app's columns filled, the rest blank.
+ * `syncId` goes in the sync_id column when the sheet has one: on a new row the
+ * app picks the row's ID, so it knows it from the start. Existing rows' IDs
+ * are never overwritten (see appCellWrites).
+ */
+export function newSheetRow(logical: string[], map: PlanningHeaderMap, syncId?: string | null): string[] {
   const out = new Array<string>(map.width).fill('');
   for (const [l, col] of map.columns) {
     if (APP_WRITTEN_COLUMNS.has(l)) out[col] = logical[l] ?? '';
   }
+  const syncCol = map.columns.get(SYNC_ID_LOGICAL_COLUMN);
+  if (syncId && syncCol !== undefined) out[syncCol] = syncId;
   return out;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A planning-sheet row ID in the form the app stores (lowercase UUID), or null
+ * when the value isn't one (blank, or anything else typed into the cell).
+ */
+export function normalizeSyncId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return UUID_PATTERN.test(v) ? v : null;
 }
 
 /** The cells to write on an EXISTING row: the app's columns only, and only those that changed. */
