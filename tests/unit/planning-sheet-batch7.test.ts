@@ -47,6 +47,23 @@ describe('planning sheet columns are found by header', () => {
     expect(map.columns.has(16)).toBe(false); // no Toolkit Sent column any more
   });
 
+  it('maps the "Preliminary 2027" headers to the same columns', () => {
+    const headers2027 = [
+      'Date', 'Day of Week', 'Group Name', 'Event Start time', 'Event end time', 'Pick up time',
+      'Pick up next day? ', 'ALL DETAILS', 'Van Needed?', 'Van Needed For?', 'TSP Shopping',
+      'Volunteer/Driver needed', 'Estimate # sandwiches', 'Sandwich Type', 'Final # sandwiches made',
+      'Total in App?', 'Social Post', 'Contact Name', 'Email Address', 'Contact Cell Number',
+      'TSP Contact', 'Address', 'Planned Recipient/Host Home', 'After Event Notes',
+      'Cancelled/\nPostponed', 'Notes', "Add'l Notes", 'Waiting On',
+    ];
+    const live = resolvePlanningHeaders(LIVE_HEADERS);
+    const map = resolvePlanningHeaders(headers2027);
+    for (const [logical, col] of live.columns) {
+      if (logical === 26) continue; // sync_id: not on the new tab
+      expect([logical, map.columns.get(logical)]).toEqual([logical, col]);
+    }
+  });
+
   it('still reads the old headers', () => {
     const map = resolvePlanningHeaders(['Date', 'Day of Week', 'Group Name', 'Event Start time (MUST when volunteer needed)', 'Deli or PBJ?', 'Staffing']);
     expect(map.columns.get(3)).toBe(3);

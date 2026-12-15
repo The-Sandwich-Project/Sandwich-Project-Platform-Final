@@ -2217,7 +2217,7 @@ export class PlanningSheetSyncService {
  */
 export function getPlanningSheetService(): PlanningSheetSyncService | null {
   const sheetId = process.env.PLANNING_SHEET_ID;
-  const worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || '2026 Groups';
+  const worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || 'Preliminary 2027';
   if (!sheetId) {
     logger.warn('PLANNING_SHEET_ID not configured');
     return null;

@@ -23,14 +23,14 @@ export const PLANNING_HEADER_ALIASES: Record<number, { exact?: string[]; startsW
   5: { startsWith: ['pick-up time', 'pick up time', 'pickup time'] }, // F
   6: { startsWith: ['y yes/planned', 'pick up next day', 'pickup next day'] }, // G "Y (yes/planned) O (next day is an option)"
   7: { exact: ['details', 'all details'] }, // H
-  8: { startsWith: ['van needed am', 'van booked'] }, // I "Van Needed (AM/PM/mid-day/All day?)"
+  8: { exact: ['van needed'], startsWith: ['van needed am', 'van booked'] }, // I "Van Needed (AM/PM/mid-day/All day?)"
   9: { exact: ['van needed for'] }, // J
   10: { exact: ['volunteer needs', 'staffing', 'volunteer/driver needed'] },
   11: { exact: ['estimated # of sandwiches', 'estimate # sandwiches'] },
-  12: { exact: ['type of sandwiches', 'deli or pbj'] },
+  12: { exact: ['type of sandwiches', 'sandwich type', 'deli or pbj'] },
   13: { exact: ['final # of sandwiches', 'final # sandwiches made'] },
-  14: { exact: ["#'s added to app"] },
-  15: { exact: ['follow-up email sent', 'follow up email sent'] },
+  14: { exact: ["#'s added to app", 'total in app'] },
+  15: { exact: ['follow-up email sent', 'follow up email sent', 'social post'] },
   16: { exact: ['toolkit sent', 'sent toolkit'] },
   17: { exact: ['group contact name', 'contact name'] },
   18: { exact: ['group contact email', 'email address', 'email'] },
@@ -39,7 +39,7 @@ export const PLANNING_HEADER_ALIASES: Record<number, { exact?: string[]; startsW
   21: { exact: ['event location', 'address'] },
   22: { exact: ['sandwich destination', 'planned recipient/host home'] },
   23: { exact: ['notes on how the event went', 'after event notes'] },
-  24: { exact: ['cancelled'] },
+  24: { exact: ['cancelled'], startsWith: ['cancelled/'] }, // "Cancelled/\nPostponed" on the 2027 tab
   25: { exact: ['blank column', 'notes'] }, // Z
   26: { exact: ['sync_id'] },
   27: { exact: ['planning/contact notes', 'ab: planning/contact notes', 'waiting on'] }, // AB
