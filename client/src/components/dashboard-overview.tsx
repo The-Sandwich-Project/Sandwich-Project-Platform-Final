@@ -629,26 +629,26 @@ export default function DashboardOverview({
             </div>
             <div className="premium-divider my-4 sm:my-6"></div>
             {/* Last month, year-to-date, and current month stats */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 mb-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 mb-6">
               {statsData?.lastMonthSandwiches != null && (
                 <div className="text-center">
-                  <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
+                  <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.lastMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-base sm:text-lg font-medium text-gray-700 mt-1">
                     {statsData.lastMonthName} {statsData.lastMonthYear}
                   </p>
                 </div>
               )}
               {statsData?.lastMonthSandwiches != null && statsData?.ytdSandwiches != null && (
-                <div className="hidden sm:block w-px h-10 bg-gray-200"></div>
+                <div className="hidden sm:block w-px h-16 bg-gray-200"></div>
               )}
               {statsData?.ytdSandwiches != null && (
                 <div className="text-center">
-                  <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
+                  <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.ytdSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-base sm:text-lg font-medium text-gray-700 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
                   {/* YoY pace pill — running total vs the same window last year.
@@ -673,7 +673,7 @@ export default function DashboardOverview({
                 </div>
               )}
               {statsData?.ytdSandwiches != null && statsData?.currentMonthSandwiches != null && (
-                <div className="hidden sm:block w-px h-10 bg-gray-200"></div>
+                <div className="hidden sm:block w-px h-16 bg-gray-200"></div>
               )}
               {statsData?.currentMonthSandwiches != null && (
                 <div className="text-center">
