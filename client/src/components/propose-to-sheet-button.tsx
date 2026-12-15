@@ -275,6 +275,12 @@ export function PushToSheetButton({
             <DialogDescription>
               Review what will change on the Planning Sheet, then confirm. If the event is
               already on the sheet, this updates its existing row.
+              {previewData?.worksheetName && (
+                <>
+                  {' '}This event goes on the{' '}
+                  <span className="font-semibold text-gray-900">{previewData.worksheetName}</span> tab.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
 
