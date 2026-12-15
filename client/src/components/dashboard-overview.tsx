@@ -502,7 +502,7 @@ export default function DashboardOverview({
     // No comparable window last year → nothing honest to show.
     if (lastSum <= 0) return null;
     const pct = Math.round(((thisSum - lastSum) / lastSum) * 100);
-    return { pct, lastYear, gap: lastSum - thisSum };
+    return { lastYear, lastSum };
   }, [allCollectionsData]);
 
   // Min/max for the trend chart — used in the legend strip so the reader
@@ -650,29 +650,15 @@ export default function DashboardOverview({
                   <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
-                  {/* YoY pill — running total vs the same window last year.
-                      Framed positively on purpose: ahead shows green "+X%";
-                      behind shows, in brand color, how many sandwiches to go
-                      to match last year's pace (an opportunity, not a warning).
-                      Only shown when last year has a comparable window. */}
+                  {/* Year-to-date context: last year's total for the same
+                      window (Jan 1 → today's date). Plain number, no
+                      percentage or color judgment, matching the month card. */}
                   {ytdYoY && (
                     <p
-                      className={`text-base sm:text-lg font-semibold mt-1 inline-flex items-center gap-1 ${
-                        ytdYoY.pct >= 0 ? 'text-green-600' : 'text-brand-primary'
-                      }`}
-                      title={`Year-to-date total vs Jan 1–today in ${ytdYoY.lastYear}`}
+                      className="text-base sm:text-lg font-semibold text-brand-primary mt-1"
+                      title={`Jan 1 – today's date in ${ytdYoY.lastYear}`}
                     >
-                      {ytdYoY.pct >= 0 ? (
-                        <>
-                          <TrendingUp className="w-5 h-5" aria-hidden="true" />
-                          +{ytdYoY.pct}% ahead of this point in {ytdYoY.lastYear}
-                        </>
-                      ) : (
-                        <>
-                          <Target className="w-5 h-5" aria-hidden="true" />
-                          {ytdYoY.gap.toLocaleString()} to go to match {ytdYoY.lastYear}'s pace
-                        </>
-                      )}
+                      Same point in {ytdYoY.lastYear}: {ytdYoY.lastSum.toLocaleString()}
                     </p>
                   )}
                 </div>
