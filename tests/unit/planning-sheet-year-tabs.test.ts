@@ -2,6 +2,7 @@ import {
   planningWorksheetForYear,
   planningWorksheetForEvent,
   knownPlanningWorksheets,
+  rowOnOtherTabMessage,
 } from '../../server/planning-sheet-sync-service';
 
 // Each year has its own planning-sheet tab, and both 2026 and 2027 are live
@@ -49,5 +50,15 @@ describe('planning sheet tab by event year', () => {
 
   it('lists every tab the app writes to', () => {
     expect(knownPlanningWorksheets()).toEqual(['2026 Groups', 'Preliminary 2027']);
+  });
+});
+
+describe('row on another year tab', () => {
+  it('tells the planner where the old row is and what to do', () => {
+    expect(
+      rowOnOtherTabMessage({ worksheetName: '2026 Groups', rowIndex: 214 }, 'Preliminary 2027')
+    ).toBe(
+      'This event is already on the "2026 Groups" tab (row 214), but its date now puts it on "Preliminary 2027". Move or delete that row in the sheet first, then push again.'
+    );
   });
 });

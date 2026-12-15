@@ -240,6 +240,9 @@ export function createPlanningSheetProposalsRouter(
         potentialMatches,
         placement,
         worksheetName: service.getWorksheetName(),
+        // Only checked when there's no row on this tab: the event may have
+        // been rescheduled from another year's tab, and the push will refuse.
+        rowOnOtherTab: existingSheetRow ? null : await service.findRowOnOtherTab(parsedEventId),
       });
     } catch (error) {
       logger.error('Error previewing event data:', error);

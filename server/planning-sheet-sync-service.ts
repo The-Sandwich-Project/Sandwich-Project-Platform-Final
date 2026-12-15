@@ -1508,6 +1508,12 @@ export class PlanningSheetSyncService {
     }
 
     const eventId: number | null = proposal.eventRequestId ?? null;
+    if (eventId) {
+      const elsewhere = await this.findRowOnOtherTab(eventId);
+      if (elsewhere) {
+        return { success: false, message: rowOnOtherTabMessage(elsewhere, this.worksheetName) };
+      }
+    }
     const newSyncId = eventId ? await this.newRowSyncId() : null;
 
     const rowDate = this.parseSheetDate(rowData[PLANNING_SHEET_COLUMNS.DATE] || '');
@@ -2005,6 +2011,37 @@ export class PlanningSheetSyncService {
    * - 'keep_sheet': keep the existing sheet value
    * - 'append': combine as "sheet value | app value"
    */
+  /**
+   * The event's row on a DIFFERENT year tab, found by its stored row ID.
+   * An event pushed to "2026 Groups" and then rescheduled into 2027 is routed
+   * to "Preliminary 2027", where its row isn't; adding a new row there would
+   * leave the old one behind with the old date. Callers refuse instead and ask
+   * the planner to move or delete the old row by hand.
+   */
+  async findRowOnOtherTab(
+    eventId: number
+  ): Promise<{ worksheetName: string; rowIndex: number } | null> {
+    const [event] = await db
+      .select({ syncId: eventRequests.planningSheetSyncId })
+      .from(eventRequests)
+      .where(eq(eventRequests.id, eventId))
+      .limit(1);
+    const id = normalizeSyncId(event?.syncId);
+    if (!id) return null;
+    const here = this.worksheetName.trim().toLowerCase();
+    for (const tab of knownPlanningWorksheets()) {
+      if (tab.trim().toLowerCase() === here) continue;
+      try {
+        const rows = await new PlanningSheetSyncService(this.spreadsheetId, tab).readPlanningSheet();
+        const row = rows.find((r) => normalizeSyncId(r.syncId) === id);
+        if (row) return { worksheetName: tab, rowIndex: row.rowIndex };
+      } catch (error) {
+        logger.warn(`[PlanningSheet] Could not check the "${tab}" tab for event ${eventId}'s row:`, error);
+      }
+    }
+    return null;
+  }
+
   async pushEventDirectly(
     eventId: number,
     userId: string,
@@ -2098,6 +2135,13 @@ export class PlanningSheetSyncService {
           isUpdate: true
         };
       } else {
+        // Its row may be on another year's tab (rescheduled across years).
+        // Don't add a second row: the planner moves or deletes the old one.
+        const elsewhere = await this.findRowOnOtherTab(eventId);
+        if (elsewhere) {
+          return { success: false, message: rowOnOtherTabMessage(elsewhere, this.worksheetName) };
+        }
+
         // Get event date for insertion point calculation
         const event = await db
           .select()
@@ -2394,6 +2438,14 @@ export async function getPlanningSheetServiceForEvent(
     .where(eq(eventRequests.id, eventId))
     .limit(1);
   return getPlanningSheetService(event ? planningWorksheetForEvent(event) : undefined);
+}
+
+/** Why a push was refused: the event's row is on another year's tab. */
+export function rowOnOtherTabMessage(
+  found: { worksheetName: string; rowIndex: number },
+  targetTab: string
+): string {
+  return `This event is already on the "${found.worksheetName}" tab (row ${found.rowIndex}), but its date now puts it on "${targetTab}". Move or delete that row in the sheet first, then push again.`;
 }
 
 /** Every tab the app writes to: each year's tab plus the default. */
