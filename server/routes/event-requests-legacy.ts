@@ -42,14 +42,15 @@ function upcomingDayRange(days: number): { start: string; end: string } {
 }
 import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
+import { eventRequestPatchSchema } from '@shared/event-request-patch';
+import { requirePermission } from '../middleware/auth';
+import { isAuthenticated } from '../auth';
 import {
   eventPatchIssues,
   patchValidationError,
   patchValidationMode,
   type PatchIssue,
 } from '../utils/event-patch-validation';
-import { requirePermission } from '../middleware/auth';
-import { isAuthenticated } from '../auth';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
 import { AuditLogger } from '../audit-logger';
 import { db } from '../db';
