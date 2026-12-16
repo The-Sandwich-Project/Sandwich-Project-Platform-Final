@@ -5,6 +5,8 @@ import { proposedSheetChanges, eventRequests, users } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import {
   getPlanningSheetService,
+  getPlanningSheetServiceForEvent,
+  getPlanningSheetServiceForProposal,
   PLANNING_SHEET_COLUMNS,
   migrateProposedPlanningRow,
   type SheetPlacement,
@@ -135,7 +137,7 @@ export function createPlanningSheetProposalsRouter(
         return res.status(400).json({ error: 'Invalid event id' });
       }
 
-      const service = getPlanningSheetService();
+      const service = await getPlanningSheetServiceForEvent(parsedEventId);
       if (!service) {
         return res.status(500).json({ error: 'Planning Sheet service not configured' });
       }
@@ -237,6 +239,10 @@ export function createPlanningSheetProposalsRouter(
         existingRawData,
         potentialMatches,
         placement,
+        worksheetName: service.getWorksheetName(),
+        // Only checked when there's no row on this tab: the event may have
+        // been rescheduled from another year's tab, and the push will refuse.
+        rowOnOtherTab: existingSheetRow ? null : await service.findRowOnOtherTab(parsedEventId),
       });
     } catch (error) {
       logger.error('Error previewing event data:', error);
@@ -265,7 +271,7 @@ export function createPlanningSheetProposalsRouter(
         return res.status(400).json({ error: 'Invalid event id' });
       }
 
-      const service = getPlanningSheetService();
+      const service = await getPlanningSheetServiceForEvent(parsedEventId);
       if (!service) {
         return res.status(500).json({ error: 'Planning Sheet service not configured' });
       }
@@ -419,13 +425,18 @@ export function createPlanningSheetProposalsRouter(
         return res.status(400).json({ error: 'No proposal IDs provided' });
       }
 
-      const service = getPlanningSheetService();
-      if (!service) {
+      if (!getPlanningSheetService()) {
         return res.status(500).json({ error: 'Planning Sheet service not configured' });
       }
 
       const results = [];
       for (const id of proposalIds) {
+        // Each proposal goes to the tab it was made for (2026 vs 2027).
+        const service = await getPlanningSheetServiceForProposal(id);
+        if (!service) {
+          results.push({ id, success: false, message: 'Planning Sheet service not configured' });
+          continue;
+        }
         const result = await service.applyApprovedProposal(id, userId);
         results.push({ id, ...result });
       }
@@ -511,7 +522,7 @@ export function createPlanningSheetProposalsRouter(
         return res.status(401).json({ error: 'User not authenticated' });
       }
 
-      const service = getPlanningSheetService();
+      const service = await getPlanningSheetServiceForEvent(parseInt(eventId));
       if (!service) {
         return res.status(500).json({ error: 'Planning Sheet service not configured' });
       }
@@ -573,7 +584,7 @@ export function createPlanningSheetProposalsRouter(
         return res.status(401).json({ error: 'User not authenticated' });
       }
 
-      const service = getPlanningSheetService();
+      const service = await getPlanningSheetServiceForProposal(parseInt(id));
       if (!service) {
         return res.status(500).json({ error: 'Planning Sheet service not configured' });
       }

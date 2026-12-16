@@ -88,7 +88,6 @@ import { RefrigerationWarningBadge } from '@/components/event-requests/Refrigera
 import { TrafficConflictBadge } from '@/components/event-requests/TrafficConflictBadge';
 import { VanNeededBadgeAndButton } from '@/components/event-requests/VanNeededBadgeAndButton';
 import { SendEventDetailsSMSDialog } from '../dialogs/SendEventDetailsSMSDialog';
-import { SendCorrectionSMSDialog } from '../dialogs/SendCorrectionSMSDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -214,7 +213,6 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
   const [showInstructionsDialog, setShowInstructionsDialog] = useState(false);
   const [instructionsDraft, setInstructionsDraft] = useState({ driverInstructions: '', volunteerInstructions: '' });
   const [showSendSmsDialog, setShowSendSmsDialog] = useState(false);
-  const [showSendCorrectionDialog, setShowSendCorrectionDialog] = useState(false);
   const [showAllocationEditor, setShowAllocationEditor] = useState(false);
   const [showContactLog, setShowContactLog] = useState(false);
 
@@ -3766,23 +3764,6 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     <p>Send event details via SMS</p>
                   </TooltipContent>
                 </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setShowSendCorrectionDialog(true)}
-                      className="border-orange-400 text-orange-700 hover:bg-orange-100"
-                      data-testid="button-send-correction-card"
-                    >
-                      <AlertTriangle className="w-4 h-4 mr-1" />
-                      Send Correction
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Send correction SMS</p>
-                  </TooltipContent>
-                </Tooltip>
               </>
             )}
 
@@ -4171,13 +4152,6 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
       <SendEventDetailsSMSDialog
         isOpen={showSendSmsDialog}
         onClose={() => setShowSendSmsDialog(false)}
-        eventRequest={request}
-      />
-
-      {/* Send Correction SMS Dialog */}
-      <SendCorrectionSMSDialog
-        isOpen={showSendCorrectionDialog}
-        onClose={() => setShowSendCorrectionDialog(false)}
         eventRequest={request}
       />
     </Card>
