@@ -177,7 +177,7 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
               </SelectTrigger>
               <SelectContent className="z-[200]" position="popper" sideOffset={5}>
                 <SelectItem value="school">School</SelectItem>
-                <SelectItem value="church_faith">Church/Faith Group</SelectItem>
+                <SelectItem value="church_faith">Place of Worship</SelectItem>
                 <SelectItem value="religious">Religious Organization</SelectItem>
                 <SelectItem value="nonprofit">Nonprofit</SelectItem>
                 <SelectItem value="government">Government</SelectItem>

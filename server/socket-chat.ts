@@ -7,6 +7,7 @@ import { users } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import { getSocketCorsConfig } from './config/cors';
 import { logger } from './utils/production-safe-logger';
+import { getLastActiveMs } from './services/device-presence';
 
 interface ChatMessage {
   id: string;
@@ -151,12 +152,18 @@ export function setupSocketChat(httpServer: HttpServer) {
                 .from(users)
                 .where(eq(users.id, userId))
                 .limit(1);
-              if (!userRow?.lastActiveAt) {
+              // The DB value is written at most every 10 minutes per user, so
+              // also consider the exact in-memory last-active time.
+              const storedMs = userRow?.lastActiveAt
+                ? new Date(userRow.lastActiveAt).getTime()
+                : undefined;
+              const inMemoryMs = getLastActiveMs(userId);
+              const lastActiveMs = Math.max(storedMs ?? -Infinity, inMemoryMs ?? -Infinity);
+              if (!Number.isFinite(lastActiveMs)) {
                 wasOfflineLongEnough = true;
               } else {
                 wasOfflineLongEnough =
-                  Date.now() - new Date(userRow.lastActiveAt).getTime() >=
-                  OFFLINE_THRESHOLD_MS;
+                  Date.now() - lastActiveMs >= OFFLINE_THRESHOLD_MS;
               }
             } catch (err) {
               logger.error('Error checking lastActiveAt before online broadcast:', err);

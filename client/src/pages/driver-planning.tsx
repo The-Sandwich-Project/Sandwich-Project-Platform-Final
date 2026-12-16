@@ -62,6 +62,7 @@ import {
 } from '@/components/ui/resizable';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { getDriverCoverage } from '@shared/driver-coverage';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -436,9 +437,9 @@ const colors = {
   selectedEvent: '#ff0000', // Red
   host: '#2ecc71',       // Green
   hostFocused: '#ff9500', // Orange
-  recipient: '#9b59b6',  // Violet/Purple
+  recipient: '#47B3CB',  // Light teal
   recipientFocused: '#ff9500', // Orange
-  volunteer: '#8b5cf6',  // Purple/violet for volunteers/speakers
+  volunteer: '#114154',  // Navy for volunteers/speakers
   driver: '#f1c40f',     // Yellow
   customLocation: '#ea580c', // Orange for custom/quick lookup locations
   teamMember: '#e74c3c', // Coral/red for team members
@@ -2707,7 +2708,10 @@ export default function DriverPlanningDashboard() {
 
       {/* Header - Mobile/Tablet */}
       <div className="flex-shrink-0 p-3 bg-white border-b lg:hidden">
-        <div className="flex items-center justify-between gap-2">
+        {/* gap-x/gap-y rather than gap-2: mobile-responsive.css force-wraps
+            every .flex.gap-2 at <=360px, which split the dropdown from the
+            refresh button. This row wraps on purpose instead. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#007E8C] to-[#005f6b] flex items-center justify-center flex-shrink-0">
               <Truck className="w-4 h-4 text-white" />
@@ -2720,9 +2724,12 @@ export default function DriverPlanningDashboard() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-x-2 flex-shrink-0">
+            {/* Fixed-width wrapper: mobile-responsive.css sets every combobox
+                to width:100% !important at <=768px. */}
+            <div className="w-[9.5rem] shrink-0">
             <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-              <SelectTrigger className="w-28 h-8 text-sm">
+              <SelectTrigger aria-label="Date range" className="w-full whitespace-nowrap h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2733,27 +2740,33 @@ export default function DriverPlanningDashboard() {
                 <SelectItem value="8">Next 2 months</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => refetchEvents()}>
+            </div>
+            <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Refresh" onClick={() => refetchEvents()}>
               <RefreshCw className="w-4 h-4" />
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Main Content - Desktop 3-Panel Layout */}
-      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0 hidden lg:flex overflow-hidden">
+      {/* Main Content - Desktop 3-Panel Layout. The wrapper does the hiding:
+          PanelGroup sets an inline display:flex, which overrides a `hidden`
+          class on the group itself and showed this layout on tablets/phones. */}
+      <div className="flex-1 min-h-0 hidden lg:flex overflow-hidden">
+      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0 overflow-hidden">
         {/* Left Panel - Event List */}
-        <ResizablePanel defaultSize={20} minSize={15} maxSize={35}>
+        <ResizablePanel defaultSize={24} minSize={22} maxSize={35}>
         <div className="h-full border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list" onClick={() => setFocusedItem(null)}>
           <div className="p-3 border-b bg-white space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-[#007E8C]" />
+            {/* Wraps the dropdown under the heading when the panel is narrow,
+                instead of letting it spill past the panel edge. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <h2 className="font-semibold text-gray-900 flex items-center gap-2 whitespace-nowrap">
+                <Calendar className="w-5 h-5 text-[#007E8C] shrink-0" />
                 Events ({events.length}{showOnlyUnmetStaffing ? ` of ${upcomingEvents.length}` : ''})
               </h2>
               {/* Date range filter - moved here for visibility */}
               <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                <SelectTrigger className="w-[120px] h-7 text-sm">
+                <SelectTrigger aria-label="Date range" className="flex-1 basis-[9.5rem] min-w-0 max-w-[12rem] whitespace-nowrap h-7 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2765,12 +2778,12 @@ export default function DriverPlanningDashboard() {
                 </SelectContent>
               </Select>
             </div>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
                 onChange={(e) => setShowOnlyUnmetStaffing(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
               <span className="text-gray-600">Only show events needing drivers</span>
               {showOnlyUnmetStaffing && unmetStaffingCount > 0 && (
@@ -2779,30 +2792,30 @@ export default function DriverPlanningDashboard() {
                 </Badge>
               )}
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showPendingEvents}
                 onChange={(e) => setShowPendingEvents(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
               <span className="text-gray-600">Include pending/new requests</span>
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showVolunteersSpeakers}
                 onChange={(e) => setShowVolunteersSpeakers(e.target.checked)}
-                className="rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
               />
               <span className="text-gray-600">Show volunteers on map</span>
             </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showTeamMembers}
                 onChange={(e) => setShowTeamMembers(e.target.checked)}
-                className="rounded border-gray-300 text-red-500 focus:ring-red-500"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-red-500 focus:ring-red-500"
               />
               <span className="text-gray-600">Show team members on map</span>
               {showTeamMembers && teamMembersForMap.length > 0 && (
@@ -2819,9 +2832,9 @@ export default function DriverPlanningDashboard() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShowQuickLookup(true)}
-                  className="w-full text-sm h-7 border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
+                  className="w-full text-sm h-auto min-h-7 py-1 whitespace-normal border-dashed border-orange-300 text-orange-700 hover:bg-orange-50"
                 >
-                  <MapPin className="w-3 h-3 mr-1" />
+                  <MapPin className="w-3 h-3 mr-1 shrink-0" />
                   Quick Location Lookup
                 </Button>
               ) : customLocation ? (
@@ -3173,7 +3186,7 @@ export default function DriverPlanningDashboard() {
         <ResizableHandle withHandle />
 
         {/* Center Panel - Map */}
-        <ResizablePanel defaultSize={55} minSize={30} className="min-h-0">
+        <ResizablePanel defaultSize={51} minSize={30} className="min-h-0">
         <div className="h-full min-h-0 flex flex-col overflow-hidden" data-testid="driver-planning-map">
           <div className="relative flex-1 min-h-0 w-full">
           <MapContainer
@@ -3335,14 +3348,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
-                    <h3 className="font-semibold text-purple-700">{recipient.name}</h3>
+                    <div className="text-sm font-semibold text-brand-ink uppercase tracking-wide">Assigned Recipient</div>
+                    <h3 className="font-semibold text-brand-ink">{recipient.name}</h3>
                     {recipient.address && (
                       <p className="text-sm text-gray-600">{recipient.address}</p>
                     )}
@@ -3371,17 +3384,17 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <h3 className="font-semibold text-purple-700">{recipient.name}</h3>
+                    <h3 className="font-semibold text-brand-ink">{recipient.name}</h3>
                     {recipient.address && (
                       <p className="text-sm text-gray-600">{recipient.address}</p>
                     )}
-                    {recipient.estimatedSandwiches && (
+                    {!!recipient.estimatedSandwiches && (
                       <p className="text-sm mt-1">Needs ~{recipient.estimatedSandwiches} sandwiches</p>
                     )}
                     <p className="text-sm text-gray-500 mt-1">{recipient.distance.toFixed(1)} miles away</p>
@@ -3489,11 +3502,11 @@ export default function DriverPlanningDashboard() {
                     dashArray: '10, 6',
                   }}
                 />
-                {/* Leg 2: Event -> Destination (solid purple) */}
+                {/* Leg 2: Event -> Destination (solid light teal) */}
                 <Polyline
                   positions={fullTripRoute.leg2.coordinates}
                   pathOptions={{
-                    color: '#9333ea',
+                    color: '#47B3CB',
                     weight: 5,
                     opacity: 0.9,
                   }}
@@ -3512,13 +3525,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[200px]">
-                    <h3 className="font-semibold text-purple-700 text-sm flex items-center gap-1">
+                    <h3 className="font-semibold text-brand-ink text-sm flex items-center gap-1">
                       <Megaphone className="w-3 h-3" />
                       {volunteer.name}
                     </h3>
@@ -3528,16 +3541,16 @@ export default function DriverPlanningDashboard() {
                     {volunteer.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {volunteer.phone}
+                        {formatPhoneDisplay(volunteer.phone)}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-purple-200">
-                        <p className="text-sm text-purple-600 font-medium">Assigned to:</p>
+                      <div className="mt-2 pt-2 border-t border-brand-light-blue/50">
+                        <p className="text-sm text-brand-primary font-medium">Assigned to:</p>
                         <ul className="text-sm text-gray-600 mt-1">
                           {volunteer.assignedEvents.map((evt, i) => (
                             <li key={i} className="flex items-center gap-1">
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#a78bfa' }} />
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#114154' }} />
                               {evt.eventName} ({evt.role})
                             </li>
                           ))}
@@ -3577,7 +3590,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -3669,13 +3682,13 @@ export default function DriverPlanningDashboard() {
                     {selectedDestination.type === 'host' ? (
                       <div className="w-3 h-3 rounded-full bg-green-500 border border-white shadow-sm" />
                     ) : (
-                      <div className="w-3 h-3 bg-purple-500 border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
+                      <div className="w-3 h-3 bg-brand-light-blue border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
                     )}
                     <span className="font-medium">{selectedDestination.type === 'host' ? 'Host' : 'Recipient'} Selected</span>
                   </div>
-                  <div className="flex items-center justify-between bg-purple-50 rounded-lg px-3 py-2">
+                  <div className="flex items-center justify-between bg-brand-tint rounded-lg px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-purple-600" />
+                      <MapPin className="w-4 h-4 text-brand-primary" />
                       <span className="text-sm font-medium text-gray-800">{selectedDestination.name}</span>
                       {selectedDestination.type === 'recipient' && designatedRecipients.some(r => r.id === selectedDestination.id) && (
                         <span className="text-sm bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
@@ -3979,7 +3992,7 @@ export default function DriverPlanningDashboard() {
                       data-testid="toggle-layer-recipients"
                     >
                       <LayerToggleCheck checked={layerVisibility.recipients} />
-                      <div className="w-3 h-3 bg-purple-500 border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
+                      <div className="w-3 h-3 bg-brand-light-blue border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
                       <span>Recipient (diamond){layerVisibility.recipients ? '' : ' (hidden)'}</span>
                     </button>
                     <button
@@ -4004,7 +4017,7 @@ export default function DriverPlanningDashboard() {
                     >
                       <LayerToggleCheck checked={showVolunteersSpeakers} />
                       <svg viewBox="0 0 24 24" className="w-4 h-4 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z" fill="#8b5cf6" stroke="white" strokeWidth="1.5"/>
+                        <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z" fill="#114154" stroke="white" strokeWidth="1.5"/>
                       </svg>
                       <span>Volunteers (star){showVolunteersSpeakers ? '' : ' (hidden)'}</span>
                     </button>
@@ -4071,14 +4084,14 @@ export default function DriverPlanningDashboard() {
                       })()}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 bg-purple-50 rounded-md px-2 py-1 text-sm">
-                    <MapPin className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                  <div className="flex items-center gap-1.5 bg-brand-tint rounded-md px-2 py-1 text-sm">
+                    <MapPin className="w-3.5 h-3.5 text-brand-primary shrink-0" />
                     <span className="text-gray-600">Event</span>
                     <span className="text-gray-400">→</span>
                     <span className="font-medium text-gray-700 max-w-[140px] truncate">{selectedDestination.name}</span>
-                    <Truck className="w-3.5 h-3.5 text-purple-600" />
+                    <Truck className="w-3.5 h-3.5 text-brand-primary" />
                     <span className="font-medium text-gray-700">{(fullTripRoute.leg2.distance / 1609.34).toFixed(1)} mi</span>
-                    <Clock className="w-3.5 h-3.5 text-purple-600" />
+                    <Clock className="w-3.5 h-3.5 text-brand-primary" />
                     <span className="font-medium text-gray-700">
                       {(() => {
                         const dur = formatDuration(fullTripRoute.leg2.duration, fullTripRoute.leg2.durationInTraffic);
@@ -4167,8 +4180,8 @@ export default function DriverPlanningDashboard() {
                         </div>
                       )}
                       {selectedDestination && (
-                        <div className="flex items-center gap-1.5 bg-purple-50 rounded-md px-2 py-1">
-                          <div className="w-2.5 h-2.5 bg-purple-500 rotate-45 shrink-0" style={{ borderRadius: '1px' }} />
+                        <div className="flex items-center gap-1.5 bg-brand-tint rounded-md px-2 py-1">
+                          <div className="w-2.5 h-2.5 bg-brand-light-blue rotate-45 shrink-0" style={{ borderRadius: '1px' }} />
                           <span className="text-sm font-medium text-gray-800">{selectedDestination.name}</span>
                           {selectedDestination.type === 'recipient' &&
                             designatedRecipients.some(r => r.id === selectedDestination.id) && (
@@ -4415,7 +4428,7 @@ export default function DriverPlanningDashboard() {
                             {selectedDestination.type === 'host' ? (
                               <div className="w-3 h-3 rounded-full bg-green-500 border border-white shadow-sm" />
                             ) : (
-                              <div className="w-3 h-3 bg-purple-500 border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
+                              <div className="w-3 h-3 bg-brand-light-blue border border-white shadow-sm rotate-45" style={{ borderRadius: '1px' }} />
                             )}
                             <div>
                               <div className="flex items-center gap-1.5">
@@ -4569,7 +4582,7 @@ export default function DriverPlanningDashboard() {
                 <div data-testid="driver-planning-nearby-recipients">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
-                      <Heart className="w-4 h-4 text-purple-600" />
+                      <Heart className="w-4 h-4 text-brand-primary" />
                       Nearby Recipients
                     </h3>
                     <span className="text-sm text-gray-400 italic" title="Click to preview driving route">click for driving distance</span>
@@ -4585,8 +4598,8 @@ export default function DriverPlanningDashboard() {
                               selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                                 ? 'bg-[#007E8C]/10 border-[#007E8C] ring-2 ring-[#007E8C]/30'
                                 : focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
-                                  ? 'bg-purple-100 border-purple-400'
-                                  : 'bg-purple-50 border-purple-200 hover:bg-purple-100'
+                                  ? 'bg-brand-tint border-brand-light-blue'
+                                  : 'bg-brand-tint border-brand-light-blue/50 hover:bg-brand-light-blue/20'
                             }`}
                           >
                             <button
@@ -4604,10 +4617,10 @@ export default function DriverPlanningDashboard() {
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                  <MapPin className="w-3.5 h-3.5 text-purple-600" />
+                                  <MapPin className="w-3.5 h-3.5 text-brand-primary" />
                                   <span className="font-medium">{recipient.name}</span>
                                 </div>
-                                <span className="text-purple-700">Assigned</span>
+                                <span className="text-brand-ink">Assigned</span>
                               </div>
                               {recipient.address && (
                                 <div className="text-gray-500 pl-5 mt-0.5 text-sm line-clamp-1">
@@ -4637,7 +4650,7 @@ export default function DriverPlanningDashboard() {
                               className={`px-2 flex items-center justify-center border-l transition-colors ${
                                 selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                                   ? 'bg-[#007E8C] text-white border-[#007E8C]'
-                                  : 'bg-purple-100 text-purple-700 border-purple-200 hover:bg-[#007E8C] hover:text-white hover:border-[#007E8C]'
+                                  : 'bg-brand-tint text-brand-ink border-brand-light-blue/50 hover:bg-[#007E8C] hover:text-white hover:border-[#007E8C]'
                               }`}
                               title={selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id ? 'Unselect destination' : 'Select as destination'}
                             >
@@ -4661,8 +4674,8 @@ export default function DriverPlanningDashboard() {
                             selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                               ? 'bg-[#007E8C]/10 border-[#007E8C] ring-2 ring-[#007E8C]/30'
                               : focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
-                                ? 'bg-purple-100 border-purple-400'
-                                : 'bg-purple-50 border-purple-200 hover:bg-purple-100'
+                                ? 'bg-brand-tint border-brand-light-blue'
+                                : 'bg-brand-tint border-brand-light-blue/50 hover:bg-brand-light-blue/20'
                           }`}
                         >
                           <button
@@ -4681,12 +4694,12 @@ export default function DriverPlanningDashboard() {
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
-                                <MapPin className="w-3.5 h-3.5 text-purple-600" />
+                                <MapPin className="w-3.5 h-3.5 text-brand-primary" />
                                 <span className="font-medium">{recipient.name}</span>
                               </div>
-                              <span className="text-purple-700">{recipient.distance.toFixed(1)} mi</span>
+                              <span className="text-brand-ink">{recipient.distance.toFixed(1)} mi</span>
                             </div>
-                            {recipient.estimatedSandwiches && (
+                            {!!recipient.estimatedSandwiches && (
                               <div className="mt-1 text-gray-600 pl-5">
                                 Needs ~{recipient.estimatedSandwiches} sandwiches
                               </div>
@@ -4719,7 +4732,7 @@ export default function DriverPlanningDashboard() {
                             className={`px-2 flex items-center justify-center border-l transition-colors ${
                               selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id
                                 ? 'bg-[#007E8C] text-white border-[#007E8C]'
-                                : 'bg-purple-100 text-purple-700 border-purple-200 hover:bg-[#007E8C] hover:text-white hover:border-[#007E8C]'
+                                : 'bg-brand-tint text-brand-ink border-brand-light-blue/50 hover:bg-[#007E8C] hover:text-white hover:border-[#007E8C]'
                             }`}
                             title={selectedDestination?.type === 'recipient' && selectedDestination?.id === recipient.id ? 'Unselect destination' : 'Select as destination'}
                           >
@@ -4734,7 +4747,7 @@ export default function DriverPlanningDashboard() {
                       {nonDesignatedNearbyRecipients.length > 3 && (
                         <button
                           onClick={() => setShowAllRecipients(!showAllRecipients)}
-                          className="w-full text-sm text-purple-700 hover:text-purple-900 font-medium py-1"
+                          className="w-full text-sm text-brand-ink hover:text-brand-ink font-medium py-1"
                         >
                           {showAllRecipients ? 'Show less' : `View ${nonDesignatedNearbyRecipients.length - 3} more recipients`}
                         </button>
@@ -4847,7 +4860,7 @@ export default function DriverPlanningDashboard() {
                               {driver.phone && (
                                 <p className="text-sm text-gray-400 flex items-center gap-1 mt-1">
                                   <Phone className="w-3 h-3" />
-                                  {driver.phone}
+                                  {formatPhoneDisplay(driver.phone)}
                                 </p>
                               )}
                             </div>
@@ -4964,7 +4977,7 @@ export default function DriverPlanningDashboard() {
                             {driver.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
-                                {driver.phone}
+                                {formatPhoneDisplay(driver.phone)}
                               </span>
                             )}
                             {driver.vehicleType && (
@@ -5036,7 +5049,7 @@ export default function DriverPlanningDashboard() {
                     {(driverSearchResults || nearbyDrivers).length > 5 && (
                       <button
                         onClick={() => setShowAllNearbyDrivers(!showAllNearbyDrivers)}
-                        className="w-full text-sm text-purple-700 hover:text-purple-900 font-medium py-1"
+                        className="w-full text-sm text-brand-ink hover:text-brand-ink font-medium py-1"
                       >
                         {showAllNearbyDrivers
                           ? 'Show top 5'
@@ -5099,24 +5112,57 @@ export default function DriverPlanningDashboard() {
         </div>
         </ResizablePanel>
       </ResizablePanelGroup>
+      </div>
 
       {/* Main Content - Tablet 2-Panel Layout (md to lg) */}
       <div className="flex-1 hidden md:flex lg:hidden overflow-hidden">
         {/* Left Panel - Event List */}
-        <div className="w-72 border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list-tablet">
+        {/* w-[18rem], not w-72: mobile-responsive.css sets .w-72 to width:100%
+            !important at <=768px, which covered the map at exactly 768px. */}
+        <div className="w-[18rem] shrink-0 border-r bg-gray-50 flex flex-col" data-testid="driver-planning-events-list-tablet">
           <div className="p-3 border-b bg-white space-y-2">
             <h2 className="font-semibold text-gray-900 flex items-center gap-2 text-sm">
               <Calendar className="w-4 h-4 text-[#007E8C]" />
               Events ({events.length}{showOnlyUnmetStaffing ? ` of ${upcomingEvents.length}` : ''})
             </h2>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            {/* Same filters as the desktop panel. The tablet map draws volunteer
+                and team-member pins but has no legend toggles, so these are the
+                only way to turn those layers on at this width. */}
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={showOnlyUnmetStaffing}
                 onChange={(e) => setShowOnlyUnmetStaffing(e.target.checked)}
-                className="rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
               />
-              <span className="text-gray-600">Needing drivers only</span>
+              <span className="text-gray-600">Only show events needing drivers</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPendingEvents}
+                onChange={(e) => setShowPendingEvents(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-[#007E8C] focus:ring-[#007E8C]"
+              />
+              <span className="text-gray-600">Include pending/new requests</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showVolunteersSpeakers}
+                onChange={(e) => setShowVolunteersSpeakers(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
+              />
+              <span className="text-gray-600">Show volunteers on map</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showTeamMembers}
+                onChange={(e) => setShowTeamMembers(e.target.checked)}
+                className="mt-0.5 shrink-0 rounded border-gray-300 text-red-500 focus:ring-red-500"
+              />
+              <span className="text-gray-600">Show team members on map</span>
             </label>
           </div>
           <ScrollArea className="flex-1">
@@ -5387,14 +5433,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
-                    <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
+                    <div className="text-sm font-semibold text-brand-ink uppercase tracking-wide">Assigned Recipient</div>
+                    <h3 className="font-semibold text-brand-ink text-sm">{recipient.name}</h3>
                   </div>
                 </Popup>
               </Marker>
@@ -5410,13 +5456,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
+                    <h3 className="font-semibold text-brand-ink text-sm">{recipient.name}</h3>
                     <p className="text-sm text-gray-500">{recipient.distance.toFixed(1)} mi away</p>
                   </div>
                 </Popup>
@@ -5478,7 +5524,7 @@ export default function DriverPlanningDashboard() {
                     {driver.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {driver.phone}
+                        {formatPhoneDisplay(driver.phone)}
                       </p>
                     )}
                     {driver.vanApproved && (
@@ -5499,13 +5545,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[200px]">
-                    <h3 className="font-semibold text-purple-700 text-sm flex items-center gap-1">
+                    <h3 className="font-semibold text-brand-ink text-sm flex items-center gap-1">
                       <Megaphone className="w-3 h-3" />
                       {volunteer.name}
                     </h3>
@@ -5515,16 +5561,16 @@ export default function DriverPlanningDashboard() {
                     {volunteer.phone && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {volunteer.phone}
+                        {formatPhoneDisplay(volunteer.phone)}
                       </p>
                     )}
                     {volunteer.assignedEvents.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-purple-200">
-                        <p className="text-sm text-purple-600 font-medium">Assigned to:</p>
+                      <div className="mt-2 pt-2 border-t border-brand-light-blue/50">
+                        <p className="text-sm text-brand-primary font-medium">Assigned to:</p>
                         <ul className="text-sm text-gray-600 mt-1">
                           {volunteer.assignedEvents.map((evt, i) => (
                             <li key={i} className="flex items-center gap-1">
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#a78bfa' }} />
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#114154' }} />
                               {evt.eventName} ({evt.role})
                             </li>
                           ))}
@@ -5564,7 +5610,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -5609,14 +5655,14 @@ export default function DriverPlanningDashboard() {
                 {/* Nearby Recipients */}
                 <div>
                   <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
-                    <Heart className="w-3 h-3 text-purple-600" />
+                    <Heart className="w-3 h-3 text-brand-primary" />
                     Nearby Recipients ({nearbyRecipients.length}{allRecipientsWithDistance.length > nearbyRecipients.length ? ` of ${allRecipientsWithDistance.length}` : ''})
                   </h4>
                   <div className="flex gap-2 overflow-x-auto pb-2">
                     {nearbyRecipients.slice(0, 5).map((recipient) => (
-                      <div key={recipient.id} className="flex-shrink-0 text-sm p-2 bg-purple-50 border border-purple-200 rounded min-w-[120px]">
+                      <div key={recipient.id} className="flex-shrink-0 text-sm p-2 bg-brand-tint border border-brand-light-blue/50 rounded min-w-[120px]">
                         <div className="font-medium">{recipient.name}</div>
-                        <div className="text-purple-700">{recipient.distance.toFixed(1)} mi</div>
+                        <div className="text-brand-ink">{recipient.distance.toFixed(1)} mi</div>
                       </div>
                     ))}
                   </div>
@@ -5633,7 +5679,7 @@ export default function DriverPlanningDashboard() {
                         <div key={driver.id} className="text-sm p-2 bg-gray-50 border rounded flex items-center justify-between">
                           <div>
                             <div className="font-medium">{driver.name}</div>
-                            <div className="text-gray-500">{driver.phone}</div>
+                            <div className="text-gray-500">{formatPhoneDisplay(driver.phone)}</div>
                           </div>
                           <Button
                             size="sm"
@@ -5782,14 +5828,14 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <div className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Assigned Recipient</div>
-                    <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
+                    <div className="text-sm font-semibold text-brand-ink uppercase tracking-wide">Assigned Recipient</div>
+                    <h3 className="font-semibold text-brand-ink text-sm">{recipient.name}</h3>
                   </div>
                 </Popup>
               </Marker>
@@ -5805,13 +5851,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {recipient.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2">
-                    <h3 className="font-semibold text-purple-700 text-sm">{recipient.name}</h3>
+                    <h3 className="font-semibold text-brand-ink text-sm">{recipient.name}</h3>
                     <p className="text-sm">{recipient.distance.toFixed(1)} mi</p>
                   </div>
                 </Popup>
@@ -5847,13 +5893,13 @@ export default function DriverPlanningDashboard() {
                   permanent
                   direction="top"
                   offset={[0, -10]}
-                  className="!bg-purple-50 !border-purple-300 !text-purple-800 !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
+                  className="!bg-brand-tint !border-brand-light-blue/50 !text-brand-ink !text-sm !font-medium !px-2 !py-1 !rounded !shadow-sm"
                 >
                   {volunteer.name}
                 </Tooltip>
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <h3 className="font-semibold text-purple-700 text-sm flex items-center gap-1">
+                    <h3 className="font-semibold text-brand-ink text-sm flex items-center gap-1">
                       <Megaphone className="w-3 h-3" />
                       {volunteer.name}
                     </h3>
@@ -5895,7 +5941,7 @@ export default function DriverPlanningDashboard() {
                     {member.phoneNumber && (
                       <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {member.phoneNumber}
+                        {formatPhoneDisplay(member.phoneNumber)}
                       </p>
                     )}
                   </div>
@@ -6003,7 +6049,7 @@ export default function DriverPlanningDashboard() {
                       data-testid="toggle-layer-recipients-mobile"
                     >
                       <LayerToggleCheck checked={layerVisibility.recipients} compact />
-                      <div className="w-2 h-2 bg-purple-500 border border-white rotate-45" style={{ borderRadius: '1px' }} />
+                      <div className="w-2 h-2 bg-brand-light-blue border border-white rotate-45" style={{ borderRadius: '1px' }} />
                       <span>Recipient{layerVisibility.recipients ? '' : ' (hidden)'}</span>
                     </button>
                     <button
@@ -6026,7 +6072,7 @@ export default function DriverPlanningDashboard() {
                     >
                       <LayerToggleCheck checked={showVolunteersSpeakers} compact />
                       <svg viewBox="0 0 24 24" className="w-3 h-3 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z" fill="#8b5cf6" stroke="white" strokeWidth="1.5"/>
+                        <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z" fill="#114154" stroke="white" strokeWidth="1.5"/>
                       </svg>
                       <span>Volunteer{showVolunteersSpeakers ? '' : ' (hidden)'}</span>
                     </button>
@@ -6140,20 +6186,9 @@ export default function DriverPlanningDashboard() {
                 )}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                {!mobileEventsCollapsed && !effectiveSelectedEvent && (
-                  <Select value={weeksAhead} onValueChange={setWeeksAhead}>
-                    <SelectTrigger className="w-28 h-7 text-sm" onClick={(e) => e.stopPropagation()}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All upcoming</SelectItem>
-                      <SelectItem value="1">Next week</SelectItem>
-                      <SelectItem value="2">Next 2 weeks</SelectItem>
-                      <SelectItem value="4">Next month</SelectItem>
-                      <SelectItem value="8">Next 2 months</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
+                {/* The date range dropdown lives in the page header, which stays
+                    visible below lg; a second copy here sat inside this toggle
+                    button and squeezed the header row on phones. */}
                 {mobileEventsCollapsed ? (
                   <ChevronUp className="w-5 h-5 text-gray-400" />
                 ) : (
@@ -6378,7 +6413,7 @@ export default function DriverPlanningDashboard() {
                     {/* Nearby Recipients */}
                     <div>
                       <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-                        <Heart className="w-4 h-4 text-purple-600" />
+                        <Heart className="w-4 h-4 text-brand-primary" />
                         Nearby Recipients ({nearbyRecipients.length}{allRecipientsWithDistance.length > nearbyRecipients.length ? ` of ${allRecipientsWithDistance.length}` : ''})
                       </h3>
                       {nearbyRecipients.length > 0 ? (
@@ -6397,16 +6432,16 @@ export default function DriverPlanningDashboard() {
                               }}
                               className={`w-full text-left text-sm p-3 border rounded-lg transition-colors ${
                                 focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
-                                  ? 'bg-purple-100 border-purple-400'
-                                  : 'bg-purple-50 border-purple-200 hover:bg-purple-100'
+                                  ? 'bg-brand-tint border-brand-light-blue'
+                                  : 'bg-brand-tint border-brand-light-blue/50 hover:bg-brand-light-blue/20'
                               }`}
                               aria-label={`Focus on recipient ${recipient.name}`}
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-medium break-words">{recipient.name}</span>
-                                <span className="text-purple-700 flex-shrink-0 ml-2">{recipient.distance.toFixed(1)} mi</span>
+                                <span className="text-brand-ink flex-shrink-0 ml-2">{recipient.distance.toFixed(1)} mi</span>
                               </div>
-                              {recipient.estimatedSandwiches && (
+                              {!!recipient.estimatedSandwiches && (
                                 <div className="text-sm text-gray-600 mt-1">
                                   Needs ~{recipient.estimatedSandwiches} sandwiches
                                 </div>
@@ -6416,7 +6451,7 @@ export default function DriverPlanningDashboard() {
                           {nearbyRecipients.length > 3 && (
                             <button
                               onClick={() => setShowAllRecipients(!showAllRecipients)}
-                              className="w-full text-sm text-purple-700 font-medium py-2"
+                              className="w-full text-sm text-brand-ink font-medium py-2"
                               aria-label={
                                 showAllRecipients
                                   ? 'Show fewer recipients'
@@ -6808,7 +6843,7 @@ export default function DriverPlanningDashboard() {
                 {/* Nearby Recipients */}
                 <div>
                   <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-                    <Heart className="w-4 h-4 text-purple-600" />
+                    <Heart className="w-4 h-4 text-brand-primary" />
                     Nearby Recipients ({nearbyRecipients.length}{allRecipientsWithDistance.length > nearbyRecipients.length ? ` of ${allRecipientsWithDistance.length}` : ''})
                   </h3>
                   {nearbyRecipients.length > 0 ? (
@@ -6828,15 +6863,15 @@ export default function DriverPlanningDashboard() {
                           }}
                           className={`w-full text-left text-sm p-3 border rounded-lg transition-colors ${
                             focusedItem?.type === 'recipient' && focusedItem?.id === recipient.id
-                              ? 'bg-purple-100 border-purple-400'
-                              : 'bg-purple-50 border-purple-200 hover:bg-purple-100'
+                              ? 'bg-brand-tint border-brand-light-blue'
+                              : 'bg-brand-tint border-brand-light-blue/50 hover:bg-brand-light-blue/20'
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-medium">{recipient.name}</span>
-                            <span className="text-purple-700">{recipient.distance.toFixed(1)} mi</span>
+                            <span className="text-brand-ink">{recipient.distance.toFixed(1)} mi</span>
                           </div>
-                          {recipient.estimatedSandwiches && (
+                          {!!recipient.estimatedSandwiches && (
                             <div className="text-sm text-gray-600 mt-1">
                               Needs ~{recipient.estimatedSandwiches} sandwiches
                             </div>
@@ -6846,7 +6881,7 @@ export default function DriverPlanningDashboard() {
                       {nearbyRecipients.length > 3 && (
                         <button
                           onClick={() => setShowAllRecipients(!showAllRecipients)}
-                          className="w-full text-sm text-purple-700 font-medium py-2"
+                          className="w-full text-sm text-brand-ink font-medium py-2"
                         >
                           {showAllRecipients ? 'Show less' : `View ${nearbyRecipients.length - 3} more recipients`}
                         </button>
@@ -6900,7 +6935,7 @@ export default function DriverPlanningDashboard() {
                               {driver.phone && (
                                 <div className="flex items-center gap-1 text-sm text-gray-600">
                                   <Phone className="w-3 h-3" />
-                                  {driver.phone}
+                                  {formatPhoneDisplay(driver.phone)}
                                 </div>
                               )}
                             </div>
@@ -6981,7 +7016,7 @@ export default function DriverPlanningDashboard() {
                                 {driver.phone && (
                                   <span className="flex items-center gap-1">
                                     <Phone className="w-3 h-3" />
-                                    {driver.phone}
+                                    {formatPhoneDisplay(driver.phone)}
                                   </span>
                                 )}
                                 {driver.vehicleType && (

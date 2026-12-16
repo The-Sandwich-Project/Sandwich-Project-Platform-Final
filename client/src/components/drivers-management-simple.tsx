@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import {
   Car,
@@ -51,6 +67,9 @@ import {
   ChevronUp,
   UserX,
   RefreshCw,
+  MoreHorizontal,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useAuth } from '@/hooks/useAuth';
@@ -61,6 +80,7 @@ import { usePageSession } from '@/hooks/usePageSession';
 import type { Driver, Host, DriverVehicle } from '@shared/schema';
 import { Textarea } from '@/components/ui/textarea';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 function getDriverLocationValue(driver: Driver): string {
   // Prefer the most specific address fields if present.
@@ -113,7 +133,7 @@ function getCoolerStatusDisplay(status: string | null | undefined): { label: str
   const statusMap: Record<string, { label: string; color: string }> = {
     'has_tsp_coolers': { label: 'Has TSP Coolers', color: 'bg-green-100 text-green-800 border-green-200' },
     'would_hold_tsp_coolers': { label: 'Would Hold TSP Coolers', color: 'bg-blue-100 text-blue-800 border-blue-200' },
-    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+    'would_buy_coolers': { label: 'Would Buy Coolers', color: 'bg-brand-tint text-brand-ink border-brand-light-blue/50' },
     'has_own_coolers': { label: 'Has Own Coolers', color: 'bg-teal-100 text-teal-800 border-teal-200' },
     'cannot_hold_coolers': { label: 'Cannot Hold Coolers', color: 'bg-gray-100 text-gray-700 border-gray-200' },
   };
@@ -133,6 +153,8 @@ function getInactiveReasonLabel(reason: string | null | undefined): string {
   };
   return reasonMap[reason] || reason;
 }
+
+const DRIVERS_PER_PAGE = 25;
 
 export default function DriversManagement() {
   const { toast } = useToast();
@@ -162,6 +184,20 @@ export default function DriversManagement() {
   const [surveyFilter, setSurveyFilter] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeocoding, setIsGeocoding] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const directoryTopRef = useRef<HTMLDivElement>(null);
+  // The dashboard scrolls an inner panel, not the window, so scroll this
+  // component's top into view in whatever container holds it.
+  const goToPage = (next: number) => {
+    setPage(next);
+    directoryTopRef.current?.scrollIntoView({ block: 'start' });
+  };
+
+  // Back to page 1 whenever the search or a filter changes.
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statusFilter, agreementFilter, vanFilter, driverTypeFilter, surveyFilter]);
 
   const [newDriver, setNewDriver] = useState({
     name: '',
@@ -582,11 +618,9 @@ export default function DriversManagement() {
   };
 
   // Reset all coordinates and re-geocode from home addresses only
+  // Runs after the user confirms in the AlertDialog below.
   const handleResetAndGeocode = async () => {
-    if (!confirm('This will clear ALL existing driver coordinates and re-geocode only from home addresses. Drivers without a home address will no longer appear on the map. Continue?')) {
-      return;
-    }
-
+    setConfirmResetOpen(false);
     setIsGeocoding(true);
     try {
       const response = await fetch('/api/drivers/reset-and-geocode', {
@@ -625,8 +659,13 @@ export default function DriversManagement() {
     return a.isActive ? -1 : 1;
   });
 
+  const pageCount = Math.max(1, Math.ceil(sortedDrivers.length / DRIVERS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * DRIVERS_PER_PAGE;
+  const pagedDrivers = sortedDrivers.slice(pageStart, pageStart + DRIVERS_PER_PAGE);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={directoryTopRef}>
       {/* Header */}
       <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
         <div className="px-4 sm:px-6 py-4 border-b border-slate-200">
@@ -657,24 +696,53 @@ export default function DriversManagement() {
                       {isGeocoding ? '...' : 'Geocode'}
                     </span>
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleResetAndGeocode}
-                    disabled={isGeocoding}
-                    className="text-sm sm:text-sm border-orange-300 text-orange-700 hover:bg-orange-50"
-                  >
-                    {isGeocoding ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <MapPin className="w-4 h-4 mr-2" />
-                    )}
-                    <span className="hidden sm:inline">
-                      Reset & Re-geocode All
-                    </span>
-                    <span className="sm:hidden">
-                      Reset
-                    </span>
-                  </Button>
+                  {/* Destructive: kept out of the way in a menu, behind a confirm dialog */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        disabled={isGeocoding}
+                        className="text-sm"
+                        aria-label="More geocoding actions"
+                        data-testid="button-geocode-more"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                        <span className="ml-2 sm:hidden">More</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        className="text-red-700 focus:text-red-800"
+                        onSelect={() => setConfirmResetOpen(true)}
+                        data-testid="menu-reset-geocode"
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Reset &amp; re-geocode all drivers…
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <AlertDialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Reset every driver's map location?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This clears the saved coordinates for all {drivers.length} drivers and
+                          looks them up again from home addresses only. Drivers without a home
+                          address will no longer appear on the map. This can't be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={handleResetAndGeocode}
+                          className="bg-red-600 hover:bg-red-700"
+                          data-testid="button-confirm-reset-geocode"
+                        >
+                          Reset all locations
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </>
               )}
               <Button
@@ -2104,7 +2172,7 @@ export default function DriversManagement() {
           </Card>
         ) : (
           <div className="grid gap-4">
-            {sortedDrivers.map((driver) => (
+            {pagedDrivers.map((driver) => (
               <Card key={driver.id} className={`overflow-hidden ${!driver.isActive ? 'opacity-75' : ''}`}>
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-4">
@@ -2144,13 +2212,13 @@ export default function DriversManagement() {
                               </Badge>
                             )}
                             {driver.isWeeklyDriver && (
-                              <Badge className={`text-sm ${driver.isActive ? 'bg-purple-100 text-purple-800 border-purple-200' : 'border-purple-200 text-purple-600 bg-purple-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Calendar className="w-3 h-3 mr-1" />
                                 Weekly Driver
                               </Badge>
                             )}
                             {driver.isEventDriver && (
-                              <Badge className={`text-sm ${driver.isActive ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'border-indigo-200 text-indigo-600 bg-indigo-50'}`} variant={driver.isActive ? 'default' : 'outline'}>
+                              <Badge className={`text-sm ${driver.isActive ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50' : 'border-brand-light-blue/50 text-brand-primary bg-brand-tint'}`} variant={driver.isActive ? 'default' : 'outline'}>
                                 <Truck className="w-3 h-3 mr-1" />
                                 Event Driver
                               </Badge>
@@ -2309,7 +2377,7 @@ export default function DriversManagement() {
                                 <div className="min-w-0">
                                   <div className={`text-sm font-medium ${driver.isActive ? 'text-[#236383]' : 'text-slate-600'}`}>Phone</div>
                                   <a href={`tel:${driver.phone}`} className={`text-sm font-semibold ${driver.isActive ? 'text-gray-900 hover:text-[#007E8C]' : 'text-slate-700 hover:text-gray-900'}`}>
-                                    {driver.phone}
+                                    {formatPhoneDisplay(driver.phone)}
                                   </a>
                                 </div>
                               </div>
@@ -2428,6 +2496,38 @@ export default function DriversManagement() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+        {pageCount > 1 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <span className="text-sm text-slate-600">
+              Showing {pageStart + 1}–{pageStart + pagedDrivers.length} of {sortedDrivers.length} drivers
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                data-testid="button-drivers-prev-page"
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" />
+                Previous
+              </Button>
+              <span className="text-sm text-slate-700">
+                Page {currentPage} of {pageCount}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
+                data-testid="button-drivers-next-page"
+              >
+                Next
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
           </div>
         )}
       </div>

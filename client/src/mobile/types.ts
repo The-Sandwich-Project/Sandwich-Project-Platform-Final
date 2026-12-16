@@ -59,7 +59,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
     description: 'Quick team message',
     icon: 'Send',
     href: '/chat/new',
-    color: 'bg-purple-500',
+    color: 'bg-brand-primary',
   },
   {
     id: 'driver-planning',

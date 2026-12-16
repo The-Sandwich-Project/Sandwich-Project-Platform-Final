@@ -2,6 +2,7 @@ import { Phone, Mail, Building, Calendar, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { EventContact } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface EventContactCardProps {
   contact: EventContact;
@@ -11,7 +12,7 @@ interface EventContactCardProps {
 export function EventContactCard({ contact, onClick }: EventContactCardProps) {
   const roleColors: Record<string, string> = {
     primary: 'bg-blue-100 text-blue-800 border-blue-200',
-    backup: 'bg-purple-100 text-purple-800 border-purple-200',
+    backup: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
     tsp: 'bg-green-100 text-green-800 border-green-200',
   };
 
@@ -61,7 +62,7 @@ export function EventContactCard({ contact, onClick }: EventContactCardProps) {
           {contact.phone && (
             <div className="flex items-center gap-2 text-sm text-slate-600">
               <Phone className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">{contact.phone}</span>
+              <span className="truncate">{formatPhoneDisplay(contact.phone)}</span>
             </div>
           )}
           {contact.email && (

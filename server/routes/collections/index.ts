@@ -16,6 +16,7 @@ import { onboardingService } from '../../services/onboarding-service';
 import { getSocketInstance } from '../../socket-chat';
 import { AuditLogger, type AuditContext } from '../../audit-logger';
 import { toAnalyticsRow } from '../../services/collections/analytics-rows';
+import { getCollectionGroupEntries } from '@shared/event-impact-pairing';
 
 // Who made a change, for the audit log (same fields hosts.ts records).
 function auditContext(req: any): AuditContext {
@@ -1150,6 +1151,9 @@ collectionsRouter.get('/unlinked-groups', async (req, res) => {
         scheduledEventDate: collection.collectionDate, // Map to expected field
         organizationName: groupNames.length > 0 ? groupNames[0] : collection.hostName,
         groupNames: groupNames,
+        // Each group's own name + count, so the report can pair a group with
+        // its event request (shared/event-impact-pairing.ts)
+        groups: getCollectionGroupEntries(collection),
         actualSandwichCount: groupSandwichCount,
         estimatedSandwichCount: groupSandwichCount,
         status: 'completed', // Collections are always completed

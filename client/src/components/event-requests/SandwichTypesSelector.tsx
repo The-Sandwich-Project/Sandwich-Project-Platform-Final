@@ -158,7 +158,7 @@ const SandwichTypesSelector = ({
                 Total: {totalQuantity} sandwiches
               </span>
             )}
-            {estimatedCount && totalQuantity !== estimatedCount && (
+            {!!estimatedCount && totalQuantity !== estimatedCount && (
               <span className="ml-2 text-brand-orange">
                 (Expected: {estimatedCount})
               </span>

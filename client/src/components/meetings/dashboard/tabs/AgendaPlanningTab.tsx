@@ -884,7 +884,7 @@ export function AgendaPlanningTab({
                                   ? 'border-teal-400 bg-gradient-to-br from-teal-50 via-cyan-50 to-teal-100 shadow-teal-200'
                                   : index % 2 === 0
                                     ? 'border-brand-primary-border-strong bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 shadow-slate-200'
-                                    : 'border-purple-300 bg-gradient-to-br from-purple-50 via-pink-50 to-purple-100 shadow-purple-200'
+                                    : 'border-brand-light-blue/50 bg-gradient-to-br from-brand-tint via-pink-50 to-brand-tint shadow-brand-light-blue/30'
                           }`}
                         >
                           <CardHeader className="pb-4">

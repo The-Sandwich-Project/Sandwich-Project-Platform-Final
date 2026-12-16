@@ -518,7 +518,7 @@ export default function PredictiveForecasts() {
                     Complete
                   </Badge>
                 ) : forecasts.weekly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-sm">
+                  <Badge className="bg-brand-tint text-brand-ink text-sm">
                     Future Week
                   </Badge>
                 ) : (
@@ -786,7 +786,7 @@ export default function PredictiveForecasts() {
                     Complete
                   </Badge>
                 ) : forecasts.monthly.isFuture ? (
-                  <Badge className="bg-purple-100 text-purple-800 text-sm">
+                  <Badge className="bg-brand-tint text-brand-ink text-sm">
                     Future Month
                   </Badge>
                 ) : (

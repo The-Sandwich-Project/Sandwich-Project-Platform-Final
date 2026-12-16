@@ -21,13 +21,15 @@ import {
 } from '@/components/ui/tooltip';
 import { HelpCircle } from 'lucide-react';
 import type { EventContact } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
+import { usePageSession } from '@/hooks/usePageSession';
 // Category labels for display
 const CATEGORY_LABELS: Record<string, string> = {
   corp: 'Corporate',
   small_medium_corp: 'Small/Medium Corp',
   large_corp: 'Large Corp',
-  church_faith: 'Church/Faith',
+  church_faith: 'Place of Worship',
   religious: 'Religious',
   nonprofit: 'Nonprofit',
   government: 'Government',
@@ -44,7 +46,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 // Role badge colors
 const roleColors: Record<string, string> = {
   primary: 'bg-blue-100 text-blue-700 border-blue-200',
-  backup: 'bg-purple-100 text-purple-700 border-purple-200',
+  backup: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
   tsp: 'bg-green-100 text-green-700 border-green-200',
 };
 
@@ -85,7 +87,7 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
           {contact.phone && (
             <span className="flex items-center gap-1 flex-shrink-0">
               <Phone className="w-3 h-3" />
-              {contact.phone}
+              {formatPhoneDisplay(contact.phone)}
             </span>
           )}
           {contact.organizations.length > 0 && (
@@ -118,6 +120,12 @@ function CompactContactCard({ contact, onClick }: { contact: EventContact; onCli
 }
 
 export default function EventContactsDirectory() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Directory',
+    page: 'Event Contacts',
+  });
+
   const [, setLocation] = useLocation();
 
   // Search and filter states

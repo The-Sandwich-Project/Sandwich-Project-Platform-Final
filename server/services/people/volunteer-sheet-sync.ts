@@ -27,7 +27,7 @@ import {
 
 export type Query = (text: string, params?: unknown[]) => Promise<any[]>;
 
-const DEFAULT_SHEET_ID = '1zvBXjx8elrhpNTrhkp-yh9gV5yE9oPTZoEjzfNDP2_g';
+export const DEFAULT_VOLUNTEER_SHEET_ID = '1zvBXjx8elrhpNTrhkp-yh9gV5yE9oPTZoEjzfNDP2_g';
 const DEFAULT_TAB = 'All Volunteers';
 const SHEET = 'volunteer';
 
@@ -49,7 +49,7 @@ export async function readVolunteerSheet(): Promise<SheetRow[]> {
   // googleapis bundles its own google-auth-library, so the JWT type differs
   // from ours in name only (the same mismatch as error-log-sheet-sync.ts).
   const sheets = google.sheets({ version: 'v4', auth: auth as any });
-  const spreadsheetId = process.env.VOLUNTEER_SHEET_ID || DEFAULT_SHEET_ID;
+  const spreadsheetId = process.env.VOLUNTEER_SHEET_ID || DEFAULT_VOLUNTEER_SHEET_ID;
   const tab = process.env.VOLUNTEER_SHEET_TAB || DEFAULT_TAB;
   const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tab.replace(/'/g, "''")}'` });
   const values = (res.data.values || []) as string[][];

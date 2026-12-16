@@ -693,11 +693,11 @@ export function NotesTab({
 
             {/* Off-Agenda Content */}
             {parsed.type === 'off-agenda' && parsed.content && (
-              <div className="bg-purple-50 border-l-4 border-purple-400 p-4 rounded-r-lg">
+              <div className="bg-brand-tint border-l-4 border-brand-light-blue p-4 rounded-r-lg">
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-purple-600 mt-1 flex-shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-brand-primary mt-1 flex-shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-purple-800 mb-1">Off-Agenda Content</p>
+                    <p className="text-sm font-medium text-brand-ink mb-1">Off-Agenda Content</p>
                     <p className="text-gray-900 whitespace-pre-wrap leading-relaxed">{parsed.content}</p>
                   </div>
                 </div>

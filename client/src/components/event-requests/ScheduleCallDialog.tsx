@@ -12,6 +12,7 @@ import {
 import { Mail, Phone } from 'lucide-react';
 import type { EventRequest } from '@shared/schema';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ScheduleCallDialogProps {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export const ScheduleCallDialog: React.FC<ScheduleCallDialogProps> = ({
               {eventRequest.phone && (
                 <div className="flex items-center space-x-2">
                   <Phone className="w-4 h-4 text-[#007E8C]" />
-                  <span>{eventRequest.phone}</span>
+                  <span>{formatPhoneDisplay(eventRequest.phone)}</span>
                   <Button
                     type="button"
                     size="sm"

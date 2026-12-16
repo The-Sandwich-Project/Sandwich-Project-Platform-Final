@@ -96,66 +96,8 @@ export const EventScheduleSection: React.FC<EventScheduleSectionProps> = ({
           />
         </div>
 
-        {/* Backup Dates */}
-        <div className="md:col-span-2 lg:col-span-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium">Backup Dates (Optional)</Label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setFormData((prev: any) => ({
-                    ...prev,
-                    backupDates: [...prev.backupDates, '']
-                  }));
-                }}
-                className="h-7 text-sm"
-              >
-                + Add Backup Date
-              </Button>
-            </div>
-            {formData.backupDates && formData.backupDates.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                {formData.backupDates.map((date, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      type="date"
-                      value={date}
-                      onChange={(e) => {
-                        const newBackupDates = [...(formData.backupDates || [])];
-                        newBackupDates[index] = e.target.value;
-                        setFormData((prev: any) => ({ ...prev, backupDates: newBackupDates }));
-                      }}
-                      placeholder="Select backup date"
-                      className="flex-1"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setFormData((prev: any) => ({
-                          ...prev,
-                          backupDates: (prev.backupDates || []).filter((_: any, i: number) => i !== index)
-                        }));
-                      }}
-                      className="h-9 w-9 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                    >
-                      ×
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {(!formData.backupDates || formData.backupDates.length === 0) && (
-              <p className="text-sm text-gray-500">
-                Add alternate dates if the primary event date is not available
-              </p>
-            )}
-          </div>
-        </div>
+        {/* Backup Dates removed (Nov 11 review). Existing backupDates data is
+            kept untouched; the form just no longer edits it. */}
 
         {/* Start/End Times */}
         <div>

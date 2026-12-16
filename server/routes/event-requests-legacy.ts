@@ -102,12 +102,14 @@ import { getUndefinedColumn, dropColumnKey, classifyDbError, parsePgError } from
 import { geocodeAddress } from '../utils/geocoding';
 import { geocodeEventInBackground } from '../utils/geocode-event';
 import { rateLimiter } from '../utils/rate-limiter';
+import { normalizeSyncId } from '../services/planning-sheet-headers';
+import { findEventIdBySyncId, storePlanningSheetSyncId } from '../services/planning-sheet-sync-id-store';
+import { sheetGroupNameMatchesEvent, sheetGroupNameMatchesEventSql } from '../services/planning-sheet-group-name';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
 import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
-  normalizeGroupName,
   normalizeTime,
   normalizeSheetDate,
   planToken,
@@ -489,6 +491,21 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
       });
     }
 
+    // The row's ID (the sheet's sync_id column), when the script sends it as
+    // `syncId`. A row already linked to an event IS that event, whatever its
+    // name or date says now, so it's never created twice.
+    const sheetSyncId = normalizeSyncId(req.body?.syncId);
+    const linkedEventId = sheetSyncId ? await findEventIdBySyncId(sheetSyncId) : null;
+    if (linkedEventId) {
+      logger.warn(`⚠️ Sheet row ${sheetSyncId} is already linked to event ${linkedEventId}; not creating another`);
+      return res.status(409).json({
+        success: false,
+        error: `This sheet row is already in the app (event ${linkedEventId}). Use "Update Row in App" to change it.`,
+        existingEventId: linkedEventId,
+        link: `/event-requests/${linkedEventId}`,
+      });
+    }
+
     // Check for duplicates (same org + same date)
     // Exclude soft-deleted events and cancelled/declined events
     // Check both scheduledEventDate and desiredEventDate to catch events that might not be fully scheduled yet
@@ -507,7 +524,8 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
         and(
           // Trim both sides: the name is stored trimmed, so an untrimmed resend
           // (or an older record saved with stray spaces) must still match.
-          sql`LOWER(TRIM(${eventRequests.organizationName})) = LOWER(TRIM(${data['Group Name']}))`,
+          // Organization alone, or organization + department ("Org Dept").
+          sheetGroupNameMatchesEventSql(String(data['Group Name'] ?? '')),
           // Check if either scheduledEventDate or desiredEventDate matches the target date
           or(
             sql`DATE(${eventRequests.scheduledEventDate}) = DATE(${eventDate.toISOString()})`,
@@ -738,6 +756,7 @@ router.post('/import-from-sheets', validateSheetsApiKey, async (req, res) => {
     
     const createdEvent = await storage.createEventRequest(eventRequestData as any);
     geocodeEventInBackground(createdEvent.id, createdEvent.eventAddress);
+    if (sheetSyncId) await storePlanningSheetSyncId(createdEvent.id, sheetSyncId);
 
     // Log the import with full details
     logger.info(`✅ Google Sheets import: Created event request ${createdEvent.id} for "${data['Group Name']}" on ${data.date}`, {
@@ -791,6 +810,8 @@ const sheetRowUpdateExtrasSchema = z.object({
   token: z.string().optional(),
   // Which changes (RowChange.field) the person ticked. Omitted = all of them.
   fields: z.array(z.string()).optional(),
+  // The row's ID from the sheet's sync_id column. Not the app's eventId.
+  syncId: z.string().optional(),
 });
 
 /**
@@ -817,7 +838,8 @@ const findSheetRowCandidates = async (groupName: string, sheetDateIso: string | 
     .from(eventRequests)
     .where(
       and(
-        sql`LOWER(REGEXP_REPLACE(TRIM(${eventRequests.organizationName}), '\\s+', ' ', 'g')) = ${normalizeGroupName(groupName)}`,
+        // Organization alone, or organization + department ("Org Dept").
+        sheetGroupNameMatchesEventSql(groupName),
         isNull(eventRequests.deletedAt),
         sql`${eventRequests.status} NOT IN ('declined', 'non_event')`
       )
@@ -859,12 +881,16 @@ router.post('/import-from-sheets/preview-update', validateSheetsApiKey, async (r
     const row = parsed.data as unknown as SheetRowData;
     const sheetDateIso = normalizeSheetDate(row.date);
 
+    // A row already linked to an event (by its sync_id) is that event, even
+    // when the date or name changed on the sheet.
+    const linkedId = extras.data.eventId ? null : await findEventIdBySyncId(extras.data.syncId);
+
     let candidates: EventRequest[];
-    if (extras.data.eventId) {
+    if (extras.data.eventId || linkedId) {
       const [event] = await db
         .select()
         .from(eventRequests)
-        .where(and(eq(eventRequests.id, extras.data.eventId), isNull(eventRequests.deletedAt)));
+        .where(and(eq(eventRequests.id, (extras.data.eventId ?? linkedId)!), isNull(eventRequests.deletedAt)));
       candidates = event ? [event] : [];
     } else {
       candidates = await findSheetRowCandidates(row['Group Name'], sheetDateIso);
@@ -884,7 +910,7 @@ router.post('/import-from-sheets/preview-update', validateSheetsApiKey, async (r
       const plan = buildRowUpdatePlan(event as unknown as RowUpdateEvent, row, allUsers);
       const appDate = toDateOnlyString(getEffectiveEventDate(event) as any);
       const notes = [...plan.notes];
-      if (normalizeGroupName(event.organizationName) !== normalizeGroupName(row['Group Name'])) {
+      if (!sheetGroupNameMatchesEvent(row['Group Name'], event)) {
         notes.unshift(`Group name differs (app: "${event.organizationName}"). The name was not changed.`);
       }
       return {
@@ -903,6 +929,7 @@ router.post('/import-from-sheets/preview-update', validateSheetsApiKey, async (r
     const exact = results.filter((r) => r.dateMatches);
     const match =
       extras.data.eventId ? 'selected'
+      : linkedId ? 'linked'
       : exact.length === 1 ? 'exact'
       : results.length === 1 ? 'date_differs'
       : 'ambiguous';
@@ -949,6 +976,11 @@ router.post('/import-from-sheets/apply-update', validateSheetsApiKey, async (req
         error: 'The event or the sheet row changed since you previewed it. Run it again to see the current changes.',
       });
     }
+    // Link the row to the event it was just confirmed to be, so the next
+    // Update Row finds it by ID even if the date changes. Never moves an ID
+    // already linked to a different event.
+    if (extras.data.syncId) await storePlanningSheetSyncId(eventId, extras.data.syncId);
+
     let selected: ReturnType<typeof selectUpdates>;
     try {
       selected = selectUpdates(

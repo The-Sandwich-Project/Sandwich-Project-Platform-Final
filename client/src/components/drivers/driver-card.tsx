@@ -2,6 +2,7 @@ import { Phone, Mail, Car, MapPin, Edit, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface Driver {
   id: number;
@@ -82,7 +83,7 @@ export function DriverCard({ driver, onEdit, onDelete }: DriverCardProps) {
         <div className="flex items-center gap-2 text-base text-gray-700 dark:text-gray-300">
           <Phone className="h-5 w-5" />
           <a href={`tel:${driver.phone}`} className="hover:text-brand-primary">
-            {driver.phone}
+            {formatPhoneDisplay(driver.phone)}
           </a>
         </div>
 

@@ -20,7 +20,7 @@ interface DeliverySectionProps {
   formData: EventFormData;
   setFormData: React.Dispatch<React.SetStateAction<any>>;
   eventRequestId?: number;
-  /** Delivery destinations only matter once an event is scheduled/completed. */
+  /** Delivery destinations are only shown once an event is completed. */
   showDestination?: boolean;
 }
 

@@ -33,6 +33,7 @@ import { parseSandwichTypes, formatSandwichTypesDisplay, formatEventEstimate } f
 import { RefrigerationWarningBadge } from '../RefrigerationWarningBadge';
 import EventEmailLogDisplay from '@/components/event-email-log-display';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface EventDetailsDialogProps {
   event: EventRequest | null;
@@ -181,7 +182,7 @@ export function EventDetailsDialog({
               {event.phone && (
                 <p className="text-base flex items-center gap-2">
                   <Phone className="h-4 w-4 text-gray-500" />
-                  {event.phone}
+                  {formatPhoneDisplay(event.phone)}
                 </p>
               )}
             </div>

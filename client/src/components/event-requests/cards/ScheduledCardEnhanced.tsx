@@ -81,14 +81,13 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { MultiRecipientSelector } from '@/components/ui/multi-recipient-selector';
 import { getMissingIntakeInfo } from '@/lib/event-request-validation';
 import { EventRequestAuditLog } from '@/components/event-request-audit-log';
-import { InstructionsSection } from '../form-sections/InstructionsSection';
+import { InstructionsSection, SHOW_VOLUNTEER_INSTRUCTIONS } from '../form-sections/InstructionsSection';
 import { MlkDayBadge } from '@/components/event-requests/MlkDayBadge';
 import { MissingDriverTimeBadge } from '@/components/event-requests/MissingDriverTimeBadge';
 import { RefrigerationWarningBadge } from '@/components/event-requests/RefrigerationWarningBadge';
 import { TrafficConflictBadge } from '@/components/event-requests/TrafficConflictBadge';
 import { VanNeededBadgeAndButton } from '@/components/event-requests/VanNeededBadgeAndButton';
 import { SendEventDetailsSMSDialog } from '../dialogs/SendEventDetailsSMSDialog';
-import { SendCorrectionSMSDialog } from '../dialogs/SendCorrectionSMSDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
@@ -119,6 +118,7 @@ import { ExpectedAttendeesInline } from '../ExpectedAttendees';
 import { NextDayPickupBadge } from '../NextDayPickupBadge';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
 import { eventDayStart } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ScheduledCardEnhancedProps {
   request: EventRequest;
@@ -213,7 +213,6 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
   const [showInstructionsDialog, setShowInstructionsDialog] = useState(false);
   const [instructionsDraft, setInstructionsDraft] = useState({ driverInstructions: '', volunteerInstructions: '' });
   const [showSendSmsDialog, setShowSendSmsDialog] = useState(false);
-  const [showSendCorrectionDialog, setShowSendCorrectionDialog] = useState(false);
   const [showAllocationEditor, setShowAllocationEditor] = useState(false);
   const [showContactLog, setShowContactLog] = useState(false);
 
@@ -865,7 +864,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       variant="outline"
                       className={`flex-wrap whitespace-normal max-w-full cursor-help mt-1 ${
                         returningOrgData.isReturningContact
-                          ? 'bg-purple-50 text-purple-700 border-purple-300'
+                          ? 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                           : (request.email || request.firstName || request.lastName || request.phone)
                             ? 'bg-amber-50 text-amber-700 border-amber-300'
                             : 'bg-gray-50 text-gray-600 border-gray-300'
@@ -916,7 +915,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                         </p>
                       )}
                       {returningOrgData.isReturningContact ? (
-                        <p className="text-sm text-purple-600 font-medium mt-2">
+                        <p className="text-sm text-brand-primary font-medium mt-2">
                           Same contact as a previous event &mdash; personalize your outreach!
                         </p>
                       ) : (request.email || request.firstName || request.lastName || request.phone) ? (
@@ -958,7 +957,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                       className={`flex-wrap whitespace-normal max-w-full cursor-help mt-1 ${
                         likelySameOrg
                           ? 'bg-orange-50 text-orange-700 border-orange-300'
-                          : 'bg-purple-50 text-purple-700 border-purple-300'
+                          : 'bg-brand-tint text-brand-ink border-brand-light-blue/50'
                       }`}
                     >
                       <User className="w-3 h-3 mr-1" />
@@ -982,7 +981,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                           The org name is similar to a past submission &mdash; likely the same organization with a slightly different name. Consider updating the org name on one to match.
                         </p>
                       ) : (
-                        <p className="text-sm text-purple-600 font-medium mt-2">
+                        <p className="text-sm text-brand-primary font-medium mt-2">
                           Same person, different organization &mdash; personalize your outreach!
                         </p>
                       )}
@@ -1017,7 +1016,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     >
                       <History className="w-3 h-3 mr-1" />
                       Rescheduled
-                      {request.postponementCount && request.postponementCount > 1 && ` (${request.postponementCount}x)`}
+                      {!!request.postponementCount && request.postponementCount > 1 && ` (${request.postponementCount}x)`}
                     </Badge>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-xs">
@@ -2406,7 +2405,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                   <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 shrink-0" />
                     <a href={`tel:${request.phone}`} className="hover:underline">
-                      {request.phone}
+                      {formatPhoneDisplay(request.phone)}
                     </a>
                   </div>
                 )}
@@ -3665,7 +3664,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               {request.volunteerNotes && (
                 <div>
                   <p className="text-sm font-medium mb-1 text-gray-900">Volunteer Notes:</p>
-                  <p className="text-sm text-gray-700 bg-white p-3 rounded border-l-4 border-purple-400 whitespace-pre-wrap">
+                  <p className="text-sm text-gray-700 bg-white p-3 rounded border-l-4 border-brand-light-blue whitespace-pre-wrap">
                     {request.volunteerNotes}
                   </p>
                 </div>
@@ -3714,7 +3713,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
               {request.socialMediaPostNotes && (
                 <div>
                   <p className="text-sm font-medium mb-1 text-gray-900">Social Media Notes:</p>
-                  <p className="text-sm text-gray-700 bg-white p-3 rounded border-l-4 border-indigo-400">
+                  <p className="text-sm text-gray-700 bg-white p-3 rounded border-l-4 border-brand-light-blue">
                     {request.socialMediaPostNotes}
                   </p>
                 </div>
@@ -3765,37 +3764,20 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                     <p>Send event details via SMS</p>
                   </TooltipContent>
                 </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setShowSendCorrectionDialog(true)}
-                      className="border-orange-400 text-orange-700 hover:bg-orange-100"
-                      data-testid="button-send-correction-card"
-                    >
-                      <AlertTriangle className="w-4 h-4 mr-1" />
-                      Send Correction
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Send correction SMS</p>
-                  </TooltipContent>
-                </Tooltip>
               </>
             )}
 
             {/* Group 3 — Team coordination. (The "Message" button was removed:
                 the team doesn't message about events from here.) */}
-            {canEdit && <div className="h-6 w-px bg-slate-200 mx-0.5" aria-hidden="true" />}
-            {canEdit && (
+            {canEdit && SHOW_VOLUNTEER_INSTRUCTIONS && <div className="h-6 w-px bg-slate-200 mx-0.5" aria-hidden="true" />}
+            {canEdit && SHOW_VOLUNTEER_INSTRUCTIONS && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={openInstructionsDialog}
-                    className="border-purple-400 text-purple-700 hover:bg-purple-50"
+                    className="border-brand-light-blue text-brand-ink hover:bg-brand-tint"
                     data-testid="button-edit-instructions"
                   >
                     <ClipboardList className="w-4 h-4 mr-1" />
@@ -3828,7 +3810,7 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={onAiIntakeAssist}
-                className="border-purple-500/30 text-purple-600 hover:bg-purple-50"
+                className="border-brand-light-blue/30 text-brand-primary hover:bg-brand-tint"
                 data-testid="button-ai-intake-check"
               >
                 <Sparkles className="w-4 h-4 mr-1" />
@@ -4170,13 +4152,6 @@ export const ScheduledCardEnhanced: React.FC<ScheduledCardEnhancedProps> = ({
       <SendEventDetailsSMSDialog
         isOpen={showSendSmsDialog}
         onClose={() => setShowSendSmsDialog(false)}
-        eventRequest={request}
-      />
-
-      {/* Send Correction SMS Dialog */}
-      <SendCorrectionSMSDialog
-        isOpen={showSendCorrectionDialog}
-        onClose={() => setShowSendCorrectionDialog(false)}
         eventRequest={request}
       />
     </Card>

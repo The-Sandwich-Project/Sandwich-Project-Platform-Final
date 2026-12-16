@@ -274,27 +274,42 @@ export async function monitorBackgroundJob<T>(
 }
 
 /**
- * Start periodic metrics updates
- * Call this once during server initialization
+ * Database-backed gauges (active users, active sessions).
+ *
+ * These used to be refreshed on a 5-minute timer, which queried the database
+ * around the clock and kept it from ever going idle, even though nothing in
+ * the app reads them. They are now refreshed only when the /monitoring/metrics
+ * endpoints are requested, at most once per DB_GAUGE_REFRESH_INTERVAL_MS.
+ */
+const DB_GAUGE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+let gaugeStorage: IStorage | null = null;
+let gaugeSessionStore: Store | undefined;
+let lastGaugeRefresh = 0;
+let gaugeRefreshInFlight: Promise<void> | null = null;
+
+/**
+ * Register what the DB-backed gauges read from. Call once during server
+ * initialization. Runs no queries; see refreshDbGaugesIfStale().
  */
 export function startMetricsUpdates(storage: IStorage, sessionStore?: Store): void {
-  // Update active users every minute
-  const updateUsers = async () => {
-    await updateActiveUsersCount(storage);
-  };
+  gaugeStorage = storage;
+  gaugeSessionStore = sessionStore;
+  logger.info('DB-backed metrics gauges will refresh when /monitoring/metrics is requested');
+}
 
-  // Update active sessions every minute
-  const updateSessions = async () => {
-    await updateActiveSessionsCount(sessionStore);
-  };
-
-  // Run immediately
-  updateUsers();
-  updateSessions();
-
-  // Then run every 5 minutes (reduced from 1 minute for cost optimization)
-  setInterval(updateUsers, 5 * 60 * 1000);
-  setInterval(updateSessions, 5 * 60 * 1000);
-
-  logger.info('Started periodic metrics updates (every 5 minutes)');
+/** Refresh the DB-backed gauges if they're older than 5 minutes. */
+export async function refreshDbGaugesIfStale(): Promise<void> {
+  if (!gaugeStorage) return;
+  if (Date.now() - lastGaugeRefresh < DB_GAUGE_REFRESH_INTERVAL_MS) return;
+  if (!gaugeRefreshInFlight) {
+    const storage = gaugeStorage;
+    gaugeRefreshInFlight = (async () => {
+      await updateActiveUsersCount(storage);
+      await updateActiveSessionsCount(gaugeSessionStore);
+      lastGaugeRefresh = Date.now();
+    })().finally(() => {
+      gaugeRefreshInFlight = null;
+    });
+  }
+  await gaugeRefreshInFlight;
 }

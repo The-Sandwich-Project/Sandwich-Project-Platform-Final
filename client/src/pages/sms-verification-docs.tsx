@@ -360,7 +360,7 @@ export default function SMSVerificationDocs() {
                 </p>
               </div>
               
-              <div className="border-l-4 border-purple-500 pl-4">
+              <div className="border-l-4 border-brand-light-blue pl-4">
                 <h3 className="font-semibold">Timing</h3>
                 <p className="text-sm text-gray-600 mt-1">
                   Sent during business hours (9 AM - 5 PM local time)

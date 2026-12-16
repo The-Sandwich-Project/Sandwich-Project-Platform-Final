@@ -11,6 +11,7 @@ import { Link } from 'wouter';
 import { Document, Thumbnail, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
+import '@/styles/react-pdf-brand.css';
 
 import { useAuth } from '@/hooks/useAuth';
 
@@ -85,6 +86,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import type { HostResource } from '@shared/schema';
 
+import { usePageSession } from '@/hooks/usePageSession';
 // Brand colors: #236383 (dark teal), #47b3cb (light teal), #007e8c (primary teal), #a31c41 (burgundy), #fbad3f (gold)
 
 // Admin-only overflow menu — delete is server-restricted to admin/super_admin as well
@@ -665,6 +667,12 @@ function UploadResourceDialog({
 }
 
 export default function HostResources() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Volunteers',
+    page: 'Host Resources',
+  });
+
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();

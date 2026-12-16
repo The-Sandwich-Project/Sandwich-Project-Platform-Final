@@ -46,6 +46,7 @@ import {
   DeliverySection,
   NotesSection,
   InstructionsSection,
+  SHOW_VOLUNTEER_INSTRUCTIONS,
   StatusToolkitSection,
   TspContactSection,
   DateChangeDialog,
@@ -1528,7 +1529,9 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 formData={formData as EventFormData}
                 setFormData={setFormData}
                 eventRequestId={eventRequest?.id}
-                showDestination={['scheduled', 'rescheduled', 'completed'].includes(formData.status)}
+                // Intake doesn't know destinations until the day before (Nov 11 review),
+                // so only show them once the event is completed.
+                showDestination={formData.status === 'completed'}
               />
 
               {/* Refrigeration */}
@@ -1648,11 +1651,13 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
                 handleFieldBlur={handleFieldBlur}
               />
 
-              {/* Volunteer Instructions */}
-              <InstructionsSection
-                formData={formData as EventFormData}
-                setFormData={setFormData}
-              />
+              {/* Volunteer Instructions (hidden until the volunteer hub is live) */}
+              {SHOW_VOLUNTEER_INSTRUCTIONS && (
+                <InstructionsSection
+                  formData={formData as EventFormData}
+                  setFormData={setFormData}
+                />
+              )}
             </div>
 
             {/* Completed Event Details */}

@@ -249,8 +249,8 @@ export default function HistoricalImport() {
                 </p>
               </div>
               <div className="flex flex-col items-center text-center space-y-2">
-                <div className="rounded-full bg-purple-100 p-3">
-                  <FileSpreadsheet className="h-6 w-6 text-purple-600" />
+                <div className="rounded-full bg-brand-tint p-3">
+                  <FileSpreadsheet className="h-6 w-6 text-brand-primary" />
                 </div>
                 <h3 className="font-semibold">2. Fill In Data</h3>
                 <p className="text-sm text-gray-600">
