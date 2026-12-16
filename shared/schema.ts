@@ -3,6 +3,7 @@ import {
   text,
   serial,
   integer,
+  bigint,
   boolean,
   timestamp,
   varchar,
@@ -3194,6 +3195,7 @@ export const eventRequests = pgTable(
     googleSheetRowId: text('google_sheet_row_id'), // Stable identifier: Google Sheets row number for duplicate detection
     externalId: varchar('external_id').notNull().unique(), // External ID from Google Sheets for duplicate prevention
     lastSyncedAt: timestamp('last_synced_at'), // When this record was last synced with Google Sheets
+    planningSheetSyncId: varchar('planning_sheet_sync_id').unique(), // The planning sheet row's sync_id (a UUID in the sync_id column), so the event and its row stay matched when the date or name changes. Not a DB link. Lowercase UUID; CHECK in migration.
     driverDetails: jsonb('driver_details'), // Additional driver assignment details
 
     // Pre-event critical flags (time-sensitive issues that need attention before event)
@@ -4548,11 +4550,11 @@ export const workLogs = pgTable('work_logs', {
   sharedWith: jsonb('shared_with').$type<string[]>().default([]), // specific user IDs who can view
   department: varchar('department', { length: 50 }), // for department-based visibility
   teamId: varchar('team_id'), // for team-based visibility
-  // The pay run this entry is in. NULL = outstanding.
+  excludedFromPayroll: boolean('excluded_from_payroll').notNull().default(false),
+  // The pay run this entry is in. Unassigned, payable entries are outstanding.
   payBatchId: integer('pay_batch_id').references(() => workLogPayBatches.id, {
     onDelete: 'set null',
   }),
-  payHoldNote: text('pay_hold_note'), // set = on hold, kept out of pay runs
   // Who typed it in, when someone logs hours for another person
   enteredById: varchar('entered_by_id').references(() => users.id, {
     onDelete: 'set null',
@@ -4574,9 +4576,7 @@ export const workLogsRelations = relations(workLogs, ({ one }) => ({
 export type WorkLog = typeof workLogs.$inferSelect;
 export type InsertWorkLog = typeof workLogs.$inferInsert;
 
-// Running "start work / stop work" stopwatch. A row exists only while a timer is
-// running; stopping it converts the elapsed time into a work_logs row and deletes
-// the row here. The unique index enforces at most one running timer per user.
+// One running or paused stopwatch per user. Stopping it writes a work log and removes the timer.
 export const workLogTimers = pgTable(
   'work_log_timers',
   {
@@ -4585,7 +4585,9 @@ export const workLogTimers = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true })
       .defaultNow()
       .notNull(),
-    description: text('description'), // optional note captured when the timer started
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    pausedMilliseconds: bigint('paused_milliseconds', { mode: 'number' }).notNull().default(0),
+    description: text('description'),
   },
   (table) => [uniqueIndex('work_log_timers_user_unique').on(table.userId)]
 );

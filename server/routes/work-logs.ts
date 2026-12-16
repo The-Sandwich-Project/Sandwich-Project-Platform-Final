@@ -2,15 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { eq, desc, sql, and, or, lt, getTableColumns } from 'drizzle-orm';
 import {
-  appSettings,
   workLogs,
   workLogTimers,
   workLogPayBatches,
   workLogPayLines,
 } from '@shared/schema';
 import {
-  parsePaySchedule,
-  PAY_SCHEDULE_SETTING_KEY,
+  DEFAULT_PAY_SCHEDULE,
+  duePeriodEnd,
   periodContaining,
 } from '@shared/work-log-pay';
 import { getTodayString } from '@shared/date-utils';
@@ -66,6 +65,7 @@ const startTimerSchema = z.object({
 });
 
 const stopTimerSchema = z.object({
+  timerId: z.number().int().positive().optional(),
   description: z.string().max(2000).optional(),
 });
 
@@ -156,7 +156,9 @@ router.get('/', async (req, res) => {
         return res.status(400).json({ error: 'Invalid week cursor' });
       }
       // Aggregate the full authorized history, but return at most 50 week headings.
-      // Weeks run Sunday–Saturday (the app's week, and the biweekly pay period's).
+      // Work-log history uses Sunday–Saturday weeks.
+      const today = getTodayString();
+      const dueThrough = duePeriodEnd(today);
       const [report] = await executeRawSql<{
         totals: { week: number; month: number; all: number; outstanding: number };
         anyInPayRuns: boolean;
@@ -170,7 +172,8 @@ router.get('/', async (req, res) => {
         ), entries AS (
           SELECT (${workLogs.workDate} AT TIME ZONE 'America/New_York')::date AS day,
                  ${workLogs.hours} * 60 + ${workLogs.minutes} AS minutes,
-                 ${workLogs.payBatchId} AS pay_batch_id
+                 ${workLogs.payBatchId} AS pay_batch_id,
+                 ${workLogs.excludedFromPayroll} AS excluded_from_payroll
           FROM ${workLogs} WHERE ${scope}
         ), weeks AS (
           SELECT day - EXTRACT(DOW FROM day)::int AS week,
@@ -184,7 +187,7 @@ router.get('/', async (req, res) => {
           'week', COALESCE(SUM(minutes) FILTER (WHERE day >= periods.week AND day < periods.week + 7), 0),
           'month', COALESCE(SUM(minutes) FILTER (WHERE date_trunc('month', day) = date_trunc('month', periods.today)), 0),
           'all', COALESCE(SUM(minutes), 0),
-          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day IS NOT NULL AND pay_batch_id IS NULL), 0)
+          'outstanding', COALESCE(SUM(minutes) FILTER (WHERE entries.day <= ${dueThrough}::date AND pay_batch_id IS NULL AND NOT excluded_from_payroll), 0)
         ) AS totals,
         COALESCE(bool_or(pay_batch_id IS NOT NULL), false) AS "anyInPayRuns",
         to_char(periods.week, 'YYYY-MM-DD') AS "currentWeek",
@@ -193,15 +196,14 @@ router.get('/', async (req, res) => {
       `);
       const groups = report.groups.slice(0, 50);
       // So outstanding entries from earlier pay periods can be marked as such
-      const [scheduleRow] = await db
-        .select({ value: appSettings.value })
-        .from(appSettings)
-        .where(eq(appSettings.key, PAY_SCHEDULE_SETTING_KEY));
-      const currentPayPeriod = periodContaining(getTodayString(), parsePaySchedule(scheduleRow?.value));
+      const currentPayPeriod = periodContaining(today, DEFAULT_PAY_SCHEDULE);
       return res.json({
         ...report,
         groups,
         currentPayPeriod,
+        dueThrough,
+        // So each earlier entry can name the pay period it belongs to
+        paySchedule: DEFAULT_PAY_SCHEDULE,
         nextWeek: report.groups.length > 50 ? groups[groups.length - 1].key : null,
       });
     }
@@ -424,7 +426,7 @@ router.get(
         .select()
         .from(workLogTimers)
         .where(eq(workLogTimers.userId, req.user.id));
-      res.json({ timer: timer || null });
+      res.set('Cache-Control', 'no-store').json({ timer: timer || null });
     } catch (error) {
       logger.error('Error fetching work log timer:', error);
       res.status(500).json({ error: 'Failed to fetch work log timer' });
@@ -464,13 +466,47 @@ router.post(
           .where(eq(workLogTimers.userId, req.user.id));
         return res
           .status(409)
-          .json({ error: 'A timer is already running', timer: existing || null });
+          .json({ error: 'A timer already exists', timer: existing || null });
       }
 
       res.status(201).json({ timer });
     } catch (error) {
       logger.error('Error starting work log timer:', error);
       res.status(500).json({ error: 'Failed to start work log timer' });
+    }
+  }
+);
+
+const changeTimerSchema = z.object({ timerId: z.number().int().positive() });
+
+router.post(
+  '/timer/:action(pause|resume)',
+  requirePermission(PERMISSIONS.WORK_LOGS_ADD),
+  async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Authentication required' });
+    const parsed = changeTimerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid timer' });
+    const pause = req.params.action === 'pause';
+
+    try {
+      const [timer] = await db
+        .update(workLogTimers)
+        .set(pause ? { pausedAt: sql`clock_timestamp()` } : {
+          pausedAt: null,
+          pausedMilliseconds: sql`${workLogTimers.pausedMilliseconds} +
+            ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - ${workLogTimers.pausedAt})) * 1000)::bigint`,
+        })
+        .where(and(
+          eq(workLogTimers.userId, req.user.id),
+          eq(workLogTimers.id, parsed.data.timerId),
+          pause ? sql`${workLogTimers.pausedAt} IS NULL` : sql`${workLogTimers.pausedAt} IS NOT NULL`
+        ))
+        .returning();
+      if (!timer) return res.status(409).json({ error: 'The timer has changed. Try again.' });
+      res.json({ timer });
+    } catch (error) {
+      logger.error('Error updating work log timer:', error);
+      res.status(500).json({ error: 'Failed to update work log timer' });
     }
   }
 );
@@ -497,25 +533,23 @@ router.post(
         capped: boolean;
       }>(sql`
         WITH active_timer AS (
-          SELECT id, started_at, description
+          SELECT id, started_at, description, paused_at, paused_milliseconds
           FROM work_log_timers
           WHERE user_id = ${req.user.id}
+            AND (${result.data.timerId ?? null}::int IS NULL OR id = ${result.data.timerId ?? null})
           FOR UPDATE
         ),
-        timer_duration AS (
-          SELECT
-            id,
-            started_at,
-            description,
-            GREATEST(
-              0,
-              ROUND(EXTRACT(EPOCH FROM NOW() - started_at))
-            )::integer AS elapsed_seconds,
-            GREATEST(
-              1,
-              ROUND(EXTRACT(EPOCH FROM NOW() - started_at) / 60.0)
-            )::integer AS raw_minutes
+        elapsed AS (
+          SELECT id, started_at, description, GREATEST(0,
+            EXTRACT(EPOCH FROM (COALESCE(paused_at, clock_timestamp()) - started_at))
+              - paused_milliseconds / 1000.0
+          ) AS seconds
           FROM active_timer
+        ),
+        timer_duration AS (
+          SELECT id, started_at, description, ROUND(seconds)::integer AS elapsed_seconds,
+            GREATEST(1, ROUND(seconds / 60.0))::integer AS raw_minutes
+          FROM elapsed
         ),
         created_log AS (
           INSERT INTO work_logs (
@@ -562,7 +596,8 @@ router.post(
             'sharedWith', created_log.shared_with,
             'department', created_log.department,
             'teamId', created_log.team_id,
-            'payBatchId', created_log.pay_batch_id
+            'payBatchId', created_log.pay_batch_id,
+            'excludedFromPayroll', created_log.excluded_from_payroll
           ) AS log,
           timer_duration.elapsed_seconds AS "elapsedSeconds",
           (timer_duration.raw_minutes > 1440) AS capped
@@ -590,8 +625,15 @@ router.delete(
     if (!req.user?.id) {
       return res.status(400).json({ error: 'User context missing' });
     }
+    const parsed = stopTimerSchema.pick({ timerId: true }).safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid timer' });
     try {
-      await db.delete(workLogTimers).where(eq(workLogTimers.userId, req.user.id));
+      const timerId = parsed.data.timerId;
+      const [discarded] = await db.delete(workLogTimers).where(and(
+        eq(workLogTimers.userId, req.user.id),
+        timerId == null ? undefined : eq(workLogTimers.id, timerId)
+      )).returning({ id: workLogTimers.id });
+      if (timerId != null && !discarded) return res.status(409).json({ error: 'The timer has changed. Try again.' });
       res.status(204).send();
     } catch (error) {
       logger.error('Error discarding work log timer:', error);

@@ -57,14 +57,10 @@ export function yearPeriod(year: number, yearType: 'fiscal' | 'calendar'): Group
     : { startDay: `${year}-01-01`, endDayExclusive: `${year + 1}-01-01` };
 }
 
-export function computeGroupEventMetrics(
+export function getGroupEventActivity(
   eventRequests: GroupEventRequest[],
   collections: RawCollection[],
-  period: GroupEventPeriod | null,
-): GroupEventMetrics {
-  const inPeriod = (day: string | null) =>
-    day !== null && (!period || (day >= period.startDay && day < period.endDayExclusive));
-
+): GroupEventActivity[] {
   // Pair across all dates, then keep what falls in the period, so a drop-off
   // logged just after the period still replaces its event's estimate.
   const groupCollections = collections
@@ -77,38 +73,59 @@ export function computeGroupEventMetrics(
   );
   const pairing = pairEventsWithCollections(happeningEvents, groupCollections);
 
-  let totalSandwiches = 0;
-  let eventRequestEvents = 0;
-  let eventsWithCollectionCount = 0;
-  let collectionOnlyEvents = 0;
-  const organizations = new Set<string>();
-
-  happeningEvents.forEach((e) => {
-    if (!inPeriod(eventDayKey(e))) return;
-    const match = pairing.matchesByEventId.get(e.id);
-    // Completed events, plus any event whose drop-off is in the collections
-    // log (it happened even if its status hasn't been moved to completed).
-    if (e.status !== 'completed' && !match) return;
-    eventRequestEvents++;
-    if (match) eventsWithCollectionCount++;
-    totalSandwiches += match
-      ? match.actualCount
-      : getReportableSandwichCount(e, { ignoreSuspiciousEstimatedCounts: true });
-    const name = e.organizationName?.trim();
-    if (name) organizations.add(name);
-  });
-
-  pairing.standalone.forEach((s) => {
-    if (!inPeriod(toDayKey(s.collection.collectionDate))) return;
-    s.groups.forEach((g) => {
-      if (g.count <= 0) return;
-      collectionOnlyEvents++;
-      totalSandwiches += g.count;
-      const name = g.name.trim();
-      if (name) organizations.add(name);
+  const activity: GroupEventActivity[] = [];
+  happeningEvents.forEach((event) => {
+    const day = eventDayKey(event);
+    const match = pairing.matchesByEventId.get(event.id);
+    if (!day || (event.status !== 'completed' && !match)) return;
+    activity.push({
+      day,
+      organization: event.organizationName?.trim() || '',
+      sandwiches: match?.actualCount ??
+        getReportableSandwichCount(event, { ignoreSuspiciousEstimatedCounts: true }),
+      source: match ? 'paired' : 'request',
+      completed: event.status === 'completed',
     });
   });
 
+  pairing.standalone.forEach(({ collection, groups }) => {
+    const day = toDayKey(collection.collectionDate);
+    if (!day) return;
+    groups.forEach((group) => {
+      if (group.count <= 0) return;
+      activity.push({
+        day,
+        organization: group.name.trim(),
+        sandwiches: group.count,
+        source: 'collection',
+        completed: false,
+      });
+    });
+  });
+  return activity;
+}
+
+export interface GroupEventActivity {
+  day: string;
+  organization: string;
+  sandwiches: number;
+  source: 'paired' | 'request' | 'collection';
+  completed: boolean;
+}
+
+export function computeGroupEventMetrics(
+  eventRequests: GroupEventRequest[],
+  collections: RawCollection[],
+  period: GroupEventPeriod | null,
+): GroupEventMetrics {
+  const rows = getGroupEventActivity(eventRequests, collections).filter(({ day }) =>
+    !period || (day >= period.startDay && day < period.endDayExclusive)
+  );
+  const totalSandwiches = rows.reduce((sum, row) => sum + row.sandwiches, 0);
+  const eventsWithCollectionCount = rows.filter(row => row.source === 'paired').length;
+  const collectionOnlyEvents = rows.filter(row => row.source === 'collection').length;
+  const eventRequestEvents = rows.length - collectionOnlyEvents;
+  const organizations = new Set(rows.map(row => row.organization).filter(Boolean));
   const totalEvents = eventRequestEvents + collectionOnlyEvents;
   return {
     totalEvents,

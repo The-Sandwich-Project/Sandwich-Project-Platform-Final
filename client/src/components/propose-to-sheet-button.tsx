@@ -275,6 +275,12 @@ export function PushToSheetButton({
             <DialogDescription>
               Review what will change on the Planning Sheet, then confirm. If the event is
               already on the sheet, this updates its existing row.
+              {previewData?.worksheetName && (
+                <>
+                  {' '}This event goes on the{' '}
+                  <span className="font-semibold text-gray-900">{previewData.worksheetName}</span> tab.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -299,6 +305,17 @@ export function PushToSheetButton({
               </div>
             ) : previewData?.rawData ? (
               <div className="space-y-4">
+                {previewData.rowOnOtherTab && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Already on the {previewData.rowOnOtherTab.worksheetName} tab</AlertTitle>
+                    <AlertDescription>
+                      This event is in row {previewData.rowOnOtherTab.rowIndex} of the{' '}
+                      {previewData.rowOnOtherTab.worksheetName} tab, but its date now puts it on the{' '}
+                      {previewData.worksheetName} tab. Move or delete that row in the sheet first, then push again.
+                    </AlertDescription>
+                  </Alert>
+                )}
                 {/* === UPDATE MODE with existingRawData: conflict resolution === */}
                 {hasExistingRow && hasExistingRawData ? (
                   <>
@@ -678,7 +695,7 @@ export function PushToSheetButton({
             </Button>
             <Button
               onClick={() => pushMutation.mutate()}
-              disabled={pushMutation.isPending || previewLoading || !previewData?.rawData || allMatch}
+              disabled={pushMutation.isPending || previewLoading || !previewData?.rawData || allMatch || !!previewData?.rowOnOtherTab}
               className=""
             >
               {pushMutation.isPending ? (

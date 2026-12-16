@@ -82,8 +82,7 @@ it('returns full-history totals with at most 50 headings from a single aggregate
   expect(response.body.groups).toHaveLength(50);
   expect(response.body.nextWeek).toBe('week-49');
   expect(mockExecute).toHaveBeenCalledTimes(1);
-  // The only other read is the pay schedule (for the current pay period)
-  expect(mockSelect).toHaveBeenCalledTimes(1);
+  expect(mockSelect).not.toHaveBeenCalled();
   expect(response.body.currentPayPeriod).toBeDefined();
   const query = dialect.sqlToQuery(mockExecute.mock.calls[0][0] as any);
   expect(query.params).toContain('user-1');
@@ -97,11 +96,12 @@ it('returns full-history totals with at most 50 headings from a single aggregate
 });
 
 it('uses a week cursor without narrowing the all-time aggregate', async () => {
-  await request(appFor(ownUser)).get(
+  const response = await request(appFor(ownUser)).get(
     '/api/work-logs?summary=true&beforeWeek=2026-09-27'
   );
   const query = dialect.sqlToQuery(mockExecute.mock.calls[0][0] as any);
-  expect(query.params).toEqual(['user-1', '2026-09-27']);
+  expect(query.params).toEqual(['user-1', '2026-09-27', response.body.dueThrough]);
+  expect(query.sql).toMatch(/'outstanding'.*entries.day <=/);
   expect(query.sql).toMatch(/SELECT \* FROM weeks\s+WHERE week </);
 });
 
