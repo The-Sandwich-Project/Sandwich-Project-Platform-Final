@@ -16,6 +16,8 @@ import {
   newSheetRow,
   resolvePlanningHeaders,
   proposalTabMismatch,
+  currentPlanningTabName,
+  planningTabNameVariants,
   normalizeSyncId,
   SYNC_ID_LOGICAL_COLUMN,
   toLogicalRow,
@@ -1418,7 +1420,7 @@ export class PlanningSheetSyncService {
 
       // A proposal is tied to the tab it was made for (a cell update stores a
       // row number on that tab). If the configured tab has changed since, e.g.
-      // "2026 Groups" -> "Preliminary 2027", applying it here would write into
+      // "2026 Groups" -> "2027 Groups", applying it here would write into
       // an unrelated row or the wrong year's tab. Refuse and leave it pending.
       const tabMismatch = proposalTabMismatch(proposal.targetSheetName, this.worksheetName);
       if (tabMismatch) {
@@ -1576,7 +1578,10 @@ export class PlanningSheetSyncService {
         .where(
           and(
             eq(proposedSheetChanges.targetSheetId, this.spreadsheetId),
-            eq(proposedSheetChanges.targetSheetName, this.worksheetName),
+            inArray(
+              sql`lower(trim(${proposedSheetChanges.targetSheetName}))`,
+              planningTabNameVariants(this.worksheetName)
+            ),
             inArray(proposedSheetChanges.status, ['pending', 'approved']),
             gte(proposedSheetChanges.targetRowIndex, insertedAt)
           )
@@ -2016,7 +2021,7 @@ export class PlanningSheetSyncService {
   /**
    * The event's row on a DIFFERENT year tab, found by its stored row ID.
    * An event pushed to "2026 Groups" and then rescheduled into 2027 is routed
-   * to "Preliminary 2027", where its row isn't; adding a new row there would
+   * to "2027 Groups", where its row isn't; adding a new row there would
    * leave the old one behind with the old date. Callers refuse instead and ask
    * the planner to move or delete the old row by hand.
    */
@@ -2367,11 +2372,11 @@ export class PlanningSheetSyncService {
  * Which tab of the planning sheet each event year goes on. Each year has its
  * own tab, and while one year is winding down and the next is being planned,
  * both are live: an event dated in 2026 belongs on "2026 Groups", one in 2027
- * on "Preliminary 2027". Add a line here when a new year's tab is created.
+ * on "2027 Groups". Add a line here when a new year's tab is created.
  */
 export const PLANNING_SHEET_TAB_BY_YEAR: Readonly<Record<number, string>> = {
   2026: '2026 Groups',
-  2027: 'Preliminary 2027',
+  2027: '2027 Groups',
 };
 
 /**
@@ -2380,7 +2385,7 @@ export const PLANNING_SHEET_TAB_BY_YEAR: Readonly<Record<number, string>> = {
  * PLANNING_SHEET_WORKSHEET_NAME.
  */
 export function defaultPlanningWorksheetName(): string {
-  return process.env.PLANNING_SHEET_WORKSHEET_NAME || 'Preliminary 2027';
+  return currentPlanningTabName(process.env.PLANNING_SHEET_WORKSHEET_NAME || '2027 Groups');
 }
 
 /** The tab for an event dated in `year` (see PLANNING_SHEET_TAB_BY_YEAR). */
@@ -2404,7 +2409,7 @@ export function planningWorksheetForEvent(event: {
 
 /**
  * Get the Planning Sheet service for one tab. With no tab named, it uses the
- * default tab (PLANNING_SHEET_WORKSHEET_NAME, else "Preliminary 2027").
+ * default tab (PLANNING_SHEET_WORKSHEET_NAME, else "2027 Groups").
  * Anything that writes one event's row should use
  * getPlanningSheetServiceForEvent so the row lands on its year's tab.
  */
@@ -2470,7 +2475,7 @@ export async function getPlanningSheetServiceForProposal(
     .from(proposedSheetChanges)
     .where(eq(proposedSheetChanges.id, proposalId))
     .limit(1);
-  const saved = (proposal?.targetSheetName ?? '').trim().toLowerCase();
+  const saved = currentPlanningTabName(proposal?.targetSheetName ?? '').toLowerCase();
   const tab = knownPlanningWorksheets().find((t) => t.trim().toLowerCase() === saved);
   return getPlanningSheetService(tab);
 }

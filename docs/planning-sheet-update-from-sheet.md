@@ -311,7 +311,7 @@ function setApiKeyHelp() {
 
 - **Row IDs (`sync_id`).** Each event stores its sheet row's ID in
   `event_requests.planning_sheet_sync_id` (lowercase UUID, unique). The column is found by
-  its header, `sync_id` (or "Event ID"); on the "Preliminary 2027" tab it's AW.
+  its header, `sync_id` (or "Event ID"); on the "2027 Groups" tab (formerly "Preliminary 2027") it's AW.
   - **Push from the app:** matches the row by ID first, then by group name + date (never
     taking a row another event is linked to). A new row gets a fresh ID written into its
     `sync_id` cell. A matched row with a blank `sync_id` gets one too; an existing ID is never
