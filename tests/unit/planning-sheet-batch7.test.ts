@@ -5,6 +5,8 @@ import {
   resolvePlanningHeaders,
   toLogicalRow,
   proposalTabMismatch,
+  currentPlanningTabName,
+  planningTabNameVariants,
 } from '../../server/services/planning-sheet-headers';
 import {
   attendeeLine,
@@ -184,12 +186,25 @@ describe('#609 review fixes', () => {
 
 describe('proposals are only applied to the tab they were made for', () => {
   it('refuses a 2026 proposal once the app writes to the 2027 tab', () => {
-    expect(proposalTabMismatch('2026 Groups', 'Preliminary 2027')).toMatch(/"2026 Groups" tab/);
+    expect(proposalTabMismatch('2026 Groups', '2027 Groups')).toMatch(/"2026 Groups" tab/);
   });
   it('allows the same tab, ignoring case and spacing', () => {
-    expect(proposalTabMismatch('Preliminary 2027', 'preliminary 2027 ')).toBeNull();
+    expect(proposalTabMismatch('2027 Groups', '2027 groups ')).toBeNull();
   });
   it('allows a proposal with no saved tab', () => {
-    expect(proposalTabMismatch(null, 'Preliminary 2027')).toBeNull();
+    expect(proposalTabMismatch(null, '2027 Groups')).toBeNull();
+  });
+});
+
+describe('renamed tabs', () => {
+  it('treats a proposal saved under the old "Preliminary 2027" name as the 2027 Groups tab', () => {
+    expect(proposalTabMismatch('Preliminary 2027', '2027 Groups')).toBeNull();
+    expect(proposalTabMismatch('Preliminary 2027', '2026 Groups')).toMatch(/"Preliminary 2027" tab/);
+  });
+  it('maps old names to the current one and lists every name a tab has had', () => {
+    expect(currentPlanningTabName(' preliminary 2027 ')).toBe('2027 Groups');
+    expect(currentPlanningTabName('2026 Groups')).toBe('2026 Groups');
+    expect(planningTabNameVariants('2027 Groups')).toEqual(['2027 groups', 'preliminary 2027']);
+    expect(planningTabNameVariants('2026 Groups')).toEqual(['2026 groups']);
   });
 });

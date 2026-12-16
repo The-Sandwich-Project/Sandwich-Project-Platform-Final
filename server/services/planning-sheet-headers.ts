@@ -157,6 +157,28 @@ export function appCellWrites(
 }
 
 /**
+ * Tabs that were renamed in the sheet (old name, lowercase -> current name).
+ * Proposals saved under the old name still belong to the same tab and rows.
+ */
+export const RENAMED_PLANNING_TABS: Readonly<Record<string, string>> = {
+  'preliminary 2027': '2027 Groups',
+};
+
+/** A tab name as the sheet calls it now (a renamed tab's old name maps to its new one). */
+export function currentPlanningTabName(tab: string): string {
+  return RENAMED_PLANNING_TABS[tab.trim().toLowerCase()] ?? tab.trim();
+}
+
+/** Every name a tab has had, lowercase: its current name plus any old ones. */
+export function planningTabNameVariants(tab: string): string[] {
+  const current = currentPlanningTabName(tab);
+  const old = Object.entries(RENAMED_PLANNING_TABS)
+    .filter(([, now]) => now.toLowerCase() === current.toLowerCase())
+    .map(([was]) => was);
+  return [current.toLowerCase(), ...old];
+}
+
+/**
  * Why a proposal can't be applied to the configured tab, or null if it can.
  * Proposals with no saved tab (none should exist) are allowed through.
  */
@@ -166,6 +188,6 @@ export function proposalTabMismatch(
 ): string | null {
   const saved = (proposalTab ?? '').trim();
   if (!saved) return null;
-  if (saved.toLowerCase() === configuredTab.trim().toLowerCase()) return null;
+  if (currentPlanningTabName(saved).toLowerCase() === currentPlanningTabName(configuredTab).toLowerCase()) return null;
   return `This proposal was made for the "${saved}" tab, but the app now writes to "${configuredTab}". It wasn't applied; reject it and propose the event again if it still needs to go on the sheet.`;
 }
