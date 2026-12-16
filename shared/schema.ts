@@ -3711,89 +3711,6 @@ export const eventEditRevisions = pgTable(
   })
 );
 
-// How the event tables connect (CLAUDE.md schema rule 3). Each one(...) is a
-// real foreign key, created in migrations/20261213_event_domain_foreign_keys.sql
-// or an earlier migration.
-export const eventRequestsRelations = relations(eventRequests, ({ many }) => ({
-  volunteers: many(eventVolunteers),
-  volunteerDeclines: many(eventVolunteerDeclines),
-  reminders: many(eventReminders),
-  checkInReminders: many(eventCheckInReminders),
-  reminderSnoozes: many(eventReminderSnoozes),
-  collections: many(sandwichCollections),
-  collaborationComments: many(eventCollaborationComments),
-  postEventNotes: many(eventPostEventNotes),
-  fieldLocks: many(eventFieldLocks),
-  editRevisions: many(eventEditRevisions),
-  proposedSheetChanges: many(proposedSheetChanges),
-  tspContactFollowups: many(tspContactFollowups),
-  emailLogs: many(emailLogs),
-}));
-
-export const eventVolunteersRelations = relations(eventVolunteers, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventVolunteers.eventRequestId], references: [eventRequests.id] }),
-  volunteerUser: one(users, { fields: [eventVolunteers.volunteerUserId], references: [users.id] }),
-}));
-
-export const eventVolunteerDeclinesRelations = relations(eventVolunteerDeclines, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventVolunteerDeclines.eventRequestId], references: [eventRequests.id] }),
-  volunteerUser: one(users, { fields: [eventVolunteerDeclines.volunteerUserId], references: [users.id] }),
-}));
-
-export const eventRemindersRelations = relations(eventReminders, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventReminders.eventRequestId], references: [eventRequests.id] }),
-  assignedToUser: one(users, { fields: [eventReminders.assignedToUserId], references: [users.id] }),
-}));
-
-export const eventCheckInRemindersRelations = relations(eventCheckInReminders, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventCheckInReminders.eventRequestId], references: [eventRequests.id] }),
-  user: one(users, { fields: [eventCheckInReminders.userId], references: [users.id] }),
-}));
-
-export const eventReminderSnoozesRelations = relations(eventReminderSnoozes, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventReminderSnoozes.eventRequestId], references: [eventRequests.id] }),
-  user: one(users, { fields: [eventReminderSnoozes.userId], references: [users.id] }),
-}));
-
-export const eventCollaborationCommentsRelations = relations(eventCollaborationComments, ({ one, many }) => ({
-  event: one(eventRequests, { fields: [eventCollaborationComments.eventRequestId], references: [eventRequests.id] }),
-  user: one(users, { fields: [eventCollaborationComments.userId], references: [users.id] }),
-  parentComment: one(eventCollaborationComments, {
-    fields: [eventCollaborationComments.parentCommentId],
-    references: [eventCollaborationComments.id],
-    relationName: 'commentReplies',
-  }),
-  replies: many(eventCollaborationComments, { relationName: 'commentReplies' }),
-  likes: many(eventCollaborationCommentLikes),
-}));
-
-export const eventCollaborationCommentLikesRelations = relations(eventCollaborationCommentLikes, ({ one }) => ({
-  comment: one(eventCollaborationComments, {
-    fields: [eventCollaborationCommentLikes.commentId],
-    references: [eventCollaborationComments.id],
-  }),
-  user: one(users, { fields: [eventCollaborationCommentLikes.userId], references: [users.id] }),
-}));
-
-export const eventPostEventNotesRelations = relations(eventPostEventNotes, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventPostEventNotes.eventRequestId], references: [eventRequests.id] }),
-  user: one(users, { fields: [eventPostEventNotes.userId], references: [users.id] }),
-}));
-
-export const eventFieldLocksRelations = relations(eventFieldLocks, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventFieldLocks.eventRequestId], references: [eventRequests.id] }),
-  lockedByUser: one(users, { fields: [eventFieldLocks.lockedBy], references: [users.id] }),
-}));
-
-export const eventEditRevisionsRelations = relations(eventEditRevisions, ({ one }) => ({
-  event: one(eventRequests, { fields: [eventEditRevisions.eventRequestId], references: [eventRequests.id] }),
-  changedByUser: one(users, { fields: [eventEditRevisions.changedBy], references: [users.id] }),
-}));
-
-export const sandwichCollectionsRelations = relations(sandwichCollections, ({ one }) => ({
-  event: one(eventRequests, { fields: [sandwichCollections.eventRequestId], references: [eventRequests.id] }),
-}));
-
 export const insertEventRequestSchema = createInsertSchema(eventRequests)
   .omit({
     id: true,
@@ -4299,6 +4216,89 @@ export const proposedSheetChanges = pgTable('proposed_sheet_changes', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+// How the event tables connect (CLAUDE.md schema rule 3). Each one(...) is a
+// real foreign key, created in migrations/20261213_event_domain_foreign_keys.sql
+// or an earlier migration.
+export const eventRequestsRelations = relations(eventRequests, ({ many }) => ({
+  volunteers: many(eventVolunteers),
+  volunteerDeclines: many(eventVolunteerDeclines),
+  reminders: many(eventReminders),
+  checkInReminders: many(eventCheckInReminders),
+  reminderSnoozes: many(eventReminderSnoozes),
+  collections: many(sandwichCollections),
+  collaborationComments: many(eventCollaborationComments),
+  postEventNotes: many(eventPostEventNotes),
+  fieldLocks: many(eventFieldLocks),
+  editRevisions: many(eventEditRevisions),
+  proposedSheetChanges: many(proposedSheetChanges),
+  tspContactFollowups: many(tspContactFollowups),
+  emailLogs: many(emailLogs),
+}));
+
+export const eventVolunteersRelations = relations(eventVolunteers, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventVolunteers.eventRequestId], references: [eventRequests.id] }),
+  volunteerUser: one(users, { fields: [eventVolunteers.volunteerUserId], references: [users.id] }),
+}));
+
+export const eventVolunteerDeclinesRelations = relations(eventVolunteerDeclines, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventVolunteerDeclines.eventRequestId], references: [eventRequests.id] }),
+  volunteerUser: one(users, { fields: [eventVolunteerDeclines.volunteerUserId], references: [users.id] }),
+}));
+
+export const eventRemindersRelations = relations(eventReminders, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventReminders.eventRequestId], references: [eventRequests.id] }),
+  assignedToUser: one(users, { fields: [eventReminders.assignedToUserId], references: [users.id] }),
+}));
+
+export const eventCheckInRemindersRelations = relations(eventCheckInReminders, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventCheckInReminders.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventCheckInReminders.userId], references: [users.id] }),
+}));
+
+export const eventReminderSnoozesRelations = relations(eventReminderSnoozes, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventReminderSnoozes.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventReminderSnoozes.userId], references: [users.id] }),
+}));
+
+export const eventCollaborationCommentsRelations = relations(eventCollaborationComments, ({ one, many }) => ({
+  event: one(eventRequests, { fields: [eventCollaborationComments.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventCollaborationComments.userId], references: [users.id] }),
+  parentComment: one(eventCollaborationComments, {
+    fields: [eventCollaborationComments.parentCommentId],
+    references: [eventCollaborationComments.id],
+    relationName: 'commentReplies',
+  }),
+  replies: many(eventCollaborationComments, { relationName: 'commentReplies' }),
+  likes: many(eventCollaborationCommentLikes),
+}));
+
+export const eventCollaborationCommentLikesRelations = relations(eventCollaborationCommentLikes, ({ one }) => ({
+  comment: one(eventCollaborationComments, {
+    fields: [eventCollaborationCommentLikes.commentId],
+    references: [eventCollaborationComments.id],
+  }),
+  user: one(users, { fields: [eventCollaborationCommentLikes.userId], references: [users.id] }),
+}));
+
+export const eventPostEventNotesRelations = relations(eventPostEventNotes, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventPostEventNotes.eventRequestId], references: [eventRequests.id] }),
+  user: one(users, { fields: [eventPostEventNotes.userId], references: [users.id] }),
+}));
+
+export const eventFieldLocksRelations = relations(eventFieldLocks, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventFieldLocks.eventRequestId], references: [eventRequests.id] }),
+  lockedByUser: one(users, { fields: [eventFieldLocks.lockedBy], references: [users.id] }),
+}));
+
+export const eventEditRevisionsRelations = relations(eventEditRevisions, ({ one }) => ({
+  event: one(eventRequests, { fields: [eventEditRevisions.eventRequestId], references: [eventRequests.id] }),
+  changedByUser: one(users, { fields: [eventEditRevisions.changedBy], references: [users.id] }),
+}));
+
+export const sandwichCollectionsRelations = relations(sandwichCollections, ({ one }) => ({
+  event: one(eventRequests, { fields: [sandwichCollections.eventRequestId], references: [eventRequests.id] }),
+}));
 
 // proposed_by / reviewed_by are legacy *_by names (baselined); their relations
 // carry relationName because both point at users.
