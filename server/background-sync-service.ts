@@ -8,8 +8,11 @@ import { createServiceLogger } from './utils/logger.js';
 import { logger } from './utils/production-safe-logger';
 import { ADMIN_EMAIL } from './config/organization';
 import { logApplicationError } from './services/application-error-logger';
+import { isInSheetSyncQuietHours, quietHoursDurationMs } from './config/sheet-sync-quiet-hours';
 
 const syncLogger = createServiceLogger('background-sync');
+
+const SYNC_INTERVAL_MS = 30 * 60 * 1000;
 
 export class BackgroundSyncService {
   private syncInterval: NodeJS.Timeout | null = null;
@@ -19,6 +22,7 @@ export class BackgroundSyncService {
   private consecutiveSkips = 0; // Track skipped syncs (e.g., stuck locks)
   private lastAlertSent: Date | null = null;
   private serviceStartTime: Date | null = null; // Track when service started
+  private skippedForQuietHours = false; // Last scheduled tick was skipped for quiet hours
   private readonly ALERT_COOLDOWN_MINUTES = 60; // Don't spam emails - max one per hour
   private readonly FAILURE_THRESHOLD = 3; // Alert after 3 consecutive failures
   private readonly SKIP_THRESHOLD = 3; // Alert after 3 consecutive skips
@@ -73,6 +77,19 @@ export class BackgroundSyncService {
     // CRITICAL: Use a wrapper that ensures sync continues even if errors occur
     this.syncInterval = setInterval(
       () => {
+        // Overnight quiet hours: skip the scheduled sync (and the stale-sync
+        // check, which would otherwise alert about the deliberate gap).
+        if (isInSheetSyncQuietHours()) {
+          if (!this.skippedForQuietHours) {
+            logger.log('🌙 Background sync paused for quiet hours (11pm–6am Eastern); manual sync still works');
+          }
+          this.skippedForQuietHours = true;
+          return;
+        }
+        if (this.skippedForQuietHours) {
+          this.skippedForQuietHours = false;
+          logger.log('☀️ Quiet hours over - syncing to catch up on anything submitted overnight');
+        }
         this.performSync()
           .catch((error) => {
             syncLogger.error('Scheduled background sync failed', { error });
@@ -89,7 +106,7 @@ export class BackgroundSyncService {
             });
           });
       },
-      30 * 60 * 1000
+      SYNC_INTERVAL_MS
     ); // 30 minutes (reduced from 5 minutes for cost optimization)
 
     logger.log('✅ Background sync service started - syncing every 30 minutes with blacklist protection');
@@ -412,6 +429,12 @@ Action Required:
    * Also checks if sync has NEVER completed after the startup grace period
    */
   private async checkStaleSync() {
+    // The overnight gap is deliberate: don't call the sync stale during quiet
+    // hours or before the first scheduled run after them has had its chance.
+    if (this.withinQuietHoursGrace()) {
+      return;
+    }
+
     const shouldAlert = !this.lastAlertSent || 
       (Date.now() - this.lastAlertSent.getTime()) > (this.ALERT_COOLDOWN_MINUTES * 60 * 1000);
     
@@ -722,6 +745,24 @@ This alert will not be sent again for ${this.ALERT_COOLDOWN_MINUTES} minutes unl
   }
 
   /**
+   * True during quiet hours and for one sync interval (plus 5 minutes) after
+   * they end, i.e. until the first post-quiet-hours scheduled sync has run,
+   * AND only if the last success was still fresh when the pause began. A sync
+   * that was already stale before 11pm stays stale overnight.
+   */
+  private withinQuietHoursGrace(now: number = Date.now()): boolean {
+    const graceAfterMs = SYNC_INTERVAL_MS + 5 * 60 * 1000;
+    const inWindow =
+      isInSheetSyncQuietHours(new Date(now)) ||
+      isInSheetSyncQuietHours(new Date(now - graceAfterMs));
+    if (!inWindow || !this.lastSuccessfulSync) return false;
+    // Longest legitimate gap: stale threshold + the whole pause + the grace after it.
+    const maxGapMs =
+      this.STALE_SYNC_THRESHOLD_MINUTES * 60 * 1000 + quietHoursDurationMs() + graceAfterMs;
+    return now - this.lastSuccessfulSync.getTime() < maxGapMs;
+  }
+
+  /**
    * Get sync status
    */
   getStatus() {
@@ -738,7 +779,9 @@ This alert will not be sent again for ${this.ALERT_COOLDOWN_MINUTES} minutes unl
       isHealthy: this.isRunning && 
         this.lastSuccessfulSync !== null && 
         minutesSinceLastSuccess !== null && 
-        minutesSinceLastSuccess < this.STALE_SYNC_THRESHOLD_MINUTES,
+        (minutesSinceLastSuccess < this.STALE_SYNC_THRESHOLD_MINUTES ||
+          this.withinQuietHoursGrace()),
+      inQuietHours: isInSheetSyncQuietHours(),
     };
   }
 }

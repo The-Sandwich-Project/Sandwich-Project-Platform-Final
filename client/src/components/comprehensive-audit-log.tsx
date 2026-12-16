@@ -62,12 +62,12 @@ interface AuditLogEntry {
 
 const TABLE_NAMES = {
   hosts: { label: 'Hosts', icon: MapPin, color: 'bg-blue-500' },
-  host_contacts: { label: 'Host Contacts', icon: Users, color: 'bg-indigo-500' },
+  host_contacts: { label: 'Host Contacts', icon: Users, color: 'bg-brand-primary' },
   recipients: { label: 'Recipients', icon: Heart, color: 'bg-pink-500' },
   recipient_tsp_contacts: {
     label: 'Recipient TSP Contacts',
     icon: Users,
-    color: 'bg-purple-500',
+    color: 'bg-brand-primary',
   },
   drivers: { label: 'Drivers', icon: Truck, color: 'bg-green-500' },
   volunteers: { label: 'Volunteers', icon: Users, color: 'bg-orange-500' },

@@ -47,6 +47,7 @@ import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
 import { PermissionDenied } from '@/components/permission-denied';
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface AttentionItem {
   id: number;
   organizationName: string;
@@ -185,6 +186,12 @@ const DATE_RANGE_OPTIONS = [
 ];
 
 export default function EventOperationalDashboard() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Event Requests',
+    page: 'Events Operations Dashboard',
+  });
+
   const { user } = useAuth();
   if (!user || !hasPermission(user, PERMISSIONS.NAV_EVENT_PLANNING)) {
     return (
@@ -574,8 +581,8 @@ function EventOperationalDashboardContent() {
           <SummaryCard
             title="Volunteers Needed"
             value={thisWeekMetrics.volunteersNeeded}
-            icon={<Users className="w-6 h-6 text-purple-600" />}
-            color="border-l-4 border-purple-500 bg-white"
+            icon={<Users className="w-6 h-6 text-brand-primary" />}
+            color="border-l-4 border-brand-light-blue bg-white"
             onClick={() => navigateToEventRequests('needs-volunteers')}
             subtitle="Events needing help"
           />

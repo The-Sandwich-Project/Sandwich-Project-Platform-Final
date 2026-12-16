@@ -695,7 +695,7 @@ export default function StaffingForecastWidget({ hideHeader = false }: StaffingF
                             </Badge>
                           )}
                           {vanDriverNeeded > 0 && (
-                            <Badge variant="outline" className="border-purple-300 text-purple-700 bg-purple-50">
+                            <Badge variant="outline" className="border-brand-light-blue/50 text-brand-ink bg-brand-tint">
                               <Users className="w-3 h-3 mr-1" />
                               Van Driver needed
                             </Badge>

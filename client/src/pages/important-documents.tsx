@@ -933,7 +933,7 @@ export default function ImportantDocuments() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <Badge className="text-sm font-semibold px-3 py-1 bg-gradient-to-r from-purple-100 to-purple-50 text-purple-800 rounded-full shadow-sm">
+                      <Badge className="text-sm font-semibold px-3 py-1 bg-gradient-to-r from-brand-tint to-brand-tint text-brand-ink rounded-full shadow-sm">
                         {doc.category}
                       </Badge>
                       <Badge
@@ -1029,7 +1029,7 @@ export default function ImportantDocuments() {
                     </div>
                     <Badge
                       variant="secondary"
-                      className="w-fit px-4 py-2 bg-gradient-to-r from-purple-100 to-purple-50 text-purple-800 rounded-full font-medium shadow-sm"
+                      className="w-fit px-4 py-2 bg-gradient-to-r from-brand-tint to-brand-tint text-brand-ink rounded-full font-medium shadow-sm"
                     >
                       {logo.type}
                     </Badge>

@@ -81,6 +81,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEventRequestSocket } from '@/hooks/useEventRequestSocket';
+import { usePageSession } from '@/hooks/usePageSession';
 
 // Import dialogs
 import { TspContactAssignmentDialog } from './dialogs/TspContactAssignmentDialog';
@@ -168,6 +169,14 @@ const EventRequestsManagementContent: React.FC = () => {
     setWeekScope,
     inProcessFilters,
   } = useEventRequestContext();
+
+  // Track page session for activity logging (once per visit, not per tab switch).
+  // No tab in the context: this logs at mount, before EventRequestContext applies
+  // role defaults, pending dashboard filters or deep links, so it would be wrong.
+  usePageSession({
+    section: 'Event Requests',
+    page: 'Event Requests',
+  });
 
   const {
     nextActionEventRequest,
@@ -812,7 +821,7 @@ const EventRequestsManagementContent: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+                className="bg-brand-primary border-brand-primary text-white hover:bg-brand-primary-dark hover:text-white"
               >
                 <MapPin className="w-4 h-4 mr-1.5" />
                 {!isMobile && 'Driver Planning Map'}

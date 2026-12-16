@@ -2144,7 +2144,14 @@ class StorageWrapper implements IStorage {
   }
 
   async acquireEventFieldLock(data: InsertEventFieldLock) {
-    // acquireEventFieldLock is a convenience method that wraps createEventFieldLock
+    // acquireEventFieldLock is a convenience method that wraps createEventFieldLock.
+    // Clear expired locks first (there is no cleanup timer): an expired row for
+    // this field would otherwise violate the one-lock-per-field constraint.
+    try {
+      await this.cleanupExpiredLocks();
+    } catch (error) {
+      logger.warn('Failed to clean up expired field locks before acquiring:', error);
+    }
     return this.createEventFieldLock(data);
   }
 

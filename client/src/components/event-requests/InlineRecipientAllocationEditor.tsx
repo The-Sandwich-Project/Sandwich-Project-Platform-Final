@@ -135,12 +135,12 @@ export function InlineRecipientAllocationEditor({
         </span>
         <div className="flex items-center gap-2">
           <span className={`font-medium ${
-            estimatedSandwichCount && totalAllocated !== estimatedSandwichCount
+            !!estimatedSandwichCount && totalAllocated !== estimatedSandwichCount
               ? 'text-amber-600'
               : 'text-green-600'
           }`}>
             Total: {totalAllocated}
-            {estimatedSandwichCount && ` / ${estimatedSandwichCount}`}
+            {!!estimatedSandwichCount && ` / ${estimatedSandwichCount}`}
           </span>
         </div>
       </div>

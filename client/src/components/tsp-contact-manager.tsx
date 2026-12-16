@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import type { RecipientTspContact, User as AppUser } from '@shared/schema';
 import { logger } from '@/lib/logger';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface TSPContactManagerProps {
   recipientId: number;
@@ -825,7 +826,7 @@ export default function TSPContactManager({
 
                       {contact.contactPhone && (
                         <div className="text-sm text-gray-600">
-                          📞 {contact.contactPhone}
+                          📞 {formatPhoneDisplay(contact.contactPhone)}
                         </div>
                       )}
 

@@ -1015,7 +1015,7 @@ export const TOURS: Tour[] = [
       {
         id: 'driver-planning-map',
         title: 'Interactive Event Map',
-        description: 'Events appear as blue markers on the map. Click any marker to select it. When selected, it turns red and shows nearby hosts (green) and recipients (purple).',
+        description: 'Events appear as blue markers on the map. Click any marker to select it. When selected, it turns red and shows nearby hosts (green) and recipients (light teal).',
         targetSelector: '[data-testid="driver-planning-map"]',
         position: 'left',
         highlightPadding: 16,
@@ -1024,7 +1024,7 @@ export const TOURS: Tour[] = [
       {
         id: 'driver-planning-legend',
         title: 'Map Legend',
-        description: 'Use the legend to understand marker colors: Blue = Event, Red = Selected Event, Green = Nearby Host, Purple = Nearby Recipient.',
+        description: 'Use the legend to understand marker colors: Blue = Event, Red = Selected Event, Green = Nearby Host, Light teal = Nearby Recipient.',
         targetSelector: '[data-testid="driver-planning-legend"]',
         position: 'top',
         highlightPadding: 8

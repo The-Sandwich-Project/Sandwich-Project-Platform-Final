@@ -8,20 +8,12 @@ import { logger } from '../utils/production-safe-logger';
 import { passwordResetRateLimiter } from '../middleware/rate-limiter';
 import { db } from '../db';
 import { passwordResetTokens } from '@shared/schema';
-import { eq, and, gt, isNull, lt } from 'drizzle-orm';
+import { eq, and, gt, isNull } from 'drizzle-orm';
 import { getAppBaseUrl, PASSWORD_RESET_EXPIRY_MS } from '../config/constants';
 
-// Clean up expired tokens periodically (database-based)
-setInterval(async () => {
-  try {
-    const result = await db
-      .delete(passwordResetTokens)
-      .where(lt(passwordResetTokens.expiresAt, new Date()));
-    logger.log(`[Token Cleanup] Cleaned up expired password reset tokens`);
-  } catch (error) {
-    logger.error('[Token Cleanup] Failed to clean up expired tokens:', error);
-  }
-}, 60000 * 60); // Clean up every hour
+// Expired tokens are deleted nightly by expiredRowsCleanupJob in
+// server/services/cron-jobs.ts (an hourly timer here kept the database awake).
+// Token lookups below already reject expired tokens.
 
 export function createPasswordResetRouter(deps: RouterDependencies) {
   const router = Router();

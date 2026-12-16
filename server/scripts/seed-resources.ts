@@ -210,7 +210,7 @@ const initialResources = [
 // Initial tags
 const initialTags = [
   { name: 'Safety', color: '#EF4444' },
-  { name: 'Legal', color: '#8B5CF6' },
+  { name: 'Legal', color: '#114154' },
   { name: 'Training', color: '#3B82F6' },
   { name: 'Forms', color: '#F59E0B' },
   { name: 'Quick Reference', color: '#10B981' },

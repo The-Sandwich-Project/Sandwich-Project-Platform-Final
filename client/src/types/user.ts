@@ -27,6 +27,12 @@ export interface User {
       displayPhone?: string;
       optInDate?: string;
       optOutDate?: string;
+      status?: string;
+      confirmedAt?: string;
+      confirmationMethod?: string;
+      confirmedByName?: string;
+      campaignType?: 'hosts' | 'events';
+      campaignTypes?: ('hosts' | 'events')[];
     };
   };
 }

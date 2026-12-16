@@ -39,7 +39,7 @@ import {
   Users,
   RefreshCw,
 } from 'lucide-react';
-import { formatDistanceToNow, format, parseISO } from 'date-fns';
+import { formatRelativeTime, parseTimestamp } from '@shared/date-utils';
 
 interface UserActivity {
   userId: string;
@@ -93,7 +93,7 @@ function getActionIcon(action: string) {
     case 'LOGIN':
       return <LogIn className="h-3.5 w-3.5 text-green-500" />;
     case 'FEATURE_USE':
-      return <MousePointer className="h-3.5 w-3.5 text-purple-500" />;
+      return <MousePointer className="h-3.5 w-3.5 text-brand-primary" />;
     case 'SESSION_START':
       return <Timer className="h-3.5 w-3.5 text-teal-500" />;
     default:
@@ -108,7 +108,7 @@ function getActionColor(action: string): string {
     case 'LOGIN':
       return 'bg-green-100 text-green-800';
     case 'FEATURE_USE':
-      return 'bg-purple-100 text-purple-800';
+      return 'bg-brand-tint text-brand-ink';
     case 'SESSION_START':
       return 'bg-teal-100 text-teal-800';
     case 'SESSION_END':
@@ -196,26 +196,25 @@ export function UserActivityMonitor() {
 
   // Sort users by most recent activity
   const sortedUsers = [...(userActivities || [])].sort((a, b) => {
-    const dateA = a.lastActivity ? new Date(a.lastActivity).getTime() : 0;
-    const dateB = b.lastActivity ? new Date(b.lastActivity).getTime() : 0;
+    const dateA = parseTimestamp(a.lastActivity)?.getTime() ?? 0;
+    const dateB = parseTimestamp(b.lastActivity)?.getTime() ?? 0;
     return dateB - dateA;
   });
 
   // Check if a user is currently online (active in last 15 minutes)
   const isOnline = (lastActivity: string | null): boolean => {
-    if (!lastActivity) return false;
-    const lastActiveTime = new Date(lastActivity).getTime();
+    const lastActiveTime = parseTimestamp(lastActivity)?.getTime();
+    if (lastActiveTime === undefined) return false;
     const fifteenMinutesAgo = Date.now() - 15 * 60 * 1000;
     return lastActiveTime > fifteenMinutesAgo;
   };
 
   // Get online status badge
   const getOnlineStatus = (lastActivity: string | null) => {
-    if (!lastActivity) return null;
-
-    const lastActiveTime = new Date(lastActivity).getTime();
-    const now = Date.now();
-    const diffMinutes = Math.floor((now - lastActiveTime) / (1000 * 60));
+    const lastActiveTime = parseTimestamp(lastActivity)?.getTime();
+    if (lastActiveTime === undefined) return null;
+    // Clamp at 0: a timestamp a little in the future (clock skew) is "now".
+    const diffMinutes = Math.max(0, Math.floor((Date.now() - lastActiveTime) / (1000 * 60)));
 
     if (diffMinutes < 5) {
       return <Badge className="bg-green-500 text-white text-sm">Online now</Badge>;
@@ -294,12 +293,12 @@ export function UserActivityMonitor() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500">Total Actions</p>
-                <p className="text-2xl font-bold text-purple-600">
+                <p className="text-2xl font-bold text-brand-primary">
                   {stats?.totalActions?.toLocaleString() || 0}
                 </p>
               </div>
-              <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
-                <Activity className="h-5 w-5 text-purple-600" />
+              <div className="h-10 w-10 rounded-full bg-brand-tint flex items-center justify-center">
+                <Activity className="h-5 w-5 text-brand-primary" />
               </div>
             </div>
           </CardContent>
@@ -373,7 +372,7 @@ export function UserActivityMonitor() {
                             <div className="text-sm text-gray-500 mt-0.5">
                               {user.lastActivity ? (
                                 <>
-                                  Last active: {formatDistanceToNow(parseISO(user.lastActivity), { addSuffix: true })}
+                                  Last active: {formatRelativeTime(user.lastActivity)}
                                 </>
                               ) : (
                                 'No recent activity'
@@ -473,7 +472,7 @@ export function UserActivityMonitor() {
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-sm text-gray-400">
-                            {log.createdAt ? formatDistanceToNow(parseISO(log.createdAt), { addSuffix: true }) : ''}
+                            {formatRelativeTime(log.createdAt)}
                           </span>
                           {log.duration != null && log.duration > 0 && (
                             <span className="text-sm text-gray-400">

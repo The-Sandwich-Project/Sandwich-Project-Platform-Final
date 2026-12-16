@@ -5,6 +5,7 @@
  * Routes notifications through the appropriate channel based on urgency tier.
  */
 
+import { addDaysToDateKey, countDaysInRange, getTodayString, toDateOnlyKey } from '@shared/date-utils';
 import { sendEmailOrThrow, isEmailConfigured } from './email';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
@@ -411,11 +412,11 @@ export async function sendEventChangedNotification(
             <style>
               body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
               .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-              .header { background: #8B5CF6; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+              .header { background: #236383; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
               .content { background: #f9f9f9; padding: 20px; border-radius: 0 0 8px 8px; }
               .changes-table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; margin: 15px 0; }
               .changes-table th { background: #F3F4F6; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; color: #6B7280; }
-              .btn { display: inline-block; background: #8B5CF6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; }
+              .btn { display: inline-block; background: #236383; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; }
             </style>
           </head>
           <body>
@@ -837,8 +838,6 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
 
   // Find events with dates in the next X days that aren't scheduled yet
   const now = new Date();
-  const futureDate = new Date();
-  futureDate.setDate(futureDate.getDate() + daysThreshold);
 
   const events = await db
     .select()
@@ -848,14 +847,11 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
         inArray(eventRequests.status, ['new', 'in_process']),
         isNull(eventRequests.deletedAt),
         or(
-          and(
-            gte(eventRequests.desiredEventDate, now.toISOString().split('T')[0]),
-            lte(eventRequests.desiredEventDate, futureDate.toISOString().split('T')[0])
-          ),
-          and(
-            gte(eventRequests.scheduledEventDate, now),
-            lte(eventRequests.scheduledEventDate, futureDate)
-          )
+          // Today through today+N (Eastern calendar days). The desired-date
+          // branch used to pass a string to gte(), which Drizzle can't encode
+          // for a date column (it calls toISOString on it).
+          sql`${eventRequests.desiredEventDate} BETWEEN ${getTodayString(now)}::date AND ${addDaysToDateKey(getTodayString(now), daysThreshold)}::date`,
+          sql`${eventRequests.scheduledEventDate} BETWEEN ${getTodayString(now)}::date AND ${addDaysToDateKey(getTodayString(now), daysThreshold)}::date`
         )
       )
     );
@@ -867,8 +863,14 @@ export async function processApproachingIncompleteEvents(): Promise<{ sent: numb
       continue;
     }
 
-    const daysUntil = Math.ceil((new Date(eventDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    if (daysUntil <= 0 || daysUntil > daysThreshold) {
+    // Whole Eastern calendar days from today (1 = tomorrow). Comparing day
+    // keys keeps the result the same at 9am and 8pm; the old instant math
+    // counted tomorrow as 0 days once UTC had rolled over in the evening.
+    const eventKey = toDateOnlyKey(eventDate);
+    const daysUntil = eventKey
+      ? countDaysInRange({ start: getTodayString(now), end: eventKey }) - 1
+      : NaN;
+    if (!(daysUntil > 0) || daysUntil > daysThreshold) {
       results.skipped++;
       continue;
     }

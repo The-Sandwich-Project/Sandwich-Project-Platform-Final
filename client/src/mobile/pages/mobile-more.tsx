@@ -1,3 +1,4 @@
+import { useResourcePermissions } from '@/hooks/useResourcePermissions';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -16,11 +17,13 @@ import {
   Inbox,
   StickyNote,
   Truck,
+  Clock,
 } from 'lucide-react';
 import { MobileShell } from '../components/mobile-shell';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/context/theme-provider';
 
+import { usePageSession } from '@/hooks/usePageSession';
 const MOBILE_PREFERENCE_KEY = 'tsp-mobile-layout-preference';
 
 interface MenuItem {
@@ -42,7 +45,14 @@ interface MenuSection {
  * Mobile "More" screen - additional navigation options
  */
 export function MobileMore() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Mobile',
+    page: 'Mobile More',
+  });
+
   const { user, logout } = useAuth();
+  const { canAdd, canView } = useResourcePermissions('WORK_LOGS');
   const [, navigate] = useLocation();
   const { theme, setTheme } = useTheme();
 
@@ -72,6 +82,7 @@ export function MobileMore() {
       title: 'Resources',
       items: [
         { id: 'resources', label: 'Resources', icon: FolderOpen, href: '/resources' },
+        ...(canAdd || canView ? [{ id: 'work-log', label: 'Work Log', icon: Clock, href: '/work-log' }] : []),
         { id: 'quick-tools', label: 'Quick Tools', icon: Wrench, href: '/quick-tools' },
         { id: 'documents', label: 'Documents', icon: FileText, href: '/resources', external: true },
       ],
@@ -177,7 +188,7 @@ export function MobileMore() {
         </div>
 
         {/* Switch to Desktop - Prominent placement */}
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
+        <div className="bg-gradient-to-br from-blue-50 to-brand-tint dark:from-blue-900/20 dark:to-brand-ink/20 rounded-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
           <button
             onClick={handleSwitchToDesktop}
             className={cn(

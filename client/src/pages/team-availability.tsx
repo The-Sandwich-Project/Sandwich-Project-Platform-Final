@@ -103,6 +103,17 @@ export default function TeamAvailability() {
         endDate: format(endDate, 'yyyy-MM-dd'),
       },
     ],
+    // The default fetcher only uses queryKey[0], so send the range ourselves;
+    // otherwise time off from any date would count against this range.
+    // Full timestamps (start of the first day, end of the last) so time off
+    // on the last day isn't cut off at its midnight.
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        startDate: startOfDay(startDate).toISOString(),
+        endDate: endOfDay(endDate).toISOString(),
+      });
+      return apiRequest('GET', `/api/availability?${params.toString()}`);
+    },
   });
 
   // Fetch scheduled events with volunteer assignments for the range
@@ -189,7 +200,7 @@ export default function TeamAvailability() {
     // Sort by user name
     return filtered.sort((a, b) => {
       const nameA = a.user.displayName || `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() || a.user.email;
-      const nameB = b.user.displayName || `${b.user.displayName || ''} ${b.user.lastName || ''}`.trim() || b.user.email;
+      const nameB = b.user.displayName || `${b.user.firstName || ''} ${b.user.lastName || ''}`.trim() || b.user.email;
       return nameA.localeCompare(nameB);
     });
   }, [userAvailability, searchQuery]);
@@ -197,12 +208,16 @@ export default function TeamAvailability() {
   // Calculate summary stats
   const stats = useMemo(() => {
     const totalMembers = users.length;
-    const availableMembers = new Set(
-      slots.filter(slot => slot.status === 'available').map(slot => slot.userId)
-    ).size;
+    // Only count time off for people on the team list, so the numbers add up.
+    const teamIds = new Set(users.map(u => u.id));
     const unavailableMembers = new Set(
-      slots.filter(slot => slot.status === 'unavailable').map(slot => slot.userId)
+      slots
+        .filter(slot => slot.status === 'unavailable' && slot.userId != null && teamIds.has(slot.userId))
+        .map(slot => slot.userId)
     ).size;
+    // Available = everyone not on time off in this range. Few people log
+    // "available" slots, so counting those showed 0.
+    const availableMembers = Math.max(0, totalMembers - unavailableMembers);
 
     return {
       totalMembers,
@@ -346,7 +361,13 @@ export default function TeamAvailability() {
               <Button
                 variant={viewMode === 'calendar' ? 'default' : 'ghost'}
                 size="sm"
-                onClick={() => setViewMode('calendar')}
+                onClick={() => {
+                  // The list's date pickers share the fetch range; bring it
+                  // back to the week the calendar shows.
+                  setStartDate(calendarWeekStart);
+                  setEndDate(endOfWeek(calendarWeekStart, { weekStartsOn: 0 }));
+                  setViewMode('calendar');
+                }}
                 className="gap-2"
               >
                 <CalendarDays className="h-4 w-4" />
@@ -563,12 +584,12 @@ export default function TeamAvailability() {
                       {dayEvents.map((event) => (
                         <div
                           key={event.id}
-                          className="bg-purple-100 border border-purple-300 rounded p-1.5 mb-1 text-sm"
+                          className="bg-brand-tint border border-brand-light-blue/50 rounded p-1.5 mb-1 text-sm"
                         >
-                          <div className="font-semibold text-purple-900 truncate">
+                          <div className="font-semibold text-brand-ink truncate">
                             {event.organizationName || event.title || 'Event'}
                           </div>
-                          <div className="text-purple-700 flex items-center gap-1">
+                          <div className="text-brand-ink flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             {event.startTime || 'TBD'}
                           </div>
@@ -577,14 +598,14 @@ export default function TeamAvailability() {
                               {event.volunteers.slice(0, 3).map((vol) => (
                                 <span
                                   key={vol.id}
-                                  className="bg-purple-200 text-purple-800 px-1 py-0.5 rounded text-sm"
+                                  className="bg-brand-tint text-brand-ink px-1 py-0.5 rounded text-sm"
                                   title={`${vol.name} (${vol.role})`}
                                 >
                                   {vol.name.split(' ')[0]}
                                 </span>
                               ))}
                               {event.volunteers.length > 3 && (
-                                <span className="text-purple-600 text-sm">
+                                <span className="text-brand-primary text-sm">
                                   +{event.volunteers.length - 3}
                                 </span>
                               )}
@@ -670,7 +691,7 @@ export default function TeamAvailability() {
               <span className="text-gray-600">Available</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-purple-100 border border-purple-300 rounded"></div>
+              <div className="w-4 h-4 bg-brand-tint border border-brand-light-blue/50 rounded"></div>
               <span className="text-gray-600">Scheduled Event</span>
             </div>
           </div>

@@ -14,12 +14,14 @@
     "audit:people": "tsx scripts/audit-people-data.ts",
     "check:schema": "tsx scripts/check-schema-integrity.ts",
     "check:font-size": "node scripts/check-min-font-size.mjs",
+    "check:brand-colors": "node scripts/check-brand-colors.mjs",
     "check:event-dates": "node scripts/check-event-date-parsing.mjs",
     "regions:seed": "tsx scripts/seed-regions.ts",
     "people:backfill": "tsx scripts/backfill-people.ts",
     "people:repair-flags": "tsx scripts/repair-people-flags.ts",
     "volunteers:sync": "tsx scripts/sync-volunteer-sheet.ts",
     "alerts:backfill": "tsx scripts/backfill-last-human-update.ts",
+    "planning:link-sync-ids": "tsx scripts/link-planning-sheet-sync-ids.ts",
     "statuses:retire-rescheduled": "tsx scripts/retire-rescheduled-status.ts",
     "statuses:reconcile": "tsx scripts/reconcile-event-statuses.ts",
     "tsp-shopping:not-null": "tsx scripts/tsp-shopped-not-null.ts",
@@ -49,7 +51,8 @@
     "test:coverage:server": "jest --coverage --config jest.config.js",
     "test:ci": "npm run test:unit && npm run test:integration",
     "inventory:routes": "node scripts/route-inventory.js",
-    "inventory:routes:check": "node scripts/route-inventory.js --check"
+    "inventory:routes:check": "node scripts/route-inventory.js --check",
+    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
@@ -180,6 +183,7 @@
     "zod-validation-error": "^3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.35.0",
     "@playwright/test": "^1.56.1",
     "@replit/vite-plugin-cartographer": "^0.4.4",

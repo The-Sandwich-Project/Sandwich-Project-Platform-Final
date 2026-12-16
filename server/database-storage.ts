@@ -1,4 +1,9 @@
 import { normalizeEventContacts } from './services/event-contact-directory';
+import {
+  noteUserActive,
+  claimLastActivePersist,
+  releaseLastActivePersist,
+} from './services/device-presence';
 import { ESTIMATE_FIELDS, resolveEstimatePatch, touchesEstimate } from '@shared/sandwich-estimate';
 import { hasEventContactPatch } from '@shared/event-contact-resolution';
 import { normalizeToolkitPatch } from '@shared/toolkit-state';
@@ -336,11 +341,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   // User activity tracking
+  // Throttled: the exact time is kept in memory and the column is written at
+  // most once per 10 minutes per user (see server/services/device-presence.ts).
   async updateUserLastActive(userId: string): Promise<void> {
-    await db
-      .update(users)
-      .set({ lastActiveAt: new Date() })
-      .where(eq(users.id, userId));
+    noteUserActive(userId);
+    if (!claimLastActivePersist(userId)) return;
+    try {
+      await db
+        .update(users)
+        .set({ lastActiveAt: new Date() })
+        .where(eq(users.id, userId));
+    } catch (error) {
+      releaseLastActivePersist(userId);
+      throw error;
+    }
   }
 
   async getOnlineUsers(sinceMinutes: number = 5): Promise<Pick<User, 'id' | 'firstName' | 'lastName' | 'displayName' | 'email' | 'profileImageUrl' | 'lastActiveAt'>[]> {

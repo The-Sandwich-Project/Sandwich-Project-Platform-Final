@@ -3,6 +3,7 @@ import {
   text,
   serial,
   integer,
+  bigint,
   boolean,
   timestamp,
   varchar,
@@ -22,6 +23,41 @@ import { EVENT_STATUSES } from './event-status-workflow';
 import { timeToMinutes } from './van-rules';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { toDateOnlyKey } from './date-utils';
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * A date-only string → Date at midnight UTC on that calendar day ('' → null).
+ * "2027-02-17" and "2027-02-17T00:00:00Z" keep the day as written; other
+ * strings JS can parse ("12/05/2026") use the day as written. Anything else
+ * (e.g. "2027-02-31", "2027-02-17garbage", "soon") is a validation error, not a silent null that would clear the date.
+ */
+
+function dateOnlyStringToUtcDate(str: string, ctx: z.RefinementCtx): Date | null {
+  if (!str || !str.trim()) return null;
+  const s = str.trim();
+  let key: string | null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // Starts with a day: only a bare day or a full ISO date-time is accepted
+    // ("2027-02-17garbage" is rejected, not read as Feb 17).
+    const validTime = ISO_DATETIME_RE.test(s) && !isNaN(Date.parse(s.replace(' ', 'T')));
+    key = DATE_ONLY_RE.test(s) || validTime ? toDateOnlyKey(s) : null;
+  } else {
+    // Non-ISO strings ("12/05/2026") parse as local midnight, so take the
+    // local calendar day (the UTC day can be the day before east of UTC).
+    const d = new Date(s);
+    key = isNaN(d.getTime())
+      ? null
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  if (!key) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid date: "${str}"` });
+    return z.NEVER;
+  }
+  return new Date(`${key}T00:00:00.000Z`);
+}
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -1555,6 +1591,14 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   person: one(people, { fields: [users.personId], references: [people.id] }),
   eventAlertDigestSends: many(eventAlertDigestSends),
   collectionReminderRecipients: many(collectionReminderRecipients),
+  payBatches: many(workLogPayBatches, { relationName: 'payBatchPerson' }),
+  payBatchesCreated: many(workLogPayBatches, { relationName: 'payBatchCreatedBy' }),
+  payBatchesApproved: many(workLogPayBatches, { relationName: 'payBatchApprovedBy' }),
+  payBatchesSent: many(workLogPayBatches, { relationName: 'payBatchSentBy' }),
+  payLines: many(workLogPayLines, { relationName: 'payLineUser' }),
+  payEventsAbout: many(workLogPayEvents, { relationName: 'payEventUser' }),
+  payEventsBy: many(workLogPayEvents, { relationName: 'payEventActor' }),
+  workLogsEntered: many(workLogs, { relationName: 'workLogEnteredBy' }),
 }));
 
 export const personNameAliasesRelations = relations(personNameAliases, ({ one }) => ({
@@ -2873,10 +2917,13 @@ export const eventRequests = pgTable(
     categorizedBy: varchar('categorized_by'), // 'ai' or user ID
 
     // Event details
-    desiredEventDate: timestamp('desired_event_date'), // Date originally requested by organizer
+    // Calendar days (Postgres `date`). mode 'date' keeps them as JS Dates at
+    // midnight UTC, so the API still sends "2027-02-17T00:00:00.000Z"; read the
+    // day with toDateOnlyKey / formatDateOnly, never in Eastern time.
+    desiredEventDate: date('desired_event_date', { mode: 'date' }), // Date originally requested by organizer
     backupDates: jsonb('backup_dates').$type<string[]>(), // Array of backup/alternate dates in ISO format
     dateFlexible: boolean('date_flexible'), // Whether the organizer is flexible on the date (null = unknown, false = inflexible, true = flexible)
-    scheduledEventDate: timestamp('scheduled_event_date'), // Actual scheduled date (may differ from requested)
+    scheduledEventDate: date('scheduled_event_date', { mode: 'date' }), // Actual scheduled date (may differ from requested)
     isConfirmed: boolean('is_confirmed').notNull().default(false), // Whether event is confirmed by our team (separate from status workflow)
     addedToOfficialSheet: boolean('added_to_official_sheet')
       .notNull()
@@ -3145,6 +3192,7 @@ export const eventRequests = pgTable(
     googleSheetRowId: text('google_sheet_row_id'), // Stable identifier: Google Sheets row number for duplicate detection
     externalId: varchar('external_id').notNull().unique(), // External ID from Google Sheets for duplicate prevention
     lastSyncedAt: timestamp('last_synced_at'), // When this record was last synced with Google Sheets
+    planningSheetSyncId: varchar('planning_sheet_sync_id').unique(), // The planning sheet row's sync_id (a UUID in the sync_id column), so the event and its row stay matched when the date or name changes. Not a DB link. Lowercase UUID; CHECK in migration.
     driverDetails: jsonb('driver_details'), // Additional driver assignment details
 
     // Pre-event critical flags (time-sensitive issues that need attention before event)
@@ -3766,11 +3814,12 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
         message: `Status must be one of: ${EVENT_STATUSES.join(', ')}`,
       })
       .optional(),
-    // Allow desiredEventDate to be either a Date object or a string that can be converted to a Date
+    // Date or string. A string keeps the calendar day it was written with
+    // ("2027-02-17", "2027-02-17T00:00:00Z" → Feb 17), never shifted by a timezone.
     desiredEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
@@ -3778,7 +3827,7 @@ export const insertEventRequestSchema = createInsertSchema(eventRequests)
     scheduledEventDate: z
       .union([
         z.date(),
-        z.string().transform((str) => (str ? new Date(str) : null)),
+        z.string().transform(dateOnlyStringToUtcDate),
         z.null(),
       ])
       .optional(),
@@ -4299,6 +4348,155 @@ export const streamThreads = pgTable('stream_threads', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// Pay runs (hours only; no pay rates are stored). A run starts as a draft
+// holding outstanding work logs (work_logs.pay_batch_id); approving it takes a
+// per-person snapshot (work_log_pay_lines) and locks its logs; it's then sent
+// to whoever cuts the checks, who confirms each person paid. Helpers:
+// shared/work-log-pay.ts. Routes: server/routes/work-log-pay.ts.
+export const WORK_LOG_PAY_BATCH_STATUSES = ['draft', 'approved', 'sent', 'initiated', 'paid'] as const;
+export const WORK_LOG_PAY_LINE_STATUSES = ['pending', 'initiated', 'paid', 'issue'] as const;
+export const WORK_LOG_PAY_EVENT_ACTIONS = [
+  'created', 'approved', 'reopened', 'report_sent', 'report_failed',
+  'initiated', 'paid', 'issue', 'reset',
+] as const;
+
+export const workLogPayBatches = pgTable('work_log_pay_batches', {
+  id: serial('id').primaryKey(),
+  // Whose pay this run is (one contractor per run). NULL on runs made before
+  // payroll went per person, which cover everyone.
+  userId: varchar('user_id').references(() => users.id, { onDelete: 'restrict' }),
+  periodStart: date('period_start').notNull(),
+  periodEnd: date('period_end').notNull(),
+  // Scheduled initiation and expected arrival, fixed at creation; actual
+  // dates are per person on work_log_pay_lines
+  payday: date('payday').notNull(),
+  fundsExpectedOn: date('funds_expected_on').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('draft'), // CHECK: WORK_LOG_PAY_BATCH_STATUSES
+  isHistorical: boolean('is_historical').notNull().default(false), // one-time catch-up of pay made before the app tracked it
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  createdById: varchar('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  approvedById: varchar('approved_by_id').references(() => users.id, { onDelete: 'set null' }),
+  approvedByName: text('approved_by_name'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  sentTo: text('sent_to'),
+  sentById: varchar('sent_by_id').references(() => users.id, { onDelete: 'set null' }),
+  sendClaimedAt: timestamp('send_claimed_at', { withTimezone: true }), // a send in flight
+  sendClaimToken: text('send_claim_token'), // owner of that claim
+  // Set by each approval's first step; its snapshot/undo require the same token
+  approvalToken: text('approval_token'),
+  // First payment (initiated/paid) recorded; set = can't be reopened. Never cleared.
+  paymentRecordedAt: timestamp('payment_recorded_at', { withTimezone: true }),
+});
+
+export type WorkLogPayBatch = typeof workLogPayBatches.$inferSelect;
+
+export const workLogPayLines = pgTable(
+  'work_log_pay_lines',
+  {
+    id: serial('id').primaryKey(),
+    batchId: integer('batch_id')
+      .notNull()
+      .references(() => workLogPayBatches.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    personName: text('person_name').notNull(),
+    periodMinutes: integer('period_minutes').notNull().default(0),
+    backlogMinutes: integer('backlog_minutes').notNull().default(0),
+    entryCount: integer('entry_count').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('pending'), // CHECK: WORK_LOG_PAY_LINE_STATUSES
+    // Actual dates, as reported by whoever cuts the checks (who recorded them
+    // and from what source is in work_log_pay_events)
+    initiatedOn: date('initiated_on'),
+    paidOn: date('paid_on'),
+    issueNote: text('issue_note'),
+  },
+  (table) => [
+    uniqueIndex('work_log_pay_lines_batch_user_unique').on(table.batchId, table.userId),
+  ]
+);
+
+export type WorkLogPayLine = typeof workLogPayLines.$inferSelect;
+
+// Audit trail for pay runs: approvals, report delivery attempts (including
+// failures) and payment records, with who did it, when, and a note (e.g. the
+// source when payroll staff record a payment on someone else's word).
+export const workLogPayEvents = pgTable('work_log_pay_events', {
+  id: serial('id').primaryKey(),
+  batchId: integer('batch_id')
+    .notNull()
+    .references(() => workLogPayBatches.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id').references(() => users.id, { onDelete: 'set null' }), // whose payment; NULL = run-wide
+  action: varchar('action', { length: 30 }).notNull(), // CHECK: WORK_LOG_PAY_EVENT_ACTIONS
+  effectiveOn: date('effective_on'),
+  note: text('note'),
+  // Report delivery events only: the address this attempt was for
+  recipient: text('recipient'),
+  actorId: varchar('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorName: text('actor_name'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type WorkLogPayEvent = typeof workLogPayEvents.$inferSelect;
+
+export const workLogPayEventsRelations = relations(workLogPayEvents, ({ one }) => ({
+  batch: one(workLogPayBatches, {
+    fields: [workLogPayEvents.batchId],
+    references: [workLogPayBatches.id],
+  }),
+  user: one(users, {
+    fields: [workLogPayEvents.userId],
+    references: [users.id],
+    relationName: 'payEventUser',
+  }),
+  actor: one(users, {
+    fields: [workLogPayEvents.actorId],
+    references: [users.id],
+    relationName: 'payEventActor',
+  }),
+}));
+
+export const workLogPayBatchesRelations = relations(workLogPayBatches, ({ one, many }) => ({
+  person: one(users, {
+    fields: [workLogPayBatches.userId],
+    references: [users.id],
+    relationName: 'payBatchPerson',
+  }),
+  createdBy: one(users, {
+    fields: [workLogPayBatches.createdById],
+    references: [users.id],
+    relationName: 'payBatchCreatedBy',
+  }),
+  approvedBy: one(users, {
+    fields: [workLogPayBatches.approvedById],
+    references: [users.id],
+    relationName: 'payBatchApprovedBy',
+  }),
+  sentBy: one(users, {
+    fields: [workLogPayBatches.sentById],
+    references: [users.id],
+    relationName: 'payBatchSentBy',
+  }),
+  lines: many(workLogPayLines),
+  events: many(workLogPayEvents),
+  workLogs: many(workLogs),
+}));
+
+export const workLogPayLinesRelations = relations(workLogPayLines, ({ one }) => ({
+  batch: one(workLogPayBatches, {
+    fields: [workLogPayLines.batchId],
+    references: [workLogPayBatches.id],
+  }),
+  user: one(users, {
+    fields: [workLogPayLines.userId],
+    references: [users.id],
+    relationName: 'payLineUser',
+  }),
+}));
+
 export const workLogs = pgTable('work_logs', {
   id: serial('id').primaryKey(),
   userId: varchar('user_id').notNull(),
@@ -4307,6 +4505,7 @@ export const workLogs = pgTable('work_logs', {
   minutes: integer('minutes').notNull().default(0),
   workDate: timestamp('work_date', { withTimezone: true }).notNull(), // Date when the work was actually performed
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(), // When the log entry was created
+  editedAt: timestamp('edited_at', { withTimezone: true }), // Last edit that changed hours/minutes/date/description; null = never edited
   status: varchar('status', { length: 20 }).default('pending'), // for future approval
   approvedBy: varchar('approved_by'), // for future approval
   approvedAt: timestamp('approved_at', { withTimezone: true }), // for future approval
@@ -4314,14 +4513,33 @@ export const workLogs = pgTable('work_logs', {
   sharedWith: jsonb('shared_with').$type<string[]>().default([]), // specific user IDs who can view
   department: varchar('department', { length: 50 }), // for department-based visibility
   teamId: varchar('team_id'), // for team-based visibility
+  excludedFromPayroll: boolean('excluded_from_payroll').notNull().default(false),
+  // The pay run this entry is in. Unassigned, payable entries are outstanding.
+  payBatchId: integer('pay_batch_id').references(() => workLogPayBatches.id, {
+    onDelete: 'set null',
+  }),
+  // Who typed it in, when someone logs hours for another person
+  enteredById: varchar('entered_by_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
 });
+
+export const workLogsRelations = relations(workLogs, ({ one }) => ({
+  payBatch: one(workLogPayBatches, {
+    fields: [workLogs.payBatchId],
+    references: [workLogPayBatches.id],
+  }),
+  enteredBy: one(users, {
+    fields: [workLogs.enteredById],
+    references: [users.id],
+    relationName: 'workLogEnteredBy',
+  }),
+}));
 
 export type WorkLog = typeof workLogs.$inferSelect;
 export type InsertWorkLog = typeof workLogs.$inferInsert;
 
-// Running "start work / stop work" stopwatch. A row exists only while a timer is
-// running; stopping it converts the elapsed time into a work_logs row and deletes
-// the row here. The unique index enforces at most one running timer per user.
+// One running or paused stopwatch per user. Stopping it writes a work log and removes the timer.
 export const workLogTimers = pgTable(
   'work_log_timers',
   {
@@ -4330,7 +4548,9 @@ export const workLogTimers = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true })
       .defaultNow()
       .notNull(),
-    description: text('description'), // optional note captured when the timer started
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    pausedMilliseconds: bigint('paused_milliseconds', { mode: 'number' }).notNull().default(0),
+    description: text('description'),
   },
   (table) => [uniqueIndex('work_log_timers_user_unique').on(table.userId)]
 );

@@ -36,6 +36,7 @@ import {
   Sparkles,
   Sandwich,
 } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // ── Result types ────────────────────────────────────────────────────────
 // Matches the two upstream APIs verbatim so we can reuse their responses.
@@ -92,11 +93,11 @@ const PERSON_BADGE_COLORS: Record<string, string> = {
   'Team Member': 'bg-blue-100 text-blue-700',
   Driver: 'bg-amber-100 text-amber-700',
   Volunteer: 'bg-green-100 text-green-700',
-  Host: 'bg-purple-100 text-purple-700',
-  'Host Contact': 'bg-purple-50 text-purple-600',
+  Host: 'bg-brand-tint text-brand-ink',
+  'Host Contact': 'bg-brand-tint text-brand-primary',
   Recipient: 'bg-rose-100 text-rose-700',
   'Recipient Contact': 'bg-rose-50 text-rose-600',
-  'TSP Contact': 'bg-indigo-100 text-indigo-700',
+  'TSP Contact': 'bg-brand-tint text-brand-ink',
   Contact: 'bg-gray-100 text-gray-700',
   'Event Request Org': 'bg-orange-100 text-orange-700',
   'Event Request Contact': 'bg-orange-50 text-orange-600',
@@ -699,7 +700,7 @@ export function UnifiedTopSearch() {
                             {r.phone && (
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
-                                {r.phone}
+                                {formatPhoneDisplay(r.phone)}
                               </span>
                             )}
                           </div>
