@@ -660,3 +660,167 @@ erDiagram
 ## Application settings
 
 The `app_settings` table stores application-wide key–value settings such as the annual sandwich goal. The setting key is the primary key. Each row records its most recent update time and editor.
+
+## 11. Other tables (reference)
+
+Every table in `shared/schema.ts` that isn't covered above, with what one row is. Most predate the schema rules, so their links to `users` and to each other live in app code (bare `*_by` / `user_id` text columns with no foreign key); `scripts/schema-integrity-baseline.json` lists those gaps. Read the table's definition in `shared/schema.ts` before relying on a column.
+
+### System and infrastructure
+
+| Table | One row is |
+|---|---|
+| `_migrations` | A migration file that has been run (`server/migrate.ts`). Never drop it: `db:push` would empty it and every migration would run again |
+| `sessions` | A signed-in browser session (`connect-pg-simple`; `sid`, `sess`, `expire`) |
+| `password_reset_tokens` | A password-reset or first-password link: the token, who it's for, when it expires and when it was used |
+| `api_keys` | A key an outside app uses to call the API: a hash of the key, its first characters, permissions, expiry |
+| `feature_flags` | A feature switch: on/off, or on for listed users, roles or a percentage |
+| `audit_logs` | One recorded change: action, table, record id, old and new values (JSON text), who and when |
+| `user_activity_logs` | One thing a user did in the app (page view, feature used, search), for usage analytics |
+| `application_error_logs` | A server-side error (SMS, integrations, cron jobs, API), with severity and whether it was emailed |
+| `client_error_logs` | A crash caught by the React error boundary: message, stack, page and user, and whether it was emailed |
+| `user_issue_reports` | A "Report a problem" submission: what the user was doing, expected and actual result, page and record |
+| `search_analytics` | One SmartSearch query: the text, result count, whether a result was clicked, time taken |
+| `imported_external_ids` | An external id (e.g. a Google Sheet row id) that has ever been imported, so it's never imported again even if the record is deleted |
+
+### Messaging and chat
+
+The app has grown several separate messaging systems; each table belongs to one of them.
+
+| Table | One row is |
+|---|---|
+| `conversations` | A conversation: direct, group or channel |
+| `conversation_participants` | A user's membership in a conversation, with when they last read it |
+| `messages` | A message in a conversation, optionally tied to a record (`context_type` / `context_id`), with edit, delete and reply fields |
+| `message_recipients` | A message's delivery to one recipient, for read tracking |
+| `message_likes` | A user liking a message |
+| `chat_messages` | A message in one of the fixed team chat channels (`general`, `core-team`, `host`, `driver`, `recipient`) |
+| `chat_message_likes` | A user liking a chat message |
+| `chat_message_reads` | A user having read a chat message |
+| `instant_messages` | A one-to-one direct message |
+| `instant_message_likes` | An emoji reaction to a direct message |
+| `email_messages` | A message in the in-app, inbox-style mail: sender, recipient, subject, read/starred/archived/trashed/draft flags, optional related record |
+| `email_drafts` | A saved draft of an in-app mail message |
+| `stream_users` | A user's Stream Chat identity (Stream's user id and token) |
+| `stream_channels` | A user's access to a Stream Chat channel, with its folder and last-read time |
+| `stream_messages` | This app's metadata on a Stream Chat message for one user (starred, draft, folder) |
+| `stream_threads` | A Stream Chat thread: title, participants, reply count |
+| `kudos_tracking` | Kudos one user sent another for a project or task (kept so the same kudos isn't sent twice) |
+
+### Activities (threaded work items)
+
+| Table | One row is |
+|---|---|
+| `activities` | A task, event, project, collection, message or kudos as one threaded item; replies point at their parent (`parent_id`, `root_id`) |
+| `activity_participants` | A user's role on an activity (assignee, follower, mentioned, creator) and when they last read it |
+| `activity_reactions` | A reaction (like, celebrate, helpful, …) to an activity |
+| `activity_attachments` | A file attached to an activity |
+
+### Notifications
+
+| Table | One row is |
+|---|---|
+| `notifications` | An in-app notification for one user: title, message, priority, read/archived, link to the related record |
+| `notification_preferences` | A user's delivery settings for one notification category or type: channels, frequency, quiet hours |
+| `notification_rules` | A rule for when and how a kind of notification is delivered (batching, quiet hours, daily limits) |
+| `notification_history` | One delivery attempt of a notification on one channel, and what the user did with it (opened, clicked, dismissed) |
+| `notification_action_history` | An action a user took from a notification (approve, decline, mark complete, …), its result and any undo |
+| `notification_analytics` | Delivery and engagement totals for one period, category, type and channel |
+| `notification_ab_tests` | An A/B test of notification timing, content or channel |
+| `user_notification_patterns` | A user's learned activity pattern (active hours and days, response time, preferred channels) |
+| `alert_requests` | A user's request for a new kind of alert, with an admin's review |
+| `announcements` | A banner announcement with a start and end date |
+| `dismissed_announcements` | A user having dismissed a one-time announcement or popup |
+| `tsp_contact_followups` | An automated reminder sent to an event's TSP contact, kept so the same reminder isn't sent twice |
+
+### Email templates and logs
+
+| Table | One row is |
+|---|---|
+| `email_template_sections` | One editable text section (greeting, intro, closing, …) of an HTML email template, with its default and current text |
+| `user_email_templates` | A user's own subject and body for the new-organization and returning-contact emails |
+| `email_logs` | An email sent from the event email composer: event, sender, recipient, subject, body, template |
+
+### Projects, tasks and the team board
+
+| Table | One row is |
+|---|---|
+| `projects` | A project: status, priority, category, assignees, dates, progress, budget |
+| `archived_projects` | A completed project that was archived |
+| `project_assignments` | A person on a project, as owner or support |
+| `project_tasks` | A task, inside a project or standalone: status, priority, assignees, due date |
+| `task_assignments` | A person assigned to a project task, as assignee or reviewer |
+| `task_completions` | A person marking a task done, with optional notes |
+| `project_comments` | A comment or update on a project |
+| `project_documents` | A file uploaded to a project |
+| `team_board_items` | A post on the team bulletin board (task, note or idea), with assignees and status |
+| `team_board_assignments` | A person assigned to a team board item |
+| `team_board_comments` | A comment on a team board item |
+| `team_board_item_likes` | A user liking a team board item |
+| `team_board_item_categories` | A team board item being in a category (item–category link) |
+| `holding_zone_categories` | A category for team board items |
+
+### Meetings and committees
+
+| Table | One row is |
+|---|---|
+| `meetings` | A meeting (weekly, committee, core group, …): date, time, location, status |
+| `agenda_items` | An item submitted for a meeting's agenda, in a section, with approval status |
+| `compiled_agendas` | A meeting's assembled agenda: sections with their items, items deferred to next time |
+| `agenda_sections` | One section of a compiled agenda and its items |
+| `meeting_projects` | A project on a meeting's agenda: discussion points, decisions, outcome |
+| `meeting_notes` | A note taken for a meeting, optionally about a project, optionally turned into a task |
+| `meeting_minutes` | Uploaded or written minutes of a meeting, by committee |
+| `committees` | A committee (Marketing, Grant, …) |
+| `committee_memberships` | A user's membership of a committee and their role in it |
+| `availability_slots` | A time range a team member marked as available or unavailable |
+
+### Documents, files and resources
+
+| Table | One row is |
+|---|---|
+| `documents` | An uploaded document, by category |
+| `document_permissions` | One user's access (view, download, edit, admin) to one document, optionally expiring |
+| `document_access_logs` | One view, download, upload, delete or share of a document |
+| `confidential_documents` | A sensitive document only the listed email addresses can open |
+| `dashboard_documents` | A document chosen to show on the dashboard, and its position |
+| `hosted_files` | A downloadable file (toolkit, forms, guides), with a download count |
+| `host_resources` | A document, image or link offered to hosts |
+| `resources` | An entry in the Resources page: a file, link or Google Drive item, with pinning and usage counts |
+| `resource_tags` | A tag for resources |
+| `resource_tag_assignments` | A tag on a resource (resource–tag link) |
+| `user_resource_favorites` | A user's favorite resource |
+| `drive_links` | A link to a Google Drive item, with its icon |
+| `google_sheets` | A Google Sheet registered in the app, with its embed and direct links |
+| `promotion_graphics` | A social media graphic for hosts and volunteers to share, with when to use it |
+
+### Organizations and outreach
+
+| Table | One row is |
+|---|---|
+| `organizations` | A known organization (with department), its alternate names, addresses and email domains, for duplicate detection |
+| `organization_engagement_scores` | An organization's engagement score and its parts (frequency, recency, volume, completion, consistency) |
+| `ambassador_candidates` | An organization being considered as an ambassador, with outreach status and follow-ups |
+
+### Collections, reports and planning
+
+| Table | One row is |
+|---|---|
+| `authoritative_weekly_collections` | One location's sandwich total for one week, imported from the historical Excel tracker (2020–2025) |
+| `weekly_reports` | A weekly sandwich count report: week ending, count, notes |
+| `impact_reports` | A generated monthly, quarterly, annual or custom impact report: period, summary, full text, metrics |
+| `user_collection_favorites` | A user starring a sandwich collection entry |
+| `cooler_types` | A kind of cooler (e.g. "Large rolling cooler") |
+| `cooler_inventory` | A count of one cooler type at one host home, as last reported |
+| `expenses` | An expense with its receipt, for an event, a project or general use |
+| `wishlist_suggestions` | A suggested Amazon wishlist item and its review |
+| `yearly_calendar_items` | A planning item on the yearly calendar for a month, optionally with dates |
+| `tracked_calendar_items` | A dated item to plan around, such as a school break or holiday |
+
+### Feedback and onboarding
+
+| Table | One row is |
+|---|---|
+| `suggestions` | A suggestion or feature request from a user, with status and votes |
+| `suggestion_responses` | A reply on a suggestion, from an admin or the submitter (or an internal admin note) |
+| `onboarding_challenges` | An onboarding challenge (a feature to try) and its points |
+| `onboarding_progress` | A user having completed an onboarding challenge |
