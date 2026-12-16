@@ -323,24 +323,20 @@ export class EventRequestsGoogleSheetsService {
           );
         }
 
-        // For events without status, check if it's a past event
+        // A newly imported request is always 'new', even when its desired
+        // date is in the past. Never infer 'completed' from the date: a typo
+        // on the form (e.g. 2007 for 2027) would otherwise skip intake
+        // entirely and land in Completed, where nobody looks for new requests.
         if (row.desiredEventDate && row.desiredEventDate.trim()) {
-          try {
-            const eventDate = new Date(row.desiredEventDate.trim());
-            // Compare calendar days against today in Eastern time; a UTC
-            // midnight "today" marked today's events as past after 7pm ET.
-            if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
-              return 'completed'; // Past events are marked as completed
-            }
-          } catch (error) {
+          const eventDate = new Date(row.desiredEventDate.trim());
+          if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
             logger.warn(
-              'Error parsing event date for status determination:',
-              row.desiredEventDate
+              `Sheet row ${row.rowIndex} (${row.organizationName}) has a past desired date "${row.desiredEventDate.trim()}"; importing as 'new' for intake to review`
             );
           }
         }
 
-        return 'new'; // Default for future events or unclear dates
+        return 'new';
       })(),
       message: row.message,
       previouslyHosted: row.previouslyHosted,
