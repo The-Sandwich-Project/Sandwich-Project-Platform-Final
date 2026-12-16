@@ -12,7 +12,8 @@
  *   POST   /mark-paid                   mark chosen entries paid on a date (before the app), one step
  *   POST   /runs/:id/approve            finalize selected hours, optionally mark paid and send
  *   POST   /runs/:id/reopen             approved/sent, nothing paid yet -> draft
- *   POST   /runs/:id/send               email the report (summary + CSV); retry after a failure
+ *   GET    /runs/:id/timesheet.pdf      download the approved printable timesheet
+ *   POST   /runs/:id/send               email a summary and attachments; retry after a failure
  *   POST   /runs/:id/lines/:lineId      record one person's payment initiated / paid / issue
  *
  * Preparing and approving needs WORK_LOGS_TIMESHEETS; approvers may approve
@@ -57,6 +58,7 @@ import { storage } from '../storage';
 import { sendEmailWithResult } from '../services/email';
 import { buildUserSender } from '../utils/user-sender';
 import { buildPayRunEmail } from '../services/work-log-pay-email';
+import { buildTimesheetPdf } from '../services/work-log-timesheet-pdf';
 import { logger } from '../utils/production-safe-logger';
 
 const router = Router();
@@ -291,7 +293,8 @@ router.get('/period-entries', async (req, res) => {
   try {
     const rows = await loadLogs(sql`
       (${userId}::varchar IS NULL OR l.user_id = ${userId})
-      AND l.work_date >= (${start}::date::timestamp AT TIME ZONE 'America/New_York')
+      AND (l.work_date >= (${start}::date::timestamp AT TIME ZONE 'America/New_York')
+        OR (${req.query.includeEarlier === 'true'}::boolean AND l.pay_batch_id IS NULL AND NOT l.excluded_from_payroll))
       AND l.work_date < ((${end}::date + 1)::timestamp AT TIME ZONE 'America/New_York')
     `);
     res.json({ people: toPeople(rows) });
@@ -468,6 +471,35 @@ router.get('/runs', async (_req, res) => {
   } catch (error) {
     logger.error('Error listing pay runs:', error);
     res.status(500).json({ error: 'Failed to load payroll' });
+  }
+});
+
+async function loadPaymentDetails(batchId: number) {
+  return db.select({
+    userId: workLogPayLines.userId,
+    status: workLogPayLines.status,
+    paidOn: workLogPayLines.paidOn,
+  }).from(workLogPayLines).where(eq(workLogPayLines.batchId, batchId));
+}
+
+router.get('/runs/:id/timesheet.pdf', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid payroll id' });
+  try {
+    const run = await getBatch(id);
+    if (!run || run.status === 'draft') return res.status(404).json({ error: 'Approved timesheet not found' });
+    const payments = await loadPaymentDetails(id);
+    if (!payments.length) return res.status(409).json({ error: 'Timesheet approval is still being saved' });
+    const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
+    const current = await getBatch(id);
+    if (!current || current.status === 'draft' || current.approvalToken !== run.approvalToken) {
+      return res.status(409).json({ error: 'The timesheet changed. Try downloading again.' });
+    }
+    const pdf = buildTimesheetPdf(run, people, payments);
+    res.set('Cache-Control', 'no-store').attachment(pdf.fileName).send(pdf.content);
+  } catch (error) {
+    logger.error('Error downloading timesheet:', error);
+    res.status(500).json({ error: 'Failed to download timesheet' });
   }
 });
 
@@ -1086,10 +1118,7 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
     }
 
     const people = toPeople(await loadLogs(sql`l.pay_batch_id = ${id}`));
-    const payments = await db
-      .select({ userId: workLogPayLines.userId, status: workLogPayLines.status, paidOn: workLogPayLines.paidOn })
-      .from(workLogPayLines)
-      .where(eq(workLogPayLines.batchId, id));
+    const payments = await loadPaymentDetails(id);
     const email = buildPayRunEmail({
       run: batch,
       arrives: batch.fundsExpectedOn,
@@ -1098,7 +1127,8 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
       payments,
     });
     const sender = buildUserSender(who.user);
-    const attachment = {
+    const pdf = buildTimesheetPdf(batch, people, payments);
+    const csvAttachment = {
       content: Buffer.from(email.csv, 'utf8').toString('base64'),
       filename: email.csvFilename,
       contentType: 'text/csv',
@@ -1132,7 +1162,11 @@ async function sendRun(id: number, to: string[], req: Request, resend = false) {
           subject: email.subject,
           html: email.html,
           text: email.text,
-          attachments: [attachment],
+          attachments: [{
+            content: pdf.content.toString('base64'),
+            filename: pdf.fileName,
+            contentType: 'application/pdf',
+          }, csvAttachment],
           emailStream: 'operational',
           // Pay information: no monitoring copy to the admin inbox.
           adminCopy: false,

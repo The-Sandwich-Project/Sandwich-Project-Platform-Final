@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { inArray, isNull } from 'drizzle-orm';
+import { and, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import { eventRequests } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
@@ -13,6 +13,8 @@ import {
   type PlanningSheetRow,
 } from '../planning-sheet-sync-service';
 import { logger } from '../utils/production-safe-logger';
+import { normalizeSyncId } from '../services/planning-sheet-headers';
+import { storePlanningSheetSyncId } from '../services/planning-sheet-sync-id-store';
 import { geocodeEventsInBackground } from '../utils/geocode-event';
 import type { AuthenticatedRequest } from '../types/express';
 
@@ -600,12 +602,40 @@ export function createPlanningSheetImportRouter(
             : [];
         const existingIds = new Set(existing.map((e) => e.externalId));
 
+        // Rows whose ID (sync_id column) is already linked to a live event are
+        // in the app, even if their name or date has changed since.
+        const rowSyncIds = candidates
+          .map((c) => normalizeSyncId(c.row.syncId))
+          .filter((id): id is string => !!id);
+        const linked =
+          rowSyncIds.length > 0
+            ? await db
+                .select({ id: eventRequests.id, syncId: eventRequests.planningSheetSyncId })
+                .from(eventRequests)
+                .where(
+                  and(
+                    inArray(eventRequests.planningSheetSyncId, rowSyncIds),
+                    isNull(eventRequests.deletedAt)
+                  )
+                )
+            : [];
+        const linkedBySyncId = new Map(linked.map((e) => [e.syncId, e.id]));
+
         for (const c of candidates) {
           if (existingIds.has(c.fingerprint)) {
             skipped.push({
               rowIndex: c.row.rowIndex,
               groupName: c.row.groupName.trim(),
               reason: 'Already imported',
+            });
+            continue;
+          }
+          const linkedEventId = linkedBySyncId.get(normalizeSyncId(c.row.syncId) ?? '');
+          if (linkedEventId) {
+            skipped.push({
+              rowIndex: c.row.rowIndex,
+              groupName: c.row.groupName.trim(),
+              reason: `Already in the app (event ${linkedEventId}, linked by row ID)`,
             });
             continue;
           }
@@ -619,6 +649,7 @@ export function createPlanningSheetImportRouter(
           id: number;
           organizationName: string | null;
           eventAddress: string | null;
+          externalId?: string | null;
         }[] = [];
         if (toInsert.length > 0) {
           created = await db
@@ -629,7 +660,17 @@ export function createPlanningSheetImportRouter(
               id: eventRequests.id,
               organizationName: eventRequests.organizationName,
               eventAddress: eventRequests.eventAddress,
+              externalId: eventRequests.externalId,
             });
+          // Link each new event to its sheet row's ID, so later pushes and
+          // updates find the row even if its date or name changes.
+          const syncIdByFingerprint = new Map(
+            candidates.map((c) => [c.fingerprint, c.row.syncId])
+          );
+          for (const e of created) {
+            const rowSyncId = syncIdByFingerprint.get(e.externalId ?? '');
+            if (normalizeSyncId(rowSyncId)) await storePlanningSheetSyncId(e.id, rowSyncId);
+          }
           // Give imported events a map pin, like every other entry point.
           // Paced one at a time in the background (see geocodeEventsInBackground).
           geocodeEventsInBackground(created);

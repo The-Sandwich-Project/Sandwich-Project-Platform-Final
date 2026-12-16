@@ -10,6 +10,7 @@ import {
   roundEngagementsForDisplay,
 } from '@shared/volunteer-engagement-metrics';
 import { Button } from '@/components/ui/button';
+import { CoordinationInfrastructure } from '@/components/grant-metrics/coordination-infrastructure';
 import { PageBreadcrumbs } from '@/components/page-breadcrumbs';
 import { FloatingAIChat } from '@/components/floating-ai-chat';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
@@ -291,15 +292,7 @@ export default function GrantMetrics() {
             </details>
           </Section>
 
-          <Section id="capacity" label="Organizational capacity" title="Reliable volunteer service depends on reliable coordination">
-            <p>{latest?.events != null ? `The platform records ${format(latest.events)} group activities in ${latest.year}, the latest closed calendar year. ` : ''}Each organized event can involve scheduling, preparation guidance, transportation, recipient matching and follow-up. Collection volume measures food output, while event activity helps show how often coordination is needed. Neither directly measures staff time.</p>
-            <div className="grant-funding">
-              <div><h3>Paid coordination</h3><p>Dedicated staffing would provide consistent coverage for scheduling, communication and hand-offs and reduce reliance on individual availability for recurring tasks.</p></div>
-              <div><h3>Transportation and food handling</h3><p>Route planning, refrigerated storage and transportation support timely movement of perishable food across the network. Funding can address specific capacity needs in this process.</p></div>
-              <div><h3>Technology and continuity</h3><p>The internal platform supports coordination, communication, tracking and reporting. Maintenance, hosting, security and integration work would help keep these functions available as the network and its reporting needs evolve.</p></div>
-            </div>
-            <p>These investments would help protect existing collection and distribution capacity. Proposals for expansion can specify the additional routes, events or recurring responsibilities the investment would support.</p>
-          </Section>
+          <CoordinationInfrastructure rows={rows} />
 
           <Section id="reporting" label="Selected-period impact" title="Build a report for the period your grant requires">
             <div className="grant-filters grant-screen">
@@ -317,7 +310,8 @@ export default function GrantMetrics() {
             {selected && selected.rows > 0 ? <p>Recorded sandwiches and weeks describe service volume. The group and individual split shows where production came from. Event records add evidence about participation and the activities TSP coordinates.</p> :
               <p role="status">{selected ? 'No collection records for this period.' : `Collection records are ${unavailable(collections).toLowerCase()}.`}</p>}
             <DataTable caption="Selected-period measures" headers={['Measure', 'Value']} rows={[
-              ['Recorded sandwiches', format(selected?.total)],
+              ['Sandwiches logged', format(selected?.total)],
+              ['Collection records', format(selected?.rows)],
               ['Weeks with positive collections', format(selected?.weeks.size)],
               ['Group / individual and household sandwiches', selected ? format(selected.group) + ' / ' + format(selected.individual) : 'Unavailable'],
               ['Group activities / requests marked complete', selectedParticipation ? format(selectedParticipation.events) + ' / ' + format(selectedParticipation.completed) : 'Unavailable'],
