@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PermissionDenied } from '@/components/permission-denied';
 import { getRecipientDisplayRegion } from '@/lib/atlanta-regions';
 import type { Recipient } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 // Fix Leaflet default marker icon issue in bundled apps
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -46,7 +47,7 @@ const highlightedHostIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
-// Orange marker for highlighted recipients (stands out from purple)
+// Orange marker for highlighted recipients (stands out from the light-teal recipient pins)
 const highlightedRecipientIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
@@ -67,14 +68,19 @@ const hostIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
-// Purple marker for recipients
-const recipientIcon = new L.Icon({
-  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-violet.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+// Light-teal (#47B3CB) pin for recipients. Inline SVG: the stock marker
+// image set has no brand color.
+const recipientIcon = L.divIcon({
+  html: `
+    <svg viewBox="0 0 25 41" width="25" height="41" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));">
+      <path d="M12.5 0C5.6 0 0 5.6 0 12.5 0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="#47B3CB" stroke="#236383" stroke-width="1" />
+      <circle cx="12.5" cy="12.5" r="4.5" fill="white" />
+    </svg>
+  `,
+  className: 'recipient-marker-locations-map',
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
-  shadowSize: [41, 41]
 });
 
 // Green marker for searched address
@@ -102,7 +108,7 @@ const driverIcon = L.divIcon({
   popupAnchor: [0, -16],
 });
 
-// Gold pin marker for volunteers — warm/distinct from hosts (blue) and recipients (violet).
+// Gold pin marker for volunteers — warm/distinct from hosts (blue) and recipients (light teal).
 const volunteerIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-gold.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
@@ -200,6 +206,19 @@ function FitBoundsOnLoad({ hosts }: { hosts: HostContactMapData[] }) {
   return null;
 }
 
+// Leaflet only measures its container on load. Re-measure whenever the
+// container changes size (panel opened/closed, header rewrapped, window
+// resized) so tiles and clicks line up with what is on screen.
+function InvalidateSizeOnResize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 // Map click handler
 function MapClickHandler({ onMapClick }: { onMapClick: () => void }) {
   useMapEvents({
@@ -263,7 +282,11 @@ export default function LocationsMapView() {
   const { trackView } = useActivityTracker();
   const [searchTerm, setSearchTerm] = useState('');
   const [addressSearchTerm, setAddressSearchTerm] = useState('');
-  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  // Open by default from 768px up; on phones the map shows first and the list
+  // is one tap away (open, the panel would cover nearly all of the map).
+  const [isPanelOpen, setIsPanelOpen] = useState(
+    () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches
+  );
   const [activeTab, setActiveTab] = useState('hosts');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
@@ -610,8 +633,12 @@ export default function LocationsMapView() {
             { label: 'Locations Map' }
           ]} />
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="flex items-center gap-3">
+          {/* Wraps instead of squeezing: the search keeps at least 16rem and the
+              checkboxes move to their own row when there isn't room. gap-x/gap-y
+              (not gap-2/gap-4) because mobile-responsive.css force-wraps every
+              .flex.gap-2/3/4 at <=360px, which split checkboxes from labels. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-x-3 shrink-0 max-w-full">
               <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-teal-100">
                 <MapPin className="w-5 h-5 text-[#007E8C]" />
               </div>
@@ -624,12 +651,13 @@ export default function LocationsMapView() {
             </div>
 
             {/* Address Search - prominently placed */}
-            <div className="flex-1 max-w-md">
-              <div className="flex gap-2">
+            <div className="flex-1 basis-[18rem] min-w-[16rem] max-w-md">
+              <div className="flex gap-x-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <Input
                     placeholder="Search any address..."
+                    aria-label="Search any address"
                     value={addressSearchTerm}
                     onChange={(e) => setAddressSearchTerm(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddressSearch()}
@@ -641,6 +669,7 @@ export default function LocationsMapView() {
                   disabled={geocodeMutation.isPending || !addressSearchTerm.trim()}
                   size="sm"
                   className="h-9"
+                  aria-label="Find address on map"
                 >
                   {geocodeMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -649,7 +678,7 @@ export default function LocationsMapView() {
                   )}
                 </Button>
                 {searchedLocation && (
-                  <Button variant="ghost" size="sm" onClick={clearSearch} className="h-9 px-2">
+                  <Button variant="ghost" size="sm" onClick={clearSearch} className="h-9 px-2" aria-label="Clear address search">
                     <X className="w-4 h-4" />
                   </Button>
                 )}
@@ -657,8 +686,8 @@ export default function LocationsMapView() {
             </div>
 
             {/* Visibility toggles */}
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-x-2">
                 <Checkbox
                   id="show-hosts"
                   checked={showHosts}
@@ -669,19 +698,19 @@ export default function LocationsMapView() {
                   Hosts
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-x-2">
                 <Checkbox
                   id="show-recipients"
                   checked={showRecipients}
                   onCheckedChange={(checked) => setShowRecipients(checked === true)}
                 />
                 <Label htmlFor="show-recipients" className="text-sm flex items-center gap-1 cursor-pointer">
-                  <span className="w-3 h-3 rounded-full bg-purple-500"></span>
+                  <span className="w-3 h-3 rounded-full bg-brand-light-blue"></span>
                   Recipients
                 </Label>
               </div>
               {canViewDrivers && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-x-2">
                   <Checkbox
                     id="show-drivers"
                     checked={showDrivers}
@@ -695,7 +724,7 @@ export default function LocationsMapView() {
                 </div>
               )}
               {canViewVolunteers && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-x-2">
                   <Checkbox
                     id="show-volunteers"
                     checked={showVolunteers}
@@ -718,7 +747,7 @@ export default function LocationsMapView() {
         <div
           data-tour="host-list-panel"
           className={`
-            ${isPanelOpen ? 'w-96' : 'w-0'}
+            ${isPanelOpen ? 'w-[min(24rem,calc(100%-3rem))]' : 'w-0'}
             transition-all duration-300 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col overflow-hidden
           `}
         >
@@ -785,8 +814,12 @@ export default function LocationsMapView() {
                 ))}
               </TabsList>
 
+              {/* Each tab panel sets data-[state=active]:bg-white/text-gray-900:
+                  mobile-responsive.css paints every [data-state="active"] element
+                  teal with white text at <=640px (meant for tab buttons), which
+                  turned the whole list teal on phones. */}
               {/* Hosts Tab */}
-              <TabsContent value="hosts" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'hosts' ? 'hidden' : ''}`}>
+              <TabsContent value="hosts" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'hosts' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -837,7 +870,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Recipients Tab */}
-              <TabsContent value="recipients" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'recipients' ? 'hidden' : ''}`}>
+              <TabsContent value="recipients" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'recipients' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -855,7 +888,7 @@ export default function LocationsMapView() {
                       <Card
                         key={recipient.id}
                         className={`cursor-pointer hover:shadow-md transition-all ${
-                          selectedId === `recipient-${recipient.id}` ? 'ring-2 ring-purple-500 bg-purple-50' : ''
+                          selectedId === `recipient-${recipient.id}` ? 'ring-2 ring-brand-primary bg-brand-tint' : ''
                         }`}
                         onClick={() => handleRecipientClick(recipient)}
                       >
@@ -876,7 +909,7 @@ export default function LocationsMapView() {
                           {recipient.address && (
                             <div className="text-sm text-gray-500 mt-1 truncate">📍 {recipient.address}</div>
                           )}
-                          {recipient.estimatedWeeklySandwiches && (
+                          {!!recipient.estimatedWeeklySandwiches && (
                             <div className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                               <Package className="w-3 h-3" />
                               ~{recipient.estimatedWeeklySandwiches} sandwiches/week
@@ -893,7 +926,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Drivers Tab */}
-              <TabsContent value="drivers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'drivers' ? 'hidden' : ''}`}>
+              <TabsContent value="drivers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'drivers' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -942,7 +975,7 @@ export default function LocationsMapView() {
               </TabsContent>
 
               {/* Volunteers Tab */}
-              <TabsContent value="volunteers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 ${activeTab !== 'volunteers' ? 'hidden' : ''}`}>
+              <TabsContent value="volunteers" forceMount className={`flex-1 flex flex-col overflow-hidden m-0 min-h-0 data-[state=active]:bg-white data-[state=active]:text-gray-900 ${activeTab !== 'volunteers' ? 'hidden' : ''}`}>
                 <div className="p-3 border-b flex-shrink-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -996,15 +1029,21 @@ export default function LocationsMapView() {
         <Button
           variant="outline"
           size="sm"
-          className="absolute top-1/2 transform -translate-y-1/2 z-[1000] rounded-r-lg rounded-l-none shadow-md transition-all duration-300"
-          style={{ left: isPanelOpen ? '384px' : '0' }}
+          className="absolute top-1/2 transform -translate-y-1/2 z-[1001] rounded-r-lg rounded-l-none shadow-md transition-all duration-300"
+          // Matches the panel width, so the button stays on screen (3rem strip) on phones.
+          style={{ left: isPanelOpen ? 'min(24rem, calc(100% - 3rem))' : '0' }}
           onClick={() => setIsPanelOpen(!isPanelOpen)}
+          aria-label={isPanelOpen ? 'Hide list' : 'Show list'}
+          aria-expanded={isPanelOpen}
         >
           {isPanelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </Button>
 
         {/* Map */}
-        <div className="flex-1 relative min-h-0 min-w-0" data-tour="host-map-container">
+        {/* overflow-hidden: with the panel open on a phone the map is a narrow
+            strip, and its legend overflowed left over the list and the
+            panel toggle, blocking taps on it. */}
+        <div className="flex-1 relative min-h-0 min-w-0 overflow-hidden" data-tour="host-map-container">
           <MapContainer
             center={initialMapCenter}
             zoom={11}
@@ -1013,6 +1052,7 @@ export default function LocationsMapView() {
             <MapController center={mapCenter} zoom={mapZoom} selectedId={selectedId} flyKey={flyKey} markerRefs={markerRefs} />
             <FitBoundsOnLoad hosts={filteredHosts} />
             <MapClickHandler onMapClick={() => setSelectedId(null)} />
+            <InvalidateSizeOnResize />
             <BaseMapTiles />
 
             {/* Host Markers */}
@@ -1047,7 +1087,7 @@ export default function LocationsMapView() {
                       {contact.phone && (
                         <div className="flex items-center gap-1 text-sm text-gray-600">
                           <Phone className="w-3 h-3" />
-                          <a href={`tel:${contact.phone}`} className="hover:text-blue-600">{contact.phone}</a>
+                          <a href={`tel:${contact.phone}`} className="hover:text-blue-600">{formatPhoneDisplay(contact.phone)}</a>
                         </div>
                       )}
                       {contact.email && (
@@ -1091,14 +1131,14 @@ export default function LocationsMapView() {
               >
                 <Popup>
                   <div className="p-2 min-w-[180px]">
-                    <div className="font-semibold text-purple-600 mb-1">{recipient.name}</div>
+                    <div className="font-semibold text-brand-primary mb-1">{recipient.name}</div>
                     {getRecipientDisplayRegion(recipient) && (
                       <Badge variant="outline" className="mb-2 text-sm">{getRecipientDisplayRegion(recipient)}</Badge>
                     )}
                     {recipient.address && (
                       <div className="text-sm text-gray-600 mb-2">{recipient.address}</div>
                     )}
-                    {recipient.estimatedWeeklySandwiches && (
+                    {!!recipient.estimatedWeeklySandwiches && (
                       <div className="text-sm text-gray-600 mb-2">
                         <Package className="inline w-3 h-3 mr-1" />
                         ~{recipient.estimatedWeeklySandwiches} sandwiches/week
@@ -1107,7 +1147,7 @@ export default function LocationsMapView() {
                     {recipient.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${recipient.phone}`} className="hover:text-purple-600">{recipient.phone}</a>
+                        <a href={`tel:${recipient.phone}`} className="hover:text-brand-primary">{formatPhoneDisplay(recipient.phone)}</a>
                       </div>
                     )}
                     {searchedLocation && (
@@ -1115,7 +1155,7 @@ export default function LocationsMapView() {
                         href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(searchedLocation.address)}&destination=${encodeURIComponent(recipient.address || `${recipient.latitude},${recipient.longitude}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-sm text-purple-600 hover:text-purple-800 font-medium mt-2 pt-2 border-t border-gray-200"
+                        className="flex items-center gap-1 text-sm text-brand-primary hover:text-brand-ink font-medium mt-2 pt-2 border-t border-gray-200"
                       >
                         <Navigation className="w-3 h-3" />
                         Get Directions
@@ -1157,7 +1197,7 @@ export default function LocationsMapView() {
                     {driver.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${driver.phone}`} className="hover:text-yellow-700">{driver.phone}</a>
+                        <a href={`tel:${driver.phone}`} className="hover:text-yellow-700">{formatPhoneDisplay(driver.phone)}</a>
                       </div>
                     )}
                     {driver.email && (
@@ -1200,7 +1240,7 @@ export default function LocationsMapView() {
                     {volunteer.phone && (
                       <div className="flex items-center gap-1 text-sm text-gray-600 pt-2 border-t border-gray-200">
                         <Phone className="w-3 h-3" />
-                        <a href={`tel:${volunteer.phone}`} className="hover:text-amber-700">{volunteer.phone}</a>
+                        <a href={`tel:${volunteer.phone}`} className="hover:text-amber-700">{formatPhoneDisplay(volunteer.phone)}</a>
                       </div>
                     )}
                     {volunteer.email && (
@@ -1239,7 +1279,7 @@ export default function LocationsMapView() {
                 <span>Hosts ({hosts.length})</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
-                <span className="w-3 h-3 rounded-full bg-purple-500"></span>
+                <span className="w-3 h-3 rounded-full bg-brand-light-blue"></span>
                 <span>Recipients ({recipientsWithCoords.length})</span>
               </div>
               {canViewDrivers && (

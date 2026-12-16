@@ -160,7 +160,7 @@ export function AiDateSuggestionDialog({
             <h3 className="font-semibold text-sm sm:text-sm mb-2 text-gray-700 dark:text-gray-300">Event Details</h3>
             <p className="text-sm sm:text-base">
               <span className="font-medium">{eventRequest.organizationName}</span>
-              {eventRequest.estimatedSandwichCount && eventRequest.estimatedSandwichCount > 0 && (
+              {!!eventRequest.estimatedSandwichCount && eventRequest.estimatedSandwichCount > 0 && (
                 <span className="text-gray-600 dark:text-gray-400 text-sm sm:text-sm">
                   {' '}• ~{eventRequest.estimatedSandwichCount.toLocaleString()} sandwiches
                 </span>

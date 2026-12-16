@@ -17,7 +17,9 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
+import { usePageSession } from '@/hooks/usePageSession';
 /**
  * Parse a date string as a local date to avoid timezone shift issues.
  * Timestamps are stripped of their time component to avoid timezone shifts.
@@ -41,6 +43,14 @@ export function MobileEventDetail() {
   const [, navigate] = useLocation();
   const [, params] = useRoute('/events/:id');
   const eventId = params?.id;
+
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Mobile',
+    page: 'Mobile Event Detail',
+    itemDescription: eventId ? `Event #${eventId}` : undefined,
+    itemId: eventId,
+  });
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Fetch event details - use hierarchical queryKey for cache invalidation
@@ -210,7 +220,7 @@ export function MobileEventDetail() {
                   className="flex items-center gap-2 text-brand-primary"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>{event.phone}</span>
+                  <span>{formatPhoneDisplay(event.phone)}</span>
                 </a>
               )}
               {event.email && (
@@ -227,7 +237,7 @@ export function MobileEventDetail() {
         )}
 
         {/* Sandwiches */}
-        {event.estimatedSandwichCount && (
+        {!!event.estimatedSandwichCount && (
           <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
             <div className="flex items-center gap-2">
               <Sandwich className="w-5 h-5 text-brand-primary" />

@@ -1,0 +1,6 @@
+/* react-pdf's TextLayer.css sets the PDF search highlight to magenta.
+   Use the brand light teal instead (see scripts/check-brand-colors.mjs).
+   Doubled :root so this wins regardless of stylesheet order. */
+:root:root {
+  --highlight-bg-color: rgba(71, 179, 203, 1);
+}

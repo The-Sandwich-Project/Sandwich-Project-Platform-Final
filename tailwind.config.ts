@@ -104,6 +104,10 @@ export default {
           'dark-gray': 'hsl(24 5% 38%)' /* #605251 */,
           'light-gray': 'hsl(0 0% 82%)' /* #D1D3D4 */,
           navy: '#1A2332',
+          // Badge/tag/card text (and the Yearly Calendar Leadership pill), and the
+          // pale tint behind badges and tags. See scripts/check-brand-colors.mjs.
+          ink: '#114154',
+          tint: '#E9EFF3',
         },
         sidebar: {
           DEFAULT: 'hsl(var(--sidebar-background))',

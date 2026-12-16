@@ -28,6 +28,7 @@ import {
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface LocationBreakdown {
   location: string;
   individual: number;
@@ -64,6 +65,12 @@ interface WeeklyReportResponse {
 }
 
 export default function WeeklyCollectionsReport() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Analytics',
+    page: 'Weekly Collections Report',
+  });
+
   const [startDate, setStartDate] = useState(() => {
     // Default to 3 months ago
     const date = new Date();
@@ -717,9 +724,9 @@ export default function WeeklyCollectionsReport() {
                     <p className="text-sm text-rose-700 font-medium">Ham</p>
                     <p className="text-xl font-bold text-rose-900">{data.grandTotalSandwichTypes.ham.toLocaleString()}</p>
                   </div>
-                  <div className="p-3 bg-violet-50 rounded-lg border border-violet-200">
-                    <p className="text-sm text-violet-700 font-medium">PB&J</p>
-                    <p className="text-xl font-bold text-violet-900">{data.grandTotalSandwichTypes.pbj.toLocaleString()}</p>
+                  <div className="p-3 bg-brand-tint rounded-lg border border-brand-light-blue/50">
+                    <p className="text-sm text-brand-ink font-medium">PB&J</p>
+                    <p className="text-xl font-bold text-brand-ink">{data.grandTotalSandwichTypes.pbj.toLocaleString()}</p>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                     <p className="text-sm text-slate-700 font-medium">Other/Generic</p>

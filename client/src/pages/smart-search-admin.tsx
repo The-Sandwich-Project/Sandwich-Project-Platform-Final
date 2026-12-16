@@ -65,6 +65,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface SearchableFeature {
   id: string;
   title: string;
@@ -127,6 +128,12 @@ interface QualityMetric {
 }
 
 export default function SmartSearchAdmin() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Administration',
+    page: 'SmartSearch AI',
+  });
+
   const { user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('overview');
@@ -361,8 +368,8 @@ export default function SmartSearchAdmin() {
     <div className="space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-purple-100">
-          <Sparkles className="w-6 h-6 text-purple-600" />
+        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-brand-tint">
+          <Sparkles className="w-6 h-6 text-brand-primary" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
@@ -422,10 +429,10 @@ export default function SmartSearchAdmin() {
                         {embeddingStatus.withEmbeddings}
                       </div>
                     </div>
-                    <div className="p-4 bg-purple-50 rounded-lg">
+                    <div className="p-4 bg-brand-tint rounded-lg">
                       <div className="text-sm text-gray-600 mb-1">Coverage</div>
                       <div className="flex items-center gap-2">
-                        <div className="text-2xl font-bold text-purple-600">
+                        <div className="text-2xl font-bold text-brand-primary">
                           {embeddingStatus.percentage}%
                         </div>
                         <Badge

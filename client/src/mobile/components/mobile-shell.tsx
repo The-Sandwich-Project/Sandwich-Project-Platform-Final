@@ -1,3 +1,4 @@
+import { WorkTimerBanner } from '@/components/work-log/WorkTimer';
 import { ReactNode } from 'react';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { MobileHeader } from './mobile-header';
@@ -8,6 +9,7 @@ interface MobileShellProps {
   showBack?: boolean;
   showNav?: boolean;
   showHeader?: boolean;
+  showWorkTimer?: boolean;
   onBack?: () => void;
   rightAction?: ReactNode;
   headerActions?: ReactNode;
@@ -23,6 +25,7 @@ export function MobileShell({
   showBack = false,
   showNav = true,
   showHeader = true,
+  showWorkTimer = true,
   onBack,
   rightAction,
   headerActions,
@@ -32,15 +35,17 @@ export function MobileShell({
       {/* Safe area padding for notched devices */}
       <div className="safe-area-top bg-white dark:bg-slate-800" style={{ paddingTop: 'env(safe-area-inset-top)' }} />
 
-      {/* Header */}
-      {showHeader && (
-        <MobileHeader
-          title={title}
-          showBack={showBack}
-          onBack={onBack}
-          rightAction={rightAction || headerActions}
-        />
-      )}
+      <div className="sticky top-0 z-40">
+        {showHeader && (
+          <MobileHeader
+            title={title}
+            showBack={showBack}
+            onBack={onBack}
+            rightAction={rightAction || headerActions}
+          />
+        )}
+        {showWorkTimer && <WorkTimerBanner href="/work-log" />}
+      </div>
 
       {/* Main content area - scrollable */}
       <main

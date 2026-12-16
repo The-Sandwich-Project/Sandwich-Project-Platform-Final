@@ -31,6 +31,8 @@ interface CatalogCard {
   latestRequestDate: Date;
   latestActivityDate: Date | null;
   hasHostedEvent: boolean;
+  /** Derived status of every request on this card (for the org relationship). */
+  requestStatuses: string[];
   totalSandwiches: number;
   actualSandwichTotal: number;
   actualEventCount: number;
@@ -336,6 +338,7 @@ function createEmptyCard(overrides: Partial<CatalogCard>): CatalogCard {
     latestRequestDate: new Date(),
     latestActivityDate: null,
     hasHostedEvent: false,
+    requestStatuses: [],
     totalSandwiches: 0,
     actualSandwichTotal: 0,
     actualEventCount: 0,
@@ -461,6 +464,7 @@ export function buildCatalog(
     }
 
     const derivedStatus = deriveStatus(request);
+    card.requestStatuses.push(derivedStatus);
     if (isCompletedStatus(derivedStatus)) {
       card.completedEventsFromRequests += 1;
       card.hasHostedEvent = true;
@@ -529,6 +533,7 @@ export function buildCatalog(
       partnerCard.totalRequests += 1;
 
       const derivedStatus = deriveStatus(request);
+      partnerCard.requestStatuses.push(derivedStatus);
       if (isCompletedStatus(derivedStatus)) {
         partnerCard.completedEventsFromRequests += 1;
         partnerCard.hasHostedEvent = true;
@@ -762,6 +767,7 @@ export function buildCatalog(
           status: card.latestStatus,
           totalRequests: card.totalRequests,
           hasHostedEvent: card.hasHostedEvent,
+          requestStatuses: card.requestStatuses,
           totalSandwiches: card.totalSandwiches,
           actualSandwichTotal: card.actualSandwichTotal,
           actualEventCount: card.actualEventCount,

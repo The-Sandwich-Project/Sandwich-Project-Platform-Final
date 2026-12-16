@@ -17,6 +17,7 @@ import { applyPatchResponseToCache } from '@/lib/queryClient';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
 import { getDriverCoverage } from '@shared/driver-coverage';
 import { eventDateTime } from '@/lib/date-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface MissingDriversModalProps {
   open: boolean;
@@ -211,7 +212,7 @@ export default function MissingDriversModal({
                       {event.phone && (
                         <div>
                           <span className="font-medium text-gray-700">Phone:</span>
-                          <span className="text-gray-900 ml-2">{event.phone}</span>
+                          <span className="text-gray-900 ml-2">{formatPhoneDisplay(event.phone)}</span>
                         </div>
                       )}
                     </div>

@@ -95,7 +95,7 @@ export default function AddMeetingModal({
       <DialogContent className="w-[95vw] max-w-2xl max-h-[85vh] flex flex-col p-4 sm:p-6">
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center">
-            <Plus className="text-purple-500 mr-2 w-5 h-5" />
+            <Plus className="text-brand-primary mr-2 w-5 h-5" />
             Add Meeting Minutes
           </DialogTitle>
         </DialogHeader>
@@ -149,7 +149,7 @@ export default function AddMeetingModal({
                   <SelectItem value="blue">Blue</SelectItem>
                   <SelectItem value="green">Green</SelectItem>
                   <SelectItem value="amber">Amber</SelectItem>
-                  <SelectItem value="purple">Purple</SelectItem>
+                  <SelectItem value="light-teal">Light teal</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -178,7 +178,7 @@ export default function AddMeetingModal({
               <Button
                 type="submit"
                 disabled={addMeetingMutation.isPending}
-                className="bg-purple-600 hover:bg-purple-700 text-white"
+                className="bg-brand-primary hover:bg-brand-primary-dark text-white"
               >
                 {addMeetingMutation.isPending
                   ? 'Adding...'

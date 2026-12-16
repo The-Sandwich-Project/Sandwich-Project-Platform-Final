@@ -17,7 +17,9 @@ import { PullToRefresh } from '../components/pull-to-refresh';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
+import { EventIntakeTrainingGuide } from '@/components/resources/EventIntakeTrainingGuide';
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface Resource {
   id: number;
   title: string;
@@ -45,6 +47,12 @@ const CATEGORIES = [
  * Mobile resources screen
  */
 export function MobileResources() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Mobile',
+    page: 'Mobile Resources',
+  });
+
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -177,6 +185,8 @@ export function MobileResources() {
         {/* Resources list */}
         <PullToRefresh onRefresh={async () => { await refetch(); }} className="flex-1 overflow-y-auto">
           <div className="p-4 space-y-3">
+            {/* Same read-only intake guide as desktop Resources (it isn't a saved resource, so /api/resources never lists it). */}
+            <EventIntakeTrainingGuide />
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="bg-white dark:bg-slate-800 rounded-xl p-4 animate-pulse">

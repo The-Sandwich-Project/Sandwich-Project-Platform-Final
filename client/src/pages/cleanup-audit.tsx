@@ -212,7 +212,7 @@ export default function CleanupAudit() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-purple-500" />
+            <AlertCircle className="w-5 h-5 text-brand-primary" />
             "Groups" Entries Status
           </CardTitle>
           <CardDescription>
@@ -275,7 +275,7 @@ export default function CleanupAudit() {
             </p>
           </div>
           <div>
-            <h4 className="font-semibold mb-1">Groups Entries (Purple)</h4>
+            <h4 className="font-semibold mb-1">Groups Entries (Teal)</h4>
             <p className="text-gray-700">
               Fix #2 (still active) ensures "Groups" entries don't have individual counts. If any are found,
               they should be corrected by running the cleanup again (only Fix #2 will execute).

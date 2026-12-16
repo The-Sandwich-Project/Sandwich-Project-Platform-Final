@@ -476,7 +476,7 @@ export function AdminOverviewTab({ eventRequests }: AdminOverviewTabProps) {
                                         {event.eventAddress}
                                       </a>
                                     )}
-                                    {event.estimatedSandwichCount && (
+                                    {!!event.estimatedSandwichCount && (
                                       <div className="flex items-center gap-1">
                                         <span className="text-base">🥪</span> {event.estimatedSandwichCount} sandwiches
                                       </div>

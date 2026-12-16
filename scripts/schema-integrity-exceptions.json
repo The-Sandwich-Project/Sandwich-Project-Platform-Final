@@ -25,5 +25,6 @@
   "stream_channels.channel_id": "Stream Chat's own channel id (external service).",
   "stream_messages.stream_message_id": "Stream Chat's own message id (external service).",
   "stream_threads.stream_thread_id": "Stream Chat's own thread id (external service).",
-  "dashboard_documents.document_id": "References an entry in the adminDocuments array in client code, not a database table."
+  "dashboard_documents.document_id": "References an entry in the adminDocuments array in client code, not a database table.",
+  "event_requests.planning_sheet_sync_id": "Row ID (UUID) from the planning Google Sheet's sync_id column, not a database row."
 }

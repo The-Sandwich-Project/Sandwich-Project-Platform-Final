@@ -36,6 +36,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 interface ScheduledCardCompactProps {
   request: EventRequest;
@@ -397,7 +398,7 @@ export const ScheduledCardCompact: React.FC<ScheduledCardCompactProps> = ({
                     <div className="flex items-center gap-2">
                       <Phone className="w-3 h-3 text-gray-500" />
                       <a href={`tel:${request.contactPhone}`} className="text-blue-600 hover:underline">
-                        {request.contactPhone}
+                        {formatPhoneDisplay(request.contactPhone)}
                       </a>
                     </div>
                   )}

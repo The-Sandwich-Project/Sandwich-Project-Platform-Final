@@ -40,7 +40,7 @@ export default function OnboardingChallengeButton({
             isComplete
               ? 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600'
               : hasIncompleteItems
-                ? 'bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 animate-pulse'
+                ? 'bg-gradient-to-r from-blue-500 to-brand-primary hover:from-blue-600 hover:to-brand-primary-dark animate-pulse'
                 : 'bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700'
           } text-white shadow-lg`}
           size="sm"

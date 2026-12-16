@@ -4,6 +4,7 @@ import {
   newSheetRow,
   resolvePlanningHeaders,
   toLogicalRow,
+  proposalTabMismatch,
 } from '../../server/services/planning-sheet-headers';
 import {
   attendeeLine,
@@ -45,6 +46,25 @@ describe('planning sheet columns are found by header', () => {
     expect(map.columns.get(27)).toBe(27); // AB Planning/Contact Notes
     expect(map.columns.get(26)).toBe(54); // sync_id far right (BC)
     expect(map.columns.has(16)).toBe(false); // no Toolkit Sent column any more
+  });
+
+  it('maps the "Preliminary 2027" headers to the same columns', () => {
+    const headers2027 = [
+      'Date', 'Day of Week', 'Group Name', 'Event Start time', 'Event end time', 'Pick up time',
+      'Pick up next day? ', 'ALL DETAILS', 'Van Needed?', 'Van Needed For?', 'TSP Shopping',
+      'Volunteer/Driver needed', 'Estimate # sandwiches', 'Sandwich Type', 'Final # sandwiches made',
+      'Total in App?', 'Social Post', 'Contact Name', 'Email Address', 'Contact Cell Number',
+      'TSP Contact', 'Address', 'Planned Recipient/Host Home', 'After Event Notes',
+      'Cancelled/\nPostponed', 'Notes', "Add'l Notes", 'Waiting On',
+      ...new Array(20).fill(''), 'Event ID', // AW
+    ];
+    const live = resolvePlanningHeaders(LIVE_HEADERS);
+    const map = resolvePlanningHeaders(headers2027);
+    for (const [logical, col] of live.columns) {
+      if (logical === 26) continue; // the ID column moved: checked below
+      expect([logical, map.columns.get(logical)]).toEqual([logical, col]);
+    }
+    expect(map.columns.get(26)).toBe(48); // "Event ID" in AW
   });
 
   it('still reads the old headers', () => {
@@ -159,5 +179,17 @@ describe('#609 review fixes', () => {
     expect(writable).toEqual(expect.arrayContaining([0, 1, 2]));
     expect(writable).not.toContain(28); // TSP shopping
     expect(writable).not.toContain(16); // Toolkit Sent is the sheet's
+  });
+});
+
+describe('proposals are only applied to the tab they were made for', () => {
+  it('refuses a 2026 proposal once the app writes to the 2027 tab', () => {
+    expect(proposalTabMismatch('2026 Groups', 'Preliminary 2027')).toMatch(/"2026 Groups" tab/);
+  });
+  it('allows the same tab, ignoring case and spacing', () => {
+    expect(proposalTabMismatch('Preliminary 2027', 'preliminary 2027 ')).toBeNull();
+  });
+  it('allows a proposal with no saved tab', () => {
+    expect(proposalTabMismatch(null, 'Preliminary 2027')).toBeNull();
   });
 });

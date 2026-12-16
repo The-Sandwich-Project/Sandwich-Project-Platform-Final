@@ -447,7 +447,7 @@ export default function ProjectList() {
                             {new Date(project.dueDate).toLocaleDateString()}
                           </span>
                         )}
-                        {project.estimatedHours && (
+                        {!!project.estimatedHours && (
                           <span>Est: {project.estimatedHours}h</span>
                         )}
                       </div>
@@ -945,7 +945,7 @@ export default function ProjectList() {
                           Due: {new Date(project.dueDate).toLocaleDateString()}
                         </span>
                       )}
-                      {project.estimatedHours && (
+                      {!!project.estimatedHours && (
                         <span>Est: {project.estimatedHours}h</span>
                       )}
                     </div>
@@ -1357,7 +1357,7 @@ export default function ProjectList() {
                           Due: {new Date(project.dueDate).toLocaleDateString()}
                         </span>
                       )}
-                      {project.estimatedHours && (
+                      {!!project.estimatedHours && (
                         <span>Est: {project.estimatedHours}h</span>
                       )}
                     </div>
