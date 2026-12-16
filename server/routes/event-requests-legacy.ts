@@ -42,7 +42,12 @@ function upcomingDayRange(days: number): { start: string; end: string } {
 }
 import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
-import { eventRequestPatchSchema } from '@shared/event-request-patch';
+import {
+  eventPatchIssues,
+  patchValidationError,
+  patchValidationMode,
+  type PatchIssue,
+} from '../utils/event-patch-validation';
 import { requirePermission } from '../middleware/auth';
 import { isAuthenticated } from '../auth';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
@@ -2848,38 +2853,6 @@ router.patch(
       // Each entry: { field: 'fieldName', reason: 'human-readable explanation' }
       const droppedFields: Array<{ field: string; reason: string }> = [];
 
-      // SHADOW VALIDATION (save-path consolidation PR-A — log-only, never rejects).
-      // Parse the incoming body against the shared eventRequestPatchSchema and log
-      // any violations so we can see what real payloads would fail BEFORE enforcement
-      // is turned on (see docs/event-request-save-path-consolidation.md). safeParse
-      // never throws and the result is intentionally discarded — this cannot affect
-      // the save. Set EVENT_PATCH_SHADOW_VALIDATION=off to silence.
-      if (process.env.EVENT_PATCH_SHADOW_VALIDATION !== 'off') {
-        try {
-          const shadow = eventRequestPatchSchema.safeParse(updates);
-          if (!shadow.success) {
-            const issues = shadow.error.issues.map((issue) => ({
-              path: issue.path.join('.') || '(root)',
-              code: issue.code,
-              message: issue.message,
-            }));
-            logger.warn(
-              `[PATCH /:id] SHADOW VALIDATION: event ${id} body would fail eventRequestPatchSchema (${issues.length} issue(s)): ${JSON.stringify(issues)}`
-            );
-          }
-        } catch (shadowError) {
-          // Defensive: a bug in shadow validation must never break a real save.
-          // Serialize the error into the message string — passing an Error as a
-          // second arg to the production logger loses the stack and can render as
-          // "{}" (Error's own props are non-enumerable).
-          const detail =
-            shadowError instanceof Error
-              ? `${shadowError.message}${shadowError.stack ? `\n${shadowError.stack}` : ''}`
-              : String(shadowError);
-          logger.warn(`[PATCH /:id] SHADOW VALIDATION threw (ignored): ${detail}`);
-        }
-      }
-
       // DEBUG: Log department field specifically
       logger.info(`[PATCH /:id] DEPARTMENT DEBUG: department in updates = "${updates.department}", type = ${typeof updates.department}`);
       // DEBUG: Log van driver fields
@@ -2959,6 +2932,33 @@ router.patch(
           error: 'EVENT_NOT_FOUND',
           details: 'The event request may have been deleted or the ID is incorrect. Please refresh the page and try again.'
         });
+      }
+
+      // Value rules for edits (save-path PR-C). EVENT_PATCH_VALIDATION=shadow
+      // (default) only logs; =enforce refuses the save. Cross-field rules use the
+      // saved event for the side that isn't being sent. See
+      // server/utils/event-patch-validation.ts.
+      const patchMode = patchValidationMode();
+      if (patchMode !== 'off') {
+        let patchIssues: PatchIssue[] = [];
+        try {
+          patchIssues = eventPatchIssues(updates, originalEvent as Record<string, unknown>);
+        } catch (validationError) {
+          // A bug in the checker must never block a save.
+          const detail =
+            validationError instanceof Error
+              ? `${validationError.message}${validationError.stack ? `\n${validationError.stack}` : ''}`
+              : String(validationError);
+          logger.warn(`[PATCH /:id] PATCH VALIDATION threw (ignored): ${detail}`);
+        }
+        if (patchIssues.length > 0) {
+          logger.warn(
+            `[PATCH /:id] PATCH VALIDATION (${patchMode}): event ${id} edit breaks ${patchIssues.length} rule(s): ${JSON.stringify(patchIssues)}`
+          );
+          if (patchMode === 'enforce') {
+            return res.status(400).json(patchValidationError(patchIssues));
+          }
+        }
       }
 
       // Process pickup time fields for data migration
