@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { eventRequests } from '@shared/schema';
 
 /**
@@ -36,7 +36,7 @@ const AUTO_COMPLETABLE = or(
 export const notSoftDeleted = isNull(eventRequests.deletedAt);
 
 /** `column` is a calendar day strictly before `todayKey` ('YYYY-MM-DD', Eastern). */
-const dayBefore = (column: typeof eventRequests.scheduledEventDate, todayKey: string): SQL =>
+const dayBefore = (column: AnyColumn, todayKey: string): SQL =>
   sql`${column} < ${todayKey}::date`;
 
 /** Values to write when a job completes an event: the status and when it changed. */

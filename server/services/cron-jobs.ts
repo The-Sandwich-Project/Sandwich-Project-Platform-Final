@@ -19,7 +19,6 @@ import { generateImpactReport, saveImpactReport } from './ai-impact-reports';
 import { processWeeklyDigests } from './weekly-digest-service';
 import { isNotificationSuppressed } from '../utils/notification-suppression';
 import { nightlyAutoCompleteWhere, nightlyAutoCompleteRowWhere, autoCompleteValues } from '../utils/auto-complete-eligibility';
-import { getTodayString } from '../../shared/date-utils';
 import { processAdminWeeklyDigest, processAdminWeeklySms } from './admin-weekly-digest-service';
 import { processPredictionAlerts } from './prediction-alert-service';
 import { processCheckInReminders, isCheckInReminderDryRun } from './check-in-reminder-service';
