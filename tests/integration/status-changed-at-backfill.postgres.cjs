@@ -20,7 +20,7 @@ async function loadBackfill() {
 }
 
 test('fills completed events from the audit log, else the night after the event', async () => {
-  const { planStatusChangedAtBackfill, applyStatusChangedAtBackfill } = await loadBackfill();
+  const { planStatusChangedAtBackfill, applyStatusChangedAtBackfill, undoStatusChangedAtBackfill } = await loadBackfill();
   const pg = new PGlite();
   const query = (text, params) => pg.query(text, params);
   try {
@@ -78,7 +78,10 @@ test('fills completed events from the audit log, else the night after the event'
 
     // Someone completes #2 by hand between the plan and the apply: theirs is kept.
     await pg.exec(`UPDATE event_requests SET status_changed_at = '2026-12-16 14:00' WHERE id = 2`);
-    assert.equal(await applyStatusChangedAtBackfill(query, plan.rows), 5);
+    const filled = await applyStatusChangedAtBackfill(query, plan.rows);
+    // #2 isn't in the undo list, so an undo can't wipe the real value.
+    assert.deepEqual(filled.map((r) => r.id), [1, 3, 4, 8, 9]);
+    assert.equal(filled[0].value, '2026-03-05 14:00:00');
 
     const after = (await pg.query(`SELECT id, status_changed_at::text AS v FROM event_requests ORDER BY id`)).rows;
     assert.deepEqual(
@@ -99,7 +102,29 @@ test('fills completed events from the audit log, else the night after the event'
     // Running it again changes nothing.
     const again = await planStatusChangedAtBackfill(query, now);
     assert.equal(again.rows.length, 0);
-    assert.equal(await applyStatusChangedAtBackfill(query, again.rows), 0);
+    assert.deepEqual(await applyStatusChangedAtBackfill(query, again.rows), []);
+
+    // Undo: #3 got a real status change since the backfill, so it's kept;
+    // everything else the backfill wrote goes back to empty, and nothing else moves.
+    await pg.exec(`UPDATE event_requests SET status_changed_at = '2026-12-16 14:30' WHERE id = 3`);
+    assert.equal(await undoStatusChangedAtBackfill(query, filled), 4);
+    const undone = (await pg.query(`SELECT id, status_changed_at::text AS v FROM event_requests ORDER BY id`)).rows;
+    assert.deepEqual(
+      Object.fromEntries(undone.map((r) => [r.id, r.v])),
+      {
+        1: null,
+        2: '2026-12-16 14:00:00',
+        3: '2026-12-16 14:30:00',
+        4: null,
+        5: null,
+        6: '2026-03-03 10:00:00',
+        7: null,
+        8: null,
+        9: null,
+      },
+    );
+    // Undoing twice changes nothing.
+    assert.equal(await undoStatusChangedAtBackfill(query, filled), 0);
   } finally {
     await pg.close();
   }

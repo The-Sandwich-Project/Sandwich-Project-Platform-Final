@@ -88,21 +88,42 @@ export async function planStatusChangedAtBackfill(query: Query, now: Date): Prom
 }
 
 /**
- * Writes the plan. Only rows still empty are touched, so an event someone
- * changed since the plan was made keeps its real value. Returns how many
- * were filled.
+ * Writes the plan in one statement. Only rows still completed and still empty
+ * are touched, so an event someone changed since the plan was made keeps its
+ * real value. Returns the rows actually filled (the only ones an undo may clear).
  */
-export async function applyStatusChangedAtBackfill(query: Query, rows: BackfillRow[]): Promise<number> {
-  if (rows.length === 0) return 0;
+export async function applyStatusChangedAtBackfill(query: Query, rows: BackfillRow[]): Promise<BackfillRow[]> {
+  if (rows.length === 0) return [];
   const result = await query(
     `UPDATE event_requests er
         SET status_changed_at = v.value::timestamp
-       FROM unnest($1::int[], $2::text[]) AS v(id, value)
+       FROM unnest($1::int[], $2::text[], $3::text[]) AS v(id, value, source)
       WHERE er.id = v.id
         AND er.status = 'completed'
         AND er.status_changed_at IS NULL
+      RETURNING er.id, v.source, er.status_changed_at::text AS value`,
+    [rows.map((r) => r.id), rows.map((r) => r.value), rows.map((r) => r.source)],
+  );
+  return result.rows
+    .map((r) => ({ id: Number(r.id), source: r.source as BackfillSource, value: r.value as string }))
+    .sort((a, b) => a.id - b.id);
+}
+
+/**
+ * Reverses an apply: clears status_changed_at only where it still holds the
+ * value the backfill wrote, so a real status change made since is kept.
+ * Returns how many were cleared.
+ */
+export async function undoStatusChangedAtBackfill(query: Query, filled: BackfillRow[]): Promise<number> {
+  if (filled.length === 0) return 0;
+  const result = await query(
+    `UPDATE event_requests er
+        SET status_changed_at = NULL
+       FROM unnest($1::int[], $2::text[]) AS v(id, value)
+      WHERE er.id = v.id
+        AND er.status_changed_at = v.value::timestamp
       RETURNING er.id`,
-    [rows.map((r) => r.id), rows.map((r) => r.value)],
+    [filled.map((r) => r.id), filled.map((r) => r.value)],
   );
   return result.rows.length;
 }
