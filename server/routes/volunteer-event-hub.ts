@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { eq, and, or, gte, inArray, sql, desc, isNull } from 'drizzle-orm';
 import { db, withTransaction } from '../db';
 import { createHubSignups, setHubSignupStatus } from '../services/volunteer-hub-writes';
+import { detailsPatchForIdChanges } from '@shared/assignment-details';
 import {
   eventRequests,
   eventVolunteerDeclines,
@@ -2068,6 +2069,12 @@ router.patch('/signup/:signupId/role', isAuthenticated, async (req: Authenticate
           assignedDriverIds: eventRequests.assignedDriverIds,
           assignedSpeakerIds: eventRequests.assignedSpeakerIds,
           assignedVolunteerIds: eventRequests.assignedVolunteerIds,
+          tentativeDriverIds: eventRequests.tentativeDriverIds,
+          tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
+          tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
+          driverDetails: eventRequests.driverDetails,
+          speakerDetails: eventRequests.speakerDetails,
+          volunteerDetails: eventRequests.volunteerDetails,
         })
         .from(eventRequests)
         .where(eq(eventRequests.id, signup.eventRequestId))
@@ -2091,7 +2098,11 @@ router.patch('/signup/:signupId/role', isAuthenticated, async (req: Authenticate
         else if (newRole === 'speaker') updates.assignedSpeakerIds = withUid(updates.assignedSpeakerIds);
         else updates.assignedVolunteerIds = withUid(updates.assignedVolunteerIds);
 
-        await db.update(eventRequests).set(updates).where(eq(eventRequests.id, signup.eventRequestId));
+        // Event cards read the details maps: move the person there too (shared/assignment-details.ts).
+        await db
+          .update(eventRequests)
+          .set({ ...updates, ...detailsPatchForIdChanges(event, updates) })
+          .where(eq(eventRequests.id, signup.eventRequestId));
       }
     }
 
@@ -2186,6 +2197,12 @@ router.post('/signup/:signupId/remove', isAuthenticated, async (req: Authenticat
           assignedDriverIds: eventRequests.assignedDriverIds,
           assignedSpeakerIds: eventRequests.assignedSpeakerIds,
           assignedVolunteerIds: eventRequests.assignedVolunteerIds,
+          tentativeDriverIds: eventRequests.tentativeDriverIds,
+          tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
+          tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
+          driverDetails: eventRequests.driverDetails,
+          speakerDetails: eventRequests.speakerDetails,
+          volunteerDetails: eventRequests.volunteerDetails,
         })
         .from(eventRequests)
         .where(eq(eventRequests.id, signup.eventRequestId))
@@ -2194,11 +2211,16 @@ router.post('/signup/:signupId/remove', isAuthenticated, async (req: Authenticat
       if (event) {
         const uid = signup.volunteerUserId as string;
         const without = (ids?: string[] | null) => (ids || []).filter((id) => id !== uid);
-        await db.update(eventRequests).set({
+        const removal = {
           assignedDriverIds: without(event.assignedDriverIds),
           assignedSpeakerIds: without(event.assignedSpeakerIds),
           assignedVolunteerIds: without(event.assignedVolunteerIds),
-        }).where(eq(eventRequests.id, signup.eventRequestId));
+        };
+        // Also drop their entry from the details maps the event card reads (shared/assignment-details.ts).
+        await db
+          .update(eventRequests)
+          .set({ ...removal, ...detailsPatchForIdChanges(event, removal) })
+          .where(eq(eventRequests.id, signup.eventRequestId));
       }
     }
 
