@@ -12,8 +12,14 @@
  *
  * The window is hours, not seconds, because the same submission has been stored
  * with different times when the timestamp parsing changed (Eastern vs UTC, so
- * 4 to 5 hours apart). Two real requests from one organization and contact
- * within six hours of each other is a double submit, not two events.
+ * 4 to 5 hours apart).
+ *
+ * A group can also send two real requests within a few hours (e.g. for two
+ * dates), so a time match alone is not enough. Two more checks keep those apart:
+ *   - the messages must agree (every duplicate pair on production has the same
+ *     message), and
+ *   - the sync skips any stored event that another row still on the sheet
+ *     already owns by id (see the claimed-id check in the sync).
  */
 
 export const SAME_SUBMISSION_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -24,6 +30,7 @@ export interface StoredRequestIdentity {
   email: string | null;
   createdAt: Date | string | null;
   externalId: string | null;
+  message?: string | null;
 }
 
 /** A sheet row being synced. */
@@ -34,10 +41,17 @@ export interface IncomingRequestIdentity {
   submittedAt: Date | null;
   /** Every id this row could have been stored under (sheet id, old and new hash). */
   externalIds: string[];
+  /** The row's message. When both sides have one, they must agree. */
+  message?: string | null;
 }
 
 export function normalizeIdentityText(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
+}
+
+/** Message text compared loosely: case and runs of whitespace don't matter. */
+function normalizeMessage(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 function toTime(value: Date | string | null | undefined): number | null {
@@ -58,8 +72,9 @@ export function submittedAtSameTime(
 }
 
 /**
- * Same form submission: organization and email both present and equal, and
- * submitted within the window. Missing values never count as a match.
+ * Same form submission: organization and email both present and equal,
+ * submitted within the window, and (when both have one) the same message.
+ * Missing organization, email or time never count as a match.
  */
 export function isSameSubmission(
   stored: StoredRequestIdentity,
@@ -70,6 +85,9 @@ export function isSameSubmission(
   if (!storedOrg || !storedEmail) return false;
   if (storedOrg !== normalizeIdentityText(incoming.organizationName)) return false;
   if (storedEmail !== normalizeIdentityText(incoming.email)) return false;
+  const storedMessage = normalizeMessage(stored.message);
+  const incomingMessage = normalizeMessage(incoming.message);
+  if (storedMessage && incomingMessage && storedMessage !== incomingMessage) return false;
   return submittedAtSameTime(stored.createdAt, incoming.submittedAt) === true;
 }
 

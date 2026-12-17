@@ -110,6 +110,9 @@ export function assertRecognizedHeaders(mapping: EventSheetColumnMapping, header
   }
 }
 
+/** What the sheet reader puts in a row's contact name when the cell is blank. */
+export const UNKNOWN_CONTACT_PLACEHOLDER = 'Unknown Contact';
+
 /**
  * A sheet row with no organization, no email and no contact name can't become
  * a usable event request (nobody to contact, nothing to show). Such rows used
@@ -121,7 +124,9 @@ export function isImportableSheetRow(row: {
   contactName?: string | null;
 }): boolean {
   const filled = (v: string | null | undefined) => typeof v === 'string' && v.trim() !== '';
-  return filled(row.organizationName) || filled(row.email) || filled(row.contactName);
+  // The reader fills a blank name with a placeholder; that isn't a real name.
+  const realName = row.contactName?.trim() === UNKNOWN_CONTACT_PLACEHOLDER ? '' : row.contactName;
+  return filled(row.organizationName) || filled(row.email) || filled(realName);
 }
 
 /** The summary line a sync run reports, including rows it skipped or couldn't save. */

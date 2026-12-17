@@ -119,6 +119,24 @@ test('sheet sync matches rows by who submitted them and when, not by row number'
     // Same organization and email, submitted a day later -> a separate request.
     result = await sync([sheetRow(43, { ...legacy, submittedOn: '12/2/2025 10:51:12', date: '1/24/2026' })]);
     assert.equal(result.created, 1);
+
+    // Two real requests from one group two hours apart (e.g. two dates). Both rows
+    // stay on the sheet; the second must be imported, now and on every later sync.
+    const birch = { org: 'Birch Youth Group', email: 'ana@birch.org', name: 'Ana Cruz', submittedOn: '1/6/2026 9:00:00', date: '2/14/2026', message: 'Valentine sandwich drive' };
+    const birch2 = { ...birch, submittedOn: '1/6/2026 11:00:00', date: '3/21/2026', message: 'Spring break sandwich drive' };
+    assert.equal((await sync([sheetRow(50, birch)])).created, 1);
+    assert.equal((await sync([sheetRow(50, birch), sheetRow(51, birch2)])).created, 1, 'a second request a few hours later is imported');
+    assert.equal((await sync([sheetRow(50, birch), sheetRow(51, birch2)])).created, 0);
+    // Even with the same message copied over, the first event belongs to row 50, so row 52 is its own request.
+    const birch3 = { ...birch, submittedOn: '1/6/2026 12:30:00', date: '4/18/2026' };
+    assert.equal((await sync([sheetRow(50, birch), sheetRow(51, birch2), sheetRow(52, birch3)])).created, 1);
+    assert.equal((await pg.query("SELECT count(*)::int n FROM event_requests WHERE email = 'ana@birch.org'")).rows[0].n, 3);
+
+    // A row with only a date or notes: the reader fills the name with a placeholder,
+    // which doesn't count as a real name, so the row is skipped, not imported blank.
+    const countBefore = (await events()).length;
+    await sync([sheetRow(60, { org: '', email: '', name: 'Unknown Contact', submittedOn: '1/7/2026 8:00:00', date: '2/2/2026', message: 'notes only' })]);
+    assert.equal((await events()).length, countBefore);
   } finally {
     await pg.close();
   }

@@ -77,6 +77,10 @@ describe('isImportableSheetRow', () => {
     expect(isImportableSheetRow({ email: 'a@b.org' })).toBe(true);
     expect(isImportableSheetRow({ contactName: 'Pat' })).toBe(true);
   });
+  it('does not count the reader\'s "Unknown Contact" placeholder as a name', () => {
+    expect(isImportableSheetRow({ organizationName: '', email: '', contactName: 'Unknown Contact' })).toBe(false);
+    expect(isImportableSheetRow({ organizationName: 'Acme', contactName: 'Unknown Contact' })).toBe(true);
+  });
 });
 
 describe('describeSheetSyncResult', () => {

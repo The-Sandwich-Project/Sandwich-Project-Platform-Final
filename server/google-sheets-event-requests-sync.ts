@@ -28,6 +28,7 @@ import {
   describeSheetSyncResult,
   eventSheetDataRange,
   isImportableSheetRow,
+  UNKNOWN_CONTACT_PLACEHOLDER,
   mapEventSheetColumns,
 } from './utils/event-sheet-columns';
 
@@ -298,6 +299,25 @@ export class EventRequestsGoogleSheetsService {
   /**
    * Convert Google Sheets row to EventRequest format
    */
+  /**
+   * The ids a sheet row can be stored under. Unchanged formulas: existing events
+   * were saved under these, so changing them would re-import every row.
+   * - ownId: the sheet's id column if filled, else newStyleHash (what new rows are saved as)
+   * - newStyleHash: SHA-256 of email | submitted on | organization | name
+   * - oldStyleHash: base64 of the email only (older events; shared by every row with that email)
+   */
+  private sheetRowIds(row: EventRequestSheetRow) {
+    const normalizedEmail = (row.email || 'no-email').trim().toLowerCase();
+    const normalizedSubmittedOn = (row.submittedOn || 'no-date').trim();
+    const normalizedOrg = (row.organizationName || 'no-org').trim();
+    const normalizedName = (row.contactName || 'no-name').trim();
+    const uniqueParts = [normalizedEmail, normalizedSubmittedOn, normalizedOrg, normalizedName].join('|');
+    const oldStyleHash = `auto-${Buffer.from(normalizedEmail).toString('base64').substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`;
+    const newStyleHash = `auto-${createHash('sha256').update(uniqueParts).digest('hex').substring(0, 16)}`;
+    const ownId = row.externalId && row.externalId.trim() ? row.externalId.trim() : newStyleHash;
+    return { normalizedEmail, normalizedOrg, oldStyleHash, newStyleHash, ownId };
+  }
+
   private sheetRowToEventRequest(
     row: EventRequestSheetRow
   ): Partial<EventRequest> {
@@ -529,6 +549,20 @@ export class EventRequestsGoogleSheetsService {
       let unusableCount = 0;
       let failedCount = 0;
 
+      // The ids each row on the sheet owns (its sheet id, else its content hash).
+      // A stored event under one of these belongs to that row, so the
+      // same-submission check below must not hand it to a different row (two
+      // real requests from one group a few hours apart). Old-style hashes are
+      // left out: they're email-only, so every row with that email shares one.
+      const claimedIdOwner = new Map<string, number | undefined>();
+      for (const sheetRow of sheetRows) {
+        if (!isImportableSheetRow(sheetRow)) continue;
+        const ids = this.sheetRowIds(sheetRow);
+        for (const id of [ids.ownId, ids.newStyleHash]) {
+          if (!claimedIdOwner.has(id)) claimedIdOwner.set(id, sheetRow.rowIndex);
+        }
+      }
+
       for (const row of sheetRows) {
         if (!isImportableSheetRow(row)) {
           unusableCount++;
@@ -536,25 +570,8 @@ export class EventRequestsGoogleSheetsService {
           continue;
         }
 
-        // Normalize values for hash generation
-        const normalizedEmail = (row.email || 'no-email').trim().toLowerCase();
-        const normalizedSubmittedOn = (row.submittedOn || 'no-date').trim();
-        const normalizedOrg = (row.organizationName || 'no-org').trim();
-        const normalizedName = (row.contactName || 'no-name').trim();
-        
-        const uniqueParts = [
-          normalizedEmail,
-          normalizedSubmittedOn,
-          normalizedOrg,
-          normalizedName
-        ].join('|');
-        
-        // Generate BOTH hash formats to check for existing records
-        // Old format: base64 of EMAIL ONLY (broken but existing records have this hash format)
-        const oldStyleHash = `auto-${Buffer.from(normalizedEmail).toString('base64').substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`;
-        // New format: SHA256 (correct - all fields contribute to uniqueness)
-        const newStyleHash = `auto-${createHash('sha256').update(uniqueParts).digest('hex').substring(0, 16)}`;
-        
+        const { normalizedEmail, normalizedOrg, oldStyleHash, newStyleHash } = this.sheetRowIds(row);
+
         // Use new-style hash for new records, but check for both when detecting duplicates
         if (!row.externalId || !row.externalId.trim()) {
           rowsWithoutExternalId++;
@@ -608,6 +625,7 @@ export class EventRequestsGoogleSheetsService {
           email: (sanitizedData as any).email,
           submittedAt: this.parseExcelDate(row.submittedOn, 'submission date', true),
           externalIds: [externalIdTrimmed, oldStyleHash, newStyleHash],
+          message: (sanitizedData as any).message,
         };
 
         try {
@@ -772,7 +790,12 @@ export class EventRequestsGoogleSheetsService {
                   lte(eventRequests.createdAt, new Date(submittedMs + SAME_SUBMISSION_WINDOW_MS))
                 )
               );
-            existingBySubmission = candidates.filter((candidate) => isSameSubmission(candidate, incomingIdentity));
+            existingBySubmission = candidates.filter((candidate) => {
+              // Owned by another row still on the sheet: that row's request, not this one.
+              const owner = candidate.externalId ? claimedIdOwner.get(candidate.externalId.trim()) : undefined;
+              if (owner !== undefined && owner !== row.rowIndex) return false;
+              return isSameSubmission(candidate, incomingIdentity);
+            });
             if (existingBySubmission.length > 0) {
               logger.info(`🔁 Sheet row ${row.rowIndex} is the same submission as event ${existingBySubmission[0].id} (same organization, email and submission time) — not importing again`);
             }
@@ -1216,7 +1239,7 @@ export class EventRequestsGoogleSheetsService {
       const result = {
         externalId: getFieldValue(columnMapping.externalId),
         submittedOn: getFieldValue(columnMapping.submittedOn),
-        contactName: contactName || 'Unknown Contact',
+        contactName: contactName || UNKNOWN_CONTACT_PLACEHOLDER,
         email: getFieldValue(columnMapping.email),
         organizationName: getFieldValue(columnMapping.organizationName),
         eventLocation: eventLocationValue,

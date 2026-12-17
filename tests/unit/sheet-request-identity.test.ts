@@ -43,6 +43,12 @@ describe('isSameSubmission', () => {
     expect(isSameSubmission(stored, { ...incoming, organizationName: 'Oak Hill PTA' })).toBe(false);
   });
 
+  it('different messages are different requests; a missing message on either side does not decide', () => {
+    expect(isSameSubmission({ ...stored, message: 'Spring drive' }, { ...incoming, message: 'Fall drive' })).toBe(false);
+    expect(isSameSubmission({ ...stored, message: 'Spring  Drive ' }, { ...incoming, message: 'spring drive' })).toBe(true);
+    expect(isSameSubmission({ ...stored, message: null }, { ...incoming, message: 'Fall drive' })).toBe(true);
+  });
+
   it('reads a stored time given as a string', () => {
     expect(isSameSubmission({ ...stored, createdAt: '2025-11-20T17:13:30.000Z' }, incoming)).toBe(true);
   });
