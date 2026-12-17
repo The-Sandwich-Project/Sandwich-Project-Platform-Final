@@ -155,6 +155,8 @@ interface CardHeaderProps {
     orgSimilarityScore?: number;
   };
   onAddNextAction?: () => void;
+  /** Extra pills rendered in the header row (e.g. toolkit sent), so they don't take a row of their own. */
+  extraBadges?: React.ReactNode;
 }
 
 const CardHeader: React.FC<CardHeaderProps> = ({
@@ -175,6 +177,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
   datePopulationInfo,
   returningOrgData,
   onAddNextAction,
+  extraBadges,
 }) => {
   const { setViewMode } = useEventRequestContext();
   const isMobile = useIsMobile();
@@ -258,7 +261,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
 
   return {
     header: (
-      <div className="mb-3">
+      <div className="mb-2">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Real-time Presence Indicator */}
           {presentUsers && presentUsers.length > 0 && currentUserId && (
@@ -604,6 +607,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           />
           {/* Last-contact-age — escalates by week since last contact attempt; skipped when a future call is scheduled */}
           <LastContactAgeBadge request={request} />
+          {extraBadges}
           {/* Van needed — badges only here. The "Needs Van?" call-to-action button
               lives in the bottom action row alongside other workflow buttons. */}
           <VanNeededBadgeAndButton
@@ -639,11 +643,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
       </div>
     ),
     eventDate: (
-      <div className="bg-[#236383] text-white rounded-lg p-3 shadow-md">
-        <div className="flex items-center gap-1.5 mb-1">
-          <Calendar className="w-4 h-4 opacity-80" />
-          <span className="text-sm font-semibold opacity-80">Event Date</span>
-        </div>
+      <div className="bg-[#236383] text-white rounded-lg px-3 py-2 shadow-md">
         {needsNewDate(request) && (
           <div
             className="mb-2 flex items-center gap-1.5 rounded-md bg-[#FBAD3F] px-2 py-1 text-sm font-semibold text-[#114145]"
@@ -691,6 +691,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2 group flex-wrap">
+            <Calendar className="w-4 h-4 opacity-80 shrink-0" aria-label={dateLabel} />
             <span className="text-base font-bold break-words" data-testid="text-date-value">
               {displayDate && dateInfo ? dateInfo.text : 'No date set'}
             </span>
@@ -770,16 +771,13 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         )}
         {request.eventAddress && (
-          <div className="mt-2 pt-2 border-t border-white/20">
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <MapPin className="w-4 h-4 opacity-80" />
-              <span className="text-sm font-semibold opacity-80">Event Location</span>
-            </div>
+          <div className="mt-1.5 pt-1.5 border-t border-white/20 flex items-start gap-2">
+            <MapPin className="w-4 h-4 opacity-80 shrink-0 mt-0.5" aria-label="Event location" />
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(request.eventAddress)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-base font-bold break-words hover:underline"
+              className="text-base font-semibold break-words hover:underline min-w-0"
             >
               {request.eventAddress}
             </a>
@@ -805,10 +803,10 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
   const hasBackupContact = (request as any).backupContactFirstName || (request as any).backupContactLastName || (request as any).backupContactEmail || (request as any).backupContactPhone;
 
   return (
-    <div className="bg-gray-50 rounded-lg p-3 space-y-3">
+    <div className="bg-gray-50 rounded-lg px-3 py-2 space-y-2">
       {/* Primary Contact */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="space-y-1 min-w-0 flex-1">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+        <div className="space-y-0.5 min-w-0 flex-1">
           {hasBackupContact && (
             <div className="text-sm font-semibold text-gray-500 uppercase mb-1">Primary Contact</div>
           )}
@@ -829,7 +827,7 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-col sm:w-auto sm:flex-shrink-0">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-row sm:w-auto sm:flex-shrink-0">
           {request.phone && onCall && (
             <Button
               size="sm"
@@ -857,9 +855,9 @@ const CardContactInfo: React.FC<CardContactInfoProps> = ({
 
       {/* Backup Contact */}
       {hasBackupContact && (
-        <div className="border-t border-gray-200 pt-3">
-          <div className="space-y-1">
-            <div className="text-sm font-semibold text-gray-500 uppercase mb-1">Backup Contact</div>
+        <div className="border-t border-gray-200 pt-2">
+          <div className="space-y-0.5">
+            <div className="text-sm font-semibold text-gray-500 uppercase">Backup Contact</div>
             {((request as any).backupContactFirstName || (request as any).backupContactLastName) && (
               <div className="flex items-center gap-2 text-sm">
                 <User className="w-4 h-4 text-gray-500 flex-shrink-0" />
@@ -971,6 +969,21 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
     user?.role === 'super_admin' ||
     user?.role === 'admin';
 
+  const toolkitSentLabel = request.toolkitSentDate
+    ? formatToolkitDate(request.toolkitSentDate)
+    : null;
+  const toolkitBadge = toolkitSentLabel ? (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#236383]/25 bg-[#47B3CB]/10 text-[#236383] px-2.5 py-0.5 text-sm font-medium whitespace-nowrap">
+      <Package className="w-3.5 h-3.5" />
+      Toolkit sent {toolkitSentLabel}
+      {request.toolkitSentBy && (
+        <span className="opacity-80">
+          by {resolveUserName ? resolveUserName(request.toolkitSentBy) : request.toolkitSentBy}
+        </span>
+      )}
+    </span>
+  ) : null;
+
   const headerContent = CardHeader({
     request,
     resolveUserName,
@@ -989,6 +1002,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
     datePopulationInfo,
     returningOrgData,
     onAddNextAction,
+    extraBadges: toolkitBadge,
   });
 
   return (
@@ -1002,26 +1016,6 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
     >
       <CardContent className="p-3">
         {headerContent.header}
-
-        {/* Toolkit Sent Status - Professional and brand-aligned */}
-        {request.toolkitSentDate && (() => {
-          const formattedDate = formatToolkitDate(request.toolkitSentDate);
-          if (!formattedDate) return null;
-
-          return (
-            <div className="mb-3">
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#007E8C]/25 bg-[#00CED1]/10 text-[#007E8C] px-3 py-2 text-sm font-medium">
-                <Package className="w-4 h-4" />
-                <span>Toolkit sent {formattedDate}</span>
-                {request.toolkitSentBy && (
-                  <span className="text-sm text-[#007E8C]">
-                    by {resolveUserName ? resolveUserName(request.toolkitSentBy) : request.toolkitSentBy}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })()}
 
         {/* Next Action - Prominent display when one exists.
             (When no next action, the "Add Action" affordance lives in the header pills row.) */}
@@ -1064,14 +1058,14 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
         )}
 
         {/* Main Content Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3 mb-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
           {/* Left Column - Event Details */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* Event Date + Location (location lives inside the teal date box) */}
             {headerContent.eventDate}
             {/* Contact Attempts Info */}
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 {(request.contactAttempts || request.lastContactAttempt) && (
                   <div className="flex flex-wrap items-center gap-2 text-amber-800">
                     <Phone className="w-4 h-4 flex-shrink-0" />
@@ -1080,7 +1074,8 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                         Contact attempts: {request.contactAttempts}
                       </span>
                     )}
-                    {request.lastContactAttempt && (
+                    {/* Skip "(Last: …)" when the log is shown: its latest row already has the date */}
+                    {request.lastContactAttempt && !(Array.isArray(request.contactAttemptsLog) && request.contactAttemptsLog.length > 0) && (
                       <span className="text-sm">
                         (Last: {new Date(request.lastContactAttempt).toLocaleDateString()})
                       </span>
@@ -1099,15 +1094,10 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                       {showContactAttempts ? 'Hide Full' : 'Show Full'} Details
                     </Button>
                   )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onLogContact}
-                    className="h-7 text-sm flex items-center gap-1 border-amber-300 hover:bg-amber-100 md:min-h-0 md:h-7"
-                  >
-                    <Phone className="w-3 h-3" />
-                    Log Contact
-                  </Button>
+                  {/* Log Contact lives in the action row below; no second copy here. */}
+                  {!(request.contactAttempts || request.lastContactAttempt) && (
+                    <span className="text-sm text-amber-800">No contact attempts logged yet</span>
+                  )}
                 </div>
               </div>
 
@@ -1119,7 +1109,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                   Only one is rendered at a time so toggling Show/Hide Full Details actually
                   swaps the views instead of stacking them. */}
               {Array.isArray(request.contactAttemptsLog) && request.contactAttemptsLog.length > 0 && !showContactAttempts && (
-                <div className="mt-3 border-t border-amber-300 pt-3">
+                <div className="mt-1">
                   <div className="space-y-1.5">
                     {request.contactAttemptsLog
                       .slice()
@@ -1182,7 +1172,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                         return (
                           <div
                             key={attempt.attemptNumber || attempt.timestamp}
-                            className="group bg-white rounded px-2.5 py-1.5 border border-amber-200 text-sm hover:bg-amber-50 transition-colors"
+                            className="group rounded py-0.5 text-sm hover:bg-amber-100/60 transition-colors"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0">
@@ -1239,7 +1229,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                               </div>
                             </div>
                             {hasNotes && (
-                              <div className="mt-1 text-gray-600 italic">
+                              <div className="text-gray-600 italic">
                                 {attempt.notes}
                               </div>
                             )}
@@ -1274,7 +1264,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
 
               {/* Full-details view — replaces the compact list when "Show Full Details" is on */}
               {Array.isArray(request.contactAttemptsLog) && request.contactAttemptsLog.length > 0 && showContactAttempts && (
-                <div className="mt-3 space-y-2 border-t border-amber-300 pt-3">
+                <div className="mt-2 space-y-2 border-t border-amber-300 pt-2">
                       {request.contactAttemptsLog
                         .slice()
                         .sort((a, b) => {
@@ -1541,7 +1531,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
           </div>
 
           {/* Right Column - Contact Info & TSP Contact */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* Contact Info */}
             <CardContactInfo
               request={request}
@@ -1549,26 +1539,22 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
               onContact={onContact}
             />
 
-            {/* TSP Contact Section - Prominent display */}
+            {/* TSP Contact - one compact row */}
             {(request.tspContact || request.customTspContact) && (
-              <div className="p-3 bg-gradient-to-r from-[#FBAD3F]/10 to-[#D68319]/10 border-2 border-[#FBAD3F]/30 rounded-lg">
-                <div className="flex items-center gap-3 group">
-                  <div className="bg-[#FBAD3F] p-2 rounded-full">
-                    <Building className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm uppercase font-bold tracking-wide text-[#236383] mb-1">
-                      TSP Contact
-                    </div>
-                    <div className="text-base font-semibold text-[#007E8C] break-words">
-                      {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
-                    </div>
-                    {request.tspContactAssignedDate && (
-                      <div className="text-sm text-gray-600 mt-1">
-                        Assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()}
-                      </div>
-                    )}
-                  </div>
+              <div className="px-3 py-2 bg-[#FBAD3F]/10 border border-[#FBAD3F]/40 rounded-lg">
+                <div className="flex items-center gap-2 group flex-wrap">
+                  <Building className="w-4 h-4 text-[#D68319] shrink-0" />
+                  <span className="text-sm uppercase font-bold tracking-wide text-[#236383]">
+                    TSP Contact
+                  </span>
+                  <span className="text-base font-semibold text-[#236383] break-words">
+                    {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
+                  </span>
+                  {request.tspContactAssignedDate && (
+                    <span className="text-sm text-gray-600">
+                      &middot; assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()}
+                    </span>
+                  )}
                   {canEditTspContact && (
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1576,7 +1562,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                           size="sm"
                           variant="ghost"
                           onClick={onEditTspContact}
-                          className="h-8 w-8 p-0 text-[#D68319] hover:bg-[#FBAD3F]/20 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:min-w-0 md:h-8"
+                          className="h-6 w-6 p-0 ml-auto text-[#D68319] hover:bg-[#FBAD3F]/20 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:min-w-0 md:h-6"
                         >
                           <Edit2 className="w-4 h-4" />
                         </Button>
@@ -1654,7 +1640,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
 
         {/* Action Buttons */}
         <TooltipProvider>
-          <CardActionRow>
+          <CardActionRow className="mt-2 pt-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -1908,32 +1894,31 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
           </CardActionRow>
         </TooltipProvider>
 
-        {/* Audit Log Section */}
-        <div className="mt-3 border-t border-gray-200 pt-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowAuditLog(!showAuditLog);
-            }}
-            className="w-full justify-between text-gray-600 hover:text-gray-800 p-2"
-            data-testid="button-toggle-audit-log"
-            type="button"
-          >
-            <div className="flex items-center gap-2">
+        {/* Activity History + email history share one footer line */}
+        <div className="mt-2 border-t border-gray-200 pt-1.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowAuditLog(!showAuditLog);
+              }}
+              className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-800 py-1"
+              data-testid="button-toggle-audit-log"
+            >
               <History className="w-4 h-4" />
-              <span className="text-sm">Activity History</span>
-            </div>
-            {showAuditLog ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </Button>
-          
+              Activity History
+              {showAuditLog ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+            <EventEmailLogDisplay eventId={request.id} compact />
+          </div>
+
           {showAuditLog && (
-            <div className="mt-3" data-testid="audit-log-section">
+            <div className="mt-2" data-testid="audit-log-section">
               <EventRequestAuditLog
                 eventId={request.id?.toString()}
                 showFilters={false}
@@ -1942,9 +1927,6 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
             </div>
           )}
         </div>
-
-        {/* Email Log - shows if any template emails have been sent */}
-        <EventEmailLogDisplay eventId={request.id} compact />
       </CardContent>
 
     </Card>
