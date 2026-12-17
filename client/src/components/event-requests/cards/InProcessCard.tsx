@@ -1590,16 +1590,18 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
             {(request.tspContact || request.customTspContact) && (
               <div className="px-3 py-2 bg-[#FBAD3F]/10 border border-[#FBAD3F]/40 rounded-lg">
                 <div className="flex items-center gap-2 group flex-wrap">
-                  <Building className="w-4 h-4 text-[#D68319] shrink-0" />
-                  <span className="text-sm uppercase font-bold tracking-wide text-[#236383]">
+                  {/* Label is its own tag so it doesn't run into the name */}
+                  <span className="inline-flex items-center gap-1 rounded bg-[#FBAD3F]/30 px-1.5 py-0.5 text-sm uppercase font-bold tracking-wide text-[#114154] shrink-0">
+                    <Building className="w-3.5 h-3.5 text-[#D68319]" />
                     TSP Contact
                   </span>
                   <span className="text-base font-semibold text-[#236383] break-words">
                     {request.tspContact ? (resolveUserName ? resolveUserName(request.tspContact) : request.tspContact) : request.customTspContact}
                   </span>
+                  {/* Assigned date: quiet and pushed right (text can't go under 14px) */}
                   {request.tspContactAssignedDate && (
-                    <span className="text-sm text-gray-600">
-                      &middot; assigned {new Date(request.tspContactAssignedDate).toLocaleDateString()}
+                    <span className="ml-auto text-sm font-normal text-gray-500">
+                      Assigned {new Date(request.tspContactAssignedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </span>
                   )}
                   {canEditTspContact && (
@@ -1609,7 +1611,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                           size="sm"
                           variant="ghost"
                           onClick={onEditTspContact}
-                          className="h-6 w-6 p-0 ml-auto text-[#D68319] hover:bg-[#FBAD3F]/20 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:min-w-0 md:h-6"
+                          className={`h-6 w-6 p-0 ${request.tspContactAssignedDate ? '' : 'ml-auto'} text-[#D68319] hover:bg-[#FBAD3F]/20 opacity-0 group-hover:opacity-100 transition-opacity md:min-h-0 md:min-w-0 md:h-6`}
                         >
                           <Edit2 className="w-4 h-4" />
                         </Button>
