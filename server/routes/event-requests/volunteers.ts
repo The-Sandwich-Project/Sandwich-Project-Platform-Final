@@ -14,6 +14,7 @@ import { eventVolunteerDeclines, insertEventVolunteerSchema } from '@shared/sche
 import { isAuthenticated } from '../../auth';
 import { logger } from '../../middleware/logger';
 import type { AuthenticatedRequest } from '../../types/express';
+import { pickVolunteerUpdate } from '../../utils/assignment-input';
 
 const router = Router();
 
@@ -133,11 +134,16 @@ router.patch('/volunteers/:volunteerId', isAuthenticated, async (req, res) => {
       return res.status(400).json({ error: 'Valid volunteer ID required' });
     }
 
-    const updates = req.body;
+    // Only status and notes can change here (EF-29): the body used to be
+    // written straight to the row, including role and eventRequestId.
+    const picked = pickVolunteerUpdate(req.body);
+    if (!picked.ok) {
+      return res.status(400).json({ error: picked.error });
+    }
 
     const updatedVolunteer = await storage.updateEventVolunteer(
       volunteerId,
-      updates
+      picked.value
     );
 
     if (!updatedVolunteer) {
