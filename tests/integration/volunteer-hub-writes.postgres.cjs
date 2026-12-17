@@ -45,7 +45,9 @@ test('signups and approvals save the signup and the event arrays together', asyn
     await pg.exec(`
       CREATE TABLE event_requests (
         id serial PRIMARY KEY,
-        assigned_driver_ids text[], assigned_speaker_ids text[], assigned_volunteer_ids text[]
+        assigned_driver_ids text[], assigned_speaker_ids text[], assigned_volunteer_ids text[],
+        tentative_driver_ids text[], tentative_speaker_ids text[], tentative_volunteer_ids text[],
+        driver_details jsonb, speaker_details jsonb, volunteer_details jsonb
       );
       CREATE TABLE event_volunteers (
         id serial PRIMARY KEY, event_request_id integer NOT NULL, volunteer_user_id varchar,
@@ -56,8 +58,8 @@ test('signups and approvals save the signup and the event arrays together', asyn
         sms_reminder_1_sent_at timestamp, sms_reminder_2_sent_at timestamp,
         created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
       );
-      INSERT INTO event_requests (id, assigned_driver_ids, assigned_volunteer_ids) VALUES
-        (1, ARRAY['u-existing'], NULL), (2, NULL, NULL), (3, NULL, NULL);
+      INSERT INTO event_requests (id, assigned_driver_ids, assigned_volunteer_ids, driver_details) VALUES
+        (1, ARRAY['u-existing'], NULL, '{"u-existing": {"note": "brings cooler"}}'), (2, NULL, NULL, NULL), (3, NULL, NULL, NULL);
     `);
 
     // A coordinator assigns someone as driver + general: both rows, both arrays, no duplicates.
@@ -69,6 +71,10 @@ test('signups and approvals save the signup and the event arrays together', asyn
     );
     assert.equal(created.length, 2);
     assert.deepEqual(await arrays(1), { d: ['u-existing', 'u-1'], s: null, v: ['u-1'] });
+    // The event card reads driver_details: the new driver is added there, existing notes kept.
+    // No volunteer map existed, so none is created (the card then reads the array).
+    const maps = (await pg.query('SELECT driver_details d, volunteer_details v FROM event_requests WHERE id = 1')).rows[0];
+    assert.deepEqual(maps, { d: { 'u-existing': { note: 'brings cooler' }, 'u-1': {} }, v: null });
     await db.transaction((tx) =>
       createHubSignups(tx, { eventId: 1, userId: 'u-1', roles: ['driver'], mirrorToEvent: true, rows: [signupRow(1, 'u-1', 'driver')] }),
     );

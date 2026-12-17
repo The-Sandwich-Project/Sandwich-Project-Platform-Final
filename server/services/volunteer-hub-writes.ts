@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { eventRequests, eventVolunteers } from '@shared/schema';
+import { detailsPatchForIdChanges } from '@shared/assignment-details';
 
 /**
  * The database writes behind Volunteer Hub signups and approvals. Each one
@@ -24,6 +25,12 @@ async function addToEventArrays(tx: Tx, eventId: number, userId: string, fields:
       assignedDriverIds: eventRequests.assignedDriverIds,
       assignedSpeakerIds: eventRequests.assignedSpeakerIds,
       assignedVolunteerIds: eventRequests.assignedVolunteerIds,
+      tentativeDriverIds: eventRequests.tentativeDriverIds,
+      tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
+      tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
+      driverDetails: eventRequests.driverDetails,
+      speakerDetails: eventRequests.speakerDetails,
+      volunteerDetails: eventRequests.volunteerDetails,
     })
     .from(eventRequests)
     .where(eq(eventRequests.id, eventId))
@@ -36,7 +43,12 @@ async function addToEventArrays(tx: Tx, eventId: number, userId: string, fields:
   for (const field of fields) {
     updates[field] = Array.from(new Set([...((event[field] as string[] | null) || []), userId]));
   }
-  await tx.update(eventRequests).set(updates).where(eq(eventRequests.id, eventId));
+  // Event cards read the details maps, so the person goes there too
+  // (shared/assignment-details.ts). The row is locked, so the map can't change meanwhile.
+  await tx
+    .update(eventRequests)
+    .set({ ...updates, ...detailsPatchForIdChanges(event, updates) })
+    .where(eq(eventRequests.id, eventId));
   return true;
 }
 
