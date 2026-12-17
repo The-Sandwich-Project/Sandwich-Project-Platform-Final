@@ -5,8 +5,15 @@ import type { IStorage } from './storage';
 import { EventRequest, eventRequests } from '@shared/schema';
 import { AuditLogger } from './audit-logger';
 import { db } from './db';
-import { eq, sql, and } from 'drizzle-orm';
+import { eq, sql, and, gte, lte } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
+import {
+  isSameSubmission,
+  normalizeIdentityText,
+  rowNumberMatchIsSameRequest,
+  SAME_SUBMISSION_WINDOW_MS,
+  type IncomingRequestIdentity,
+} from './utils/sheet-request-identity';
 import {
   assertSheetWriteAllowed,
   SheetWriteBlockedError,
@@ -573,9 +580,19 @@ export class EventRequestsGoogleSheetsService {
           logger.info(`📅 Date flexibility detected for ${eventRequestData.organizationName}: ${flexibilityResult.dateFlexible ? 'FLEXIBLE' : 'FIXED'} (matched: "${flexibilityResult.matchedPhrase}")`);
         }
 
+        // Who sent this row and when: the sheet has no ID column, so this is
+        // what identifies a request (see server/utils/sheet-request-identity.ts).
+        const incomingIdentity: IncomingRequestIdentity = {
+          organizationName: (sanitizedData as any).organizationName,
+          email: (sanitizedData as any).email,
+          submittedAt: this.parseExcelDate(row.submittedOn, 'submission date', true),
+          externalIds: [externalIdTrimmed, oldStyleHash, newStyleHash],
+        };
+
         try {
-          // PRIORITY 0: Google Sheet Row ID — most stable identifier since rows don't move
-          // This catches re-imports of the same row even when dates/hashes change
+          // PRIORITY 0: Google Sheet row number. Catches re-imports of the same row
+          // even when its date (and so its hash) was edited. Row numbers move and get
+          // reused, so a stored event only counts if it is this row's request.
           const rowIdStr = row.rowIndex?.toString();
           if (rowIdStr) {
             const existingByRowId = await db
@@ -583,42 +600,40 @@ export class EventRequestsGoogleSheetsService {
                 id: eventRequests.id,
                 externalId: eventRequests.externalId,
                 organizationName: eventRequests.organizationName,
+                email: eventRequests.email,
+                createdAt: eventRequests.createdAt,
                 message: eventRequests.message,
               })
               .from(eventRequests)
-              .where(eq(eventRequests.googleSheetRowId, rowIdStr))
-              .limit(1);
+              .where(eq(eventRequests.googleSheetRowId, rowIdStr));
 
-            if (existingByRowId.length > 0) {
-              const existing = existingByRowId[0];
+            const existing = existingByRowId.find((candidate) =>
+              rowNumberMatchIsSameRequest(candidate, incomingIdentity)
+            );
 
-              // Guard against false matches when a NEW sheet resets row numbers.
-              // If the org names differ, this is a brand-new entry that happens to share
-              // a row index with an old entry from a previous sheet — fall through to
-              // hash-based detection so it gets created rather than silently skipped.
-              const incomingOrg = ((sanitizedData as any).organizationName || '').trim().toLowerCase();
-              const existingOrg = (existing.organizationName || '').trim().toLowerCase();
-              if (incomingOrg && existingOrg && incomingOrg !== existingOrg) {
-                logger.info(`⚠️ Row ID ${rowIdStr} matched existing entry "${existing.organizationName}" but incoming org is "${(sanitizedData as any).organizationName}" — treating as new entry`);
-                // fall through to hash-based duplicate detection below
-              } else {
-                // Same org — safe to treat as existing record, backfill message if needed
-                const sheetMessage = (sanitizedData as any).message?.trim();
-                const dbMessage = existing.message?.trim();
-                if ((!dbMessage || dbMessage === '') && sheetMessage && sheetMessage.length > 0) {
-                  try {
-                    await db
-                      .update(eventRequests)
-                      .set({ message: sheetMessage, updatedAt: new Date() })
-                      .where(eq(eventRequests.id, existing.id));
-                    logger.info(`📝 Backfilled message for event ${existing.id} (${existing.organizationName}) via row ID match`);
-                  } catch (backfillError) {
-                    logger.warn(`Failed to backfill message for event ${existing.id}: ${backfillError}`);
-                  }
+            if (existingByRowId.length > 0 && !existing) {
+              // A different organization, or the same organization submitting at a
+              // different time (e.g. a returning group's next request). Fall through
+              // to the id and submission checks so it gets created, not skipped.
+              logger.info(`⚠️ Row ID ${rowIdStr} matched ${existingByRowId.length} existing entr${existingByRowId.length === 1 ? 'y' : 'ies'} but none is this row's request ("${(sanitizedData as any).organizationName}") — checking further`);
+            }
+            if (existing) {
+              // This row's request is already imported. Backfill the message if the event has none.
+              const sheetMessage = (sanitizedData as any).message?.trim();
+              const dbMessage = existing.message?.trim();
+              if ((!dbMessage || dbMessage === '') && sheetMessage && sheetMessage.length > 0) {
+                try {
+                  await db
+                    .update(eventRequests)
+                    .set({ message: sheetMessage, updatedAt: new Date() })
+                    .where(eq(eventRequests.id, existing.id));
+                  logger.info(`📝 Backfilled message for event ${existing.id} (${existing.organizationName}) via row ID match`);
+                } catch (backfillError) {
+                  logger.warn(`Failed to backfill message for event ${existing.id}: ${backfillError}`);
                 }
-                updatedCount++;
-                continue;
               }
+              updatedCount++;
+              continue;
             }
           }
 
@@ -691,10 +706,10 @@ export class EventRequestsGoogleSheetsService {
           const contactFirst = (sanitizedData as any).firstName?.trim().toLowerCase();
           const contactLast = (sanitizedData as any).lastName?.trim().toLowerCase();
           
-          let existingByOrgDateName: { id: number; externalId: string | null; message: string | null }[] = [];
+          let existingByOrgDateName: { id: number; externalId: string | null; organizationName: string | null; message: string | null }[] = [];
           if (normalizedOrg && desiredDate && (contactFirst || contactLast)) {
             existingByOrgDateName = await db
-              .select({ id: eventRequests.id, externalId: eventRequests.externalId, message: eventRequests.message })
+              .select({ id: eventRequests.id, externalId: eventRequests.externalId, organizationName: eventRequests.organizationName, message: eventRequests.message })
               .from(eventRequests)
               .where(
                 and(
@@ -706,13 +721,54 @@ export class EventRequestsGoogleSheetsService {
               .limit(1);
           }
 
+          // LAST: the same form submission stored under a different id, wherever its
+          // row is now. Catches a row that moved AND had its date edited (the hash
+          // changes with the date, and the row number no longer points at it).
+          let existingBySubmission: { id: number; organizationName: string | null; message: string | null }[] = [];
+          if (
+            existingByHash.length === 0 &&
+            existingByOrgDateName.length === 0 &&
+            incomingIdentity.submittedAt &&
+            normalizeIdentityText(incomingIdentity.organizationName) &&
+            normalizeIdentityText(incomingIdentity.email)
+          ) {
+            const submittedMs = incomingIdentity.submittedAt.getTime();
+            const candidates = await db
+              .select({
+                id: eventRequests.id,
+                externalId: eventRequests.externalId,
+                organizationName: eventRequests.organizationName,
+                email: eventRequests.email,
+                createdAt: eventRequests.createdAt,
+                message: eventRequests.message,
+              })
+              .from(eventRequests)
+              .where(
+                and(
+                  sql`LOWER(TRIM(${eventRequests.organizationName})) = ${normalizeIdentityText(incomingIdentity.organizationName)}`,
+                  sql`LOWER(TRIM(${eventRequests.email})) = ${normalizeIdentityText(incomingIdentity.email)}`,
+                  gte(eventRequests.createdAt, new Date(submittedMs - SAME_SUBMISSION_WINDOW_MS)),
+                  lte(eventRequests.createdAt, new Date(submittedMs + SAME_SUBMISSION_WINDOW_MS))
+                )
+              );
+            existingBySubmission = candidates.filter((candidate) => isSameSubmission(candidate, incomingIdentity));
+            if (existingBySubmission.length > 0) {
+              logger.info(`🔁 Sheet row ${row.rowIndex} is the same submission as event ${existingBySubmission[0].id} (same organization, email and submission time) — not importing again`);
+            }
+          }
+
           const recordExisted = (existingByHash && existingByHash.length > 0) ||
-                                (existingByOrgDateName && existingByOrgDateName.length > 0);
+                                (existingByOrgDateName && existingByOrgDateName.length > 0) ||
+                                existingBySubmission.length > 0;
 
           // Skip if already exists, BUT check for message backfill opportunity
           if (recordExisted) {
             // Determine which existing record to use for backfill - prioritize exact hash match
-            const existingRecord = existingByHash.length > 0 ? existingByHash[0] : existingByOrgDateName[0];
+            const existingRecord = existingByHash.length > 0
+              ? existingByHash[0]
+              : existingByOrgDateName.length > 0
+                ? existingByOrgDateName[0]
+                : existingBySubmission[0];
             const sheetMessage = (sanitizedData as any).message?.trim();
             const dbMessage = existingRecord.message?.trim();
             

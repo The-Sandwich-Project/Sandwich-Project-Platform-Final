@@ -150,7 +150,7 @@ All in `server/services/cron-jobs.ts` (node-cron, `America/New_York`). Key jobs:
 - Monthly AI impact report and prediction alert; daily integration health check; Monday host-availability scrape
 - **Disabled jobs** (volunteer reminders, TSP/corporate follow-ups, event-approaching, etc.) are log-only stubs. Note: they pass `{ scheduled: false }`, but node-cron 4.x ignores that option and starts them anyway — if you restore a real body, it will run on schedule immediately.
 
-Separately, `server/background-sync-service.ts` reads the Event Requests Google Sheet into the DB every 30 minutes, except during quiet hours (11pm–6am Eastern, set in `server/config/sheet-sync-quiet-hours.ts`). Manual "sync now" works anytime, and the first run after 6am catches up (every sync reads the whole sheet).
+Separately, `server/background-sync-service.ts` reads the Event Requests Google Sheet into the DB every 30 minutes, except during quiet hours (11pm–6am Eastern, set in `server/config/sheet-sync-quiet-hours.ts`). Manual "sync now" works anytime, and the first run after 6am catches up (every sync reads the whole sheet). That sheet has no ID column and rows move, so a row number alone never says a row was already imported: a row is the same request as a stored event when it has the same organization, email and submission time (within 6 hours, to cover old timezone parsing), via `server/utils/sheet-request-identity.ts`. The sync only inserts; it never edits an imported event.
 
 ### Sending Email
 Every email goes through `server/services/email` (`sendEmail` / `sendEmailWithResult` / `sendEmailOrThrow`). Never call Twilio or any email API directly.
