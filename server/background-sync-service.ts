@@ -306,6 +306,13 @@ Action Required:
           `📝 Event requests sync: ${updated} skipped (existing), ${created} created`
         );
         syncLogger.info('Event requests sync completed', { created, updated });
+        if (result.failed || result.skippedUnusable) {
+          syncLogger.warn('Event requests sync left rows behind', {
+            failed: result.failed || 0,
+            skippedUnusable: result.skippedUnusable || 0,
+            message: result.message,
+          });
+        }
         
         // Reset failure counter on success
         this.consecutiveFailures = 0;
