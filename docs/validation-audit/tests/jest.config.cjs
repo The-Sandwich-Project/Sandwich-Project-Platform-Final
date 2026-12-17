@@ -9,8 +9,8 @@
  * Run manually from the repo root with:
  *   npx jest --config docs/validation-audit/tests/jest.config.cjs
  *
- * They assert the CURRENT (buggy) behaviour: each test passes while the
- * validation gap exists, documenting that invalid input is accepted today.
+ * Open findings assert the CURRENT (buggy) behaviour: each passes while the gap
+ * exists. Fixed findings were flipped to assert the input is now rejected.
  */
 const path = require('path');
 const root = path.resolve(__dirname, '../../..');

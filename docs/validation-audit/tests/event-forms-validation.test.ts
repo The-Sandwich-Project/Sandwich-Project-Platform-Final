@@ -1,8 +1,11 @@
 /**
  * Validation-audit PROOF tests for docs/validation-audit/event-forms.md.
  *
- * Each test documents a CURRENTLY-ACCEPTED invalid input and PASSES while the
- * gap exists. They target the SHARED schemas and the shared status-workflow —
+ * Findings still open (EF-01, EF-09 to EF-11, EF-13 date rules, EF-08 status
+ * 'completed' on create) document a CURRENTLY-ACCEPTED input and PASS while the
+ * gap exists. Findings fixed since the audit (EF-02 to EF-08, EF-12, EF-14)
+ * were flipped: they now assert the invalid input is REJECTED, so they fail if
+ * the fix is undone. They target the SHARED schemas and the shared status-workflow —
  * the layers that are unit-testable without a DB or a running server. Findings
  * that live only inside a route handler (req.body mass-assignment, PUT skipping
  * isValidTransition, the external API, completion routes) cannot be exercised
@@ -16,6 +19,7 @@ import {
   insertEventRequestSchema,
   importFromSheetsSchema,
   insertEventVolunteerSchema,
+  eventRequestCrossFieldIssues,
 } from '@shared/schema';
 import {
   isValidTransition,
@@ -46,26 +50,30 @@ describe('EF-01 import schema accepts invalid email', () => {
 // ─────────────────────────────────────────────────────────────────────────
 // EF-02 — estimatedSandwichCount accepts negative and non-integer numbers.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-02 estimated sandwich count has no range / integer rule', () => {
-  it('accepts a negative count', () => {
+// FIXED: now a whole number, 0 or more.
+describe('EF-02 estimated sandwich count has no range / integer rule (fixed)', () => {
+  it('rejects a negative count', () => {
     const r = insertEventRequestSchema.safeParse(base({ estimatedSandwichCount: -500 }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
-  it('accepts a non-integer count', () => {
+  it('rejects a non-integer count', () => {
     const r = insertEventRequestSchema.safeParse(base({ estimatedSandwichCount: 12.7 }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
 // EF-03 — No min<=max cross-field rule between estimate min/max.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-03 estimate range min>max accepted', () => {
-  it('accepts min greater than max', () => {
-    const r = insertEventRequestSchema.safeParse(
-      base({ estimatedSandwichCountMin: 900, estimatedSandwichCountMax: 100 })
-    );
-    expect(r.success).toBe(true);
+// FIXED: checked by eventRequestCrossFieldIssues (routes call it after parsing;
+// a whole-object refine on the schema would break .partial()).
+describe('EF-03 estimate range min>max (fixed)', () => {
+  it('flags min greater than max', () => {
+    const issues = eventRequestCrossFieldIssues({ estimatedSandwichCountMin: 900, estimatedSandwichCountMax: 100 });
+    expect(issues.map((i) => i.path)).toContain('estimatedSandwichCountMax');
+  });
+  it('allows min equal to max', () => {
+    expect(eventRequestCrossFieldIssues({ estimatedSandwichCountMin: 100, estimatedSandwichCountMax: 100 })).toEqual([]);
   });
 });
 
@@ -73,48 +81,50 @@ describe('EF-03 estimate range min>max accepted', () => {
 // EF-04 — Attendance breakdown (adults+teens+kids) not reconciled against
 // actualAttendance, and each accepts negatives / non-integers.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-04 attendance numbers unchecked', () => {
-  it('accepts adults+kids exceeding total actualAttendance', () => {
-    const r = insertEventRequestSchema.safeParse(
-      base({ actualAttendance: 10, attendanceAdults: 900, attendanceKids: 900 })
-    );
-    expect(r.success).toBe(true);
+// FIXED: breakdown checked by eventRequestCrossFieldIssues; each number 0+.
+describe('EF-04 attendance numbers (fixed)', () => {
+  it('flags adults+kids exceeding total actualAttendance', () => {
+    const issues = eventRequestCrossFieldIssues({ actualAttendance: 10, attendanceAdults: 900, attendanceKids: 900 });
+    expect(issues.map((i) => i.path)).toContain('actualAttendance');
   });
-  it('accepts negative attendance', () => {
+  it('rejects negative attendance', () => {
     const r = insertEventRequestSchema.safeParse(base({ attendanceAdults: -5 }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
 // EF-05 — Times are free-form strings; "99:99 banana" is accepted, no HH:mm.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-05 event times are unvalidated strings', () => {
-  it('accepts a nonsense start/end time', () => {
+// FIXED: times must read as a time of day.
+describe('EF-05 event times (fixed)', () => {
+  it('rejects a nonsense start/end time', () => {
     const r = insertEventRequestSchema.safeParse(
       base({ eventStartTime: '99:99 banana', eventEndTime: 'whenever' })
     );
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
 // EF-06 — latitude / longitude are plain strings; any text is accepted.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-06 lat/long are unvalidated strings', () => {
-  it('accepts non-numeric lat/long', () => {
+// FIXED
+describe('EF-06 lat/long (fixed)', () => {
+  it('rejects non-numeric lat/long', () => {
     const r = insertEventRequestSchema.safeParse(base({ latitude: 'north', longitude: 'left' }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
 // EF-07 — socialMediaPostLink is a plain text column; not a URL.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-07 social media link is not URL-validated', () => {
-  it('accepts a non-URL string', () => {
+// FIXED
+describe('EF-07 social media link (fixed)', () => {
+  it('rejects a non-URL string', () => {
     const r = insertEventRequestSchema.safeParse(base({ socialMediaPostLink: 'not a url' }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
@@ -122,12 +132,14 @@ describe('EF-07 social media link is not URL-validated', () => {
 // EF-08 — status on create is a free string; no enum, so a bogus status and a
 // direct "completed" on a brand-new record both validate.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-08 status is a free-form string on create', () => {
-  it('accepts an unknown status value', () => {
+// PARTLY FIXED: unknown values are rejected. Creating straight into a real
+// status (e.g. completed) stays allowed on purpose: staff can override.
+describe('EF-08 status on create', () => {
+  it('rejects an unknown status value (fixed)', () => {
     const r = insertEventRequestSchema.safeParse(base({ status: 'party_time' }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
-  it('accepts status=completed on creation with no event/date', () => {
+  it('still accepts status=completed on creation with no event/date (by design)', () => {
     const r = insertEventRequestSchema.safeParse(base({ status: 'completed' }));
     expect(r.success).toBe(true);
   });
@@ -187,22 +199,23 @@ describe('EF-11 standby/stalled require no reason', () => {
 // lives only in the hub route, NOT in the legacy POST /:eventId/volunteers
 // path that reuses this schema).
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-12 event volunteer role/status unvalidated in schema', () => {
-  it('accepts an arbitrary role and status', () => {
+// FIXED
+describe('EF-12 event volunteer role/status/email (fixed)', () => {
+  it('rejects an arbitrary role and status', () => {
     const r = insertEventVolunteerSchema.safeParse({
       eventRequestId: 1,
       role: 'supreme-overlord',
       status: 'whatever',
     });
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
-  it('accepts a malformed volunteer email', () => {
+  it('rejects a malformed volunteer email', () => {
     const r = insertEventVolunteerSchema.safeParse({
       eventRequestId: 1,
       role: 'general',
       volunteerEmail: 'nope',
     });
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });
 
@@ -215,20 +228,23 @@ describe('EF-13 no date/time ordering rules', () => {
     const r = insertEventRequestSchema.safeParse(base({ desiredEventDate: '1990-01-01' }));
     expect(r.success).toBe(true);
   });
-  it('accepts end time earlier than start time (both free strings)', () => {
+  it('end before start passes the schema but is flagged by the cross-field check (fixed)', () => {
     const r = insertEventRequestSchema.safeParse(
       base({ eventStartTime: '17:00', eventEndTime: '09:00' })
     );
     expect(r.success).toBe(true);
+    const issues = eventRequestCrossFieldIssues({ eventStartTime: '17:00', eventEndTime: '09:00' });
+    expect(issues.map((i) => i.path)).toContain('eventEndTime');
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
 // EF-14 — driversNeeded / speakersNeeded / volunteersNeeded accept negatives.
 // ─────────────────────────────────────────────────────────────────────────
-describe('EF-14 "needed" counts accept negatives', () => {
-  it('accepts negative driversNeeded', () => {
+// FIXED
+describe('EF-14 "needed" counts (fixed)', () => {
+  it('rejects negative driversNeeded', () => {
     const r = insertEventRequestSchema.safeParse(base({ driversNeeded: -3 }));
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
   });
 });

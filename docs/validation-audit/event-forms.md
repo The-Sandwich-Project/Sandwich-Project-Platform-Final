@@ -42,7 +42,7 @@ Status: **Present** (still in current `main`), **Fixed**, **New**.
 
 | ID | Where | Invalid input accepted | Sev | Status | Proposed fix |
 |---|---|---|---|---|---|
-| EF-08 | `shared/schema.ts:3677` (`insertEventRequestSchema.status: z.string()`); form `EventSchedulingForm.tsx` | `status: 'party_time'`, or `status: 'completed'` on a brand-new request with no date | High | Present (proof ✅) | `status: z.enum(EVENT_STATUSES).optional()`; plus a DB `CHECK` on allowed values (Priority 1 follow-up) |
+| EF-08 | `shared/schema.ts:3677` (`insertEventRequestSchema.status: z.string()`); form `EventSchedulingForm.tsx` | `status: 'party_time'`, or `status: 'completed'` on a brand-new request with no date | High | **Partly fixed** on `fix/save-checks`: unknown values rejected (proof flipped); creating straight into a real status stays allowed (staff override) | `status: z.enum(EVENT_STATUSES).optional()`; plus a DB `CHECK` on allowed values (Priority 1 follow-up) |
 | EF-15 | `event-requests-legacy.ts:733` (`POST /import-from-sheets`) | The import builds the row by hand and calls `createEventRequest(... as any)`; `insertEventRequestSchema` is never applied on this path | High | Present | Run `insertEventRequestSchema.parse` on the built object, as `POST /` does at `:2112` |
 | EF-01 | `shared/schema.ts:4029` (`importFromSheetsSchema['Email Address']: z.string()`) | `'not-an-email'` stored as the contact email | Medium | Present (proof ✅) | `z.string().email().optional()` (or the same present-only refine the create schema uses at `:3632`) |
 | EF-16 | `external-event-requests.ts:153-243` | The allow-list includes `status` with no checks (`:217`). It also lists column names that don't exist (`eventLocation` `:202`, `locationAddress` `:203`, `expectedAttendance`, `estimatedSandwiches`, `eventType`, `isRecurring`, `internalNotes`…), so those updates are **silently dropped** | High | Present | Map external names to real columns; validate `status` with `EVENT_STATUSES` + `requiresReason`; return 400 for unknown fields |
@@ -62,7 +62,7 @@ Status: **Present** (still in current `main`), **Fixed**, **New**.
 | ID | Where | Invalid input accepted | Sev | Status | Proposed fix |
 |---|---|---|---|---|---|
 | EF-13 | `RescheduleDialog.tsx` (date only); `shared/schema.ts:3679` / `:3687` | Reschedule to the same or an earlier date; any past `desiredEventDate` on create | Medium | Present (proof ✅) | Warn (not block) on past dates, using the server's Eastern-day helpers (`isDateInPast`); reject a "new" date equal to the current one |
-| EF-05 | `shared/schema.ts:3717-3718` (`eventStartTime`/`eventEndTime: z.string()`) | `'99:99 banana'`; end before start | Low | Present (proof ✅) | Shared `HH:MM` regex plus end-after-start refine (the health report found 6 such rows) |
+| EF-05 | `shared/schema.ts:3717-3718` (`eventStartTime`/`eventEndTime: z.string()`) | `'99:99 banana'`; end before start | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | Shared `HH:MM` regex plus end-after-start refine (the health report found 6 such rows) |
 
 ### 4. Cancellation, decline and other status changes
 
@@ -80,7 +80,7 @@ Status: **Present** (still in current `main`), **Fixed**, **New**.
 |---|---|---|---|---|---|
 | EF-21 | `PATCH /:id/drivers` `event-requests-legacy.ts:4265-4380`, body at `:4280` | Arbitrary strings, duplicates, unknown IDs and mixed ID formats in `assignedDriverIds` (only "event exists" is checked, `:4285`) | High | Present | Resolve each ID via `server/services/assignee-directory.ts`; de-duplicate; reject unknown IDs |
 | **EF-29** | `PATCH /volunteers/:volunteerId` `server/routes/event-requests/volunteers.ts:128-157`, body at `:136` | `req.body` written straight to the volunteer row: **any `role`, any `status`, even a different `eventRequestId`** | High | **New** | Allow-list `status`/`notes`; validate `status` against `pending/confirmed/declined/assigned`; never accept `eventRequestId` |
-| EF-12 | `shared/schema.ts:4358` (`insertEventVolunteerSchema`); used by `POST /:eventId/volunteers` `volunteers.ts:70` | `role: 'supreme-overlord'`, any `status`, malformed `volunteerEmail` | Medium | Present (proof ✅). **Partly fixed:** hub role change now enforces `driver`/`general` (`volunteer-event-hub.ts:2112`) | `role: z.enum(['driver','general'])`, `status: z.enum([...])`, `volunteerEmail` email check, in the shared schema |
+| EF-12 | `shared/schema.ts:4358` (`insertEventVolunteerSchema`); used by `POST /:eventId/volunteers` `volunteers.ts:70` | `role: 'supreme-overlord'`, any `status`, malformed `volunteerEmail` | Medium | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `role: z.enum(['driver','general'])`, `status: z.enum([...])`, `volunteerEmail` email check, in the shared schema |
 | EF-22 | Drivers route (above), `PATCH /:id` auto-adjust | Assigning to a cancelled, declined or completed event; assigning more than needed | Medium | Present | Warn when the event isn't scheduled (overrides allowed) |
 | EF-23 | `PATCH /:id/recipients` `event-requests-legacy.ts:4977-5031`, body at `:4980` | Unknown recipient IDs, negative or decimal allocation counts, duplicate recipients | Medium | Present | Validate IDs (`recipient:N` → `recipients`, `host:N` → `host_contacts`); `sandwichCount` as a non-negative integer; de-duplicate |
 | EF-24 | `POST /signup/:eventId` `volunteer-event-hub.ts:1327`; event fetched at `:1379-1387` | Signing up for a cancelled, declined or completed event, **and for a soft-deleted event** (no `deletedAt` check) | Medium | Present (wider than before) | Reject when `deletedAt` is set or the status isn't scheduled; also require `showOnVolunteerHub` |
@@ -90,13 +90,13 @@ Status: **Present** (still in current `main`), **Fixed**, **New**.
 | ID | Where | Invalid input accepted | Sev | Status | Proposed fix |
 |---|---|---|---|---|---|
 | EF-25 | `PATCH /:id/actual-sandwich-count` `:4600`, `/:id/distribution` `:4660`, `/:id/actual-sandwiches` `:4740` | Outcomes accepted for events that aren't completed or haven't happened yet | Medium | Present | Warn (or require an override) unless status is `completed` or the event day has passed |
-| EF-02 | `shared/schema.ts:3731`; `/:id/actual-sandwiches` `z.coerce.number().min(1)` `:4760-4762` (no `.int()`) | `-500`, `12.7` sandwiches | Medium | Present (proof ✅) | `z.number().int().min(0)` shared; `.int()` on the outcome schemas |
-| EF-03 | `shared/schema.ts:3732-3733` | Estimate min 900, max 100 | Low | Present (proof ✅) | `min <= max` refine (as `estimatedAttendanceMin/Max` already has, with a DB `CHECK`) |
-| EF-04 | `shared/schema.ts:3736-3742` | Negative attendance; adults + kids > total | Low | Present (proof ✅) | `.int().min(0)` and a breakdown ≤ total refine |
+| EF-02 | `shared/schema.ts:3731`; `/:id/actual-sandwiches` `z.coerce.number().min(1)` `:4760-4762` (no `.int()`) | `-500`, `12.7` sandwiches | Medium | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `z.number().int().min(0)` shared; `.int()` on the outcome schemas |
+| EF-03 | `shared/schema.ts:3732-3733` | Estimate min 900, max 100 | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `min <= max` refine (as `estimatedAttendanceMin/Max` already has, with a DB `CHECK`) |
+| EF-04 | `shared/schema.ts:3736-3742` | Negative attendance; adults + kids > total | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `.int().min(0)` and a breakdown ≤ total refine |
 | — | `CompletedEventSection.tsx:291` "Recorded By" | **Free-text name** box writing to `actual_sandwich_count_recorded_by`, a user-ID column | Medium | Present (found in Priority 1) | Use a user picker, or store the typed name in a separate `_name` column. Required before that column gets a foreign key |
-| EF-06 | `shared/schema.ts` `latitude`/`longitude` (varchar) | `'north'` / `'left'` | Low | Present (proof ✅) | Numeric with a range check |
-| EF-07 | `shared/schema.ts` `socialMediaPostLink` | `'not a url'` | Low | Present (proof ✅) | `z.string().url()` |
-| EF-14 | `shared/schema.ts` `driversNeeded`/`volunteersNeeded` | Negative counts | Low | Present (proof ✅) | `z.number().int().min(0)` |
+| EF-06 | `shared/schema.ts` `latitude`/`longitude` (varchar) | `'north'` / `'left'` | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | Numeric with a range check |
+| EF-07 | `shared/schema.ts` `socialMediaPostLink` | `'not a url'` | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `z.string().url()` |
+| EF-14 | `shared/schema.ts` `driversNeeded`/`volunteersNeeded` | Negative counts | Low | **Fixed** on `fix/save-checks` (proof flipped to assert rejection) | `z.number().int().min(0)` |
 
 ---
 
@@ -131,7 +131,7 @@ Run:
 ```
 npx jest --config docs/validation-audit/tests/jest.config.cjs
 ```
-Result on `f9bdb3de2`: **20 passed, 20 total.** The suite is separate from the main suites (not in `jest.config.js` `testMatch`).
+Result on `f9bdb3de2`: **20 passed, 20 total.** On `fix/save-checks`: **21 passed, 21 total**, with the tests for EF-02 to EF-08 (unknown status), EF-12 and EF-14 flipped to assert rejection, EF-03/EF-04/EF-13 end-before-start checked through `eventRequestCrossFieldIssues()`, and one new test that min = max is allowed. The suite is separate from the main suites (not in `jest.config.js` `testMatch`).
 
 Changes from the earlier version:
 - EF-09 now also asserts that the retired `rescheduled` is not a valid target.
