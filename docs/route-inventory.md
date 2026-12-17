@@ -313,7 +313,7 @@ This is heuristic. It intentionally ignores the broad `/api` catch-all because t
 | /api/event-map/geocode-address | 4 | client/src/components/event-requests/EventMapView.tsx<br>client/src/pages/driver-planning.tsx<br>client/src/pages/route-map.tsx<br>client/src/pages/volunteer-event-hub.tsx |
 | /api/event-map/geocode/${eventId} | 2 | client/src/pages/driver-planning.tsx<br>client/src/pages/event-map.tsx |
 | /api/event-map/geocode/${id} | 1 | client/src/components/event-requests/form-sections/DeliverySection.tsx |
-| /api/event-requests | 34 | client/src/components/action-center.tsx<br>client/src/components/chat/event-context.tsx<br>client/src/components/event-calendar-view.tsx<br>client/src/components/event-operational-dashboard.tsx |
+| /api/event-requests | 39 | client/src/components/action-center.tsx<br>client/src/components/chat/event-context.tsx<br>client/src/components/event-calendar-view.tsx<br>client/src/components/event-operational-dashboard.tsx |
 | /api/event-requests/${deletedId}/restore | 1 | client/src/components/event-requests/hooks/useEventMutations.tsx |
 | /api/event-requests/${event.id} | 1 | client/src/components/event-requests/dialogs/EventEditDialog.tsx |
 | /api/event-requests/${eventId} | 7 | client/src/components/chat/event-context.tsx<br>client/src/components/event-operational-dashboard.tsx<br>client/src/components/event-requests/QuickScheduleButton.tsx<br>client/src/components/modals/follow-up-events-modal.tsx |
