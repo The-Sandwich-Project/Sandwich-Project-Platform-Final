@@ -46,7 +46,7 @@ import { requirePermission } from '../middleware/auth';
 import { isAuthenticated } from '../auth';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
 import { AuditLogger } from '../audit-logger';
-import { db } from '../db';
+import { db, executeRawSql } from '../db';
 import { eq, desc, and, sql, gte, lte, or, isNull, ne, isNotNull, inArray } from 'drizzle-orm';
 import { EmailNotificationService } from '../services/email-notification-service';
 import { logger } from '../middleware/logger';
@@ -2319,7 +2319,7 @@ router.patch(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,
@@ -2597,7 +2597,7 @@ router.post(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,

@@ -171,7 +171,7 @@ import {
   type HostResource,
   type InsertHostResource,
 } from '@shared/schema';
-import { db } from './db';
+import { db, executeRawSql } from './db';
 import {
   eq,
   desc,
@@ -360,9 +360,7 @@ export class DatabaseStorage implements IStorage {
   async getOnlineUsers(sinceMinutes: number = 5): Promise<Pick<User, 'id' | 'firstName' | 'lastName' | 'displayName' | 'email' | 'profileImageUrl' | 'lastActiveAt'>[]> {
     const cutoff = new Date(Date.now() - sinceMinutes * 60 * 1000);
     
-    // Use raw SQL for Neon serverless compatibility
-    // Neon's execute returns an array directly, not { rows: [...] }
-    const rawResult = await db.execute(sql`
+    const rows = await executeRawSql<Record<string, any>>(sql`
       SELECT id, first_name, last_name, display_name, email, profile_image_url, last_active_at
       FROM users
       WHERE is_active = true
@@ -370,10 +368,7 @@ export class DatabaseStorage implements IStorage {
         AND last_active_at >= ${cutoff}
       ORDER BY last_active_at DESC
     `);
-    
-    // Handle both array and object response formats
-    const rows = Array.isArray(rawResult) ? rawResult : (rawResult.rows || []);
-    
+
     // Map to expected format
     const onlineUsers = rows.map((row: any) => ({
       id: row.id,
@@ -2983,12 +2978,12 @@ export class DatabaseStorage implements IStorage {
 
       // Check and add missing sender column if needed
       try {
-        await db.execute(sql`SELECT sender FROM messages LIMIT 1`);
+        await executeRawSql(sql`SELECT sender FROM messages LIMIT 1`);
         logger.log('Sender column exists');
       } catch (error) {
         logger.log('Adding missing sender column to messages table...');
         try {
-          await db.execute(
+          await executeRawSql(
             sql`ALTER TABLE messages ADD COLUMN sender TEXT DEFAULT 'Unknown User'`
           );
           logger.log('Sender column added successfully');
