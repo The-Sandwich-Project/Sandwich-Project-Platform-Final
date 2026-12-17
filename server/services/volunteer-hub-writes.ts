@@ -103,3 +103,88 @@ export async function setHubSignupStatus(
     .returning();
   return row;
 }
+
+const ALL_ARRAY_FIELDS: ArrayField[] = ['assignedDriverIds', 'assignedSpeakerIds', 'assignedVolunteerIds'];
+
+function arrayFieldForRole(role: string): ArrayField {
+  return role === 'driver' ? 'assignedDriverIds' : role === 'speaker' ? 'assignedSpeakerIds' : 'assignedVolunteerIds';
+}
+
+/**
+ * Takes `userId` off every assigned*Ids array of one event and, when `addTo`
+ * is given, puts them on that one. Same lock as addToEventArrays: the details
+ * maps are rebuilt from the locked row, so a coordinator's notes saved a
+ * moment earlier can't be overwritten with a stale copy.
+ */
+async function moveInEventArrays(tx: Tx, eventId: number, userId: string, addTo: ArrayField | null): Promise<void> {
+  const [event] = await tx
+    .select({
+      assignedDriverIds: eventRequests.assignedDriverIds,
+      assignedSpeakerIds: eventRequests.assignedSpeakerIds,
+      assignedVolunteerIds: eventRequests.assignedVolunteerIds,
+      tentativeDriverIds: eventRequests.tentativeDriverIds,
+      tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
+      tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
+      driverDetails: eventRequests.driverDetails,
+      speakerDetails: eventRequests.speakerDetails,
+      volunteerDetails: eventRequests.volunteerDetails,
+    })
+    .from(eventRequests)
+    .where(eq(eventRequests.id, eventId))
+    .limit(1)
+    .for('update');
+  if (!event) return;
+
+  const updates: Partial<Record<ArrayField, string[]>> = {};
+  for (const field of ALL_ARRAY_FIELDS) {
+    updates[field] = ((event[field] as string[] | null) || []).filter((id) => id !== userId);
+  }
+  if (addTo) updates[addTo] = [...(updates[addTo] as string[]), userId];
+  await tx
+    .update(eventRequests)
+    .set({ ...updates, ...detailsPatchForIdChanges(event, updates) })
+    .where(eq(eventRequests.id, eventId));
+}
+
+type HubSignupRef = { id: number; eventRequestId: number; status: string | null; volunteerUserId: string | null };
+
+const isOnEvent = (signup: HubSignupRef) =>
+  (signup.status === 'confirmed' || signup.status === 'assigned') && !!signup.volunteerUserId;
+
+/**
+ * Changes a signup's role. If the person is already on the event, moves them
+ * to the new role's array in the same transaction.
+ */
+export async function changeHubSignupRole(
+  tx: Tx,
+  opts: { signup: HubSignupRef; newRole: string; values: Partial<typeof eventVolunteers.$inferInsert> }
+) {
+  if (isOnEvent(opts.signup)) {
+    await moveInEventArrays(tx, opts.signup.eventRequestId, opts.signup.volunteerUserId as string, arrayFieldForRole(opts.newRole));
+  }
+  const [row] = await tx
+    .update(eventVolunteers)
+    .set(opts.values)
+    .where(eq(eventVolunteers.id, opts.signup.id))
+    .returning();
+  return row;
+}
+
+/**
+ * Removes a volunteer from an event: takes them off the event's arrays (if
+ * they were on it) and updates the signup, in the same transaction.
+ */
+export async function removeHubSignup(
+  tx: Tx,
+  opts: { signup: HubSignupRef; values: Partial<typeof eventVolunteers.$inferInsert> }
+) {
+  if (isOnEvent(opts.signup)) {
+    await moveInEventArrays(tx, opts.signup.eventRequestId, opts.signup.volunteerUserId as string, null);
+  }
+  const [row] = await tx
+    .update(eventVolunteers)
+    .set(opts.values)
+    .where(eq(eventVolunteers.id, opts.signup.id))
+    .returning();
+  return row;
+}

@@ -9,8 +9,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { eq, and, or, gte, inArray, sql, desc, isNull } from 'drizzle-orm';
 import { db, withTransaction } from '../db';
-import { createHubSignups, setHubSignupStatus } from '../services/volunteer-hub-writes';
-import { detailsPatchForIdChanges } from '@shared/assignment-details';
+import { createHubSignups, setHubSignupStatus, changeHubSignupRole, removeHubSignup } from '../services/volunteer-hub-writes';
 import {
   eventRequests,
   eventVolunteerDeclines,
@@ -2060,61 +2059,17 @@ router.patch('/signup/:signupId/role', isAuthenticated, async (req: Authenticate
       return res.status(403).json({ error: 'DRIVER_SIGNUP_APPROVE permission required to assign drivers' });
     }
 
-    // If the signup is approved/assigned and we have a user id, move them between event arrays
-    const wasApproved = signup.status === 'confirmed' || signup.status === 'assigned';
-    if (wasApproved && signup.volunteerUserId) {
-      const [event] = await db
-        .select({
-          id: eventRequests.id,
-          assignedDriverIds: eventRequests.assignedDriverIds,
-          assignedSpeakerIds: eventRequests.assignedSpeakerIds,
-          assignedVolunteerIds: eventRequests.assignedVolunteerIds,
-          tentativeDriverIds: eventRequests.tentativeDriverIds,
-          tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
-          tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
-          driverDetails: eventRequests.driverDetails,
-          speakerDetails: eventRequests.speakerDetails,
-          volunteerDetails: eventRequests.volunteerDetails,
-        })
-        .from(eventRequests)
-        .where(eq(eventRequests.id, signup.eventRequestId))
-        .limit(1);
-
-      if (event) {
-        const uid = signup.volunteerUserId as string;
-        const without = (ids?: string[] | null) => (ids || []).filter((id) => id !== uid);
-        const withUid = (ids?: string[] | null) => Array.from(new Set([...(ids || []), uid]));
-
-        const updates: {
-          assignedDriverIds: string[];
-          assignedSpeakerIds: string[];
-          assignedVolunteerIds: string[];
-        } = {
-          assignedDriverIds: without(event.assignedDriverIds),
-          assignedSpeakerIds: without(event.assignedSpeakerIds),
-          assignedVolunteerIds: without(event.assignedVolunteerIds),
-        };
-        if (newRole === 'driver') updates.assignedDriverIds = withUid(updates.assignedDriverIds);
-        else if (newRole === 'speaker') updates.assignedSpeakerIds = withUid(updates.assignedSpeakerIds);
-        else updates.assignedVolunteerIds = withUid(updates.assignedVolunteerIds);
-
-        // Event cards read the details maps: move the person there too (shared/assignment-details.ts).
-        await db
-          .update(eventRequests)
-          .set({ ...updates, ...detailsPatchForIdChanges(event, updates) })
-          .where(eq(eventRequests.id, signup.eventRequestId));
-      }
-    }
-
-    const [updated] = await db
-      .update(eventVolunteers)
-      .set({
-        role: newRole,
-        assignedBy: coordinatorId,
-        updatedAt: new Date(),
+    // If they're already on the event, move them to the new role's array. The
+    // event row is locked and saved together with the signup
+    // (server/services/volunteer-hub-writes.ts), so notes another coordinator
+    // just saved on the event can't be overwritten.
+    const updated = await withTransaction((tx) =>
+      changeHubSignupRole(tx, {
+        signup,
+        newRole,
+        values: { role: newRole, assignedBy: coordinatorId, updatedAt: new Date() },
       })
-      .where(eq(eventVolunteers.id, signupId))
-      .returning();
+    );
 
     // Send role-change email
     if (signup.volunteerEmail) {
@@ -2189,55 +2144,18 @@ router.post('/signup/:signupId/remove', isAuthenticated, async (req: Authenticat
       return res.status(404).json({ error: 'Signup not found' });
     }
 
-    // De-mirror from event assignment arrays if they were approved
-    if ((signup.status === 'confirmed' || signup.status === 'assigned') && signup.volunteerUserId) {
-      const [event] = await db
-        .select({
-          id: eventRequests.id,
-          assignedDriverIds: eventRequests.assignedDriverIds,
-          assignedSpeakerIds: eventRequests.assignedSpeakerIds,
-          assignedVolunteerIds: eventRequests.assignedVolunteerIds,
-          tentativeDriverIds: eventRequests.tentativeDriverIds,
-          tentativeSpeakerIds: eventRequests.tentativeSpeakerIds,
-          tentativeVolunteerIds: eventRequests.tentativeVolunteerIds,
-          driverDetails: eventRequests.driverDetails,
-          speakerDetails: eventRequests.speakerDetails,
-          volunteerDetails: eventRequests.volunteerDetails,
-        })
-        .from(eventRequests)
-        .where(eq(eventRequests.id, signup.eventRequestId))
-        .limit(1);
-
-      if (event) {
-        const uid = signup.volunteerUserId as string;
-        const without = (ids?: string[] | null) => (ids || []).filter((id) => id !== uid);
-        const removal = {
-          assignedDriverIds: without(event.assignedDriverIds),
-          assignedSpeakerIds: without(event.assignedSpeakerIds),
-          assignedVolunteerIds: without(event.assignedVolunteerIds),
-        };
-        // Also drop their entry from the details maps the event card reads (shared/assignment-details.ts).
-        await db
-          .update(eventRequests)
-          .set({ ...removal, ...detailsPatchForIdChanges(event, removal) })
-          .where(eq(eventRequests.id, signup.eventRequestId));
-      }
-    }
-
     const trimmedReason = typeof reason === 'string' && reason.trim() ? reason.trim() : null;
     const noteSuffix = trimmedReason ? `\n[Removed by coordinator: ${trimmedReason}]` : `\n[Removed by coordinator]`;
     const newNotes = (signup.notes ? signup.notes : '') + noteSuffix;
 
-    const [updated] = await db
-      .update(eventVolunteers)
-      .set({
-        status: 'declined',
-        notes: newNotes.trim(),
-        assignedBy: coordinatorId,
-        updatedAt: new Date(),
+    // Takes them off the event's arrays (if they were on it) and declines the
+    // signup in one transaction, with the event row locked.
+    const updated = await withTransaction((tx) =>
+      removeHubSignup(tx, {
+        signup,
+        values: { status: 'declined', notes: newNotes.trim(), assignedBy: coordinatorId, updatedAt: new Date() },
       })
-      .where(eq(eventVolunteers.id, signupId))
-      .returning();
+    );
 
     // Email volunteer with reason
     if (signup.volunteerEmail) {

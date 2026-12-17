@@ -146,3 +146,103 @@ test('signups and approvals save the signup and the event arrays together', asyn
     await pg.close();
   }
 });
+
+test('role changes and removals lock the event and save it with the signup', async () => {
+  const { changeHubSignupRole, removeHubSignup } = await loadWrites();
+  const pg = new PGlite();
+  const queries = [];
+  const db = drizzle(pg, { logger: { logQuery: (q) => queries.push(q.toLowerCase()) } });
+  const row = async (id) =>
+    (await pg.query(
+      `SELECT assigned_driver_ids AS d, assigned_volunteer_ids AS v, driver_details AS dd, volunteer_details AS vd FROM event_requests WHERE id = $1`,
+      [id],
+    )).rows[0];
+  const signup = async (id) => (await pg.query(`SELECT role, status FROM event_volunteers WHERE id = $1`, [id])).rows[0];
+  try {
+    await pg.exec(`
+      CREATE TABLE event_requests (
+        id serial PRIMARY KEY,
+        assigned_driver_ids text[], assigned_speaker_ids text[], assigned_volunteer_ids text[],
+        tentative_driver_ids text[], tentative_speaker_ids text[], tentative_volunteer_ids text[],
+        driver_details jsonb, speaker_details jsonb, volunteer_details jsonb
+      );
+      CREATE TABLE event_volunteers (
+        id serial PRIMARY KEY, event_request_id integer NOT NULL, volunteer_user_id varchar,
+        volunteer_name varchar, volunteer_email varchar, volunteer_phone varchar,
+        role varchar NOT NULL, status varchar NOT NULL DEFAULT 'pending', notes text, assigned_by varchar,
+        signed_up_at timestamp NOT NULL DEFAULT now(), confirmed_at timestamp, reminder_sent_at timestamp,
+        email_reminder_1_sent_at timestamp, email_reminder_2_sent_at timestamp,
+        sms_reminder_1_sent_at timestamp, sms_reminder_2_sent_at timestamp,
+        created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
+      );
+      INSERT INTO event_requests (id, assigned_driver_ids, assigned_volunteer_ids, driver_details, volunteer_details) VALUES
+        (1, ARRAY['u-other', 'u-1'], ARRAY[]::text[],
+         '{"u-other": {"note": "brings cooler"}, "u-1": {"note": "has van"}}', '{}');
+      INSERT INTO event_volunteers (id, event_request_id, volunteer_user_id, role, status) VALUES
+        (10, 1, 'u-1', 'driver', 'assigned'), (11, 1, 'u-2', 'general', 'pending');
+    `);
+
+    // Driver -> general: moved between arrays and maps; the other driver's notes are untouched.
+    const changed = await db.transaction((tx) =>
+      changeHubSignupRole(tx, {
+        signup: { id: 10, eventRequestId: 1, status: 'assigned', volunteerUserId: 'u-1' },
+        newRole: 'general',
+        values: { role: 'general' },
+      }),
+    );
+    assert.equal(changed.role, 'general');
+    let ev = await row(1);
+    assert.deepEqual(ev.d, ['u-other']);
+    assert.deepEqual(ev.v, ['u-1']);
+    assert.deepEqual(ev.dd, { 'u-other': { note: 'brings cooler' } });
+    assert.ok(ev.vd['u-1'] !== undefined);
+    assert.ok(queries.some((q) => q.includes('from "event_requests"') && q.includes('for update')));
+
+    // A pending signup isn't on the event: only the signup changes.
+    queries.length = 0;
+    await db.transaction((tx) =>
+      changeHubSignupRole(tx, {
+        signup: { id: 11, eventRequestId: 1, status: 'pending', volunteerUserId: 'u-2' },
+        newRole: 'driver',
+        values: { role: 'driver' },
+      }),
+    );
+    assert.equal((await signup(11)).role, 'driver');
+    assert.deepEqual((await row(1)).d, ['u-other']);
+    assert.ok(!queries.some((q) => q.startsWith('update "event_requests"')));
+
+    // Removal: off the arrays and maps, signup declined, others untouched.
+    const removed = await db.transaction((tx) =>
+      removeHubSignup(tx, {
+        signup: { id: 10, eventRequestId: 1, status: 'assigned', volunteerUserId: 'u-1' },
+        values: { status: 'declined' },
+      }),
+    );
+    assert.equal(removed.status, 'declined');
+    ev = await row(1);
+    assert.deepEqual(ev.v, []);
+    assert.equal(ev.vd['u-1'], undefined);
+    assert.deepEqual(ev.dd, { 'u-other': { note: 'brings cooler' } });
+
+    // All or nothing: if the signup update fails, the event change is undone.
+    await pg.exec(`
+      UPDATE event_volunteers SET status = 'assigned', role = 'driver' WHERE id = 10;
+      UPDATE event_requests SET assigned_driver_ids = ARRAY['u-other', 'u-1'] WHERE id = 1;
+      CREATE FUNCTION fail_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
+      CREATE TRIGGER fail_update BEFORE UPDATE ON event_volunteers FOR EACH ROW EXECUTE FUNCTION fail_update();
+    `);
+    await assert.rejects(
+      db.transaction((tx) =>
+        removeHubSignup(tx, {
+          signup: { id: 10, eventRequestId: 1, status: 'assigned', volunteerUserId: 'u-1' },
+          values: { status: 'declined' },
+        }),
+      ),
+      (e) => /boom/.test(`${e.message} ${e.cause?.message ?? ''}`),
+    );
+    assert.deepEqual((await row(1)).d, ['u-other', 'u-1']);
+    assert.equal((await signup(10)).status, 'assigned');
+  } finally {
+    await pg.close();
+  }
+});
