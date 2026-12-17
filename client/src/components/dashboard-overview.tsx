@@ -1028,7 +1028,7 @@ export default function DashboardOverview({
           <div className="premium-card premium-interactive p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4 sm:mb-6">
               <h3 className="premium-text-caption text-brand-primary uppercase">
-                Individual Collections
+                Individual Sandwich Totals
               </h3>
               <div className="w-6 h-6 sm:w-8 sm:h-8 bg-brand-orange rounded-lg flex items-center justify-center">
                 <div className="w-2 h-2 sm:w-3 sm:h-3 bg-white rounded-full"></div>
@@ -1038,7 +1038,7 @@ export default function DashboardOverview({
               <AnimatedCounter value={statsData?.individualSandwiches || 0} />
             </div>
             <p className="premium-text-body-sm text-gray-600">
-              Personal contributions
+              Families and individuals dropping off at host homes each Wednesday
             </p>
             <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
@@ -1048,7 +1048,7 @@ export default function DashboardOverview({
           <div className="premium-card premium-interactive p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4 sm:mb-6">
               <h3 className="premium-text-caption text-brand-primary uppercase">
-                Group Collections
+                Group Event Sandwich Totals
               </h3>
               <div className="w-6 h-6 sm:w-8 sm:h-8 bg-brand-light-blue rounded-lg flex items-center justify-center">
                 <div className="w-2 h-2 sm:w-3 sm:h-3 bg-white rounded-full"></div>
@@ -1065,7 +1065,7 @@ export default function DashboardOverview({
               />
             </div>
             <p className="premium-text-body-sm text-gray-600">
-              Organization donations
+              Sandwiches made at group events throughout the week
             </p>
             <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
