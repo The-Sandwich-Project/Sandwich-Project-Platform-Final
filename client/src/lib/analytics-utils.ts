@@ -291,10 +291,7 @@ export function compareRecentWeeks(
  * @param weekStartDate - YYYY-MM-DD of the Friday the week starts
  */
 export function isHolidayCollectionWeek(weekStartDate: string): { excluded: boolean; reason?: string } {
-  const [y, m, d] = weekStartDate.split('-').map(Number);
-  const wednesday = new Date(y, m - 1, d + 5);
-  const iso = `${wednesday.getFullYear()}-${String(wednesday.getMonth() + 1).padStart(2, '0')}-${String(wednesday.getDate()).padStart(2, '0')}`;
-  return isInExcludedWeek(iso);
+  return isInExcludedWeek(collectionWednesdayOf(weekStartDate).key);
 }
 
 /**
@@ -302,14 +299,19 @@ export function isHolidayCollectionWeek(weekStartDate: string): { excluded: bool
  * the holiday weeks skipped inside that stretch. Holiday weeks are left out
  * (not drawn as zeros or dips), so the line and its Low / Avg / High reflect
  * ordinary weeks; the window reaches back far enough to still show `count`.
+ *
+ * Each week is labelled by its collection Wednesday (`week`, "Dec 3"), not the
+ * Friday it starts: the team thinks of a week by the day they collect, and a
+ * Friday label put Thanksgiving week under "Nov 20" and the week after it
+ * under "Nov 27", which read as Thanksgiving.
  */
 export function recentWeeklyTrend(
   collections: SandwichCollection[],
   count = 12,
   referenceDate: Date = new Date()
 ): {
-  weeks: Array<{ weekStartDate: string; week: string; weekFull: string; sandwiches: number }>;
-  skipped: Array<{ weekStartDate: string; weekFull: string; reason: string }>;
+  weeks: Array<{ weekStartDate: string; collectionDay: string; week: string; weekFull: string; sandwiches: number }>;
+  skipped: Array<{ weekStartDate: string; collectionDay: string; weekFull: string; reason: string }>;
 } {
   const finished = calculateWeeklyData(collections, referenceDate).filter((w) => w.isComplete);
   const ordinary = finished.filter((w) => !isHolidayCollectionWeek(w.weekStartDate).excluded).slice(-count);
@@ -319,15 +321,39 @@ export function recentWeeklyTrend(
     .filter((w) => w.weekStartDate >= from)
     .map((w) => ({ w, holiday: isHolidayCollectionWeek(w.weekStartDate) }))
     .filter(({ holiday }) => holiday.excluded)
-    .map(({ w, holiday }) => ({ weekStartDate: w.weekStartDate, weekFull: w.weekLabel, reason: holiday.reason ?? 'Holiday week' }));
-  return {
-    weeks: ordinary.map((w) => ({
+    .map(({ w, holiday }) => ({
       weekStartDate: w.weekStartDate,
-      week: w.weekLabel.split(' - ')[0], // short Friday label for the x-axis
-      weekFull: w.weekLabel, // full label (e.g. "Jan 12 - Jan 18") for the tooltip
-      sandwiches: w.totalSandwiches,
-    })),
+      collectionDay: collectionWednesdayOf(w.weekStartDate).key,
+      weekFull: collectionWednesdayOf(w.weekStartDate).full,
+      reason: holiday.reason ?? 'Holiday week',
+    }));
+  return {
+    weeks: ordinary.map((w) => {
+      const wed = collectionWednesdayOf(w.weekStartDate);
+      return {
+        weekStartDate: w.weekStartDate,
+        collectionDay: wed.key,
+        week: wed.short, // x-axis: "Dec 3"
+        weekFull: wed.full, // tooltip: "Wed Dec 3, 2025 (week of Nov 28 – Dec 4)"
+        sandwiches: w.totalSandwiches,
+      };
+    }),
     skipped,
+  };
+}
+
+/** The collection Wednesday inside the Friday–Thursday week starting `weekStartDate`. */
+function collectionWednesdayOf(weekStartDate: string): { key: string; short: string; full: string } {
+  const [y, m, d] = weekStartDate.split('-').map(Number);
+  const friday = new Date(y, m - 1, d);
+  const wednesday = new Date(y, m - 1, d + 5);
+  const thursday = new Date(y, m - 1, d + 6);
+  const md = (x: Date) => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const key = `${wednesday.getFullYear()}-${String(wednesday.getMonth() + 1).padStart(2, '0')}-${String(wednesday.getDate()).padStart(2, '0')}`;
+  return {
+    key,
+    short: md(wednesday),
+    full: `Wed ${md(wednesday)}, ${wednesday.getFullYear()} (week of ${md(friday)} – ${md(thursday)})`,
   };
 }
 

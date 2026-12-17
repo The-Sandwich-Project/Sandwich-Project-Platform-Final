@@ -70,6 +70,19 @@ describe('recentWeeklyTrend (dashboard weekly chart)', () => {
     expect(t.skipped.map((s) => s.reason)).toEqual(['Thanksgiving week', 'Christmas week', "New Year's week"]);
   });
 
+  it('labels each point by its collection Wednesday, not the Friday the week starts', () => {
+    const t = recentWeeklyTrend(collections, 12, now);
+    const byWed = Object.fromEntries(t.weeks.map((w) => [w.collectionDay, w]));
+    // Week before Thanksgiving: Wed Nov 19 (Fri Nov 14 – Thu Nov 20)
+    expect(byWed['2025-11-19']).toMatchObject({ weekStartDate: '2025-11-14', week: 'Nov 19' });
+    // Week after Thanksgiving: Wed Dec 3, not "Nov 28"
+    expect(byWed['2025-12-03']).toMatchObject({ weekStartDate: '2025-11-28', week: 'Dec 3' });
+    expect(byWed['2025-12-03'].weekFull).toBe('Wed Dec 3, 2025 (week of Nov 28 – Dec 4)');
+    // Thanksgiving week (Wed Nov 26) is the one left out
+    expect(byWed['2025-11-26']).toBeUndefined();
+    expect(t.skipped[0]).toMatchObject({ collectionDay: '2025-11-26', reason: 'Thanksgiving week' });
+  });
+
   it('leaves out the week still in progress', () => {
     const t = recentWeeklyTrend(collections, 12, new Date(2025, 11, 4, 12)); // Thu Dec 4, noon
     // Fri Nov 28 – Thu Dec 4 isn't over; Fri Nov 21 is Thanksgiving week.
