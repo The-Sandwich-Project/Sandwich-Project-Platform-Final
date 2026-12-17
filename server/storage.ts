@@ -259,13 +259,6 @@ export interface IStorage {
 
   // Group messaging with individual thread management
   getUserMessageGroups(userId: string): Promise<any[]>;
-  getMessageGroupMessages(groupId: number, userId: string): Promise<Message[]>;
-  createMessageGroup(group: any): Promise<any>;
-  addUserToMessageGroup(
-    groupId: number,
-    userId: string,
-    role?: string
-  ): Promise<any>;
 
   // Conversation methods
   createConversation(
