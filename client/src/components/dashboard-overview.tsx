@@ -44,7 +44,7 @@ import { getTodayString } from '@shared/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import {
   calculateActualWeeklyAverage,
-  calculateWeeklyData,
+  recentWeeklyTrend,
   parseCollectionDate,
   calculateTotalSandwiches,
 } from '@/lib/analytics-utils';
@@ -443,18 +443,13 @@ export default function DashboardOverview({
   }, [statsData, allCollectionsData, annualSandwichGoal]);
 
   // Last 12 completed weeks of real collection totals for the dashboard trend
-  // chart. Excludes the in-progress week so the line doesn't dip artificially.
-  const weeklyTrend = React.useMemo(() => {
+  // chart. Leaves out the in-progress week and holiday weeks with no
+  // collection (Thanksgiving, Christmas, New Year's, ...), so neither shows as
+  // a fake dip or drags down Low / Avg.
+  const { weeks: weeklyTrend, skipped: skippedHolidayWeeks } = React.useMemo(() => {
     const collections = allCollectionsData?.collections;
-    if (!collections?.length) return [];
-    return calculateWeeklyData(collections)
-      .filter((w) => w.isComplete)
-      .slice(-12)
-      .map((w) => ({
-        week: w.weekLabel.split(' - ')[0], // short Friday label for x-axis
-        weekFull: w.weekLabel, // full label (e.g. "Jan 12 - Jan 18") for tooltip
-        sandwiches: w.totalSandwiches,
-      }));
+    if (!collections?.length) return { weeks: [], skipped: [] };
+    return recentWeeklyTrend(collections, 12);
   }, [allCollectionsData]);
 
   // Year-over-year pace: this year's running total (Jan 1 → today) vs the
@@ -934,6 +929,11 @@ export default function DashboardOverview({
                   <p className="text-sm text-gray-700 mt-0.5">
                     Total sandwiches collected each week (individual + group)
                   </p>
+                  {skippedHolidayWeeks.length > 0 && (
+                    <p className="text-sm text-gray-500 mt-0.5">
+                      Holiday weeks left out: {skippedHolidayWeeks.map((w) => w.reason.replace(/ week$/, '')).join(', ')}
+                    </p>
+                  )}
                 </div>
                 <button
                   onClick={() => onSectionChange?.('analytics')}
@@ -983,7 +983,7 @@ export default function DashboardOverview({
                     tick={{ fontSize: 14, fill: '#6b7280' }}
                     interval="preserveStartEnd"
                     label={{
-                      value: 'Week ending (Friday)',
+                      value: 'Week starting (Friday)',
                       position: 'insideBottom',
                       offset: -2,
                       style: { fontSize: 14, fill: '#9ca3af' },
