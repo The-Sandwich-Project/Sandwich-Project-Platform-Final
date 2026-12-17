@@ -1,6 +1,6 @@
 # Event Requests Reliability Plan (v2)
 
-> Supersedes `EVENT_REQUESTS_RELIABILITY_PLAN.md` (kept for history).
+> Supersedes `docs/archive/EVENT_REQUESTS_RELIABILITY_PLAN.md` (kept for history).
 > Last updated: 2026-06-18 (post-audit sync: Unit 1/3 verified; Units 2/7/8/9 remain)
 > Author: Katie + Claude, after end-to-end codebase walkthrough.
 >
@@ -9,7 +9,7 @@
 > - `docs/canonical-field-contracts.md` — canonical naming/DTO field decisions (the old lightweight-list/full-record split was removed in Unit 7)
 > - `docs/event-request-api-audit.md` — query inventory (30+ API calls on page load)
 > - `docs/event-requests-lazy-loading-plan.md` — DB-level status filtering proposal
-> - `docs/development/EVENT_REQUESTS_PERFORMANCE_PLAN.md` — payload-size work (mostly done)
+> - `docs/archive/EVENT_REQUESTS_PERFORMANCE_PLAN.md` — payload-size work (mostly done)
 
 ---
 
@@ -693,7 +693,7 @@ A few rules to keep this from drifting back into the old pattern.
 - `docs/canonical-field-contracts.md` — the LIGHTWEIGHT FIELD CONTRACT. Critical for §B9 (Cause B).
 - `docs/event-request-api-audit.md` — query inventory. Useful for B1 (knowing what cache keys exist).
 - `docs/event-requests-lazy-loading-plan.md` — DB-level status filtering. Independent of this plan; can be done any time.
-- `docs/development/EVENT_REQUESTS_PERFORMANCE_PLAN.md` — payload work, mostly complete.
+- `docs/archive/EVENT_REQUESTS_PERFORMANCE_PLAN.md` — payload work, mostly complete.
 - `CLAUDE.md` — project-level conventions (dev/prod DB split, status workflow, etc.).
 
 ---

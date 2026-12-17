@@ -62,6 +62,8 @@ If section is event-requests and tab missing + current tab invalid, it defaults 
 initialTab prop also syncs/overrides when valid. 
 
 5) Status workflow contract (pre-filled)
+
+> **Update (December 2026): parts of this section are out of date.** `rescheduled` is retired: a date change keeps an event `scheduled`, and a scheduled event that loses its date goes back to `in_process` with a "Needs new date" marker. Lists still include `rescheduled` only so old rows that haven't been moved yet stay visible. Staff can move any event to any status (overrides are intentional), so the transition highlights and guard messages below are no longer rules. Current behavior is described in `CLAUDE.md` (Event Requests) and `shared/event-status-workflow.ts`.
 Canonical statuses
 new, in_process, scheduled, rescheduled, completed, declined, cancelled, non_event, standby, stalled. 
 

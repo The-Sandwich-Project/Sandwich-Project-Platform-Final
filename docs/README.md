@@ -350,3 +350,39 @@ These were found while writing this doc and have since been **corrected in `CLAU
 | Auth is "session-based, Passport". | Sessions use `express-session` with `connect-pg-simple` and `bcrypt`. **Passport is never imported.** |
 | `sendVolunteerReminders` runs daily at 9am. | That job is disabled (log-only). Reminders now come from per-event check-in reminder rules (the hourly `check-in reminders` job). |
 | Event-requests legacy routes are being split out. | True, but `event-requests-legacy.ts` is **still mounted and still being edited**. |
+
+---
+
+## 8. Where the other docs are
+
+The rest of `docs/`, grouped by what you'd look for. Finished plans and reports on completed work are in [`archive/`](archive/README.md): useful history, but they describe the code as it was then.
+
+**Data and database**
+- [`data-model.md`](data-model.md): every table, what one row is, and how tables link. Read before touching people, hosts, volunteers, drivers or recipients.
+- [`canonical-field-contracts.md`](canonical-field-contracts.md), [`SCHEMA_FIXES.md`](SCHEMA_FIXES.md): field-level rules and known schema mismatches.
+
+**Event requests**
+- [`event-requests-map.md`](event-requests-map.md): developer map of the screen, routes and jobs.
+- [`event-requests-behavior-contract.md`](event-requests-behavior-contract.md): expected UI behavior (its status section has an out-of-date note).
+- [`event-request-save-path-consolidation.md`](event-request-save-path-consolidation.md), [`event-request-api-audit.md`](event-request-api-audit.md), [`event-requests-lazy-loading-plan.md`](event-requests-lazy-loading-plan.md): save-path, API and performance work.
+- [`planning-sheet-update-from-sheet.md`](planning-sheet-update-from-sheet.md): the planning sheet sync and row IDs.
+- [`toolkit-consistency-rollout.md`](toolkit-consistency-rollout.md), [`tsp-contact-reconciliation.md`](tsp-contact-reconciliation.md): notes on two recent data repairs.
+- The active plan is [`EVENT_REQUESTS_RELIABILITY_PLAN_V2.md`](../EVENT_REQUESTS_RELIABILITY_PLAN_V2.md) at the project root.
+
+**Patterns and how-tos**
+- [`patterns/`](patterns/README.md): AI chat, form activity tracking, progressive disclosure, validation feedback.
+- [`data-fetching-pattern.md`](data-fetching-pattern.md), [`standard-filter-bar-guide.md`](standard-filter-bar-guide.md), [`CODE_GUIDE.md`](CODE_GUIDE.md).
+- [`development/`](development/): pre-event flags and onboarding challenges.
+- [`ACTIONABLE_NOTIFICATIONS.md`](ACTIONABLE_NOTIFICATIONS.md), [`SPREADSHEET_VIEW_ANALYTICS.md`](SPREADSHEET_VIEW_ANALYTICS.md).
+
+**Permissions and security**
+- [`SECURITY-NUMERIC-PERMISSIONS.md`](SECURITY-NUMERIC-PERMISSIONS.md), [`NUMERIC-PERMISSIONS-MIGRATION-GUIDE.md`](NUMERIC-PERMISSIONS-MIGRATION-GUIDE.md), [`DEBUGGING_PERMISSION_ISSUES.md`](DEBUGGING_PERMISSION_ISSUES.md).
+- [`route-inventory.md`](route-inventory.md): every API route and its auth (generated; `npm run inventory:routes`).
+
+**Running, deploying and testing**
+- [`DEVELOPER_SETUP.md`](DEVELOPER_SETUP.md), [`ALERTING_SETUP.md`](ALERTING_SETUP.md).
+- [`operations/`](operations/): deployment, handoff, migrations, monitoring, testing, route map.
+
+**Planning and status**
+- [`INCOMPLETE_FEATURES.md`](INCOMPLETE_FEATURES.md), [`MOBILE_MODERNIZATION_ROADMAP.md`](MOBILE_MODERNIZATION_ROADMAP.md), [`typescript-any-removal-progress.md`](typescript-any-removal-progress.md).
+- [`ORGANIZATIONAL_OVERVIEW.md`](ORGANIZATIONAL_OVERVIEW.md) (also as PDF): the nonprofit itself, for non-developers.
