@@ -34,7 +34,6 @@ import {
   ChevronUp,
   Sparkles,
   MapPin,
-  FileText,
   MessageCircle,
   Copy,
 } from 'lucide-react';
@@ -643,10 +642,10 @@ const CardHeader: React.FC<CardHeaderProps> = ({
       </div>
     ),
     eventDate: (
-      <div className="bg-[#236383] text-white rounded-lg px-3 py-2 shadow-md">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#114154]">
         {needsNewDate(request) && (
           <div
-            className="mb-2 flex items-center gap-1.5 rounded-md bg-[#FBAD3F] px-2 py-1 text-sm font-semibold text-[#114145]"
+            className="flex items-center gap-1.5 rounded-md bg-[#FBAD3F] px-2 py-0.5 text-sm font-semibold text-[#114154]"
             data-testid="badge-needs-new-date"
           >
             <RefreshCw className="h-3.5 w-3.5 shrink-0" />
@@ -667,7 +666,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
               type="date"
               value={formatDateForInput(editingValue)}
               onChange={(e) => setEditingValue?.(e.target.value)}
-              className="h-8 w-full bg-white text-gray-900"
+              className="h-8 w-44 bg-white text-gray-900"
               autoFocus
               data-testid="input-date"
             />
@@ -683,7 +682,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
               size="sm"
               variant="ghost"
               onClick={cancelEdit}
-              className="text-white hover:bg-white/20"
+              className="text-[#236383] hover:bg-[#236383]/10"
               data-testid="button-cancel-date"
             >
               <X className="w-3 h-3" />
@@ -691,7 +690,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2 group flex-wrap">
-            <Calendar className="w-4 h-4 opacity-80 shrink-0" aria-label={dateLabel} />
+            <Calendar className="w-4 h-4 text-[#236383] shrink-0" aria-label={dateLabel} />
             <span className="text-base font-bold break-words" data-testid="text-date-value">
               {displayDate && dateInfo ? dateInfo.text : 'No date set'}
             </span>
@@ -761,7 +760,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
                     formatDateForInput(displayDate?.toString() || '')
                   )
                 }
-                className="h-6 px-2 text-white hover:bg-white/20 transition-colors opacity-0 group-hover:opacity-100 md:min-h-0 md:h-6"
+                className="h-6 px-2 text-[#236383] hover:bg-[#236383]/10 transition-colors opacity-0 group-hover:opacity-100 md:min-h-0 md:h-6"
                 title={`Edit ${dateLabel}`}
                 data-testid="button-edit-date"
               >
@@ -771,13 +770,13 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         )}
         {request.eventAddress && (
-          <div className="mt-1.5 pt-1.5 border-t border-white/20 flex items-start gap-2">
-            <MapPin className="w-4 h-4 opacity-80 shrink-0 mt-0.5" aria-label="Event location" />
+          <div className="flex items-start gap-2 min-w-0">
+            <MapPin className="w-4 h-4 text-[#236383] shrink-0 mt-0.5" aria-label="Event location" />
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(request.eventAddress)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-base font-semibold break-words hover:underline min-w-0"
+              className="text-base font-semibold break-words hover:underline min-w-0 text-[#114154]"
             >
               {request.eventAddress}
             </a>
@@ -786,6 +785,54 @@ const CardHeader: React.FC<CardHeaderProps> = ({
       </div>
     )
   };
+};
+
+// One note on the card: bold label then the text, clamped to 2 lines with a
+// "Show more" toggle that only appears when the text actually overflows.
+const CompactNote: React.FC<{ label: string; meta?: string; text: string; accent: string }> = ({
+  label,
+  meta,
+  text,
+  accent,
+}) => {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const ref = React.useRef<HTMLParagraphElement>(null);
+  // Re-measure whenever the note's box resizes (window narrowed, device
+  // rotated), not just when the text changes, so a note that starts out fitting
+  // still gets "Show more" once it's clamped.
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || expanded) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+  return (
+    <div className={`border-l-4 ${accent} bg-white/70 rounded-r px-2.5 py-1`}>
+      <p
+        ref={ref}
+        className={`text-sm text-gray-700 whitespace-pre-wrap break-words ${expanded ? '' : 'line-clamp-2'}`}
+      >
+        <span className="font-semibold text-[#114154]">{label}</span>
+        {meta && <span className="text-gray-500"> ({meta})</span>}
+        <span className="font-semibold text-[#114154]">: </span>
+        {text}
+      </p>
+      {(overflows || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="text-sm text-[#236383] hover:underline"
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  );
 };
 
 // CardContactInfo component - copied from shared
@@ -1016,6 +1063,8 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
     >
       <CardContent className="p-3">
         {headerContent.header}
+        {/* Date + location sit with the group name, as part of the header */}
+        <div className="mb-2 -mt-1">{headerContent.eventDate}</div>
 
         {/* Next Action - Prominent display when one exists.
             (When no next action, the "Add Action" affordance lives in the header pills row.) */}
@@ -1059,10 +1108,8 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
-          {/* Left Column - Event Details */}
-          <div className="space-y-2">
-            {/* Event Date + Location (location lives inside the teal date box) */}
-            {headerContent.eventDate}
+          {/* Right on desktop: contact history, call, times, sandwiches */}
+          <div className="space-y-2 md:order-2">
             {/* Contact Attempts Info */}
             <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1530,8 +1577,8 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
             <ExpectedAttendeesInline event={request} />
           </div>
 
-          {/* Right Column - Contact Info & TSP Contact */}
-          <div className="space-y-2">
+          {/* Left on desktop: the people (organizer + TSP contact) */}
+          <div className="space-y-2 md:order-1">
             {/* Contact Info */}
             <CardContactInfo
               request={request}
@@ -1578,54 +1625,26 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
           </div>
         </div>
 
-        {/* Notes & Requirements Section */}
+        {/* Notes & Requirements - compact; long notes clamp to 2 lines */}
         {(request.message || request.schedulingNotes || request.planningNotes || request.additionalRequirements) && (
-          <div className="bg-white rounded-lg p-3 mb-3 border border-gray-200">
-            <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-              <FileText className="w-4 h-4" />
-              Notes & Requirements
-            </h3>
-            <div className="space-y-3">
-              {request.message && (
-                <div>
-                  <p className="text-sm font-medium mb-1">
-                    Initial Request Notes
-                    {request.createdAt && (
-                      <span className="text-gray-500 font-normal ml-2">
-                        (Submitted {new Date(request.createdAt).toLocaleDateString()})
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded border-l-4 border-blue-400 whitespace-pre-wrap">
-                    {request.message}
-                  </p>
-                </div>
-              )}
-              {request.schedulingNotes && (
-                <div>
-                  <p className="text-sm font-medium mb-1">Scheduling Notes:</p>
-                  <p className="text-sm text-gray-700 bg-green-50 p-3 rounded border-l-4 border-green-400 whitespace-pre-wrap">
-                    {request.schedulingNotes}
-                  </p>
-                </div>
-              )}
-              {request.planningNotes && (
-                <div>
-                  <p className="text-sm font-medium mb-1">Planning Notes:</p>
-                  <p className="text-sm text-gray-700 bg-yellow-50 p-3 rounded border-l-4 border-yellow-400 whitespace-pre-wrap">
-                    {request.planningNotes}
-                  </p>
-                </div>
-              )}
-              {request.additionalRequirements && (
-                <div>
-                  <p className="text-sm font-medium mb-1">Additional Requirements:</p>
-                  <p className="text-sm text-gray-700 bg-brand-tint p-3 rounded border-l-4 border-brand-light-blue whitespace-pre-wrap">
-                    {request.additionalRequirements}
-                  </p>
-                </div>
-              )}
-            </div>
+          <div className="mb-2 space-y-1">
+            {request.message && (
+              <CompactNote
+                label="Initial request"
+                meta={request.createdAt ? `submitted ${new Date(request.createdAt).toLocaleDateString()}` : undefined}
+                text={request.message}
+                accent="border-[#47B3CB]"
+              />
+            )}
+            {request.schedulingNotes && (
+              <CompactNote label="Scheduling" text={request.schedulingNotes} accent="border-[#236383]" />
+            )}
+            {request.planningNotes && (
+              <CompactNote label="Planning" text={request.planningNotes} accent="border-[#FBAD3F]" />
+            )}
+            {request.additionalRequirements && (
+              <CompactNote label="Requirements" text={request.additionalRequirements} accent="border-[#A31C41]" />
+            )}
           </div>
         )}
 
