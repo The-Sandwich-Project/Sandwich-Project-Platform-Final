@@ -291,17 +291,24 @@ export const useEventMutations = () => {
         contactAttempt,
       }),
     onSuccess: async (updatedEvent, variables) => {
+      // Only a New request moves to In Process when the toolkit is sent; any
+      // other status is kept, so say what actually happened.
+      const previousStatus =
+        findEventInListCaches(queryClient, variables.id)?.status ??
+        (selectedEventRequest?.id === variables.id ? selectedEventRequest.status : undefined);
+      const movedToInProcess =
+        updatedEvent?.status === 'in_process' && previousStatus !== 'in_process';
       const message = variables.contactAttempt
         ? 'Toolkit marked as sent and phone call logged.'
-        : 'Event status updated to "In Process".';
+        : movedToInProcess
+          ? 'Event status updated to "In Process".'
+          : 'Toolkit marked as sent.';
       toast({
         title: 'Toolkit marked as sent',
         description: message,
       });
       await applyPatchResponseToCache(queryClient, updatedEvent, {
-        previousStatus:
-          findEventInListCaches(queryClient, variables.id)?.status ??
-          (selectedEventRequest?.id === variables.id ? selectedEventRequest.status : undefined),
+        previousStatus,
         touchedFields: ['toolkitSentDate', 'status', 'contactAttempts'],
       });
 

@@ -16,6 +16,13 @@ import { logger } from '../../utils/production-safe-logger';
 import { getSocketInstance } from '../../socket-chat';
 import { getLinkedUserIds } from '../../lib/linked-accounts';
 import { markEventHumanUpdated } from '../../services/event-alerts/human-update';
+import {
+  planNotificationStatusChange,
+  statusToRestoreOnUndo,
+  StatusActionError,
+} from '../../utils/notification-status-action';
+import { recordStatusOverride } from '../../utils/status-rule-override';
+import { STATUS_OVERRIDE_FLAG } from '@shared/status-override';
 
 const actionsRouter = Router();
 
@@ -37,38 +44,38 @@ async function handleEventRequestAction(
     .where(eq(eventRequests.id, eventId));
 
   if (!event) {
-    throw new Error('Event request not found');
+    throw new StatusActionError('Event request not found', 404);
   }
 
-  let newStatus: string;
   let result: any = {};
+  let previousStatus: string | null | undefined;
 
   switch (actionType) {
     case 'approve':
     case 'accept':
-      newStatus = 'scheduled';
-      result = await db
-        .update(eventRequests)
-        .set({
-          status: newStatus,
-          updatedAt: new Date()
-        })
-        .where(eq(eventRequests.id, eventId))
-        .returning();
-      break;
-
     case 'decline':
-    case 'reject':
-      newStatus = 'declined';
+    case 'reject': {
+      // Same rules as every other status change (approve needs a date,
+      // decline needs a reason); throws a 400 StatusActionError otherwise.
+      const plan = planNotificationStatusChange(event, actionType, actionData, new Date());
+      previousStatus = plan.previousStatus;
+      if (plan.overriddenWarning) {
+        await recordStatusOverride({
+          eventId,
+          fromStatus: plan.previousStatus,
+          toStatus: String(plan.updates.status),
+          warning: plan.overriddenWarning,
+          path: `notification action ${actionType}`,
+          userId,
+        });
+      }
       result = await db
         .update(eventRequests)
-        .set({
-          status: newStatus,
-          updatedAt: new Date()
-        })
+        .set(plan.updates)
         .where(eq(eventRequests.id, eventId))
         .returning();
       break;
+    }
 
     case 'assign_tsp_contact':
       if (!actionData?.tspContactId) {
@@ -105,6 +112,8 @@ async function handleEventRequestAction(
   return {
     success: true,
     event: result[0],
+    // Stored in the action history (metadata.result) so Undo can restore it.
+    ...(previousStatus !== undefined ? { previousStatus } : {}),
     message: `Event request ${actionType} successful`
   };
 }
@@ -437,7 +446,12 @@ async function handleEmailMessageAction(
 actionsRouter.post('/:id/actions/:actionType', async (req, res) => {
   try {
     const { id, actionType } = req.params;
-    const { actionData } = req.body;
+    // A "Save anyway" resend carries the override flag at the top level of
+    // the body (the client adds it generically); pass it to the action.
+    const actionData =
+      req.body?.[STATUS_OVERRIDE_FLAG] === true
+        ? { ...(req.body.actionData || {}), [STATUS_OVERRIDE_FLAG]: true }
+        : req.body?.actionData;
     const userId = req.user?.id;
 
     if (!userId) {
@@ -602,9 +616,21 @@ actionsRouter.post('/:id/actions/:actionType', async (req, res) => {
     }
   } catch (error: any) {
     logger.error('Error executing notification action:', error);
-    res.status(500).json({
+    // A broken status rule (e.g. approving an event with no date) is the
+    // caller's to fix: 400 with the rule's message, not a server error.
+    const statusCode = error instanceof StatusActionError ? error.statusCode : 500;
+    res.status(statusCode).json({
       error: 'Failed to execute action',
-      message: error.message
+      message: error.message,
+      ...(error instanceof StatusActionError && error.details
+        ? {
+            details: error.details,
+            // Lets the client offer "Save anyway" for a rule that can be overridden.
+            ...((error.details as { canOverride?: boolean }).canOverride
+              ? { canOverride: true, overrideFlag: STATUS_OVERRIDE_FLAG }
+              : {}),
+          }
+        : {}),
     });
   }
 });
@@ -692,17 +718,22 @@ actionsRouter.post('/:id/actions/:actionHistoryId/undo', async (req, res) => {
           if (!relatedId) throw new Error('No related event request ID');
 
           // Reverse the action
-          if (actionType === 'approve' || actionType === 'accept') {
-            // Revert to previous status (would need to store in metadata)
+          if (
+            actionType === 'approve' ||
+            actionType === 'accept' ||
+            actionType === 'decline' ||
+            actionType === 'reject'
+          ) {
+            // Put back the status the event had before the action (stored in
+            // the history metadata); older rows without it fall back to 'new'.
+            const now = new Date();
             undoResult = await db
               .update(eventRequests)
-              .set({ status: 'new', updatedAt: new Date() })
-              .where(eq(eventRequests.id, relatedId))
-              .returning();
-          } else if (actionType === 'decline' || actionType === 'reject') {
-            undoResult = await db
-              .update(eventRequests)
-              .set({ status: 'new', updatedAt: new Date() })
+              .set({
+                status: statusToRestoreOnUndo(actionHistory.metadata),
+                statusChangedAt: now,
+                updatedAt: now,
+              })
               .where(eq(eventRequests.id, relatedId))
               .returning();
           } else if (actionType === 'mark_toolkit_sent') {

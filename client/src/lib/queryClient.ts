@@ -2,6 +2,7 @@ import { SAME_DAY_VAN_QUERY_KEY } from '@shared/van-rules';
 import { QueryClient, QueryFunction } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
 import { getSocketInstance } from '@/lib/socket-singleton';
+import { offersStatusOverride, statusOverridePrompt, withStatusOverride } from '@shared/status-override';
 import {
   isServerUnavailableBody,
   RATE_LIMITED_MESSAGE,
@@ -81,11 +82,52 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+/**
+ * Asks the user whether to save a change that breaks a status rule (see
+ * shared/status-override.ts). Defaults to the browser's confirm dialog;
+ * a styled dialog can replace it with setStatusOverrideConfirm().
+ */
+let confirmStatusOverride: (prompt: string) => boolean | Promise<boolean> = (prompt) =>
+  typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(prompt) : false;
+
+export function setStatusOverrideConfirm(fn: (prompt: string) => boolean | Promise<boolean>): void {
+  confirmStatusOverride = fn;
+}
+
+/**
+ * Every API call. If the server refuses a status change with a rule that can
+ * be overridden (a missing reason or date), the user is asked "Save anyway?"
+ * and, on yes, the same request is sent again with the override flag. This
+ * covers every place in the app that changes an event's status at once.
+ */
 export async function apiRequest(
   method: string,
   url: string,
   body?: any,
   timeoutMs: number = 30000 // 30 second default timeout
+): Promise<any> {
+  try {
+    return await sendApiRequest(method, url, body, timeoutMs);
+  } catch (error) {
+    const canResend =
+      error instanceof ApiError &&
+      offersStatusOverride(error.status, error.data) &&
+      body &&
+      typeof body === 'object' &&
+      !(body instanceof FormData) &&
+      !Array.isArray(body);
+    if (canResend && (await confirmStatusOverride(statusOverridePrompt((error as ApiError).data)))) {
+      return sendApiRequest(method, url, withStatusOverride(body), timeoutMs);
+    }
+    throw error;
+  }
+}
+
+async function sendApiRequest(
+  method: string,
+  url: string,
+  body?: any,
+  timeoutMs: number = 30000
 ): Promise<any> {
   logger.log(`🔵 [apiRequest] ${method} ${url}`);
   if (body) {
