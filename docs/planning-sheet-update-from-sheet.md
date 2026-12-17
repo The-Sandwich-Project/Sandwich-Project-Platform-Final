@@ -64,6 +64,11 @@ What changes:
    offers to run an update instead.
 3. New **`updateRowInApp()`**: asks for a row number (like send does), asks Yes/No per change,
    and applies the Yes answers.
+4. When the row's date matches none of the group's events in the app, the "which event?"
+   list ends with **None of these: send row N to the app as a new event**, and a single
+   event on another date asks "Is it the same event?" (No sends the row as a new event).
+   Both use the Send Row to App path (`createRowInApp_`). The app only refuses a new event
+   for the same group on the same date, so a different-date row is created normally.
 
 Add `updateRowInApp` to the sheet's custom menu next to `sendRowToApp`, for example
 `.addItem('Update Row in App', 'updateRowInApp')` in your existing `onOpen()`.
@@ -159,20 +164,33 @@ function sendRowToApp() {
   if (!apiKey) return;
 
   try {
-    const res = postToApp_('', buildAppPayload_(sheet, rowNum), apiKey);
-    if (res.code === 201) {
-      ui.alert('Success! Event sent to app.\n\n' + res.text);
-    } else if (res.code === 409) {
-      // Already in the app: offer to update it from this row instead.
-      const again = ui.alert(
-        'This event is already in the app.\n\n' + (res.body.error || '') +
-        '\n\nUpdate it from this row instead?', ui.ButtonSet.YES_NO);
-      if (again === ui.Button.YES) runRowUpdate_(sheet, rowNum, apiKey);
-    } else {
-      ui.alert('Response: ' + res.code + '\n\n' + res.text.substring(0, 500));
-    }
+    createRowInApp_(sheet, rowNum, apiKey, true);
   } catch (err) {
     ui.alert('Error: ' + err.toString());
+  }
+}
+
+/**
+ * Send the row to the app as a NEW event. `offerUpdate`: on "already exists"
+ * (409), offer Update Row in App instead. Update Row passes false when the
+ * person picked "none of these" there, so the two never loop into each other.
+ */
+function createRowInApp_(sheet, rowNum, apiKey, offerUpdate) {
+  const ui = SpreadsheetApp.getUi();
+  const res = postToApp_('', buildAppPayload_(sheet, rowNum), apiKey);
+  if (res.code === 201) {
+    ui.alert('Success! Event sent to app.\n\n' + res.text);
+  } else if (res.code === 409 && offerUpdate) {
+    // Already in the app: offer to update it from this row instead.
+    const again = ui.alert(
+      'This event is already in the app.\n\n' + (res.body.error || '') +
+      '\n\nUpdate it from this row instead?', ui.ButtonSet.YES_NO);
+    if (again === ui.Button.YES) runRowUpdate_(sheet, rowNum, apiKey);
+  } else if (res.code === 409) {
+    ui.alert('Not created: the app already has this event.\n\n' + (res.body.error || '') +
+      '\n\nRun Update Row in App and pick it from the list.');
+  } else {
+    ui.alert('Response: ' + res.code + '\n\n' + res.text.substring(0, 500));
   }
 }
 
@@ -210,16 +228,30 @@ function runRowUpdate_(sheet, rowNum, apiKey) {
   // The exact same-day match when there is one (don't assume it's first).
   let pick = (preview.body.match === 'exact' && candidates.find(function (c) { return c.dateMatches; })) || candidates[0];
   // Ask which event when it isn't a clean single match on the same date.
+  // The last choice is "none of these": the row is a different event from the
+  // same group (say, a repeat visit), so send it to the app as a new event.
   if (preview.body.match === 'ambiguous' || (preview.body.match === 'date_differs' && candidates.length > 1)) {
+    const noneNumber = candidates.length + 1;
     const list = candidates.map(function (c, i) {
       return (i + 1) + '. ' + c.organizationName + ' on ' + (c.appDate || 'no date') +
         ' (' + c.status + ', ' + c.changes.length + ' change' + (c.changes.length === 1 ? '' : 's') + ')';
-    }).join('\n');
+    }).join('\n') + '\n' + noneNumber + '. None of these: send row ' + rowNum + ' to the app as a new event';
     const answer = ui.prompt('Which app event is row ' + rowNum + '?', list + '\n\nType the number:', ui.ButtonSet.OK_CANCEL);
     if (answer.getSelectedButton() !== ui.Button.OK) return;
     const n = parseInt(answer.getResponseText(), 10);
+    if (n === noneNumber) { createRowInApp_(sheet, rowNum, apiKey, false); return; }
     if (!(n >= 1 && n <= candidates.length)) { ui.alert('That is not one of the numbers.'); return; }
     pick = candidates[n - 1];
+  } else if (preview.body.match === 'date_differs') {
+    // One event for this group, on a different date: it may be another visit.
+    const same = ui.alert(
+      'Row ' + rowNum + ' is ' + (payload.date || 'undated') + ', but the app has "' + pick.organizationName +
+        '" on ' + (pick.appDate || 'no date') + '.',
+      'Is it the same event?\n\nYes: update that event from this row.\nNo: send this row to the app as a new event.',
+      ui.ButtonSet.YES_NO_CANCEL
+    );
+    if (same === ui.Button.NO) { createRowInApp_(sheet, rowNum, apiKey, false); return; }
+    if (same !== ui.Button.YES) return;
   }
 
   if (pick.changes.length === 0) {
