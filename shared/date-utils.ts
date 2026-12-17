@@ -31,6 +31,21 @@
 export const APP_TIMEZONE = 'America/New_York';
 
 /**
+ * Years a saved event date may fall in. A date box reports a half-typed year
+ * at every keystroke (typing 2026 gives 0002, 0020, 0202, then 2026), so a
+ * save that fires mid-typing used to store dates in year 1 or 2. The server
+ * rejects anything outside this range instead of storing it.
+ */
+export const MIN_PLAUSIBLE_YEAR = 2000;
+export const MAX_PLAUSIBLE_YEAR = 2100;
+
+/** True when the date's year is one a real event or follow-up could have. */
+export function isPlausibleYear(date: Date): boolean {
+  const year = date.getUTCFullYear();
+  return year >= MIN_PLAUSIBLE_YEAR && year <= MAX_PLAUSIBLE_YEAR;
+}
+
+/**
  * Parse a date-only string (YYYY-MM-DD) into a Date object WITHOUT timezone shift.
  *
  * This is the CORRECT way to parse dates from HTML date inputs or database
