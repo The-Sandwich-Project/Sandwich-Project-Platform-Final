@@ -48,9 +48,10 @@ listing each field's old and new value.
 
 ## Apps Script
 
-**The live script (`Code.gs`, bound to the planning sheet) is the source of truth.** The code
-below is a reference copy of its **SEND ROW TO APP** section, synced from the live script on
-2026-12-17. If they differ, the live script wins: update this copy to match it.
+> **The live Apps Script in the planning sheet (`Code.gs`) is the source of truth.** The code
+> below is a copy of its **SEND ROW TO APP** section, last synced 2026-12-17, and it can go
+> stale: the live script gets edited directly. Before changing anything here, or suggesting a
+> change to the script, check it against the live version first.
 
 It builds on what that script already has, so nothing new needs setting up:
 
@@ -85,6 +86,10 @@ Add `updateRowInApp` to the sheet's custom menu next to `sendRowToApp`, for exam
 `.addItem('Update Row in App', 'updateRowInApp')` in your existing `onOpen()`.
 
 ```javascript
+// COPY of the live Apps Script, last synced 2026-12-17. The live script in the
+// sheet is the source of truth and this copy can go stale: check any change
+// against the live version first.
+//
 // ============================= SEND ROW TO APP ============================
 //
 // Live sheet layout (checked Nov 2026): A=Date ... N="Final # of Sandwiches",
