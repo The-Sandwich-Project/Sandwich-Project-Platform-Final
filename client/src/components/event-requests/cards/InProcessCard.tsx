@@ -1074,7 +1074,8 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                         Contact attempts: {request.contactAttempts}
                       </span>
                     )}
-                    {request.lastContactAttempt && (
+                    {/* Skip "(Last: …)" when the log is shown: its latest row already has the date */}
+                    {request.lastContactAttempt && !(Array.isArray(request.contactAttemptsLog) && request.contactAttemptsLog.length > 0) && (
                       <span className="text-sm">
                         (Last: {new Date(request.lastContactAttempt).toLocaleDateString()})
                       </span>
@@ -1108,7 +1109,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                   Only one is rendered at a time so toggling Show/Hide Full Details actually
                   swaps the views instead of stacking them. */}
               {Array.isArray(request.contactAttemptsLog) && request.contactAttemptsLog.length > 0 && !showContactAttempts && (
-                <div className="mt-2 border-t border-amber-300 pt-2">
+                <div className="mt-1">
                   <div className="space-y-1.5">
                     {request.contactAttemptsLog
                       .slice()
@@ -1171,7 +1172,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                         return (
                           <div
                             key={attempt.attemptNumber || attempt.timestamp}
-                            className="group bg-white rounded px-2.5 py-1.5 border border-amber-200 text-sm hover:bg-amber-50 transition-colors"
+                            className="group rounded py-0.5 text-sm hover:bg-amber-100/60 transition-colors"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0">
@@ -1228,7 +1229,7 @@ export const InProcessCard: React.FC<InProcessCardProps> = ({
                               </div>
                             </div>
                             {hasNotes && (
-                              <div className="mt-1 text-gray-600 italic">
+                              <div className="text-gray-600 italic">
                                 {attempt.notes}
                               </div>
                             )}
