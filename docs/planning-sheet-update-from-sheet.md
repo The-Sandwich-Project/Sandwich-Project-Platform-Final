@@ -35,7 +35,7 @@ Both endpoints use the same `x-api-key` header (`GOOGLE_SHEETS_API_KEY` on the s
 | Sandwich estimate | Updated (ranges like `200-300` are kept) |
 | Sandwich types | Updated when the *set* of types differs. If there are several types, the count is split evenly between them. |
 | Final # sandwiches | Updated. This is the reference-only `actualSandwichCount`. Official totals still come from the collections log. |
-| Drivers, volunteers, van driver | Updated from the Volunteer/Driver Needed cell. Several names per role are fine, separated by commas, `;`, `&` or `and` (`D: Katie & Kim`). People already assigned are kept, matched by name (first name is enough). New names become a user only if exactly one active user matches; otherwise they're saved as typed. A role removed from the cell is cleared. `VD` sets "van driver needed". The speaker role was retired, so an old `S` counts as a volunteer and the speaker columns are never touched. |
+| Drivers, volunteers, van driver | Updated from the Volunteer/Driver Needed cell. Several names per role are fine, separated by commas, `;`, `&` or `and` (`D: Katie & Kim`). People already assigned are kept, matched by name (first name is enough). New names become a user only if exactly one active user matches; otherwise they're saved as typed. A role removed from the cell is cleared. `VD` sets "van driver needed" (and `VD: name` the van driver's name); it is a separate need and never adds or removes a regular driver. A cell with `VD` but no `D` leaves the app's regular drivers alone. The speaker role was retired, so an old `S` counts as a volunteer and the speaker columns are never touched. |
 | Notes (ALL DETAILS, Notes, Add'l Notes, Waiting On) | **Appended** to planning notes, never replacing them. Only text the event doesn't already have is added; text the app itself pushed (the request message in ALL DETAILS, the next action in Waiting On) is skipped. |
 | Cancelled | A "yes" cancels the app event, recording "Marked cancelled on the planning sheet" as the reason if none is set. One-way: a blank or "no" never un-cancels, and a completed event is left alone (shown as a note). |
 | Contact name, email, phone, address, recipient | **Fill-only.** Added if the app has nothing. Never overwritten. A difference shows up as a note. |
@@ -341,8 +341,12 @@ function setApiKeyHelp() {
 - Events created by "send row to app" before that fix stored sandwich types as a JSON string
   of labels like `"Pbj"`. `migrations/20261101_heal_sheet_import_sandwich_types.sql` converts
   them to real arrays with the app's keys on the next boot.
-- `VD: <names>` is read the way the app's push writes it: those people are the event's
-  **drivers** on a van event. The names also fill the app's free-text van driver field,
-  unless a real van driver is linked in the app. The app's push only writes the van driver
-  slot when that person is also a driver; see `formatStaffingColumn` in
+- The van driver is its own need, as in `shared/driver-coverage.ts`. `VD` (also `VD1`,
+  `Van driver:`) only sets "van driver needed", and `VD: <names>` fills the app's free-text
+  van driver field, unless a real van driver is linked in the app. A VD entry never counts
+  as a regular driver. A cell with `VD` and no `D` (e.g. `VD: Sam`, `V: Ann, VD`) leaves the
+  app's regular drivers alone: older pushes wrote a van event's drivers under `VD`, so a
+  missing `D` there doesn't mean "no drivers". The push now writes regular drivers under `D`
+  and the van separately (`D: Katie, VD: Sam`, or `VD1` while nobody drives the van; nothing
+  for a DHL van); see `formatStaffingColumn` / `staffingInfoForEvent` in
   `server/planning-sheet-sync-service.ts`.
