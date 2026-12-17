@@ -52,7 +52,8 @@
     "test:ci": "npm run test:unit && npm run test:integration",
     "inventory:routes": "node scripts/route-inventory.js",
     "inventory:routes:check": "node scripts/route-inventory.js --check",
-    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs"
+    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs",
+    "test:volunteer-hub-writes": "node --test tests/integration/volunteer-hub-writes.postgres.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",

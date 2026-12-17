@@ -25,6 +25,7 @@ The app runs on a single port — Express serves both the API and the Vite-built
 
 ## Database
 - **Production**: Neon Postgres. **Dev**: Replit's built-in Postgres (host `helium`, supplied as `DATABASE_URL` in the workspace; `DEV_DATABASE_URL` is not set)
+- **Transactions**: `db` can't run them in production (Neon HTTP driver). When one action writes more than one row or table, use `withTransaction(async (tx) => ...)` from `server/db.ts` and run every query in it through `tx`; it opens a small node-postgres pool to the same database. Send email/texts after it returns, not inside. Example: `server/services/volunteer-hub-writes.ts`
 - **Driver**: `server/sql-client.ts` picks it by host — Neon hosts (`*.neon.tech`) use the Neon HTTP driver; anything else (e.g. `helium`) uses node-postgres. The Neon HTTP driver cannot talk to plain Postgres; when it was used against `helium`, every query failed and storage silently fell back to in-memory (`server/storage-wrapper.ts`)
 - **Connection logic** is in `server/db-url.ts` — the SINGLE source of truth:
   - Production (`NODE_ENV=production`): Uses `DATABASE_URL` or `PRODUCTION_DATABASE_URL`

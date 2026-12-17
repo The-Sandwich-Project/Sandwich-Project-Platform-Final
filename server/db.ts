@@ -101,6 +101,32 @@ if (useNeonDriver) {
 }
 
 /**
+ * Runs `fn` in a database transaction: every write in it is saved, or none is.
+ * Use it whenever one action writes more than one row or table.
+ *
+ * `db` can't do this in production: the Neon HTTP driver has no transactions.
+ * So on Neon this uses a small node-postgres pool to the same database (Neon
+ * also speaks ordinary Postgres). Its connections close after 10 seconds idle,
+ * so it doesn't keep the database awake. Elsewhere (dev) it uses `db` itself.
+ *
+ * Inside `fn`, use `tx` for every query, not `db`: `db` runs outside the
+ * transaction. Don't send email or texts inside it; send after it returns.
+ */
+let transactionDb: ReturnType<typeof drizzlePg<typeof schema>> | null = null;
+export async function withTransaction<T>(fn: (tx: DB) => Promise<T>): Promise<T> {
+  if (!useNeonDriver) {
+    return (db as any).transaction((tx: unknown) => fn(tx as DB));
+  }
+  if (!transactionDb) {
+    transactionDb = drizzlePg(
+      getPgPool(configuredDatabaseUrl, { max: 3, idleTimeoutMillis: 10_000 }),
+      { schema, logger: false }
+    );
+  }
+  return transactionDb.transaction((tx) => fn(tx as unknown as DB));
+}
+
+/**
  * Execute a Drizzle SQL expression through Neon's parameterized query API.
  * The Neon client does not accept Drizzle SQL objects directly.
  */
