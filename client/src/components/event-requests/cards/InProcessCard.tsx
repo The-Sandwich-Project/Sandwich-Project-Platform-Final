@@ -798,9 +798,18 @@ const CompactNote: React.FC<{ label: string; meta?: string; text: string; accent
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const ref = React.useRef<HTMLParagraphElement>(null);
+  // Re-measure whenever the note's box resizes (window narrowed, device
+  // rotated), not just when the text changes, so a note that starts out fitting
+  // still gets "Show more" once it's clamped.
   React.useLayoutEffect(() => {
     const el = ref.current;
-    if (el && !expanded) setOverflows(el.scrollHeight > el.clientHeight + 1);
+    if (!el || expanded) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [text, expanded]);
   return (
     <div className={`border-l-4 ${accent} bg-white/70 rounded-r px-2.5 py-1`}>
