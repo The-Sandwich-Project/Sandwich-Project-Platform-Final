@@ -42,6 +42,7 @@
     "test:client": "jest --config jest.config.client.js",
     "test:server": "jest --config jest.config.js",
     "test:integration": "jest --config tests/integration/jest.config.cjs",
+    "test:app-table-foreign-keys": "node --test tests/integration/app-table-foreign-keys.postgres.cjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
