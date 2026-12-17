@@ -48,18 +48,29 @@ listing each field's old and new value.
 
 ## Apps Script
 
-This replaces the existing **SEND ROW TO APP** section of the planning sheet's Apps Script.
+**The live script (`Code.gs`, bound to the planning sheet) is the source of truth.** The code
+below is a reference copy of its **SEND ROW TO APP** section, synced from the live script on
+2026-12-17. If they differ, the live script wins: update this copy to match it.
+
 It builds on what that script already has, so nothing new needs setting up:
 
-- `COL`, `ROW_WIDTH`, `isDate_`, `fmtDate_`, `formatTime_`: the existing column map and helpers
+- `colsFor_(sheet)`: the per-tab column map, found by header, so the same code reads both
+  "2026 Groups" and "2027 Groups" (their headers differ; the column order is the same)
+- `getRowSyncId_(sheet, rowNum)`: the row's `sync_id`
+- `ROW_WIDTH`, `isDate_`, `fmtDate_`, `formatTime_`: the existing helpers
 - `CONFIG.APP_IMPORT_URL`: the existing `.../api/event-requests/import-from-sheets` URL.
   The two new endpoints sit under it (`/preview-update`, `/apply-update`).
 - The `APP_API_KEY` script property: the existing key
 
 What changes:
 
-1. The payload is moved into `buildAppPayload_()` so "send" and "update" send exactly the
-   same row data. **The payload itself is unchanged.**
+1. The payload is built in one place, `buildAppPayload_()`, so "send" and "update" send
+   exactly the same row data. It reads each column by header from the row's own tab
+   (`colsFor_(sheet)`); a column it can't find is sent empty, with a console warning.
+   Besides the original fields it sends `Pick up next day`, `Van needed for?`,
+   `TSP Shopping` and `syncId` (the row's `sync_id`, which links the row to its event).
+   It doesn't send `Sent toolkit`: the sheet has no such column, and the app treats it as
+   optional.
 2. `sendRowToApp()` works as before. When the app answers "already exists" (409), it now
    offers to run an update instead.
 3. New **`updateRowInApp()`**: asks for a row number (like send does), asks Yes/No per change,
@@ -78,44 +89,57 @@ Add `updateRowInApp` to the sheet's custom menu next to `sendRowToApp`, for exam
 //
 // Live sheet layout (checked Nov 2026): A=Date ... N="Final # of Sandwiches",
 // O="#'s added to app", P="Follow-up email sent", Z="Planning/Contact Notes",
-// AA="sync_id" (a row ID), AB=no header. COL still names P as SOCIAL_POST and
-// AA/AB as ADDL_NOTES/WAITING_ON from the older layout.
+// AA="sync_id" (a row ID), AB=no header. Columns are found by header per tab
+// (colsFor_), so the same code reads every Groups tab.
 //
 // The payload deliberately leaves out:
 //   O  (#'s added to app)    - maintained on the sheet, not an event field
 //   P  (Follow-up email sent) - not an event field the app reads
-//   AA (sync_id)             - a row ID, not notes; sending it as "Add'l Notes"
-//                              put "Additional Notes: <id>" into planning notes
+// The row's sync_id is sent as `syncId` (a row ID that links the row to its
+// event), never as notes: sending it as "Add'l Notes" once put
+// "Additional Notes: <id>" into planning notes.
 //
 // buildAppPayload_ is shared by Send Row to App and Update Row in App, so both
 // always send exactly the same data.
 
 /** The row payload (see the notes above for what's left out and why). */
 function buildAppPayload_(sheet, rowNum) {
+  const C = colsFor_(sheet);
   const data = sheet.getRange(rowNum, 1, 1, ROW_WIDTH).getValues()[0];
+  const get = function (field) {
+    if (C[field] < 0) {
+      console.warn('Row send: header for ' + field + ' not found on "' + sheet.getName() + '"; sending empty.');
+      return '';
+    }
+    const v = data[C[field]];
+    return (v === undefined || v === null) ? '' : v;
+  };
   return {
-    'date': isDate_(data[COL.DATE]) ? fmtDate_(data[COL.DATE], 'yyyy-MM-dd') : data[COL.DATE],
-    'Day of Week': data[COL.DAY],
-    'Group Name': data[COL.GROUP],
-    'Event Start time (MUST when volunteer needed)': formatTime_(data[COL.START]),
-    'Event end time (MUST when volunteer needed)': formatTime_(data[COL.END]),
-    'Pick up time': formatTime_(data[COL.PICKUP]),
-    'ALL DETAILS': data[COL.DETAILS],
-    'Van Booked?': data[COL.VAN],
-    'Volunteer/Driver Needed': data[COL.VOLUNTEER],
-    'Estimate # sandwiches': data[COL.ESTIMATE],
-    'Deli or PBJ?': data[COL.SANDWICH_TYPE],
-    'Final # sandwiches made': data[COL.FINAL],
-    'Sent toolkit': data[COL.TOOLKIT_SENT],
-    'Contact Name': data[COL.CONTACT_NAME],
-    'Email Address': data[COL.CONTACT_EMAIL],
-    'Contact Cell Number': data[COL.CONTACT_PHONE],
-    'TSP Contact': data[COL.TSP_CONTACT],
-    'Address': data[COL.ADDRESS],
-    'Planned Recipient/Host Home': data[COL.PLANNED_RECIPIENT],
-    'Cancelled': data[COL.CANCELLED],
-    'Notes': data[COL.NOTES],
-    'Waiting On': data[COL.WAITING_ON]
+    'date': isDate_(get('DATE')) ? fmtDate_(get('DATE'), 'yyyy-MM-dd') : get('DATE'),
+    'Day of Week': get('DAY'),
+    'Group Name': get('GROUP'),
+    'Event Start time (MUST when volunteer needed)': formatTime_(get('START')),
+    'Event end time (MUST when volunteer needed)': formatTime_(get('END')),
+    'Pick up time': formatTime_(get('PICKUP')),
+    'Pick up next day': get('PICKUP_NEXT_DAY'),
+    'ALL DETAILS': get('DETAILS'),
+    'Van Booked?': get('VAN'),
+    'Van needed for?': get('VAN_PURPOSE'),
+    'Volunteer/Driver Needed': get('VOLUNTEER'),
+    'Estimate # sandwiches': get('ESTIMATE'),
+    'Deli or PBJ?': get('SANDWICH_TYPE'),
+    'Final # sandwiches made': get('FINAL'),
+    'TSP Shopping': get('TSP_SHOPPING'),
+    'Contact Name': get('CONTACT_NAME'),
+    'Email Address': get('CONTACT_EMAIL'),
+    'Contact Cell Number': get('CONTACT_PHONE'),
+    'TSP Contact': get('TSP_CONTACT'),
+    'Address': get('ADDRESS'),
+    'Planned Recipient/Host Home': get('PLANNED_RECIPIENT'),
+    'Cancelled': get('CANCELLED'),
+    'Notes': get('NOTES'),
+    'Waiting On': get('WAITING_ON'),
+    'syncId': getRowSyncId_(sheet, rowNum)
   };
 }
 
@@ -334,8 +358,9 @@ function setApiKeyHelp() {
 
 ## Known gaps
 
-- **Live column layout (checked Nov 2026).** The script's `COL` map and the app's
-  `PLANNING_SHEET_COLUMNS` were written for an older layout. On the live sheet,
+- **Live column layout (checked Nov 2026).** The app's `PLANNING_SHEET_COLUMNS` was
+  written for an older layout (the script's payload now finds columns by header, via
+  `colsFor_`). On the live sheet,
   P is "Follow-up email sent" (was Social Post), AA is `sync_id` (a per-row ID, was
   "Add'l Notes") and AB has no header (was "Waiting On"). The payload no longer sends
   AA as "Add'l Notes", the server ignores any note that's only an ID, and the app never
@@ -359,10 +384,11 @@ function setApiKeyHelp() {
   - IDs on rows the app didn't write come from the sheet (its Apps Script stamps blank
     `sync_id` cells); the app adopts them the first time it matches the row.
 
-- **Use Update Row in App for rows already in the app.** Until the script sends `syncId`,
-  Send Row to App only recognizes an existing event when the group name *and* the date both
-  match. If the date was changed on the sheet, Send creates a **second** event instead of
-  offering an update. Sending `syncId` closes this for rows linked to an event.
+- **Use Update Row in App for rows already in the app.** The script sends `syncId` (since
+  2026-12-17), so a row linked to an event is recognized even after its date or name changes.
+  A row that isn't linked yet is only recognized when the group name *and* the date both
+  match; if the date was changed on the sheet, Send creates a **second** event instead of
+  offering an update.
 
 - If the **group name** is changed on the sheet, the preview won't find the event by name
   unless the row is linked by `syncId`. The script can also send `eventId` directly.
