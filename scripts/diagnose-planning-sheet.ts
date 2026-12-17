@@ -65,7 +65,7 @@ if (!arg) {
 }
 
 let rows: Row[];
-let worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || '2026 Groups';
+let worksheetName = process.env.PLANNING_SHEET_WORKSHEET_NAME || '2027 Groups';
 
 if (arg === '--live') {
   const service = getPlanningSheetService();

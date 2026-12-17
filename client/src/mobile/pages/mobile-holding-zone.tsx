@@ -24,6 +24,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 
+import { usePageSession } from '@/hooks/usePageSession';
 type ItemType = 'task' | 'note' | 'idea';
 type TabFilter = 'all' | 'tasks' | 'notes';
 
@@ -47,6 +48,12 @@ interface HoldingZoneItem {
  * Mobile holding zone screen - task drafts, notes, and ideas
  */
 export function MobileHoldingZone() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Mobile',
+    page: 'Mobile Holding Zone',
+  });
+
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -137,7 +144,7 @@ export function MobileHoldingZone() {
     switch (type) {
       case 'task': return 'text-blue-500 bg-blue-50 dark:bg-blue-900/20';
       case 'note': return 'text-amber-500 bg-amber-50 dark:bg-amber-900/20';
-      case 'idea': return 'text-purple-500 bg-purple-50 dark:bg-purple-900/20';
+      case 'idea': return 'text-brand-primary bg-brand-tint dark:bg-brand-ink/20';
       default: return 'text-slate-500 bg-slate-50 dark:bg-slate-900/20';
     }
   };

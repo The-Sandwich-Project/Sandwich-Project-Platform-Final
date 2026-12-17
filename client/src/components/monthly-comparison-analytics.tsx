@@ -53,6 +53,29 @@ import {
 } from '@/lib/analytics-utils';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
 
+// Full class names (not built at runtime) so Tailwind keeps them and no
+// stray palette slips in. Religious holidays use the neutral pale tint.
+const HOLIDAY_STYLES: Record<string, { card: string; title: string; body: string; badge: string }> = {
+  amber: {
+    card: 'bg-amber-50 border-amber-200',
+    title: 'text-amber-800',
+    body: 'text-amber-700',
+    badge: 'border-amber-300 text-amber-700',
+  },
+  blue: {
+    card: 'bg-blue-50 border-blue-200',
+    title: 'text-blue-800',
+    body: 'text-blue-700',
+    badge: 'border-blue-300 text-blue-700',
+  },
+  religious: {
+    card: 'bg-brand-tint border-brand-light-blue/50',
+    title: 'text-brand-ink',
+    body: 'text-brand-ink',
+    badge: 'border-brand-light-blue text-brand-ink',
+  },
+};
+
 interface MonthlyStats {
   month: string;
   year: number;
@@ -174,7 +197,7 @@ export default function MonthlyComparisonAnalytics() {
           type: 'jewish',
           description: holiday.description,
           impact: holiday.name.includes('Yom Kippur') || holiday.name.includes('Rosh Hashanah') ? 'high' : 'medium',
-          color: 'purple',
+          color: 'religious',
         });
       });
     }
@@ -195,7 +218,7 @@ export default function MonthlyComparisonAnalytics() {
         type: 'seasonal',
         description: 'Late summer sees reduced volunteering as families prepare for school year',
         impact: 'low',
-        color: 'indigo',
+        color: 'blue',
       });
     }
 
@@ -649,7 +672,7 @@ export default function MonthlyComparisonAnalytics() {
             </p>
           </div>
 
-          <div className="bg-white p-4 rounded-lg border border-purple-200 border-l-4">
+          <div className="bg-white p-4 rounded-lg border border-brand-light-blue/50 border-l-4">
             <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Collections{selectedMonthAnalysis.isCurrentMonth ? ' (so far)' : ''}</div>
             <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
               {selectedMonthAnalysis.selectedMonthData.totalCollections}
@@ -668,7 +691,7 @@ export default function MonthlyComparisonAnalytics() {
           </div>
 
           {selectedMonthAnalysis.rolling3MonthAvg && (
-            <div className="bg-white p-4 rounded-lg border border-indigo-200 border-l-4">
+            <div className="bg-white p-4 rounded-lg border border-brand-light-blue/50 border-l-4">
               <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">3-Month Rolling Avg</div>
               <div className="text-2xl md:text-3xl font-bold text-brand-primary leading-tight">
                 {selectedMonthAnalysis.rolling3MonthAvg.toLocaleString()}
@@ -885,12 +908,12 @@ export default function MonthlyComparisonAnalytics() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
+                <div className="p-4 bg-brand-tint rounded-lg border border-brand-light-blue/50">
                   <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Group Events{selectedMonthAnalysis.isCurrentMonth ? ' (to date)' : ''}</div>
-                  <div className="text-xl md:text-2xl font-bold text-purple-900 leading-tight">
+                  <div className="text-xl md:text-2xl font-bold text-brand-ink leading-tight">
                     {selectedMonthAnalysis.selectedMonthData.groupCount.toLocaleString()}
                   </div>
-                  <div className="text-sm text-purple-600 mt-1">
+                  <div className="text-sm text-brand-primary mt-1">
                     {selectedMonthAnalysis.selectedMonthData.groupEventCount} events &middot; {selectedMonthAnalysis.selectedMonthData.totalSandwiches > 0
                       ? ((selectedMonthAnalysis.selectedMonthData.groupCount / selectedMonthAnalysis.selectedMonthData.totalSandwiches) * 100).toFixed(1)
                       : '0.0'}% of total
@@ -1080,16 +1103,16 @@ export default function MonthlyComparisonAnalytics() {
                       return holidays.map((holiday, index) => (
                         <div
                           key={index}
-                          className={`p-3 bg-${holiday.color}-50 border border-${holiday.color}-200 rounded-lg`}
+                          className={`p-3 border rounded-lg ${HOLIDAY_STYLES[holiday.color]?.card ?? HOLIDAY_STYLES.blue.card}`}
                         >
                           <div className="flex items-center justify-between">
                             <div>
-                              <span className={`font-medium text-${holiday.color}-800`}>{holiday.name}</span>
-                              <p className={`text-sm text-${holiday.color}-700 mt-1`}>
+                              <span className={`font-medium ${HOLIDAY_STYLES[holiday.color]?.title ?? HOLIDAY_STYLES.blue.title}`}>{holiday.name}</span>
+                              <p className={`text-sm mt-1 ${HOLIDAY_STYLES[holiday.color]?.body ?? HOLIDAY_STYLES.blue.body}`}>
                                 {holiday.description}
                               </p>
                             </div>
-                            <Badge variant="outline" className={`border-${holiday.color}-300 text-${holiday.color}-700`}>
+                            <Badge variant="outline" className={HOLIDAY_STYLES[holiday.color]?.badge ?? HOLIDAY_STYLES.blue.badge}>
                               {holiday.type === 'federal' ? 'Federal' : holiday.type === 'jewish' ? 'Jewish' : 'Seasonal'}
                             </Badge>
                           </div>
@@ -1121,12 +1144,12 @@ export default function MonthlyComparisonAnalytics() {
                           </div>
 
                           {jewishHolidayCount > 0 && (
-                            <div className="text-center p-3 bg-purple-50 border border-purple-200 rounded">
+                            <div className="text-center p-3 bg-brand-tint border border-brand-light-blue/50 rounded">
                               <div className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Jewish Holidays</div>
-                              <div className="text-base md:text-lg font-bold text-purple-700 leading-tight">
+                              <div className="text-base md:text-lg font-bold text-brand-ink leading-tight">
                                 {jewishHolidayCount}
                               </div>
-                              <p className="text-sm text-purple-600 mt-1">Significant community impact</p>
+                              <p className="text-sm text-brand-primary mt-1">Significant community impact</p>
                             </div>
                           )}
 
@@ -1345,9 +1368,9 @@ export default function MonthlyComparisonAnalytics() {
                           <Badge className={growthColor}>{isAboveAvg ? `+${Math.abs(shortfall).toLocaleString()}` : `-${Math.abs(shortfall).toLocaleString()}`} sandwiches</Badge>
                         </div>
 
-                        <div className="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                          <h5 className="font-medium text-purple-800 mb-2">💡 {selectedMonthName} Takeaway</h5>
-                          <p className="text-sm text-purple-700">
+                        <div className="mt-4 p-3 bg-brand-tint border border-brand-light-blue/50 rounded-lg">
+                          <h5 className="font-medium text-brand-ink mb-2">💡 {selectedMonthName} Takeaway</h5>
+                          <p className="text-sm text-brand-ink">
                             {selectedMonthAnalysis.isCurrentMonth
                               ? isAboveAvg
                                 ? `At current pace, ${selectedMonthName} ${selectedYear} is projected to exceed the recent 6-month average by ~${Math.abs(shortfall).toLocaleString()} sandwiches (${Math.round(selectedMonthAnalysis.monthProgressRatio * 100)}% of month complete). ${groupPct >= 20 ? 'Group events are contributing well — keep the momentum going.' : 'Growth is coming primarily from individual collections — scheduling group events this month could push results even higher.'}`
@@ -1574,11 +1597,11 @@ export default function MonthlyComparisonAnalytics() {
                   const holidays = getHolidaysForMonth(selectedMonth, selectedYear);
                   if (holidays.length > 0) {
                     return (
-                      <div className="p-3 bg-purple-50 rounded">
-                        <h4 className="font-semibold text-purple-800 mb-1">
+                      <div className="p-3 bg-brand-tint rounded">
+                        <h4 className="font-semibold text-brand-ink mb-1">
                           Holiday Impact
                         </h4>
-                        <p className="text-sm text-purple-700">
+                        <p className="text-sm text-brand-ink">
                           {holidays.length} holiday factor{holidays.length > 1 ? 's' : ''} this month
                           {holidays.some(h => h.impact === 'high') ? ' including high-impact events' : ''}.
                           Consider scheduling adjustments for future planning.
@@ -1692,9 +1715,9 @@ export default function MonthlyComparisonAnalytics() {
 
                         {/* Group event recommendation */}
                         {currentGroupPct !== null && (
-                          <div className="mb-3 p-2 bg-purple-50 border border-purple-200 rounded">
-                            <p className="text-sm font-medium text-purple-800 mb-1">Group Event Strategy</p>
-                            <p className="text-sm text-purple-700">
+                          <div className="mb-3 p-2 bg-brand-tint border border-brand-light-blue/50 rounded">
+                            <p className="text-sm font-medium text-brand-ink mb-1">Group Event Strategy</p>
+                            <p className="text-sm text-brand-ink">
                               {lastYearGroupPct !== null
                                 ? `Last ${nextMonthName}, group events were ${lastYearGroupPct.toFixed(0)}% of volume. `
                                 : ''}

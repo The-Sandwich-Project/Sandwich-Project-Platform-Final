@@ -189,7 +189,7 @@ export function DetailedActivityAnalytics() {
       case 'click':
         return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
       case 'submit':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
+        return 'bg-brand-tint text-brand-ink dark:bg-brand-ink dark:text-brand-light-blue';
       case 'create':
         return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200';
       case 'update':
@@ -197,7 +197,7 @@ export function DetailedActivityAnalytics() {
       case 'delete':
         return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
       case 'export':
-        return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200';
+        return 'bg-brand-tint text-brand-ink dark:bg-brand-ink dark:text-brand-light-blue';
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
     }

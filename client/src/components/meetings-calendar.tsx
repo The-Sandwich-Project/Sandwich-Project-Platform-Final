@@ -61,7 +61,7 @@ const meetingTypes = [
   {
     value: 'marketing_committee',
     label: 'Marketing Committee',
-    color: 'bg-purple-100 text-purple-800',
+    color: 'bg-brand-tint text-brand-ink',
   },
   {
     value: 'grant_committee',

@@ -15,6 +15,7 @@ import { getReportableSandwichCount } from '../../../shared/sandwich-count-utils
 import { getEffectiveEventDate } from '../../../shared/event-validation-utils';
 import {
   pairEventsWithCollections,
+  restrictPairingToPeriod,
   toImpactCollection,
   sumGroupEntries,
 } from '../../../shared/event-impact-pairing';
@@ -215,13 +216,24 @@ async function gatherReportData(startDate: Date, endDate: Date) {
 
   // One event = one count (shared/event-impact-pairing.ts), same rule as the
   // Event Impact Reports page: an event request paired with a group
-  // collection (by link, or exact group name + same day when unlinked) counts
+  // collection (by link, or exact group name within a week when unlinked) counts
   // once, with the collection's actual count; unpaired group collections are
   // their own events.
-  const groupCollectionsInPeriod = collections
+  // Pair across all dates, then keep the period's rows, so an event at the
+  // end of the period still pairs with a drop-off logged a few days later.
+  const pairableEvents = allEventRequests.filter(
+    e => !e.deletedAt && !(e.status && EXCLUDED_STATUSES.includes(e.status))
+  );
+  const allGroupCollections = allCollections
+    .filter(c => !c.deletedAt)
     .map(c => toImpactCollection(c))
     .filter(c => sumGroupEntries(c.groups) > 0);
-  const pairing = pairEventsWithCollections(events, groupCollectionsInPeriod);
+  const pairing = restrictPairingToPeriod(
+    pairEventsWithCollections(pairableEvents, allGroupCollections),
+    new Set(events.map(e => e.id)),
+    startDateStr,
+    endDateStr,
+  );
   const eventCountFor = (e: EventRequest): number => {
     const match = pairing.matchesByEventId.get(e.id);
     return match

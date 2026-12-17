@@ -1,3 +1,4 @@
+import { parseTimestamp } from '@shared/date-utils';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -48,13 +49,13 @@ const ONLINE_TOAST_THRESHOLD_MS = 15 * 60 * 1000;
 /** True when lastActiveAt is within the online window (currently active). */
 function wasRecentlyActive(lastActiveAt: string | null): boolean {
   if (!lastActiveAt) return false;
-  return Date.now() - new Date(lastActiveAt).getTime() < ONLINE_TOAST_THRESHOLD_MS;
+  return Date.now() - (parseTimestamp(lastActiveAt)?.getTime() ?? 0) < ONLINE_TOAST_THRESHOLD_MS;
 }
 
 /** True when lastActiveAt is absent or older than the online window (was away). */
 function wasOfflineLongEnough(lastActiveAt: string | null | undefined): boolean {
   if (!lastActiveAt) return true;
-  return Date.now() - new Date(lastActiveAt).getTime() >= ONLINE_TOAST_THRESHOLD_MS;
+  return Date.now() - (parseTimestamp(lastActiveAt)?.getTime() ?? 0) >= ONLINE_TOAST_THRESHOLD_MS;
 }
 
 export function useOnlinePresenceNotifications() {

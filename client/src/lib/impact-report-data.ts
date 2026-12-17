@@ -5,51 +5,30 @@
  *
  * Kept free of React so it can be unit tested.
  */
+import {
+  addDaysToDateKey,
+  dateKeyToLocalDate,
+  getPresetDateRange,
+  getTodayString,
+} from '@shared/date-utils';
+
 // ---------------------------------------------------------------------------
 // Date ranges
 // ---------------------------------------------------------------------------
 
 /**
  * Start and end (inclusive, local time) of a time preset. Weeks run Sunday to
- * Saturday. Every date is built fresh from (year, month, day) so a range never
- * inherits the day-of-month of `now` (setting day 35 on a December date is how
- * "This Week" used to run to Jan 4).
+ * Saturday (APP_WEEK_STARTS_ON). The calendar math lives in
+ * getPresetDateRange (shared/date-utils.ts); this only turns its YYYY-MM-DD
+ * keys into local start/end-of-day Dates for filtering. `now` is read as a
+ * New York calendar day, so a browser in another timezone gets the same range.
+ * Unknown presets (e.g. 'custom') fall back to the last month up to today.
  */
 export function getImpactDateRange(preset: string, now: Date = new Date()): { start: Date; end: Date } {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const d = now.getDate();
-  const startOfDay = (year: number, month: number, day: number) => new Date(year, month, day, 0, 0, 0, 0);
-  const endOfDay = (year: number, month: number, day: number) => new Date(year, month, day, 23, 59, 59, 999);
-
-  switch (preset) {
-    case 'this-week':
-    case 'last-week': {
-      const offset = preset === 'last-week' ? 7 : 0;
-      const sunday = d - now.getDay() - offset;
-      return { start: startOfDay(y, m, sunday), end: endOfDay(y, m, sunday + 6) };
-    }
-    case 'this-month':
-      return { start: startOfDay(y, m, 1), end: endOfDay(y, m + 1, 0) };
-    case 'last-month':
-      return { start: startOfDay(y, m - 1, 1), end: endOfDay(y, m, 0) };
-    case 'this-quarter': {
-      const q = Math.floor(m / 3) * 3;
-      return { start: startOfDay(y, q, 1), end: endOfDay(y, q + 3, 0) };
-    }
-    case 'last-quarter': {
-      const q = Math.floor(m / 3) * 3 - 3; // -3 rolls back into last year
-      return { start: startOfDay(y, q, 1), end: endOfDay(y, q + 3, 0) };
-    }
-    case 'this-year':
-      return { start: startOfDay(y, 0, 1), end: endOfDay(y, 11, 31) };
-    case 'last-year':
-      return { start: startOfDay(y - 1, 0, 1), end: endOfDay(y - 1, 11, 31) };
-    case 'all-time':
-      return { start: startOfDay(2000, 0, 1), end: endOfDay(2100, 11, 31) };
-    default:
-      return { start: startOfDay(y, m - 1, d), end: endOfDay(y, m, d) };
-  }
+  const today = getTodayString(now);
+  const range =
+    getPresetDateRange(preset, today) ?? { start: addDaysToDateKey(today, -30), end: today };
+  return { start: dateKeyToLocalDate(range.start), end: dateKeyToLocalDate(range.end, true) };
 }
 
 // ---------------------------------------------------------------------------

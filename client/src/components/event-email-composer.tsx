@@ -769,7 +769,7 @@ export function EventEmailComposer({
                   className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/70 backdrop-blur-[1px]"
                   data-testid="ai-writing-overlay"
                 >
-                  <div className="flex items-center gap-2 rounded-full border border-purple-200 bg-white px-4 py-2 text-sm text-purple-800 shadow-sm">
+                  <div className="flex items-center gap-2 rounded-full border border-brand-light-blue/50 bg-white px-4 py-2 text-sm text-brand-ink shadow-sm">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     AI is rewriting your email…
                   </div>

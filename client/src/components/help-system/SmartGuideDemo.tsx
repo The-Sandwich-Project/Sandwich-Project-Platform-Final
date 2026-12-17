@@ -113,10 +113,10 @@ export function SmartGuideDemo() {
               placement="bottom"
             >
               <div
-                className="p-4 border-2 border-dashed border-purple-200 hover:border-purple-400 rounded-lg cursor-pointer transition-all hover:bg-purple-50"
+                className="p-4 border-2 border-dashed border-brand-light-blue/50 hover:border-brand-light-blue rounded-lg cursor-pointer transition-all hover:bg-brand-tint"
                 data-guide="team-chat"
               >
-                <MessageSquare className="w-6 h-6 text-purple-600 mb-2" />
+                <MessageSquare className="w-6 h-6 text-brand-primary mb-2" />
                 <h3 className="font-semibold text-slate-900 mb-1">Messages</h3>
                 <p className="text-sm text-slate-600">Team communication</p>
                 <Badge variant="outline" className="mt-2 text-sm">

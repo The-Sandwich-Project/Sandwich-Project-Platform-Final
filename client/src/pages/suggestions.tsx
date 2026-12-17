@@ -363,8 +363,8 @@ export default function SuggestionsPortal() {
       case 'under_review':
         return {
           icon: <Eye className="h-4 w-4" />,
-          color: 'text-purple-600',
-          bg: 'bg-purple-50',
+          color: 'text-brand-primary',
+          bg: 'bg-brand-tint',
           label: 'Under Review',
         };
       case 'needs_clarification':
@@ -899,7 +899,7 @@ export default function SuggestionsPortal() {
                               case 'in_progress':
                                 return 'border-l-blue-500';
                               case 'under_review':
-                                return 'border-l-purple-500';
+                                return 'border-l-brand-light-blue';
                               case 'needs_clarification':
                                 return 'border-l-orange-500';
                               case 'on_hold':

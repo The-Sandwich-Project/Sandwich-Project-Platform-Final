@@ -84,10 +84,10 @@ export async function registerRoutes(app: Express): Promise<Store> {
 
   const sessionPool = new PgPool({
     connectionString: databaseUrl,
-    // Allow up to 5 concurrent session-store connections. Sessions are
-    // tiny and reads are cached client-side; we don't need many. A
-    // small max also caps blast radius if something does go wrong.
-    max: 5,
+    // Allow up to 15 concurrent session-store connections so bursts of
+    // parallel API requests (e.g. dashboard + document previews) don't
+    // queue up and hit connectionTimeoutMillis.
+    max: 15,
     // Idle sockets are closed after 30s — well under Neon's idle
     // window so we recycle voluntarily rather than holding dead ones.
     idleTimeoutMillis: 30_000,
@@ -98,10 +98,11 @@ export async function registerRoutes(app: Express): Promise<Store> {
     // rather than discovering them only when we try to use a socket.
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
-    // Server-side cap: any session query stuck longer than 10s aborts
-    // with an error, which the pool can recover from, instead of
-    // tying up the request thread indefinitely.
+    // Server-side and client-side caps: any session query stuck longer
+    // than 10s aborts cleanly so the pool can recover instead of tying
+    // up the request indefinitely.
     statement_timeout: 10_000,
+    query_timeout: 10_000,
   });
 
   // CRITICAL: handle pool 'error' events. pg's Pool emits 'error' on
@@ -166,33 +167,55 @@ export async function registerRoutes(app: Express): Promise<Store> {
     logger.info('🔓 [Session] Secure cookies DISABLED - development mode');
   }
 
-  // Add session middleware with enhanced security and mobile compatibility
-  app.use(
-    session({
-      store: sessionStore,
-      secret: process.env.SESSION_SECRET || 'temp-secret-key-for-development',
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        secure: useSecureCookies,
-        httpOnly: true,
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-        sameSite: useSecureCookies ? 'none' : 'lax',
-        domain: undefined,
-      },
-      name: 'tsp.session',
-      rolling: true,
-    })
-  );
+  // Add session middleware with enhanced security and mobile compatibility.
+  // Skip static asset and health-check paths so they never hit PGStore.
+  // rolling: false avoids issuing an UPDATE sessions query on every GET
+  // request (sessions already have a 30-day ttl/maxAge).
+  const sessionMiddleware = session({
+    store: sessionStore,
+    secret: process.env.SESSION_SECRET || 'temp-secret-key-for-development',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: useSecureCookies,
+      httpOnly: true,
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      sameSite: useSecureCookies ? 'none' : 'lax',
+      domain: undefined,
+    },
+    name: 'tsp.session',
+    rolling: false,
+  });
+
+  const STATIC_OR_HEALTH_PATTERN =
+    /^\/(assets|attached_assets|host-resource-files)\/|^\/(health|healthz|manifest\.json|favicon\.ico)$|\.(js|css|map|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot)$/i;
+
+  app.use((req, res, next) => {
+    if (STATIC_OR_HEALTH_PATTERN.test(req.path)) {
+      return next();
+    }
+    return sessionMiddleware(req, res, next);
+  });
 
   // Import authentication middleware
   const { isAuthenticated } = await import('./auth');
 
   // Add activity logging middleware after authentication setup
-  app.use(createActivityLogger({ storage }));
+  const activityLoggerMiddleware = createActivityLogger({ storage });
+  app.use((req, res, next) => {
+    if (STATIC_OR_HEALTH_PATTERN.test(req.path)) {
+      return next();
+    }
+    return activityLoggerMiddleware(req, res, next);
+  });
 
   // Block inactive (pending approval) users from accessing protected routes
-  app.use(blockInactiveUsers);
+  app.use((req, res, next) => {
+    if (STATIC_OR_HEALTH_PATTERN.test(req.path)) {
+      return next();
+    }
+    return blockInactiveUsers(req, res, next);
+  });
   logger.log('✅ Inactive user blocking middleware enabled');
 
   // Disable caching for all API routes to prevent development issues

@@ -85,7 +85,7 @@ const getCategoryColor = (category: string) => {
     case 'Training':
       return 'bg-brand-primary-light text-brand-primary-dark';
     case 'Legal':
-      return 'bg-purple-100 text-purple-800';
+      return 'bg-brand-tint text-brand-ink';
     case 'Resources':
       return 'bg-green-100 text-green-800';
     case 'Operations':

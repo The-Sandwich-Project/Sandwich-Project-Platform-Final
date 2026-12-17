@@ -247,11 +247,11 @@ const ActionTracking = () => {
       case 'pending':
         return 'bg-yellow-100 text-yellow-800';
       case 'tabled':
-        return 'bg-purple-100 text-purple-800';
+        return 'bg-brand-tint text-brand-ink';
       case 'contact_completed':
         return 'bg-teal-100 text-teal-800';
       case 'scheduled':
-        return 'bg-indigo-100 text-indigo-800';
+        return 'bg-brand-tint text-brand-ink';
       case 'new':
         return 'bg-gray-100 text-gray-800';
       default:

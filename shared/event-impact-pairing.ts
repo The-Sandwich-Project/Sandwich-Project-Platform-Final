@@ -21,6 +21,14 @@
  *      exists. Events that already have a linked collection, and cancelled /
  *      declined / non-event requests, are never paired this way. Anything
  *      ambiguous stays unpaired.
+ *   3. Group entries still unpaired after step 2 get a date window: same name,
+ *      collection logged within NAME_DATE_WINDOW_DAYS of the event (before or
+ *      after: drop-offs are often logged a few days late, and event dates are
+ *      sometimes off by a day or two). Only into events still without any
+ *      paired collection, same status rules. The group goes to the closest such
+ *      event; a tie leaves it unpaired. Each event takes at most one group this
+ *      way (the closest; a tie leaves both unpaired), since two drop-offs days
+ *      apart under one name are more likely two events than one.
  *
  * Pure functions only, shared by the Event Impact Reports page and the
  * server-side impact report / AI chat so they count the same way.
@@ -54,7 +62,10 @@ export interface PairableEvent {
   desiredEventDate?: unknown;
 }
 
-export type PairingMethod = 'link' | 'name_date';
+export type PairingMethod = 'link' | 'name_date' | 'name_near_date';
+
+/** How many days apart a collection and its event may be for step 3 pairing. */
+export const NAME_DATE_WINDOW_DAYS = 7;
 
 export interface EventCollectionMatch {
   eventRequestId: number;
@@ -209,6 +220,22 @@ export function eventDayKey(event: PairableEvent): string | null {
   return toDayKey(event.scheduledEventDate ?? event.desiredEventDate ?? null);
 }
 
+/** Whole days since the epoch for a YYYY-MM-DD key, for day differences. */
+function dayKeyToNumber(key: string | null): number | null {
+  if (!key) return null;
+  const [y, m, d] = key.split('-').map(Number);
+  const ms = Date.UTC(y, m - 1, d);
+  return Number.isNaN(ms) ? null : Math.round(ms / 86_400_000);
+}
+
+/** The single item with the smallest distance, or null when none or a tie. */
+function pickUniqueClosest<T extends { distance: number }>(items: T[]): T | null {
+  if (items.length === 0) return null;
+  const min = Math.min(...items.map((i) => i.distance));
+  const closest = items.filter((i) => i.distance === min);
+  return closest.length === 1 ? closest[0] : null;
+}
+
 export function pairEventsWithCollections(
   events: PairableEvent[],
   collections: ImpactCollection[],
@@ -277,6 +304,8 @@ export function pairEventsWithCollections(
   });
 
   const nameMatched = new Map<number, { count: number; collections: ImpactCollection[]; groups: ImpactGroupEntry[] }>();
+  // Groups not paired yet, per collection (in collection order), for step 3.
+  const leftovers: { collection: ImpactCollection; groups: ImpactGroupEntry[] }[] = [];
   unlinked.forEach((collection) => {
     const day = toDayKey(collection.collectionDate);
     const remaining: ImpactGroupEntry[] = [];
@@ -294,10 +323,7 @@ export function pairEventsWithCollections(
         remaining.push(group);
       }
     });
-    const remainingCount = sumGroupEntries(remaining);
-    if (remainingCount > 0) {
-      standalone.push({ collection, groups: remaining, count: remainingCount, orphanedEventRequestId: null });
-    }
+    leftovers.push({ collection, groups: remaining });
   });
 
   nameMatched.forEach(({ count, collections: matched, groups }, eventRequestId) => {
@@ -313,5 +339,97 @@ export function pairEventsWithCollections(
     });
   });
 
+  // 3. Name + nearby day, for groups still unpaired, into events still unpaired.
+  const windowCandidatesByName = new Map<string, { id: number; dayNumber: number }[]>();
+  events.forEach((e) => {
+    if (matchesByEventId.has(e.id)) return;
+    if (e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status)) return;
+    const dayNumber = dayKeyToNumber(eventDayKey(e));
+    const name = normalizeOrgNameForMatch(e.organizationName);
+    if (dayNumber === null || !name) return;
+    const list = windowCandidatesByName.get(name) || [];
+    list.push({ id: e.id, dayNumber });
+    windowCandidatesByName.set(name, list);
+  });
+
+  // Each group's closest event (unique), then each event's closest group (unique).
+  type Proposal = { collection: ImpactCollection; group: ImpactGroupEntry; distance: number };
+  const proposalsByEventId = new Map<number, Proposal[]>();
+  leftovers.forEach(({ collection, groups }) => {
+    const dayNumber = dayKeyToNumber(toDayKey(collection.collectionDate));
+    if (dayNumber === null) return;
+    groups.forEach((group) => {
+      const name = normalizeOrgNameForMatch(group.name);
+      const candidates = name && group.count > 0 ? windowCandidatesByName.get(name) : undefined;
+      if (!candidates) return;
+      const closest = pickUniqueClosest(
+        candidates
+          .map((c) => ({ id: c.id, distance: Math.abs(c.dayNumber - dayNumber) }))
+          .filter((c) => c.distance <= NAME_DATE_WINDOW_DAYS),
+      );
+      if (!closest) return;
+      const list = proposalsByEventId.get(closest.id) || [];
+      list.push({ collection, group, distance: closest.distance });
+      proposalsByEventId.set(closest.id, list);
+    });
+  });
+
+  const windowPaired = new Set<ImpactGroupEntry>();
+  proposalsByEventId.forEach((proposals, eventRequestId) => {
+    const best = pickUniqueClosest(proposals);
+    if (!best) return;
+    windowPaired.add(best.group);
+    matchesByEventId.set(eventRequestId, {
+      eventRequestId,
+      matchedBy: 'name_near_date',
+      actualCount: best.group.count,
+      collectionIds: [best.collection.collectionId],
+      groups: [best.group],
+    });
+  });
+
+  leftovers.forEach(({ collection, groups }) => {
+    const remaining = groups.filter((g) => !windowPaired.has(g));
+    const remainingCount = sumGroupEntries(remaining);
+    if (remainingCount > 0) {
+      standalone.push({ collection, groups: remaining, count: remainingCount, orphanedEventRequestId: null });
+    }
+  });
+
   return { matchesByEventId, standalone, duplicateCollections, orphanedCollections };
+}
+
+/**
+ * Keep only what belongs to a report period, after pairing across all dates.
+ *
+ * Pair first, then filter: a collection logged a few days after the period
+ * ends still pairs with its event inside the period (the event counts the
+ * collection's actual count), and a collection logged inside the period for
+ * an event outside it is counted with that event, not as a separate row here.
+ * This is what the Event Impact Reports page does; the server reports use it
+ * so all three agree at period boundaries.
+ *
+ * An event belongs to the period by its own date (the caller passes the ids);
+ * an unpaired collection belongs by its collection date, `[startDay, endDayExclusive)`.
+ */
+export function restrictPairingToPeriod(
+  result: PairingResult,
+  eventIdsInPeriod: Set<number>,
+  startDay: string,
+  endDayExclusive: string,
+): PairingResult {
+  const collectionInPeriod = (c: ImpactCollection) => {
+    const day = toDayKey(c.collectionDate);
+    return day !== null && day >= startDay && day < endDayExclusive;
+  };
+  const matchesByEventId = new Map<number, EventCollectionMatch>();
+  result.matchesByEventId.forEach((match, id) => {
+    if (eventIdsInPeriod.has(id)) matchesByEventId.set(id, match);
+  });
+  return {
+    matchesByEventId,
+    standalone: result.standalone.filter((s) => collectionInPeriod(s.collection)),
+    duplicateCollections: result.duplicateCollections.filter((d) => eventIdsInPeriod.has(d.eventRequestId)),
+    orphanedCollections: result.orphanedCollections.filter((o) => collectionInPeriod(o.collection)),
+  };
 }

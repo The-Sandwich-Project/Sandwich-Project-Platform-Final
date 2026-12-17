@@ -4,6 +4,7 @@
  * Manages scheduled background tasks for the application.
  */
 
+import { addDaysToDateKey, getTodayString } from '@shared/date-utils';
 import cron from 'node-cron';
 import { scrapeHostAvailability } from './host-availability-scraper';
 import { createServiceLogger, logError } from '../utils/logger';
@@ -49,14 +50,15 @@ async function sendVolunteerReminders(): Promise<{
 
   try {
     // Get events happening in the next 48 hours (broad window)
-    const fortyEightHoursFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000);
     const upcomingEvents = await db
       .select()
       .from(eventRequests)
       .where(
         and(
-          sql`${eventRequests.scheduledEventDate} >= ${now}`,
-          sql`${eventRequests.scheduledEventDate} <= ${fortyEightHoursFromNow}`,
+          // Calendar days: tomorrow and the day after (Eastern). Comparing a
+          // date column to the instant `now` would also match today's events.
+          sql`${eventRequests.scheduledEventDate} > ${getTodayString(now)}::date`,
+          sql`${eventRequests.scheduledEventDate} <= ${addDaysToDateKey(getTodayString(now), 2)}::date`,
           // Include 'rescheduled' — rescheduled events still need reminders.
           inArray(eventRequests.status, ['scheduled', 'rescheduled']),
           isNull(eventRequests.deletedAt)

@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/select';
 import { useState } from 'react';
 
+import { usePageSession } from '@/hooks/usePageSession';
 interface Notification {
   id: number;
   type: string;
@@ -68,12 +69,12 @@ const notificationIcons: Record<string, typeof Bell> = {
 const notificationColors: Record<string, string> = {
   events: 'bg-blue-100 text-blue-600',
   event: 'bg-blue-100 text-blue-600',
-  event_status_change: 'bg-purple-100 text-purple-600',
+  event_status_change: 'bg-brand-tint text-brand-primary',
   driver: 'bg-amber-100 text-amber-600',
   tasks: 'bg-green-100 text-green-600',
   message: 'bg-green-100 text-green-600',
   alert: 'bg-red-100 text-red-600',
-  updates: 'bg-purple-100 text-purple-600',
+  updates: 'bg-brand-tint text-brand-primary',
   system: 'bg-slate-100 text-slate-600',
   social: 'bg-pink-100 text-pink-600',
 };
@@ -86,6 +87,12 @@ const priorityColors: Record<string, string> = {
 };
 
 export default function NotificationsPage() {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Notifications',
+    page: 'Notifications',
+  });
+
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [filterCategory, setFilterCategory] = useState<string>('all');

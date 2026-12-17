@@ -295,7 +295,7 @@ export default function MeetingAgenda() {
       case 'weekly':
         return 'bg-brand-primary-light text-brand-primary-dark';
       case 'marketing_committee':
-        return 'bg-purple-100 text-purple-800';
+        return 'bg-brand-tint text-brand-ink';
       case 'grant_committee':
         return 'bg-green-100 text-green-800';
       case 'core_group':

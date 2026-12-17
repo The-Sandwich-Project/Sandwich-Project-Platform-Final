@@ -1,3 +1,4 @@
+import { toDateOnlyKey } from '../../shared/date-utils';
 import { Router, type Response } from 'express';
 import { db } from '../db';
 import { impactReports, eventRequests, sandwichCollections } from '../../shared/schema';
@@ -8,10 +9,12 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import OpenAI from 'openai';
 import type { AuthenticatedRequest } from '../types/express';
+import { parseReportRange } from '../utils/report-range';
 import { getReportableSandwichCount } from '../../shared/sandwich-count-utils';
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
 import {
   pairEventsWithCollections,
+  restrictPairingToPeriod,
   toImpactCollection,
   sumGroupEntries,
   eventDayKey,
@@ -80,8 +83,7 @@ impactReportsRouter.post('/generate', async (req: AuthenticatedRequest, res: Res
       reportType,
     });
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const { start, end, label: dateRangeStr } = parseReportRange(startDate, endDate);
 
     const report = await generateImpactReport(start, end, reportType || 'custom');
     const reportId = await saveImpactReport(report, start, end, reportType || 'custom', req.user.id);
@@ -120,8 +122,7 @@ impactReportsRouter.post('/generate-pdf', async (req: AuthenticatedRequest, res:
       reportType,
     });
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const { start, end, label: dateRangeStr } = parseReportRange(startDate, endDate);
 
     // Generate the AI report
     const report = await generateImpactReport(start, end, reportType || 'custom');
@@ -145,7 +146,6 @@ impactReportsRouter.post('/generate-pdf', async (req: AuthenticatedRequest, res:
 
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
-    const dateRangeStr = `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
     doc.text(dateRangeStr, 20, 35);
 
     yPosition = 55;
@@ -586,18 +586,17 @@ impactReportsRouter.post('/backfill-sandwich-types', async (req: AuthenticatedRe
 
         // Find matching event request by date and organization name
         const { eventRequests } = await import('../../shared/schema');
-        const { and, eq, gte, lt, ilike } = await import('drizzle-orm');
+        const { and, ilike, sql } = await import('drizzle-orm');
 
         // Search within a day window
         const dayStart = new Date(eventDate);
         dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(eventDate);
-        dayEnd.setHours(23, 59, 59, 999);
 
         const matchingEvents = await db.query.eventRequests.findMany({
           where: and(
-            gte(eventRequests.scheduledEventDate, dayStart),
-            lt(eventRequests.scheduledEventDate, dayEnd),
+            // Same calendar day. lt(date column, 23:59 on that day) would
+            // compare against the day itself and never match.
+            sql`${eventRequests.scheduledEventDate} = ${toDateOnlyKey(dayStart)}::date`,
             ilike(eventRequests.organizationName, `%${orgName}%`)
           ),
         });
@@ -1168,28 +1167,30 @@ impactReportsRouter.post('/ai-chat', async (req: AuthenticatedRequest, res: Resp
       return eventDateStr >= startDateStr && eventDateStr < endDateStr;
     });
 
-    // Filter collections by date range using string comparison
-    const collections = allCollections.filter(c => {
-      if (c.deletedAt) return false;
-      const collectionDateStr = c.collectionDate;
-      if (!collectionDateStr) return false;
-      // collectionDate is already a YYYY-MM-DD string, compare directly
-      return collectionDateStr >= startDateStr && collectionDateStr < endDateStr;
-    });
-
     // One event = one count (shared/event-impact-pairing.ts), the same rule
     // as the Event Impact Reports page: an event request paired with a
-    // collection (by link, or by exact group name + same day when there is
+    // collection (by link, or by exact group name within a week when there is
     // no link) counts the collection's actual count only; other event
     // requests count their estimate; unpaired collections are their own events.
     // Group sandwiches only (individual drop-offs aren't group events).
     const reportableEvents = events.filter(
       e => !e.deletedAt && !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status))
     );
-    const impactCollections = collections
+    // Pair across all dates, then keep the period's rows, so an event at the
+    // end of the period still pairs with a drop-off logged a few days later.
+    const pairableEvents = allEvents.filter(
+      e => !e.deletedAt && !(e.status && NON_HAPPENING_EVENT_STATUSES.includes(e.status))
+    );
+    const allImpactCollections = allCollections
+      .filter(c => !c.deletedAt)
       .map(c => toImpactCollection(c))
       .filter(c => sumGroupEntries(c.groups) > 0);
-    const pairing = pairEventsWithCollections(reportableEvents, impactCollections);
+    const pairing = restrictPairingToPeriod(
+      pairEventsWithCollections(pairableEvents, allImpactCollections),
+      new Set(reportableEvents.map(e => e.id)),
+      startDateStr,
+      endDateStr,
+    );
 
     let totalSandwiches = 0;
     let totalEvents = 0;

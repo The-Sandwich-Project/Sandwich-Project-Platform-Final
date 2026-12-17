@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
   TrendingUp,
-  TrendingDown,
   ArrowRight,
   Calendar,
   Award,
@@ -45,7 +44,7 @@ import { getTodayString } from '@shared/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import {
   calculateActualWeeklyAverage,
-  calculateWeeklyData,
+  recentWeeklyTrend,
   parseCollectionDate,
   calculateTotalSandwiches,
 } from '@/lib/analytics-utils';
@@ -83,6 +82,7 @@ import {
 // can promote actionable content into the top slot.
 import { logger } from '@/lib/logger';
 import { useAnalyticsCollections } from '@/hooks/useCollectionsData';
+import { usePageSession } from '@/hooks/usePageSession';
 // Using optimized SVG logos for faster loading
 const tspLogoSvg = '/logo-optimized.svg';
 const sandwichIconSvg = '/sandwich-icon-optimized.svg';
@@ -175,6 +175,12 @@ export default function DashboardOverview({
 }: {
   onSectionChange?: (section: string) => void;
 }) {
+  // Track page session for activity logging
+  usePageSession({
+    section: 'Dashboard',
+    page: 'Main Dashboard',
+  });
+
   const { user } = useAuth();
   const {
     COLLECTIONS_ADD,
@@ -437,18 +443,13 @@ export default function DashboardOverview({
   }, [statsData, allCollectionsData, annualSandwichGoal]);
 
   // Last 12 completed weeks of real collection totals for the dashboard trend
-  // chart. Excludes the in-progress week so the line doesn't dip artificially.
-  const weeklyTrend = React.useMemo(() => {
+  // chart. Leaves out the in-progress week and holiday weeks with no
+  // collection (Thanksgiving, Christmas, New Year's, ...), so neither shows as
+  // a fake dip or drags down Low / Avg.
+  const { weeks: weeklyTrend, skipped: skippedHolidayWeeks } = React.useMemo(() => {
     const collections = allCollectionsData?.collections;
-    if (!collections?.length) return [];
-    return calculateWeeklyData(collections)
-      .filter((w) => w.isComplete)
-      .slice(-12)
-      .map((w) => ({
-        week: w.weekLabel.split(' - ')[0], // short Friday label for x-axis
-        weekFull: w.weekLabel, // full label (e.g. "Jan 12 - Jan 18") for tooltip
-        sandwiches: w.totalSandwiches,
-      }));
+    if (!collections?.length) return { weeks: [], skipped: [] };
+    return recentWeeklyTrend(collections, 12);
   }, [allCollectionsData]);
 
   // Year-over-year pace: this year's running total (Jan 1 → today) vs the
@@ -496,7 +497,7 @@ export default function DashboardOverview({
     // No comparable window last year → nothing honest to show.
     if (lastSum <= 0) return null;
     const pct = Math.round(((thisSum - lastSum) / lastSum) * 100);
-    return { pct, lastYear };
+    return { lastYear, lastSum };
   }, [allCollectionsData]);
 
   // Min/max for the trend chart — used in the legend strip so the reader
@@ -622,128 +623,66 @@ export default function DashboardOverview({
             </div>
             <div className="premium-divider my-4 sm:my-6"></div>
             {/* Last month, year-to-date, and current month stats */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 mb-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 mb-6">
               {statsData?.lastMonthSandwiches != null && (
                 <div className="text-center">
-                  <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
+                  <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.lastMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     {statsData.lastMonthName} {statsData.lastMonthYear}
                   </p>
                 </div>
               )}
               {statsData?.lastMonthSandwiches != null && statsData?.ytdSandwiches != null && (
-                <div className="hidden sm:block w-px h-10 bg-gray-200"></div>
+                <div className="hidden sm:block w-px h-16 bg-gray-200"></div>
               )}
               {statsData?.ytdSandwiches != null && (
                 <div className="text-center">
-                  <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
+                  <p className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand-primary">
                     {(statsData.ytdSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     in {statsData.ytdYear} so far
                   </p>
-                  {/* YoY pace pill — running total vs the same window last year.
-                      Green when up, amber when down; only shown when there's a
-                      comparable prior-year window so we never invent a trend. */}
+                  {/* Year-to-date context: last year's total for the same
+                      window (Jan 1 → today's date). Plain number, no
+                      percentage or color judgment, matching the month card. */}
                   {ytdYoY && (
                     <p
-                      className={`text-sm font-semibold mt-1 inline-flex items-center gap-0.5 ${
-                        ytdYoY.pct >= 0 ? 'text-green-600' : 'text-amber-600'
-                      }`}
-                      title={`Year-to-date total vs Jan 1–today in ${ytdYoY.lastYear}`}
+                      className="text-base sm:text-lg font-semibold text-brand-primary mt-1"
+                      title={`Jan 1 – today's date in ${ytdYoY.lastYear}`}
                     >
-                      {ytdYoY.pct >= 0 ? (
-                        <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      {ytdYoY.pct >= 0 ? '+' : ''}
-                      {ytdYoY.pct}% vs this point in {ytdYoY.lastYear}
+                      Same point in {ytdYoY.lastYear}: {ytdYoY.lastSum.toLocaleString()}
                     </p>
                   )}
                 </div>
               )}
               {statsData?.ytdSandwiches != null && statsData?.currentMonthSandwiches != null && (
-                <div className="hidden sm:block w-px h-10 bg-gray-200"></div>
+                <div className="hidden sm:block w-px h-16 bg-gray-200"></div>
               )}
               {statsData?.currentMonthSandwiches != null && (
                 <div className="text-center">
                   <p className="text-2xl sm:text-3xl font-bold text-brand-primary">
                     {(statsData.currentMonthSandwiches).toLocaleString()}
                   </p>
-                  <p className="text-sm sm:text-sm text-gray-500 mt-1">
+                  <p className="text-lg sm:text-xl font-semibold text-gray-800 mt-1">
                     {statsData.currentMonthName} {statsData.currentMonthYear}
                   </p>
-                  {/* Trend signal — projected month-end with a smart benchmark.
-                      Computes TWO comparisons every render:
-                        MoM  — projected month-end vs LAST month total
-                        YoY  — running total today vs same window last year
-                               (last year day 1 → today's day-of-month, both
-                               apples-to-apples)
-                      Then picks whichever percentage is HIGHER (most favorable
-                      to current operations). The reasoning: for a seasonal
-                      nonprofit, comparing June (summer dip) to May isn't a
-                      fair benchmark — June vs last June is. Showing the more
-                      flattering of the two avoids penalizing a perfectly
-                      healthy June for not beating May, while still flagging
-                      genuine declines (both numbers down). The comparison
-                      label tells the user exactly which benchmark we're using
-                      so it's transparent, not spin. */}
+                  {/* Month-to-date context. The current month is always partial,
+                      so it shows how far into the month we are, with no
+                      comparison to last month or last year. */}
                   {(() => {
-                    const ms = statsData;
+                    const ms = statsData as any;
                     if (!ms || ms.currentMonthSandwiches == null) return null;
                     const [eY, eM, eD] = getTodayString().split('-').map(Number);
-                    const dayOfMonth = eD;
                     const daysInMonth = new Date(eY, eM, 0).getDate();
-                    if (dayOfMonth < 1) return null;
-                    const projected = Math.round((ms.currentMonthSandwiches / dayOfMonth) * daysInMonth);
+                    const monthAbbr = String(ms.currentMonthName ?? '').slice(0, 3);
+                    const range = eD === 1 ? `${monthAbbr} 1` : `${monthAbbr} 1–${eD}`;
 
-                    // Candidate 1: month-over-month. Project current to full
-                    // month, compare to last month's complete total.
-                    const momPct = (ms.lastMonthSandwiches != null && ms.lastMonthSandwiches > 0)
-                      ? Math.round(((projected - ms.lastMonthSandwiches) / ms.lastMonthSandwiches) * 100)
-                      : null;
-                    // Candidate 2: year-over-year, running total to-date.
-                    // Compares June 1–today to last June 1–today so partial-vs-
-                    // full doesn't poison the signal.
-                    const yoyPct = (
-                      (ms as any).lastYearSameMonthToDateSandwiches != null &&
-                      (ms as any).lastYearSameMonthToDateSandwiches > 0
-                    )
-                      ? Math.round(
-                          ((ms.currentMonthSandwiches - (ms as any).lastYearSameMonthToDateSandwiches) /
-                            (ms as any).lastYearSameMonthToDateSandwiches) * 100,
-                        )
-                      : null;
-
-                    // Choose the better comparison. When both exist, prefer
-                    // the higher percentage. When only one exists, use it.
-                    let usingPct: number | null = null;
-                    let comparisonLabel = '';
-                    if (momPct != null && yoyPct != null) {
-                      if (yoyPct >= momPct) {
-                        usingPct = yoyPct;
-                        comparisonLabel = `vs ${(ms as any).lastYearSameMonthName} ${(ms as any).lastYearSameMonthYear} to date`;
-                      } else {
-                        usingPct = momPct;
-                        comparisonLabel = `vs ${ms.lastMonthName}`;
-                      }
-                    } else if (yoyPct != null) {
-                      usingPct = yoyPct;
-                      comparisonLabel = `vs ${(ms as any).lastYearSameMonthName} ${(ms as any).lastYearSameMonthYear} to date`;
-                    } else if (momPct != null) {
-                      usingPct = momPct;
-                      comparisonLabel = `vs ${ms.lastMonthName}`;
-                    }
-
-                    if (usingPct == null) return null;
-                    const up = usingPct >= 0;
                     return (
-                      <p className={`text-sm font-medium mt-0.5 flex items-center justify-center gap-0.5 ${up ? 'text-green-600' : 'text-amber-600'}`}>
-                        {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                        on pace for ~{projected.toLocaleString()} ({up ? '+' : ''}{usingPct}% {comparisonLabel})
+                      <p className="text-base sm:text-lg text-gray-600 mt-0.5">
+                        {range} · day {eD} of {daysInMonth}
                       </p>
                     );
                   })()}
@@ -755,18 +694,18 @@ export default function DashboardOverview({
             {statsData?.ytdSandwiches != null && annualSandwichGoal > 0 && (() => {
               const goalPct = Math.min(100, Math.round((statsData.ytdSandwiches / annualSandwichGoal) * 100));
               return (
-                <div className="max-w-md mx-auto mb-4">
-                  <div className="flex items-center justify-between text-sm sm:text-sm text-gray-600 mb-1">
+                <div className="max-w-xl mx-auto mb-4">
+                  <div className="flex items-center justify-between text-base sm:text-lg text-gray-800 font-medium mb-2">
                     <span>{statsData.ytdYear} progress toward goal</span>
                     <span className="font-semibold text-brand-primary">
                       {statsData.ytdSandwiches.toLocaleString()} / {annualSandwichGoal.toLocaleString()} ({goalPct}%)
                     </span>
                   </div>
-                  <Progress value={goalPct} className="h-2" />
+                  <Progress value={goalPct} className="h-3" />
                 </div>
               );
             })()}
-            <div className="premium-text-body-sm text-gray-600">
+            <div className="text-base sm:text-lg text-gray-700">
               Live total from every collection logged to date
             </div>
           </div>
@@ -990,6 +929,11 @@ export default function DashboardOverview({
                   <p className="text-sm text-gray-700 mt-0.5">
                     Total sandwiches collected each week (individual + group)
                   </p>
+                  {skippedHolidayWeeks.length > 0 && (
+                    <p className="text-sm text-gray-500 mt-0.5">
+                      Holiday weeks left out: {skippedHolidayWeeks.map((w) => w.reason.replace(/ week$/, '')).join(', ')}
+                    </p>
+                  )}
                 </div>
                 <button
                   onClick={() => onSectionChange?.('analytics')}
@@ -1039,7 +983,7 @@ export default function DashboardOverview({
                     tick={{ fontSize: 14, fill: '#6b7280' }}
                     interval="preserveStartEnd"
                     label={{
-                      value: 'Week ending (Friday)',
+                      value: 'Collection Wednesday',
                       position: 'insideBottom',
                       offset: -2,
                       style: { fontSize: 14, fill: '#9ca3af' },
@@ -1061,7 +1005,7 @@ export default function DashboardOverview({
                     formatter={(value: number) => [`${value.toLocaleString()} sandwiches`, 'Total collected']}
                     labelFormatter={(_label, payload) => {
                       const full = (payload?.[0]?.payload as { weekFull?: string } | undefined)?.weekFull;
-                      return full ? `Week of ${full}` : '';
+                      return full ?? '';
                     }}
                     labelStyle={{ color: '#236383', fontWeight: 600 }}
                   />
@@ -1084,7 +1028,7 @@ export default function DashboardOverview({
           <div className="premium-card premium-interactive p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4 sm:mb-6">
               <h3 className="premium-text-caption text-brand-primary uppercase">
-                Individual Collections
+                Individual Sandwich Totals
               </h3>
               <div className="w-6 h-6 sm:w-8 sm:h-8 bg-brand-orange rounded-lg flex items-center justify-center">
                 <div className="w-2 h-2 sm:w-3 sm:h-3 bg-white rounded-full"></div>
@@ -1094,7 +1038,7 @@ export default function DashboardOverview({
               <AnimatedCounter value={statsData?.individualSandwiches || 0} />
             </div>
             <p className="premium-text-body-sm text-gray-600">
-              Personal contributions
+              Families and individuals dropping off at host homes each Wednesday
             </p>
             <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total
@@ -1104,7 +1048,7 @@ export default function DashboardOverview({
           <div className="premium-card premium-interactive p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4 sm:mb-6">
               <h3 className="premium-text-caption text-brand-primary uppercase">
-                Group Collections
+                Group Event Sandwich Totals
               </h3>
               <div className="w-6 h-6 sm:w-8 sm:h-8 bg-brand-light-blue rounded-lg flex items-center justify-center">
                 <div className="w-2 h-2 sm:w-3 sm:h-3 bg-white rounded-full"></div>
@@ -1121,7 +1065,7 @@ export default function DashboardOverview({
               />
             </div>
             <p className="premium-text-body-sm text-gray-600">
-              Organization donations
+              Sandwiches made at group events throughout the week
             </p>
             <p className="text-sm text-gray-400 mt-1 uppercase tracking-wide">
               All-time total

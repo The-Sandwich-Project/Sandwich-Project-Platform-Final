@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table';
 import type { Recipient } from '@shared/schema';
 import { getRecipientRegion } from './recipient-schedule-utils';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 /**
  * The default Recipients view: a plain, read-only directory list.
@@ -112,7 +113,7 @@ export function RecipientDirectoryList({
                       className="mt-0.5 flex items-center gap-1.5 text-slate-700 hover:text-blue-700 hover:underline"
                     >
                       <Phone className="w-3.5 h-3.5 shrink-0" />
-                      {contact.phone}
+                      {formatPhoneDisplay(contact.phone)}
                     </a>
                   )}
                   {contact.email && (

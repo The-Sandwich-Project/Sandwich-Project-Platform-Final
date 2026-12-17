@@ -79,9 +79,9 @@ function getAvatarColor(userId: string): string {
   const colors = [
     'bg-blue-500',
     'bg-green-500',
-    'bg-purple-500',
+    'bg-brand-primary',
     'bg-pink-500',
-    'bg-indigo-500',
+    'bg-brand-primary',
     'bg-orange-500',
     'bg-teal-500',
     'bg-cyan-500',
@@ -112,7 +112,7 @@ function getActivityIcon(type: ActivityItem['type']) {
     case 'field_update':
       return <Edit className="w-4 h-4 text-blue-500" />;
     case 'comment':
-      return <MessageSquare className="w-4 h-4 text-purple-500" />;
+      return <MessageSquare className="w-4 h-4 text-brand-primary" />;
     case 'assignment':
       return <User className="w-4 h-4 text-orange-500" />;
     case 'join':

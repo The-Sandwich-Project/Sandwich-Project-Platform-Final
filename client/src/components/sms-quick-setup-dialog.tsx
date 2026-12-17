@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 export const SMS_STATUS_QUERY_KEY = ['/api/users/sms-status'];
 
@@ -162,7 +163,7 @@ export function SmsQuickSetupDialog({
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto" />
             <p className="font-medium text-gray-900">Text messages are on</p>
             {status?.phoneNumber && (
-              <p className="text-sm text-gray-600">We'll text {status.phoneNumber}.</p>
+              <p className="text-sm text-gray-600">We'll text {formatPhoneDisplay(status.phoneNumber)}.</p>
             )}
             <DialogFooter className="pt-2">
               <Button
@@ -183,7 +184,7 @@ export function SmsQuickSetupDialog({
           >
             <StepLabel current={2} />
             <p className="text-sm text-gray-700">
-              We texted a 6-digit code to <strong>{status?.phoneNumber}</strong>.
+              We texted a 6-digit code to <strong>{formatPhoneDisplay(status?.phoneNumber)}</strong>.
               Type it below, or just reply <strong>YES</strong> to that text.
             </p>
             <div>

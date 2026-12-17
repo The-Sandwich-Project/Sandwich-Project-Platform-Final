@@ -39,6 +39,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
 import type { EventContactDetail } from '@shared/schema';
+import { formatPhoneDisplay } from '@/lib/phone-format';
 
 export default function EventContactDetailPage() {
   const [location, setLocation] = useLocation();
@@ -141,16 +142,16 @@ export default function EventContactDetailPage() {
 
   const roleColors: Record<string, string> = {
     primary: 'bg-blue-100 text-blue-800 border-blue-200',
-    backup: 'bg-purple-100 text-purple-800 border-purple-200',
+    backup: 'bg-brand-tint text-brand-ink border-brand-light-blue/50',
     tsp: 'bg-green-100 text-green-800 border-green-200',
   };
 
   const statusColors: Record<string, string> = {
     new: 'bg-slate-100 text-slate-700',
-    rescheduled: 'bg-indigo-100 text-indigo-700',
+    rescheduled: 'bg-brand-tint text-brand-ink',
     non_event: 'bg-stone-100 text-stone-700',
     in_process: 'bg-yellow-100 text-yellow-700',
-    scheduled: 'bg-indigo-100 text-indigo-700',
+    scheduled: 'bg-brand-tint text-brand-ink',
     completed: 'bg-green-100 text-green-700',
     declined: 'bg-red-100 text-red-700',
     cancelled: 'bg-gray-100 text-gray-700',
@@ -272,7 +273,7 @@ export default function EventContactDetailPage() {
               <div className="flex items-center gap-3 text-slate-700">
                 <Phone className="w-5 h-5 text-slate-400" />
                 <a href={`tel:${contact.phone}`} className="hover:text-blue-600">
-                  {contact.phone}
+                  {formatPhoneDisplay(contact.phone)}
                 </a>
               </div>
             )}

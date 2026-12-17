@@ -202,7 +202,7 @@ function buildMonthSections<
 /**
  * Map a tracked external-factor item to its visual treatment.
  * School breaks (carry a districts list) get a slate/blue card with a
- * graduation cap. Religious holidays (carry a tradition) get violet with
+ * graduation cap. Religious holidays (carry a tradition) get the neutral pale tint with
  * sparkles. Everything else (federal holidays / observances) gets warm
  * amber with party popper. This gives External Factors visual weight that
  * matches the colored TSP Activity cards next to them.
@@ -222,8 +222,8 @@ function trackedItemStyle<TTracked extends TrackedCalendarItemRow>(item: TTracke
   if (tradition) {
     return {
       kind: 'religious' as const,
-      borderClass: 'border-l-4 border-l-violet-500 border-violet-200',
-      iconBg: 'bg-violet-100 text-violet-700',
+      borderClass: 'border-l-4 border-l-brand-light-blue border-brand-light-blue/50',
+      iconBg: 'bg-brand-tint text-brand-ink',
       Icon: Sparkles,
       label: tradition,
     };
@@ -267,7 +267,7 @@ function trackedItemBadge<TTracked extends TrackedCalendarItemRow>(item: TTracke
     return (
       <Badge
         variant="outline"
-        className="text-sm px-1.5 py-0 bg-violet-50 text-violet-700 border-violet-200 shrink-0"
+        className="text-sm px-1.5 py-0 bg-brand-tint text-brand-ink border-brand-light-blue/50 shrink-0"
       >
         {style.label}
       </Badge>

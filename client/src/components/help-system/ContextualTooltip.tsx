@@ -70,10 +70,10 @@ const typeConfig = {
   },
   feature: {
     icon: <Target className="w-4 h-4" />,
-    bgColor: 'bg-purple-50',
-    borderColor: 'border-purple-200',
-    textColor: 'text-purple-900',
-    iconColor: 'text-purple-600',
+    bgColor: 'bg-brand-tint',
+    borderColor: 'border-brand-light-blue/50',
+    textColor: 'text-brand-ink',
+    iconColor: 'text-brand-primary',
   },
   shortcut: {
     icon: <Zap className="w-4 h-4" />,

@@ -23,14 +23,14 @@ export const PLANNING_HEADER_ALIASES: Record<number, { exact?: string[]; startsW
   5: { startsWith: ['pick-up time', 'pick up time', 'pickup time'] }, // F
   6: { startsWith: ['y yes/planned', 'pick up next day', 'pickup next day'] }, // G "Y (yes/planned) O (next day is an option)"
   7: { exact: ['details', 'all details'] }, // H
-  8: { startsWith: ['van needed am', 'van booked'] }, // I "Van Needed (AM/PM/mid-day/All day?)"
+  8: { exact: ['van needed'], startsWith: ['van needed am', 'van booked'] }, // I "Van Needed (AM/PM/mid-day/All day?)"
   9: { exact: ['van needed for'] }, // J
   10: { exact: ['volunteer needs', 'staffing', 'volunteer/driver needed'] },
   11: { exact: ['estimated # of sandwiches', 'estimate # sandwiches'] },
-  12: { exact: ['type of sandwiches', 'deli or pbj'] },
+  12: { exact: ['type of sandwiches', 'sandwich type', 'deli or pbj'] },
   13: { exact: ['final # of sandwiches', 'final # sandwiches made'] },
-  14: { exact: ["#'s added to app"] },
-  15: { exact: ['follow-up email sent', 'follow up email sent'] },
+  14: { exact: ["#'s added to app", 'total in app'] },
+  15: { exact: ['follow-up email sent', 'follow up email sent', 'social post'] },
   16: { exact: ['toolkit sent', 'sent toolkit'] },
   17: { exact: ['group contact name', 'contact name'] },
   18: { exact: ['group contact email', 'email address', 'email'] },
@@ -39,9 +39,9 @@ export const PLANNING_HEADER_ALIASES: Record<number, { exact?: string[]; startsW
   21: { exact: ['event location', 'address'] },
   22: { exact: ['sandwich destination', 'planned recipient/host home'] },
   23: { exact: ['notes on how the event went', 'after event notes'] },
-  24: { exact: ['cancelled'] },
+  24: { exact: ['cancelled'], startsWith: ['cancelled/'] }, // "Cancelled/\nPostponed" on the 2027 tab
   25: { exact: ['blank column', 'notes'] }, // Z
-  26: { exact: ['sync_id'] },
+  26: { exact: ['sync_id', 'event id'] }, // "Event ID" on the 2027 tab (column AW)
   27: { exact: ['planning/contact notes', 'ab: planning/contact notes', 'waiting on'] }, // AB
   28: { exact: ['tsp shopping'] },
 };
@@ -109,13 +109,35 @@ export function toLogicalRow(actual: unknown[], map: PlanningHeaderMap, logicalC
   return out;
 }
 
-/** A NEW sheet row (actual layout): only the app's columns filled, the rest blank. */
-export function newSheetRow(logical: string[], map: PlanningHeaderMap): string[] {
+/** Logical index of the sheet's row-ID column (header "sync_id"). */
+export const SYNC_ID_LOGICAL_COLUMN = 26;
+
+/**
+ * A NEW sheet row (actual layout): only the app's columns filled, the rest blank.
+ * `syncId` goes in the sync_id column when the sheet has one: on a new row the
+ * app picks the row's ID, so it knows it from the start. Existing rows' IDs
+ * are never overwritten (see appCellWrites).
+ */
+export function newSheetRow(logical: string[], map: PlanningHeaderMap, syncId?: string | null): string[] {
   const out = new Array<string>(map.width).fill('');
   for (const [l, col] of map.columns) {
     if (APP_WRITTEN_COLUMNS.has(l)) out[col] = logical[l] ?? '';
   }
+  const syncCol = map.columns.get(SYNC_ID_LOGICAL_COLUMN);
+  if (syncId && syncCol !== undefined) out[syncCol] = syncId;
   return out;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A planning-sheet row ID in the form the app stores (lowercase UUID), or null
+ * when the value isn't one (blank, or anything else typed into the cell).
+ */
+export function normalizeSyncId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return UUID_PATTERN.test(v) ? v : null;
 }
 
 /** The cells to write on an EXISTING row: the app's columns only, and only those that changed. */
@@ -132,4 +154,40 @@ export function appCellWrites(
     writes.push({ column: col, value });
   }
   return writes.sort((a, b) => a.column - b.column);
+}
+
+/**
+ * Tabs that were renamed in the sheet (old name, lowercase -> current name).
+ * Proposals saved under the old name still belong to the same tab and rows.
+ */
+export const RENAMED_PLANNING_TABS: Readonly<Record<string, string>> = {
+  'preliminary 2027': '2027 Groups',
+};
+
+/** A tab name as the sheet calls it now (a renamed tab's old name maps to its new one). */
+export function currentPlanningTabName(tab: string): string {
+  return RENAMED_PLANNING_TABS[tab.trim().toLowerCase()] ?? tab.trim();
+}
+
+/** Every name a tab has had, lowercase: its current name plus any old ones. */
+export function planningTabNameVariants(tab: string): string[] {
+  const current = currentPlanningTabName(tab);
+  const old = Object.entries(RENAMED_PLANNING_TABS)
+    .filter(([, now]) => now.toLowerCase() === current.toLowerCase())
+    .map(([was]) => was);
+  return [current.toLowerCase(), ...old];
+}
+
+/**
+ * Why a proposal can't be applied to the configured tab, or null if it can.
+ * Proposals with no saved tab (none should exist) are allowed through.
+ */
+export function proposalTabMismatch(
+  proposalTab: string | null | undefined,
+  configuredTab: string
+): string | null {
+  const saved = (proposalTab ?? '').trim();
+  if (!saved) return null;
+  if (currentPlanningTabName(saved).toLowerCase() === currentPlanningTabName(configuredTab).toLowerCase()) return null;
+  return `This proposal was made for the "${saved}" tab, but the app now writes to "${configuredTab}". It wasn't applied; reject it and propose the event again if it still needs to go on the sheet.`;
 }

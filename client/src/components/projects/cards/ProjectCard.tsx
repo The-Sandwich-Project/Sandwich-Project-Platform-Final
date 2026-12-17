@@ -336,7 +336,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
               </div>
             )}
 
-            {project.estimatedHours && project.estimatedHours > 0 && (
+            {!!project.estimatedHours && project.estimatedHours > 0 && (
               <div className="flex items-center gap-1">
                 <Clock className="w-4 h-4" />
                 <span>{project.estimatedHours}h estimated</span>
