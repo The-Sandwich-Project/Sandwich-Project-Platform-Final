@@ -7,6 +7,7 @@ import {
   createErrorHandler,
 } from '../../middleware';
 import { logger } from '../../utils/production-safe-logger';
+import { isAuthenticated } from '../../middleware/auth';
 
 const router = Router();
 
@@ -30,6 +31,7 @@ router.get('/health', ...createPublicMiddleware(), (req, res) => {
 // System health check with performance stats (authenticated)
 router.get(
   '/system/health',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
@@ -41,9 +43,12 @@ router.get(
   }
 );
 
-// Weekly monitoring endpoints (all require authentication)
+// Weekly monitoring endpoints (all require authentication). These are
+// registered before routes/monitoring.ts (which has its own copies), so
+// these are the ones that run.
 router.get(
   '/monitoring/weekly-status/:weeksAgo',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
@@ -60,6 +65,7 @@ router.get(
 // Legacy route for backward compatibility (defaults to current week)
 router.get(
   '/monitoring/weekly-status',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
@@ -74,6 +80,7 @@ router.get(
 
 router.get(
   '/monitoring/stats',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
@@ -88,6 +95,7 @@ router.get(
 
 router.post(
   '/monitoring/check-now',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
@@ -103,6 +111,7 @@ router.post(
 // Project data status check (authenticated)
 router.get(
   '/project-data/status',
+  isAuthenticated,
   ...createStandardMiddleware(),
   async (req, res) => {
     try {
