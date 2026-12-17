@@ -642,7 +642,7 @@ const CardHeader: React.FC<CardHeaderProps> = ({
       </div>
     ),
     eventDate: (
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#114154]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[#114154]">
         {needsNewDate(request) && (
           <div
             className="flex items-center gap-1.5 rounded-md bg-[#FBAD3F] px-2 py-0.5 text-sm font-semibold text-[#114154]"
@@ -690,15 +690,18 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2 group flex-wrap">
-            <Calendar className="w-4 h-4 text-[#236383] shrink-0" aria-label={dateLabel} />
-            <span className="text-base font-bold break-words" data-testid="text-date-value">
-              {displayDate && dateInfo ? dateInfo.text : 'No date set'}
-            </span>
-            {displayDate && getRelativeTime(displayDate.toString()) && (
-              <span className="text-sm opacity-80">
-                ({getRelativeTime(displayDate.toString())})
+            {/* Date pill: solid teal so the date is the strongest thing after the name */}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#236383] text-white px-3 py-1 shadow-sm">
+              <Calendar className="w-4 h-4 shrink-0 opacity-90" aria-label={dateLabel} />
+              <span className="text-base font-bold break-words" data-testid="text-date-value">
+                {displayDate && dateInfo ? dateInfo.text : 'No date set'}
               </span>
-            )}
+              {displayDate && getRelativeTime(displayDate.toString()) && (
+                <span className="text-sm opacity-80">
+                  ({getRelativeTime(displayDate.toString())})
+                </span>
+              )}
+            </span>
             {/* Date Population Badges */}
             {datePopulationInfo && datePopulationInfo.isOpen && (
               <Tooltip>
@@ -770,17 +773,16 @@ const CardHeader: React.FC<CardHeaderProps> = ({
           </div>
         )}
         {request.eventAddress && (
-          <div className="flex items-start gap-2 min-w-0">
+          // Address pill: pale-blue outline, a step quieter than the date
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(request.eventAddress)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-start gap-1.5 rounded-full bg-[#E9EFF3] border border-[#47B3CB]/60 px-3 py-1 min-w-0 max-w-full text-[#114154] hover:border-[#236383] hover:bg-white transition-colors"
+          >
             <MapPin className="w-4 h-4 text-[#236383] shrink-0 mt-0.5" aria-label="Event location" />
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(request.eventAddress)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-base font-semibold break-words hover:underline min-w-0 text-[#114154]"
-            >
-              {request.eventAddress}
-            </a>
-          </div>
+            <span className="text-base font-semibold break-words min-w-0">{request.eventAddress}</span>
+          </a>
         )}
       </div>
     )
