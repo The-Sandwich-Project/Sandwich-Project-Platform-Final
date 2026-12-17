@@ -45,6 +45,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
+    "test:sheet-sync-matching": "node --test tests/integration/sheet-sync-matching.postgres.cjs",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --config jest.config.js && jest --coverage --config jest.config.client.js",
     "test:coverage:client": "jest --coverage --config jest.config.client.js",
