@@ -8,6 +8,7 @@ import { ESTIMATE_FIELDS, resolveEstimatePatch, touchesEstimate } from '@shared/
 import { hasEventContactPatch } from '@shared/event-contact-resolution';
 import { normalizeToolkitPatch } from '@shared/toolkit-state';
 import { normalizeVanPatch, touchesVanRules } from '@shared/van-rules';
+import { usersMatchingMentions } from './utils/user-mention-match';
 import {
   ASSIGNMENT_FIELDS,
   ASSIGNMENT_ROLES,
@@ -305,6 +306,17 @@ export class DatabaseStorage implements IStorage {
 
   async getAllUsers(): Promise<User[]> {
     return await db.select().from(users).orderBy(users.createdAt);
+  }
+
+  /**
+   * Users an @mention in a comment refers to (server/utils/user-mention-match.ts).
+   * This was missing here, so the storage wrapper fell back to the empty
+   * in-memory store and @mentions found nobody.
+   */
+  async getUsersByNameOrEmail(searchTerms: string[]): Promise<User[]> {
+    if (!searchTerms || searchTerms.length === 0) return [];
+    const activeUsers = await db.select().from(users).where(eq(users.isActive, true));
+    return usersMatchingMentions(activeUsers, searchTerms);
   }
 
   async findUserByPhoneNumber(phoneNumber: string): Promise<User | undefined> {

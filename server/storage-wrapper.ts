@@ -497,13 +497,6 @@ class StorageWrapper implements IStorage {
     );
   }
 
-  async getMessagesByCommittee(committee: string) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.getMessagesByCommittee(committee),
-      () => this.fallbackStorage.getMessagesByCommittee(committee)
-    );
-  }
-
   async getDirectMessages(userId1: string, userId2: string) {
     return this.executeWithFallback(
       () => this.primaryStorage.getDirectMessages(userId1, userId2),
@@ -576,13 +569,6 @@ class StorageWrapper implements IStorage {
     return this.executeWithFallback(
       () => this.primaryStorage.getMessagesBySenderWithReadStatus(senderId),
       () => this.fallbackStorage.getMessagesBySenderWithReadStatus(senderId)
-    );
-  }
-
-  async getUserMessageGroups(userId: string) {
-    return this.executeWithFallback(
-      () => this.primaryStorage.getUserMessageGroups(userId),
-      () => this.fallbackStorage.getUserMessageGroups(userId)
     );
   }
 

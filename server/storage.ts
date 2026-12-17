@@ -1,4 +1,5 @@
 import { normalizeEventContactPatch } from '@shared/event-contact-resolution';
+import { usersMatchingMentions } from './utils/user-mention-match';
 import { normalizeToolkitPatch } from '@shared/toolkit-state';
 import fs from 'fs';
 import path from 'path';
@@ -245,7 +246,6 @@ export interface IStorage {
   // Messages
   getAllMessages(): Promise<Message[]>;
   getRecentMessages(limit: number): Promise<Message[]>;
-  getMessagesByCommittee(committee: string): Promise<Message[]>;
   getDirectMessages(userId1: string, userId2: string): Promise<Message[]>;
   getMessageById(id: number): Promise<Message | undefined>;
   markMessageAsRead(messageId: number, userId: string): Promise<void>;
@@ -258,7 +258,6 @@ export interface IStorage {
   getMessagesForRecipient(recipientId: string): Promise<Message[]>;
 
   // Group messaging with individual thread management
-  getUserMessageGroups(userId: string): Promise<any[]>;
 
   // Conversation methods
   createConversation(
@@ -952,56 +951,7 @@ export class MemStorage implements IStorage {
   }
 
   async getUsersByNameOrEmail(searchTerms: string[]): Promise<User[]> {
-    if (!searchTerms || searchTerms.length === 0) {
-      return [];
-    }
-
-    const matchedUsers: User[] = [];
-    const lowerSearchTerms = searchTerms.map(term => term.toLowerCase().trim());
-
-    for (const user of Array.from(this.users.values())) {
-      // SECURITY: Only search active users to prevent info leakage about inactive accounts
-      if (!user.isActive) {
-        continue;
-      }
-
-      // Build user's full name for comparison
-      const fullName = user.firstName && user.lastName
-        ? `${user.firstName} ${user.lastName}`.toLowerCase()
-        : (user.firstName || '').toLowerCase();
-      const email = (user.email || '').toLowerCase();
-      const displayName = (user.displayName || '').toLowerCase();
-
-      // Check if any search term matches the user
-      for (const searchTerm of lowerSearchTerms) {
-        let matched = false;
-
-        // SECURITY: Require minimum length for substring matching to prevent info leakage
-        if (searchTerm.length < 3) {
-          // For short search terms (< 3 chars), only allow exact matching
-          if (fullName === searchTerm || email === searchTerm || displayName === searchTerm) {
-            matched = true;
-          }
-        } else {
-          // For longer search terms, allow substring matching on names
-          // but still require exact match for email (prevent email enumeration)
-          if (
-            fullName.includes(searchTerm) ||
-            displayName.includes(searchTerm) ||
-            email === searchTerm
-          ) {
-            matched = true;
-          }
-        }
-
-        if (matched) {
-          matchedUsers.push(user);
-          break; // Don't add the same user multiple times
-        }
-      }
-    }
-
-    return matchedUsers;
+    return usersMatchingMentions(Array.from(this.users.values()), searchTerms);
   }
 
   async createUser(userData: InsertUser): Promise<User> {
