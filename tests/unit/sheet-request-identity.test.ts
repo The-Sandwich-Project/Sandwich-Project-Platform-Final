@@ -3,6 +3,7 @@ import {
   rowNumberMatchIsSameRequest,
   SAME_SUBMISSION_WINDOW_MS,
 } from '../../server/utils/sheet-request-identity';
+import { normalizePreviouslyHosted, PREVIOUSLY_HOSTED_LABELS } from '../../shared/previously-hosted';
 
 const submitted = new Date('2025-11-20T17:13:30Z');
 const stored = {
@@ -69,5 +70,21 @@ describe('rowNumberMatchIsSameRequest', () => {
   it('keeps the old answer when there is no submission time to compare', () => {
     expect(rowNumberMatchIsSameRequest(stored, { ...unrelatedIds, submittedAt: null })).toBe(true);
     expect(rowNumberMatchIsSameRequest({ ...stored, organizationName: null, createdAt: null }, unrelatedIds)).toBe(true);
+  });
+});
+
+describe('normalizePreviouslyHosted (the form\'s Yes / No / Not Sure)', () => {
+  it.each([
+    ['Yes', 'yes'], ['yes', 'yes'], [' YES ', 'yes'],
+    ['No', 'no'], ['no', 'no'],
+    ["I'm not sure", 'i_dont_know'], ['Not Sure', 'i_dont_know'], ['i_dont_know', 'i_dont_know'],
+    ['', 'i_dont_know'], [null, 'i_dont_know'], [undefined, 'i_dont_know'],
+  ])('%p -> %p', (input, expected) => {
+    expect(normalizePreviouslyHosted(input)).toBe(expected);
+  });
+
+  it('labels every answer, and "not sure" is not shown as first time', () => {
+    expect(PREVIOUSLY_HOSTED_LABELS[normalizePreviouslyHosted('Yes')]).toBe('Yes');
+    expect(PREVIOUSLY_HOSTED_LABELS[normalizePreviouslyHosted("I'm not sure")]).toBe('Not Sure');
   });
 });

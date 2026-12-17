@@ -39,10 +39,10 @@ async function eventRequestsDdl() {
 const oldStyleHash = (email) =>
   `auto-${Buffer.from(email.trim().toLowerCase()).toString('base64').substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`;
 
-function sheetRow(rowIndex, { org, email, submittedOn, date, name = 'Pat Lee', message = 'We would love to help' }) {
+function sheetRow(rowIndex, { org, email, submittedOn, date, name = 'Pat Lee', message = 'We would love to help', hosted = 'Yes' }) {
   return {
     externalId: '', submittedOn, organizationName: org, contactName: name, email, phone: '404-555-0100',
-    department: '', desiredEventDate: date, status: '', message, previouslyHosted: '', eventLocation: '',
+    department: '', desiredEventDate: date, status: '', message, previouslyHosted: hosted, eventLocation: '',
     estimatedSandwiches: '', lastUpdated: '', duplicateCheck: '', notes: '', rowIndex,
   };
 }
@@ -74,6 +74,8 @@ test('sheet sync matches rows by who submitted them and when, not by row number'
     // A new row is imported once; syncing again changes nothing.
     assert.equal((await sync([sheetRow(12, first)])).created, 1);
     assert.equal((await sync([sheetRow(12, first)])).created, 0);
+    // The form's answer is stored as the app's value, not the form's text.
+    assert.equal((await pg.query('SELECT previously_hosted p FROM event_requests')).rows[0].p, 'yes');
 
     // The group's next request is inserted above the first one, so it now sits on
     // row 12 (the first request's old row number). It must be imported, not skipped.

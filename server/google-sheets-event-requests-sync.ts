@@ -14,6 +14,7 @@ import {
   SAME_SUBMISSION_WINDOW_MS,
   type IncomingRequestIdentity,
 } from './utils/sheet-request-identity';
+import { normalizePreviouslyHosted } from '@shared/previously-hosted';
 import {
   assertSheetWriteAllowed,
   SheetWriteBlockedError,
@@ -346,7 +347,8 @@ export class EventRequestsGoogleSheetsService {
         return 'new';
       })(),
       message: row.message,
-      previouslyHosted: row.previouslyHosted,
+      // The form says Yes / No / Not Sure; store the app's values.
+      previouslyHosted: normalizePreviouslyHosted(row.previouslyHosted),
       organizationExists: row.duplicateCheck === 'Yes',
       duplicateNotes: row.notes,
       createdAt: submissionDate, // Map Google Sheet submission date to createdAt
