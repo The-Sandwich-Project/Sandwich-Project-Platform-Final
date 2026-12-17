@@ -2249,4 +2249,47 @@ class StorageWrapper implements IStorage {
   }
 }
 
-export const storage = new StorageWrapper();
+/**
+ * Routes call the wrapper as if it were DatabaseStorage, but a method was only
+ * reachable here if someone wrote a pass-through for it, and 81 never got one.
+ * Calling those (restoreEventRequest behind "Undo" after deleting an event,
+ * restoreSandwichCollection, getSubtasks, getMeeting, ...) threw
+ * "is not a function", so the route answered with a 500.
+ *
+ * Every DatabaseStorage method the wrapper doesn't define itself is forwarded
+ * to the primary storage. They have no in-memory fallback (they never had
+ * one); if the database failed to start, they throw a clear error instead.
+ * tests/unit/storage-wrapper-forwarding.test.ts keeps the two in step.
+ */
+export function forwardMissingDatabaseMethods(
+  wrapperProto: object,
+  databaseProto: object
+): string[] {
+  const forwarded: string[] = [];
+  for (const name of Object.getOwnPropertyNames(databaseProto)) {
+    if (name === 'constructor' || name in wrapperProto) continue;
+    if (typeof (databaseProto as any)[name] !== 'function') continue;
+    Object.defineProperty(wrapperProto, name, {
+      configurable: true,
+      writable: true,
+      value: function (this: { primaryStorage: any }, ...args: unknown[]) {
+        const target = this.primaryStorage;
+        const fn = target?.[name];
+        if (typeof fn !== 'function') {
+          throw new Error(
+            `storage.${name} needs the database, but storage is running in memory-only mode`
+          );
+        }
+        return fn.apply(target, args);
+      },
+    });
+    forwarded.push(name);
+  }
+  return forwarded;
+}
+
+forwardMissingDatabaseMethods(StorageWrapper.prototype, DatabaseStorage.prototype);
+
+// The type includes the forwarded methods, so TypeScript sees them too.
+export const storage = new StorageWrapper() as StorageWrapper &
+  Omit<DatabaseStorage, keyof StorageWrapper>;
