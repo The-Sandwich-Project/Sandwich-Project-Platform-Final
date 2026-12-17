@@ -81,7 +81,7 @@ describe('formatStaffingColumn (app -> sheet push)', () => {
         speaker: { needed: false, assigned: null },
         volunteer: role(false, [], 0),
       })
-    ).toBe('VD: Luz, Bo');
+    ).toBe('D: Luz, Bo, VD1');
   });
 });
 
@@ -106,9 +106,11 @@ describe('staffingInfoForEvent (what the push puts in Staffing)', () => {
     expect(second).toBe(first);
   });
 
-  it('writes drivers with the van prefix and open spots', () => {
+  it('writes drivers under D and the van driver as its own VD entry', () => {
     const info = staffingInfoForEvent({ driversNeeded: 2, vanDriverNeeded: true }, ['Luz'], []);
-    expect(formatStaffingColumn(info)).toBe('VD: Luz, VD1');
+    expect(formatStaffingColumn(info)).toBe('D: Luz, D1, VD1');
+    const named = staffingInfoForEvent({ driversNeeded: 2, vanDriverNeeded: true }, ['Luz'], [], ['Sam']);
+    expect(formatStaffingColumn(named)).toBe('D: Luz, D1, VD: Sam');
   });
 });
 
