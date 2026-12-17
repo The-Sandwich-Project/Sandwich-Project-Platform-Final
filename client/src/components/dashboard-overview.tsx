@@ -983,7 +983,7 @@ export default function DashboardOverview({
                     tick={{ fontSize: 14, fill: '#6b7280' }}
                     interval="preserveStartEnd"
                     label={{
-                      value: 'Week starting (Friday)',
+                      value: 'Collection Wednesday',
                       position: 'insideBottom',
                       offset: -2,
                       style: { fontSize: 14, fill: '#9ca3af' },
@@ -1005,7 +1005,7 @@ export default function DashboardOverview({
                     formatter={(value: number) => [`${value.toLocaleString()} sandwiches`, 'Total collected']}
                     labelFormatter={(_label, payload) => {
                       const full = (payload?.[0]?.payload as { weekFull?: string } | undefined)?.weekFull;
-                      return full ? `Week of ${full}` : '';
+                      return full ?? '';
                     }}
                     labelStyle={{ color: '#236383', fontWeight: 600 }}
                   />
