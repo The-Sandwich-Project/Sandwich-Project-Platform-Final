@@ -50,11 +50,11 @@
     "test:coverage": "jest --coverage --config jest.config.js && jest --coverage --config jest.config.client.js",
     "test:coverage:client": "jest --coverage --config jest.config.client.js",
     "test:coverage:server": "jest --coverage --config jest.config.js",
+    "test:status-changed-at-backfill": "node --test tests/integration/status-changed-at-backfill.postgres.cjs",
     "test:ci": "npm run test:unit && npm run test:integration",
     "inventory:routes": "node scripts/route-inventory.js",
     "inventory:routes:check": "node scripts/route-inventory.js --check",
-    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs",
-    "test:status-changed-at-backfill": "node --test tests/integration/status-changed-at-backfill.postgres.cjs"
+    "test:work-log-timer": "node --test tests/integration/work-log-timer.postgres.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
