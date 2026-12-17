@@ -11,6 +11,8 @@ import {
   getPresetDateRange,
   getTodayString,
   isDateOnlyField,
+  isPlausibleYear,
+  parseDateOnly,
   parseTimestamp,
   toDateOnlyKey,
 } from '../../shared/date-utils';
@@ -181,5 +183,23 @@ describe('mocked clock around New York midnight', () => {
     expect(getPresetDateRange('last-month')).toEqual({ start: '2026-12-01', end: '2026-12-31' });
     expect(getPresetDateRange('last-quarter')).toEqual({ start: '2026-10-01', end: '2026-12-31' });
     expect(getPresetDateRange('last-year')).toEqual({ start: '2026-01-01', end: '2026-12-31' });
+  });
+});
+
+describe('isPlausibleYear (rejects half-typed years from a date box)', () => {
+  it('rejects the years a date box reports while 2026 is being typed', () => {
+    for (const partial of ['0001-01-01', '0002-08-29', '0020-08-29', '0202-08-29']) {
+      expect(isPlausibleYear(parseDateOnly(partial)!)).toBe(false);
+    }
+  });
+
+  it('accepts real event years, including an old one like 2007', () => {
+    for (const real of ['2007-06-17', '2026-08-29', '2027-03-01']) {
+      expect(isPlausibleYear(parseDateOnly(real)!)).toBe(true);
+    }
+  });
+
+  it('rejects far-future typos', () => {
+    expect(isPlausibleYear(parseDateOnly('2202-08-29')!)).toBe(false);
   });
 });
