@@ -12,6 +12,7 @@ import {
   buildRowUpdatePlan,
   parsePlanningStaffing,
   planToken,
+  selectUpdates,
   staffingForNewEvent,
   type MatchableUser,
   type RowUpdateEvent,
@@ -210,6 +211,12 @@ describe('buildRowUpdatePlan: VD changes only the van fields', () => {
     const plan = buildRowUpdatePlan(NO_DRIVERS(), { ...row('VD'), 'Van Needed For': 'Just Transport' }, USERS);
     expect(plan.changes.filter((c) => c.field === 'vanDriverNeeded')).toHaveLength(1);
     expect(plan.updates.vanDriverNeeded).toBe(true);
+  });
+
+  it('VD plus a van purpose: saving only the purpose still marks the van needed', () => {
+    const event = NO_DRIVERS();
+    const plan = buildRowUpdatePlan(event, { ...row('VD'), 'Van Needed For': 'Just Transport' }, USERS);
+    expect(selectUpdates(plan, ['vanNeededFor'], event).updates).toMatchObject({ vanNeededFor: 'transport', vanDriverNeeded: true });
   });
 
   it('the token is stable between preview and apply', () => {

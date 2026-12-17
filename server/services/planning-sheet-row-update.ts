@@ -1065,11 +1065,14 @@ export function buildRowUpdatePlan(
     // that too, or the event wouldn't count as needing it (conflict checks
     // skip it, and the next push would blank both cells).
     const sheetWantsVan = !!sheetTime || (!!jCell && /refrig|transport/i.test(jCell));
-    // Skipped when the Staffing cell's VD already offered it (one change, not two).
-    if (sheetWantsVan && event.vanDriverNeeded !== true && !updatesByField.vanDriverNeeded) {
-      changes.push({ field: 'vanDriverNeeded', label: 'Van needed', from: 'No', to: 'Yes', kind: 'update' });
-      set('vanDriverNeeded', 'vanDriverNeeded', true);
-      // Saving the van time or purpose alone also marks the van needed.
+    if (sheetWantsVan && event.vanDriverNeeded !== true) {
+      // Not offered twice when the Staffing cell's VD already offered it.
+      if (!updatesByField.vanDriverNeeded) {
+        changes.push({ field: 'vanDriverNeeded', label: 'Van needed', from: 'No', to: 'Yes', kind: 'update' });
+        set('vanDriverNeeded', 'vanDriverNeeded', true);
+      }
+      // Saving the van time or purpose alone also marks the van needed, even
+      // when the "van needed" change itself is declined.
       if (updatesByField.vanTimeOverride) updatesByField.vanTimeOverride.vanDriverNeeded = true;
       if (updatesByField.vanNeededFor) updatesByField.vanNeededFor.vanDriverNeeded = true;
     }
