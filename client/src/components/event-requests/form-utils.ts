@@ -133,9 +133,11 @@ export function buildEventDataForServer(
     sandwichMode?: 'total' | 'range' | 'types';
     actualSandwichMode: 'total' | 'types';
     fieldOverrides?: Record<string, any>;
+    /** The event already has a confirmed (scheduled) date. */
+    hasScheduledDate?: boolean;
   }
 ): Record<string, any> {
-  const { mode, hasEventRequest, eventRequestStatus, actualSandwichMode, fieldOverrides } = options;
+  const { mode, hasEventRequest, eventRequestStatus, actualSandwichMode, fieldOverrides, hasScheduledDate } = options;
 
   // Resolve the effective status once so the status field and the scheduled-date
   // coupling stay consistent. (Schedule mode defaults to 'scheduled'.)
@@ -162,7 +164,10 @@ export function buildEventDataForServer(
     // 'scheduled'. (Previously also attached whenever mode === 'schedule', which
     // over-included it for non-scheduled picks like Standby and required a
     // downstream strip in detectChangedFields — removed with full-form save.)
-    ...(resolvedStatus === 'scheduled'
+    // A completed event's confirmed date is the day it happened, and cards
+    // show it before the requested date, so a date correction must update it
+    // too (otherwise the card keeps the old date). Only when one exists.
+    ...(resolvedStatus === 'scheduled' || (resolvedStatus === 'completed' && hasScheduledDate)
       ? { scheduledEventDate: serializeDateToISO(formData.eventDate) }
       : {}),
 
