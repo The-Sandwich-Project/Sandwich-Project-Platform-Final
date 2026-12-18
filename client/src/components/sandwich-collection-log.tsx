@@ -123,6 +123,7 @@ interface ImportResult {
   totalRecords: number;
   successCount: number;
   errorCount: number;
+  skippedDuplicates?: number;
   errors: string[];
 }
 
@@ -1555,7 +1556,11 @@ export default function SandwichCollectionLog() {
       });
       toast({
         title: 'Import completed',
-        description: `Successfully imported ${result.successCount} of ${result.totalRecords} records.`,
+        description:
+          `Successfully imported ${result.successCount} of ${result.totalRecords} records.` +
+          (result.skippedDuplicates
+            ? ` ${result.skippedDuplicates} were already logged and skipped.`
+            : ''),
       });
       if (result.errorCount > 0) {
         logger.log('Import errors:', result.errors);

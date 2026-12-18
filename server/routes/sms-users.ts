@@ -14,6 +14,7 @@ import { teamBoardItems } from '@shared/schema';
 import { parseCollectionSMS, generateConfirmationMessage } from '../services/sms-collection-parser';
 import { logApplicationError } from '../services/application-error-logger';
 import { claimSmsConfirmation } from '../services/sms-consent-confirm';
+import { LoggedCollections } from '../utils/collection-duplicates';
 const { validateRequest } = twilio;
 // Note: SMS functionality now uses the provider abstraction from sms-service
 
@@ -966,8 +967,12 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
         // Get all hosts for matching
         const allHosts = await storage.getAllHosts();
 
-        // Create collections for each parsed entry
+        // Create collections for each parsed entry. Entries already logged
+        // by this sender before (e.g. the same photo sent twice) are skipped, not
+        // counted again (server/utils/collection-duplicates.ts).
         const createdCollections = [];
+        const loggedCollections = await LoggedCollections.load();
+        let alreadyLoggedCount = 0;
         for (const entry of parseResult.entries) {
           // Use text-provided location if available, otherwise use image-extracted location
           const locationToUse = textLocation || entry.location;
@@ -1045,6 +1050,11 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
             submissionMethod: 'sms-photo',
           };
 
+          if (loggedCollections.claimDuplicate(collectionData, collectionData)) {
+            alreadyLoggedCount++;
+            logger.info(`ℹ️ SMS photo entry already logged (${matchedHostName}, ${collectionData.collectionDate}); skipped`);
+            continue;
+          }
           const collection = await storage.createSandwichCollection(collectionData);
           createdCollections.push(collection);
           logger.info(`✅ Collection created from SMS photo: ID ${collection.id}, ${entry.sandwichCount} sandwiches at ${matchedHostName}`);
@@ -1054,9 +1064,12 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
         const totalSandwiches = parseResult.totalSandwiches;
         const entryCount = parseResult.entries.length;
         const locationDisplay = textLocation || (entryCount === 1 ? parseResult.entries[0].location : 'multiple locations');
-        const confirmationMsg = entryCount === 1
-          ? `✅ Logged ${totalSandwiches} sandwiches at ${locationDisplay} from your photo!`
-          : `✅ Logged ${entryCount} entries (${totalSandwiches} total sandwiches) at ${locationDisplay} from your photo!`;
+        const confirmationMsg = createdCollections.length === 0 && alreadyLoggedCount > 0
+          ? `ℹ️ That sheet looks like it's already logged, so nothing new was saved. If it's a different collection, please log it in the app.`
+          : (entryCount === 1
+              ? `✅ Logged ${totalSandwiches} sandwiches at ${locationDisplay} from your photo!`
+              : `✅ Logged ${entryCount - alreadyLoggedCount} entries at ${locationDisplay} from your photo!`) +
+            (alreadyLoggedCount > 0 ? ` (${alreadyLoggedCount} already logged, skipped.)` : '');
 
         res.type('text/xml');
         return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${confirmationMsg}</Message></Response>`);
@@ -1566,6 +1579,13 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
           }
         }
 
+        // The same collection texted twice (e.g. no reply came through) isn't counted twice.
+        const alreadyLogged = (await LoggedCollections.load()).claimDuplicate(collectionData, collectionData);
+        if (alreadyLogged) {
+          logger.info(`ℹ️ SMS collection already logged (${collectionData.hostName}, ${collectionData.collectionDate}); not saved again`);
+          res.type('text/xml');
+          return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>ℹ️ That looks already logged (${collectionData.hostName}, ${collectionData.collectionDate}), so nothing new was saved. If it's a different collection, please log it in the app.</Message></Response>`);
+        }
         // Create the collection
         const collection = await storage.createSandwichCollection(collectionData);
         logger.info(`✅ Collection created from SMS: ID ${collection.id}, ${parsedData.individualSandwiches} sandwiches at ${matchedHostName} for ${collectionData.collectionDate}`);
@@ -1712,6 +1732,13 @@ webhookRouter.post('/sms/webhook', async (req, res) => {
             }
           }
 
+          // The same collection texted twice (e.g. no reply came through) isn't counted twice.
+          const alreadyLogged = (await LoggedCollections.load()).claimDuplicate(collectionData, collectionData);
+          if (alreadyLogged) {
+            logger.info(`ℹ️ SMS collection already logged (${collectionData.hostName}, ${collectionData.collectionDate}); not saved again`);
+            res.type('text/xml');
+            return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>ℹ️ That looks already logged (${collectionData.hostName}, ${collectionData.collectionDate}), so nothing new was saved. If it's a different collection, please log it in the app.</Message></Response>`);
+          }
           // Create the collection
           const collection = await storage.createSandwichCollection(collectionData);
           logger.info(`✅ Collection created from SMS (AI): ID ${collection.id}, ${parsedData.individualSandwiches} sandwiches at ${matchedHostName}`);

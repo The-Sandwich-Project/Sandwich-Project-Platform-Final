@@ -61,3 +61,15 @@ describe('collectionEntryTotal', () => {
     expect(collectionEntryTotal({ individualSandwiches: 100, groupCollections: [{ count: 40 }, { count: 2 }] })).toBe(142);
   });
 });
+
+describe('isLikelyDuplicateCollection with groups sent as JSON text', () => {
+  it('treats a JSON string of groups the same as the array', () => {
+    const groups = [{ name: 'Scouts', count: 40 }];
+    expect(
+      isLikelyDuplicateCollection(
+        { collectionDate: '2026-05-20', hostName: 'Flowery Branch', individualSandwiches: 125, groupCollections: JSON.stringify(groups) },
+        { collectionDate: '2026-05-20', hostName: 'Flowery Branch', individualSandwiches: 125, groupCollections: groups },
+      ),
+    ).toBe(true);
+  });
+});

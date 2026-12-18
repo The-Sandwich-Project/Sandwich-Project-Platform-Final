@@ -58,6 +58,14 @@ function dateKey(value: string | null | undefined): string {
 }
 
 function groupsKey(groups: unknown): string {
+  // Some importers pass the groups as a JSON string.
+  if (typeof groups === 'string') {
+    try {
+      groups = JSON.parse(groups);
+    } catch {
+      return '';
+    }
+  }
   if (!Array.isArray(groups)) return '';
   return groups
     .map((g) => {
