@@ -156,9 +156,13 @@ function ComprehensivePersonSelector({
     activeVolunteers.map((v: any) => v.hostContactId).filter((id: any) => id != null)
   );
 
+  // Picking the van driver: only people approved to drive the van, from every
+  // list. Team member logins have no van approval, so they're left out.
+  const vanOnly = assignmentType === 'driver' && vanDriverNeeded;
+
   // Filter all people based on search term
   const allPeople = [
-    ...users.map((user: any) => ({
+    ...(vanOnly ? [] : users).map((user: any) => ({
       id: user.id,
       displayName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.displayName || user.email || 'Unknown User',
       email: user.email,
@@ -173,10 +177,7 @@ function ComprehensivePersonSelector({
         if (driver.availability === 'busy' || driver.availability === 'off-duty') return false;
         // Exclude temporarily unavailable drivers from driver assignments (they can still volunteer)
         if (assignmentType === 'driver' && driver.temporarilyUnavailable) return false;
-        // Filter for van-approved drivers when van driver is needed
-        if (assignmentType === 'driver' && vanDriverNeeded) {
-          return driver.vanApproved === true;
-        }
+        if (vanOnly) return driver.vanApproved === true;
         return true;
       })
       .map((driver: any) => ({
@@ -188,7 +189,9 @@ function ComprehensivePersonSelector({
         section: 'Drivers',
         vanApproved: driver.vanApproved
       })),
-    ...activeVolunteers.map((volunteer: any) => ({
+    ...activeVolunteers
+      .filter((volunteer: any) => !vanOnly || volunteer.vanApproved === true)
+      .map((volunteer: any) => ({
       id: `volunteer-${volunteer.id}`,
       displayName: `${volunteer.firstName || ''} ${volunteer.lastName || ''}`.trim() || volunteer.name || 'Unknown Volunteer',
       email: volunteer.email,
@@ -199,6 +202,7 @@ function ComprehensivePersonSelector({
     ...hostContacts
       // Hosts marked "Also a volunteer" are already listed under Volunteers
       .filter((contact: any) => !hostContactIdsListedAsVolunteers.has(contact.id))
+      .filter((contact: any) => !vanOnly || contact.vanApproved === true)
       .map((contact: any) => ({
       id: `host-contact-${contact.id}`,
       displayName: contact.displayName,
