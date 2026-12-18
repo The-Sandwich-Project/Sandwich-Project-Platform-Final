@@ -30,6 +30,7 @@ import { getUnfilledCounts, getVolunteerCount, getTotalDriverCount } from '../ut
 import { getEffectiveEventDate } from '../../shared/event-validation-utils';
 import { isEligibleForRole, getIneligibilityReason, type EventRole } from '../../shared/event-role-eligibility';
 import { dedupeVolunteerHubEvents } from '../utils/volunteer-hub-dedupe';
+import { hubSignupBlockReason } from '../utils/assignment-input';
 
 const router = Router();
 
@@ -1385,6 +1386,13 @@ router.post('/signup/:eventId', isAuthenticated, async (req: AuthenticatedReques
 
     if (!event) {
       return res.status(404).json({ error: 'Event not found' });
+    }
+
+    // No sign-ups for deleted, cancelled, declined or not-yet-scheduled
+    // events (EF-24).
+    const blocked = hubSignupBlockReason(event, { isAssigningOther });
+    if (blocked) {
+      return res.status(blocked.status).json({ error: blocked.error });
     }
 
     const existingUnavailable = await db
