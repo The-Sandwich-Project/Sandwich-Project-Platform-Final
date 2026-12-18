@@ -381,8 +381,8 @@ The rest of `docs/`, grouped by what you'd look for. Finished plans and reports 
 
 **Running, deploying and testing**
 - [`DEVELOPER_SETUP.md`](DEVELOPER_SETUP.md), [`ALERTING_SETUP.md`](ALERTING_SETUP.md).
-- [`operations/`](operations/): deployment, handoff, migrations, monitoring, testing, route map.
+- [`operations/`](operations/): deployment, handoff, monitoring, testing, route map.
 
 **Planning and status**
-- [`INCOMPLETE_FEATURES.md`](INCOMPLETE_FEATURES.md), [`MOBILE_MODERNIZATION_ROADMAP.md`](MOBILE_MODERNIZATION_ROADMAP.md), [`typescript-any-removal-progress.md`](typescript-any-removal-progress.md).
+- [`INCOMPLETE_FEATURES.md`](INCOMPLETE_FEATURES.md), [`MOBILE_MODERNIZATION_ROADMAP.md`](MOBILE_MODERNIZATION_ROADMAP.md).
 - [`ORGANIZATIONAL_OVERVIEW.md`](ORGANIZATIONAL_OVERVIEW.md) (also as PDF): the nonprofit itself, for non-developers.

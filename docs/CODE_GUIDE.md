@@ -674,7 +674,7 @@ await sendSMS('+15551234567', 'Your sandwich collection is ready!');
 
 ### Google Sheets Sync
 
-**Location:** `server/services/google-sheets-sync.ts`
+**Location:** `server/google-sheets-sync.ts`
 
 ```typescript
 import { syncProjectToSheet } from './services/google-sheets-sync';
