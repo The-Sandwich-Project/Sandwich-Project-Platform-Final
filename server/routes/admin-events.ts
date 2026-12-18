@@ -7,6 +7,9 @@
 
 import { Router } from 'express';
 import { normalizeIncomingStatus, statusTransitionEffects } from '../utils/status-transition-effects';
+import { checkStatusChange, STATUS_OVERRIDE_FLAG } from '../utils/status-change-validation';
+import { recordStatusOverride } from '../utils/status-rule-override';
+import { getReasonField, type EventStatus } from '@shared/event-status-workflow';
 import { db } from '../db';
 import { eventRequests, users, tspContactFollowups } from '@shared/schema';
 import { eq, ilike, or, and, desc, sql } from 'drizzle-orm';
@@ -234,6 +237,38 @@ export function createAdminEventsRouter(deps: { isAuthenticated: any }) {
 
       const oldStatus = currentEvent.status;
 
+      // Same status rules as the edit form. The admin's `reason` counts as the
+      // required reason for declined/cancelled/non_event, and is saved in the
+      // structured reason column when that column is still empty (it used to
+      // go only to the server log).
+      const reasonText = typeof reason === 'string' ? reason.trim() : '';
+      const reasonField = getReasonField(status as EventStatus);
+      const storedReason = reasonField ? (currentEvent as Record<string, unknown>)[reasonField] : undefined;
+      const reasonUpdates: Record<string, string> =
+        reasonField && reasonText && !(typeof storedReason === 'string' && storedReason.trim() !== '')
+          ? { [reasonField]: reasonText }
+          : {};
+      const statusCheck = checkStatusChange({
+        fromStatus: oldStatus,
+        toStatus: status,
+        updates: reasonUpdates,
+        original: currentEvent as Record<string, unknown>,
+        override: req.body?.[STATUS_OVERRIDE_FLAG] === true,
+      });
+      if (statusCheck.outcome === 'blocked') {
+        return res.status(400).json(statusCheck.response);
+      }
+      if (statusCheck.outcome === 'overridden') {
+        await recordStatusOverride({
+          eventId,
+          fromStatus: oldStatus,
+          toStatus: status,
+          warning: statusCheck.warning,
+          path: 'PATCH /api/admin/events/:id/status',
+          userId: req.user?.id,
+        });
+      }
+
       // Update the event, with the same status side effects as the edit form
       // (standby stamp + default check-back date, "needs new date" marker).
       const now = new Date();
@@ -241,6 +276,7 @@ export function createAdminEventsRouter(deps: { isAuthenticated: any }) {
         .update(eventRequests)
         .set({
           status,
+          ...reasonUpdates,
           ...(status !== oldStatus ? { statusChangedAt: now } : {}),
           ...(status === 'standby' && standbyExpectedDate !== undefined ? { standbyExpectedDate } : {}),
           ...statusTransitionEffects({

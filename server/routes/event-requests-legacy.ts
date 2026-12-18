@@ -40,7 +40,13 @@ function upcomingDayRange(days: number): { start: string; end: string } {
   endDate.setDate(endDate.getDate() + days);
   return { start, end: toDateOnlyString(endDate) };
 }
-import { isValidTransition, getTransitionError, requiresReason, getReasonField, getReasonSatisfyingFields, getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
+import { getScheduledDateDefault, type EventStatus } from '@shared/event-status-workflow';
+import {
+  checkStatusChange,
+  statusAfterFirstContact,
+  takeStatusOverride,
+} from '../utils/status-change-validation';
+import { recordStatusOverride } from '../utils/status-rule-override';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
 import { normalizeIdList, normalizeRecipientAllocations } from '../utils/assignment-input';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
@@ -2477,8 +2483,13 @@ router.post(
   requirePermission('EVENT_REQUESTS_EDIT'),
   async (req, res) => {
     try {
-      // Skip validation entirely and just process the raw data
       const { id, ...updates } = req.body;
+      const statusOverride = takeStatusOverride(updates);
+
+      const original = await storage.getEventRequestById(id);
+      if (!original) {
+        return res.status(404).json({ message: 'Event request not found' });
+      }
 
 
       // Handle date conversion properly on server side
@@ -2496,9 +2507,36 @@ router.post(
         }
       }
 
-      // CRITICAL FIX: Explicitly set status to 'scheduled' when completing event details
+      // Completing the details schedules the event, so the same rules as any
+      // other move to 'scheduled' apply (it needs an event date).
+      const statusCheck = checkStatusChange({
+        fromStatus: original.status,
+        toStatus: 'scheduled',
+        updates,
+        original: original as Record<string, unknown>,
+        override: statusOverride,
+      });
+      if (statusCheck.outcome === 'blocked') {
+        return res.status(400).json(statusCheck.response);
+      }
+      if (statusCheck.outcome === 'overridden') {
+        await recordStatusOverride({
+          eventId: id,
+          fromStatus: original.status,
+          toStatus: 'scheduled',
+          warning: statusCheck.warning,
+          path: 'POST /api/event-requests/complete-event-details',
+          userId: req.user?.id,
+          ipAddress: req.ip || null,
+          userAgent: req.get('User-Agent') || null,
+          sessionId: req.session?.id || req.sessionID || null,
+        });
+      }
       updates.status = 'scheduled';
       updates.scheduledAt = new Date(); // Add audit trail timestamp
+      if (original.status !== 'scheduled') {
+        updates.statusChangedAt = new Date();
+      }
 
       const updatedEventRequest = await storage.updateEventRequest(id, {
         ...updates,
@@ -2552,8 +2590,11 @@ router.post(
         updatedAt: new Date(),
       };
 
-      // Both email and call follow-ups should move event to in_process
-      updates.status = 'in_process';
+      // A follow-up email or call moves a NEW request to in_process; any other
+      // status is left alone (the SQL below re-checks this atomically).
+      if (statusAfterFirstContact(originalEvent.status)) {
+        updates.status = 'in_process';
+      }
 
       // Explicitly preserve critical fields that must not be lost during status transitions
       if (originalEvent.desiredEventDate) {
@@ -2597,7 +2638,10 @@ router.post(
             )`,
         sql`follow_up_method = ${method}`,
         sql`follow_up_date = NOW()`,
-        sql`status = 'in_process'`,
+        // Only a new request moves to in_process; a scheduled (or any other)
+        // event keeps its status when a follow-up is logged.
+        sql`status = CASE WHEN er.status = 'new' THEN 'in_process' ELSE er.status END`,
+        sql`status_changed_at = CASE WHEN er.status = 'new' THEN NOW() ELSE er.status_changed_at END`,
         sql`last_contact_attempt = ${new Date()}`,
         sql`updated_at = NOW()`,
       ];
@@ -2684,6 +2728,8 @@ router.patch(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      // "Save anyway" on a status warning (see checkStatusChange); never saved as a field.
+      const statusOverride = takeStatusOverride(updates);
       const strictBooleanError = strictBooleanFieldError(updates);
       if (strictBooleanError) {
         return res.status(400).json({ message: strictBooleanError });
@@ -2698,6 +2744,20 @@ router.patch(
       if (!originalEvent) {
         return res.status(404).json({ message: 'Event request not found' });
       }
+
+      // This route is for event details only. A status change here would skip
+      // the status rules and side effects (reason, date, stamps), so send it
+      // through PATCH /:id instead. Re-sending the current status is harmless.
+      if (
+        updates.status !== undefined &&
+        normalizeIncomingStatus(updates.status) !== originalEvent.status
+      ) {
+        return res.status(400).json({
+          message: 'Status can\'t be changed here. Use the event\'s status action (PATCH /api/event-requests/:id).',
+          error: 'STATUS_CHANGE_NOT_ALLOWED',
+        });
+      }
+      delete updates.status;
 
       // Process pickup time fields for data migration
       const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch(processPickupTimeFields(updates, originalEvent))), originalEvent), originalEvent);
@@ -2852,6 +2912,8 @@ router.patch(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      // "Save anyway" on a status warning (see checkStatusChange); never saved as a field.
+      const statusOverride = takeStatusOverride(updates);
       const strictBooleanError = strictBooleanFieldError(updates);
       if (strictBooleanError) {
         return res.status(400).json({ message: strictBooleanError });
@@ -3070,67 +3132,36 @@ router.patch(
         processedUpdates.status &&
         processedUpdates.status !== originalEvent.status
       ) {
-        // Validate the status transition
+        // Validate the status change: allowed target, a reason for declined/
+        // cancelled/non_event, a date for scheduled. Shared with PUT, the
+        // external API and the admin status endpoint (status-change-validation).
         const fromStatus = originalEvent.status as EventStatus;
         const toStatus = processedUpdates.status as EventStatus;
-        if (!isValidTransition(fromStatus, toStatus)) {
-          const errorMsg = getTransitionError(fromStatus, toStatus);
-          logger.warn(`[PATCH /:id] Invalid status transition for event ${id}: ${fromStatus} → ${toStatus}`);
-          return res.status(400).json({
-            message: errorMsg,
-            error: 'INVALID_STATUS_TRANSITION',
-            currentStatus: fromStatus,
-            requestedStatus: toStatus,
-          });
+        // A broken reason/date rule can be overridden ("Save anyway"); the
+        // override is recorded in audit_logs.
+        const statusCheck = checkStatusChange({
+          fromStatus,
+          toStatus,
+          updates: processedUpdates as Record<string, unknown>,
+          original: originalEvent as Record<string, unknown>,
+          override: statusOverride,
+        });
+        if (statusCheck.outcome === 'blocked') {
+          logger.warn(`[PATCH /:id] ${statusCheck.response.error} for event ${id}: ${fromStatus} → ${toStatus}`);
+          return res.status(400).json(statusCheck.response);
         }
-
-        // Enforce that reason-required transitions actually record a reason.
-        // Single source of truth: the shared workflow lists every field that can
-        // satisfy the requirement — the structured reason column (filled by the
-        // card-action dialogs) OR the matching/general notes (the full-form
-        // scheduling path documents the reason there). The requirement is met if
-        // ANY of those is non-empty after this PATCH (incoming value if provided,
-        // otherwise what's already on the record).
-        if (requiresReason(toStatus)) {
-          const satisfied = getReasonSatisfyingFields(toStatus).some((field) => {
-            const incoming = (processedUpdates as any)[field];
-            const effective = incoming !== undefined ? incoming : (originalEvent as any)[field];
-            return typeof effective === 'string' && effective.trim() !== '';
+        if (statusCheck.outcome === 'overridden') {
+          await recordStatusOverride({
+            eventId: id,
+            fromStatus: fromStatus,
+            toStatus: toStatus,
+            warning: statusCheck.warning,
+            path: 'PATCH /api/event-requests/:id',
+            userId: req.user?.id,
+            ipAddress: req.ip || null,
+            userAgent: req.get('User-Agent') || null,
+            sessionId: req.session?.id || req.sessionID || null,
           });
-          if (!satisfied) {
-            logger.warn(`[PATCH /:id] Missing required reason for event ${id}: ${fromStatus} → ${toStatus}`);
-            return res.status(400).json({
-              message: `A reason or note is required to mark this event as "${toStatus}".`,
-              error: 'MISSING_REASON',
-              requestedStatus: toStatus,
-              reasonField: getReasonField(toStatus),
-            });
-          }
-        }
-
-        // Guard: an event can't land on the calendar without a date. With
-        // transition restrictions disabled (July 2026), 'scheduled' and
-        // 'rescheduled' are reachable from ANY status via the form dropdown,
-        // so enforce the one invariant that still matters — a scheduled/
-        // rescheduled event must have an event date (scheduled or desired).
-        // Resolve with `!== undefined` so an explicit null clear in this same
-        // PATCH is respected instead of falling back to the stored value.
-        if (toStatus === 'scheduled' || toStatus === 'rescheduled') {
-          const dateForCalendar =
-            (processedUpdates.scheduledEventDate !== undefined
-              ? processedUpdates.scheduledEventDate
-              : originalEvent.scheduledEventDate) ??
-            (processedUpdates.desiredEventDate !== undefined
-              ? processedUpdates.desiredEventDate
-              : originalEvent.desiredEventDate);
-          if (!dateForCalendar) {
-            logger.warn(`[PATCH /:id] Missing event date for event ${id}: ${fromStatus} → ${toStatus}`);
-            return res.status(400).json({
-              message: `An event date is required to mark this event as "${toStatus}". Please add an event date first.`,
-              error: 'MISSING_EVENT_DATE',
-              requestedStatus: toStatus,
-            });
-          }
         }
 
         processedUpdates.statusChangedAt = new Date();
@@ -3567,6 +3598,8 @@ router.put(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      // "Save anyway" on a status warning (see checkStatusChange); never saved as a field.
+      const statusOverride = takeStatusOverride(updates);
       const strictBooleanError = strictBooleanFieldError(updates);
       if (strictBooleanError) {
         return res.status(400).json({ message: strictBooleanError });
@@ -3690,46 +3723,9 @@ router.put(
         }
       }
 
-      // Validate scheduled status transition and required fields
-      // Only enforce strict validation when TRANSITIONING TO scheduled status (not when editing existing scheduled events)
-      if (
-        processedUpdates.status === 'scheduled' &&
-        originalEvent.status !== 'scheduled'
-      ) {
-        // Check required fields for NEW scheduled events
-        const requiredFields = {
-          // Accept either desiredEventDate or scheduledEventDate as the event date
-          eventDate:
-            processedUpdates.desiredEventDate || 
-            processedUpdates.scheduledEventDate ||
-            originalEvent.desiredEventDate ||
-            originalEvent.scheduledEventDate,
-          eventAddress:
-            processedUpdates.eventAddress || originalEvent.eventAddress,
-          estimatedSandwichCount:
-            processedUpdates.estimatedSandwichCount ||
-            originalEvent.estimatedSandwichCount,
-        };
-
-        const missingFields = [];
-        if (!requiredFields.eventDate) {
-          missingFields.push('Event Date (desiredEventDate or scheduledEventDate)');
-        }
-        // Make Event Address and Estimated Sandwich Count optional for basic scheduled status
-        // They can be filled in later during the workflow
-
-        if (missingFields.length > 0) {
-          return res.status(400).json({
-            message: `Cannot mark event as scheduled. Missing required field: ${missingFields.join(
-              ', '
-            )}. Please set an event date (desiredEventDate or scheduledEventDate) before scheduling.`,
-            error: 'Missing required scheduling data',
-            missingFields,
-            hint: 'Events must have a date (desiredEventDate or scheduledEventDate) to be scheduled. The Eagle Project event is missing this field.',
-          });
-        }
-      } else if (processedUpdates.status === 'scheduled') {
-      }
+      // (A hand-written "scheduled needs a date" check used to be here. The
+      // shared checkStatusChange below applies the same rule, and lets staff
+      // override it with "Save anyway".)
 
       // Ensure boolean fields are properly typed (for ALL updates)
       // NOTE: volunteersNeeded, driversNeeded, speakersNeeded are NUMBER fields, not booleans
@@ -3832,9 +3828,37 @@ router.put(
         processedUpdates.status &&
         processedUpdates.status !== originalEvent.status
       ) {
-        processedUpdates.statusChangedAt = new Date();
-
         const toStatus = processedUpdates.status as EventStatus;
+
+        // Same status rules as PATCH (allowed target, reason, date). PUT used
+        // to skip them, so a decline/cancel/non-event could be saved with no
+        // reason and an unknown status could be stored.
+        const statusCheck = checkStatusChange({
+          fromStatus: originalEvent.status,
+          toStatus,
+          updates: processedUpdates as Record<string, unknown>,
+          original: originalEvent as Record<string, unknown>,
+          override: statusOverride,
+        });
+        if (statusCheck.outcome === 'blocked') {
+          logger.warn(`[PUT /:id] ${statusCheck.response.error} for event ${id}: ${originalEvent.status} → ${toStatus}`);
+          return res.status(400).json(statusCheck.response);
+        }
+        if (statusCheck.outcome === 'overridden') {
+          await recordStatusOverride({
+            eventId: id,
+            fromStatus: originalEvent.status,
+            toStatus: toStatus,
+            warning: statusCheck.warning,
+            path: 'PUT /api/event-requests/:id',
+            userId: req.user?.id,
+            ipAddress: req.ip || null,
+            userAgent: req.get('User-Agent') || null,
+            sessionId: req.session?.id || req.sessionID || null,
+          });
+        }
+
+        processedUpdates.statusChangedAt = new Date();
 
         // Keep PUT behavior aligned with PATCH: when an event becomes scheduled
         // or rescheduled, the date is considered confirmed unless explicitly
@@ -4472,9 +4496,16 @@ router.patch(
         toolkitSentDate: sentDate,
         toolkitStatus: 'sent',
         toolkitSentBy: req.user?.id, // Record who sent the toolkit
-        status: 'in_process', // Move to in_process when toolkit is sent
         updatedAt: new Date(),
       };
+
+      // Sending the toolkit moves a NEW request to in_process. Other statuses
+      // stay put: this button also shows on standby/stalled/cancelled cards in
+      // My Assignments, and it must not quietly reopen or demote those events.
+      if (statusAfterFirstContact(originalEvent.status)) {
+        updates.status = 'in_process';
+        updates.statusChangedAt = new Date();
+      }
 
       // Automatically assign the current user as TSP contact if not already assigned
       // This auto-assignment happens silently (no email) since toolkit sending happens later in workflow
@@ -4504,7 +4535,9 @@ router.patch(
         timestamp: sentDate.toISOString(),
         method: contactAttempt?.method || 'email',
         outcome: contactAttempt?.outcome || 'toolkit_sent',
-        notes: contactAttempt?.notes || `Toolkit sent and event moved to In Process`,
+        notes:
+          contactAttempt?.notes ||
+          (updates.status === 'in_process' ? 'Toolkit sent and event moved to In Process' : 'Toolkit sent'),
         createdBy: req.user?.id || 'system',
         createdByName: req.user?.firstName && req.user?.lastName
           ? `${req.user.firstName} ${req.user.lastName}`

@@ -128,6 +128,19 @@ export const StatusReasonDialog: React.FC<StatusReasonDialogProps> = ({
     }
   };
 
+  // Staff can override the reason rule: the status is applied without a
+  // reason, the server asks "Save anyway?", and the override is recorded.
+  const skipReason = async () => {
+    if (!request) return;
+    try {
+      await onConfirm(request.id, { status: type });
+      form.reset();
+      onClose();
+    } catch (error) {
+      logger.error(`Failed to ${type} event without a reason:`, error);
+    }
+  };
+
   if (!request) return null;
 
   return (
@@ -205,6 +218,14 @@ export const StatusReasonDialog: React.FC<StatusReasonDialogProps> = ({
                 disabled={form.formState.isSubmitting}
               >
                 Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={skipReason}
+                disabled={form.formState.isSubmitting}
+              >
+                Skip reason
               </Button>
               <Button
                 type="submit"

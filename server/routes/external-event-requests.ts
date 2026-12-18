@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import { db } from '../db';
 import { eventRequests, users } from '@shared/schema';
 import { eq, and, or, inArray, isNull, like, sql } from 'drizzle-orm';
+import { normalizeIncomingStatus } from '../utils/status-transition-effects';
+import { validateStatusChange } from '../utils/status-change-validation';
 
 const router = Router();
 
@@ -215,6 +217,13 @@ router.patch('/:id', async (req: Request, res: Response) => {
       'isRecurring',
       'recurringPattern',
       'status',
+      // Reason fields, so a decline/cancel/non-event can carry its required reason.
+      'declinedReason',
+      'declinedNotes',
+      'cancelledReason',
+      'cancelledNotes',
+      'nonEventReason',
+      'nonEventNotes',
       'notes',
       'internalNotes',
     ];
@@ -232,6 +241,24 @@ router.patch('/:id', async (req: Request, res: Response) => {
         message: 'No valid fields to update',
         code: 'NO_VALID_FIELDS',
       });
+    }
+
+    // Status changes follow the same rules as the app's edit form: a known
+    // status, a reason for declined/cancelled/non_event, a date for scheduled.
+    if (filteredUpdate.status !== undefined) {
+      if (typeof filteredUpdate.status !== 'string' || filteredUpdate.status.trim() === '') {
+        return res.status(400).json({ message: 'status must be a non-empty string', code: 'INVALID_STATUS_TRANSITION' });
+      }
+      filteredUpdate.status = normalizeIncomingStatus(filteredUpdate.status);
+      const statusError = validateStatusChange({
+        fromStatus: existing.status,
+        toStatus: filteredUpdate.status,
+        updates: filteredUpdate,
+        original: existing as Record<string, unknown>,
+      });
+      if (statusError) {
+        return res.status(400).json({ ...statusError, code: statusError.error });
+      }
     }
 
     // If status is being changed, track when
