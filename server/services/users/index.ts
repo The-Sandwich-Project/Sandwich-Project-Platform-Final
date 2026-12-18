@@ -97,6 +97,8 @@ export class UserService implements IUserService {
             user.firstName && user.lastName
               ? `${user.firstName} ${user.lastName}`
               : user.displayName || user.email,
+          // Lets the van driver picker list team members approved for the van
+          vanApproved: user.vanApproved === true,
           // Whether this person can see Team Chat (and so receive chat popups/DMs)
           canChat: hasPermission(user as any, PERMISSIONS.NAV_TEAM_CHAT),
         }));
