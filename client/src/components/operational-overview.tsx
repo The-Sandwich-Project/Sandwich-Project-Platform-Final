@@ -1058,15 +1058,15 @@ export default function OperationalOverview({ onNavigate }: OperationalOverviewP
             <div className={`text-2xl font-bold ${stats.eventsNeedingDrivers > 0 ? 'text-red-600' : 'text-brand-orange'}`}>
               {stats.eventsNeedingDrivers}
             </div>
-            <div className="text-sm text-gray-500">scheduled events, today on, details complete</div>
+            <div className="text-sm text-gray-500">scheduled events from today on, with all details filled in</div>
             {((stats.eventsNeedingVanDriver ?? 0) > 0 || (stats.eventsAwaitingDriverConfirmation ?? 0) > 0) && (
               <div className="text-sm text-gray-600 mt-1">
                 {[
                   (stats.eventsNeedingVanDriver ?? 0) > 0
-                    ? `+ ${stats.eventsNeedingVanDriver} need a van driver`
+                    ? `Separately, ${stats.eventsNeedingVanDriver} ${stats.eventsNeedingVanDriver === 1 ? 'event needs' : 'events need'} a van driver`
                     : null,
                   (stats.eventsAwaitingDriverConfirmation ?? 0) > 0
-                    ? `${stats.eventsAwaitingDriverConfirmation} awaiting a tentative driver`
+                    ? `${stats.eventsAwaitingDriverConfirmation} waiting on a tentative driver to confirm`
                     : null,
                 ]
                   .filter(Boolean)

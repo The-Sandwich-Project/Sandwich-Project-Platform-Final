@@ -986,6 +986,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
         mode,
         hasEventRequest: !!eventRequest,
         eventRequestStatus: eventRequest?.status,
+        hasScheduledDate: !!eventRequest?.scheduledEventDate,
         sandwichMode,
         actualSandwichMode,
         fieldOverrides,
@@ -1060,6 +1061,7 @@ const EventSchedulingForm: React.FC<EventSchedulingFormProps> = ({
           mode,
           hasEventRequest: !!eventRequest,
           eventRequestStatus: eventRequest?.status,
+          hasScheduledDate: !!eventRequest?.scheduledEventDate,
           sandwichMode: baselineSandwichMode,
           actualSandwichMode: baselineActualSandwichMode,
         });

@@ -6,6 +6,12 @@ import * as schema from '@shared/schema';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { createSqlClient, getPgPool, isNeonDatabaseUrl } from './sql-client';
+import {
+  compileQuery,
+  createNeonExecute,
+  toExecuteResult,
+  type NeonQueryFn,
+} from './db-execute';
 import { logger } from './utils/production-safe-logger';
 import {
   getDatabaseUrl,
@@ -79,36 +85,37 @@ const db: DB = useNeonDriver
       logger: false,
     }) as unknown as DB);
 
+// Raw `db.execute(...)` returns the same thing on both drivers: an array of
+// rows that also has `.rows` and `.rowCount` (see server/db-execute.ts).
 if (useNeonDriver) {
-  // Preserve the legacy raw-query helper used by existing callers.
-  (db as any).execute = async (query: any) => {
-    return await (sqlClient as any)(query);
-  };
+  // The raw Neon client only takes SQL text. Passing it a Drizzle sql`` object
+  // sent an empty query, so compile first.
+  (db as any).execute = createNeonExecute(
+    pgDialect,
+    sqlClient as unknown as NeonQueryFn
+  );
 } else {
-  // node-postgres returns a QueryResult ({ rows, rowCount }). Some callers
-  // read `.rows`, others treat the result as an array — support both.
+  // node-postgres returns a QueryResult ({ rows, rowCount }).
   const pgExecute = (db as any).execute.bind(db);
   (db as any).execute = async (query: any) => {
     const result =
       typeof query === 'string'
         ? await getPgPool(configuredDatabaseUrl).query(query)
         : await pgExecute(query);
-    const rows: any = [...result.rows];
-    rows.rows = result.rows;
-    rows.rowCount = result.rowCount;
-    return rows;
+    return toExecuteResult(result.rows, result.rowCount);
   };
 }
 
 /**
- * Execute a Drizzle SQL expression through Neon's parameterized query API.
- * The Neon client does not accept Drizzle SQL objects directly.
+ * Execute a Drizzle SQL expression and return its rows, on either driver.
+ * Prefer this over `db.execute` for raw SQL. Writes that need a count should
+ * use `RETURNING` and read `.length`.
  */
 export async function executeRawSql<T extends Record<string, unknown>>(
   query: SQL
 ): Promise<T[]> {
-  const compiled = pgDialect.sqlToQuery(query);
-  return sqlClient(compiled.sql, compiled.params) as Promise<T[]>;
+  const { text, params } = compileQuery(pgDialect, query);
+  return sqlClient(text, params) as Promise<T[]>;
 }
 
 export { db, sqlClient };

@@ -98,7 +98,8 @@ describe('parsing helpers', () => {
     const s = parsePlanningStaffing('D: Katie Long, Kim Lee, V: ');
     expect(s.driver).toEqual({ listed: true, names: ['Katie Long', 'Kim Lee'], van: false, vanNames: [], plainListed: true, slots: 1, open: 0, emptySlots: 0, countStated: false });
     expect(s.volunteer).toEqual({ listed: true, names: [], slots: 1, open: 0, emptySlots: 1, countStated: false });
-    expect(parsePlanningStaffing('VD: Luz').driver).toEqual({ listed: true, names: ['Luz'], van: true, vanNames: ['Luz'], plainListed: false, slots: 1, open: 0, emptySlots: 0, countStated: false });
+    // The van driver is its own need: VD never counts as a regular driver.
+    expect(parsePlanningStaffing('VD: Luz').driver).toEqual({ listed: false, names: [], van: true, vanNames: ['Luz'], plainListed: false, slots: 0, open: 0, emptySlots: 0, countStated: false });
     expect(parsePlanningStaffing('').driver.listed).toBe(false);
   });
 
@@ -340,11 +341,11 @@ describe('creating an event from a sheet row ("send row to app")', () => {
     });
   });
 
-  it('treats VD names as drivers on a van event, and fills the van driver name', () => {
+  it('reads VD as the van driver only, never as a regular driver', () => {
     expect(staffingForNewEvent('VD: Luz')).toMatchObject({
       vanDriverNeeded: true,
-      driversNeeded: 1,
-      assignedDriverNames: ['Luz'],
+      driversNeeded: 0,
+      assignedDriverNames: [],
       customVanDriverName: 'Luz',
     });
     expect(staffingForNewEvent('VD')).toMatchObject({
@@ -685,7 +686,7 @@ describe('numbered role codes and unreadable cells (live sheet format)', () => {
 
   it('reads the other live formats', () => {
     const a = parsePlanningStaffing('VD: Luz  V1: Sibet/Bruce V2:  James');
-    expect(a.driver).toMatchObject({ names: ['Luz'], van: true });
+    expect(a.driver).toMatchObject({ listed: false, names: [], van: true, vanNames: ['Luz'] });
     expect(a.volunteer).toMatchObject({ names: ['Sibet', 'Bruce', 'James'], slots: 2 });
     const b = parsePlanningStaffing('D: Luz, V1: Jeff Gross V2: Laurel Gross');
     expect(b.driver.names).toEqual(['Luz']);
@@ -697,7 +698,8 @@ describe('numbered role codes and unreadable cells (live sheet format)', () => {
 
   it('reads codes in parentheses, notes after names, and role references', () => {
     const a = parsePlanningStaffing('D: (VD: Luz for event), V1: Christine V2:  Laura B');
-    expect(a.driver).toMatchObject({ names: ['Luz'], van: true, vanNames: ['Luz'], slots: 1 });
+    // "D: (VD: Luz)": the D is a label for the van driver, not a driver slot.
+    expect(a.driver).toMatchObject({ listed: false, names: [], van: true, vanNames: ['Luz'], slots: 0 });
     expect(a.volunteer).toMatchObject({ names: ['Christine', 'Laura B'], slots: 2 });
     expect(a.unread).toEqual([]);
 
@@ -709,7 +711,7 @@ describe('numbered role codes and unreadable cells (live sheet format)', () => {
     const c = parsePlanningStaffing('V/D: Dawn M. D: Jeff Gross');
     expect(c.driver).toMatchObject({ names: ['Dawn M.', 'Jeff Gross'], van: false, vanNames: [], slots: 2 });
     expect(c.volunteer).toMatchObject({ listed: true, names: ['Dawn M.'], slots: 1 });
-    expect(parsePlanningStaffing('VD: Luz').driver).toMatchObject({ van: true, names: ['Luz'] });
+    expect(parsePlanningStaffing('VD: Luz').driver).toMatchObject({ van: true, names: [], vanNames: ['Luz'] });
 
     const d = parsePlanningStaffing('D: Luz S: Brigith (9:15 pickup or go for event)');
     expect(d.volunteer.names).toEqual(['Brigith']);
@@ -746,13 +748,13 @@ describe('numbered role codes and unreadable cells (live sheet format)', () => {
 describe('Copilot review on the staffing parser', () => {
   it('keeps "Van driver:" as one code', () => {
     const p = parsePlanningStaffing('Van driver: Luz');
-    expect(p.driver).toMatchObject({ van: true, names: ['Luz'] });
+    expect(p.driver).toMatchObject({ van: true, names: [], vanNames: ['Luz'] });
     expect(staffingForNewEvent('Van driver: Luz').vanDriverNeeded).toBe(true);
   });
 
   it('keeps lowercase name parts, cuts only note phrases', () => {
     expect(parsePlanningStaffing('V: Ann de la Cruz').volunteer.names).toEqual(['Ann de la Cruz']);
-    expect(parsePlanningStaffing('VD: Luz for event').driver.names).toEqual(['Luz']);
+    expect(parsePlanningStaffing('VD: Luz for event').driver.vanNames).toEqual(['Luz']);
     expect(parsePlanningStaffing('V: Kim maybe, Bo - backup').volunteer.names).toEqual(['Kim', 'Bo']);
   });
 
@@ -763,8 +765,8 @@ describe('Copilot review on the staffing parser', () => {
   });
 
   it('keeps a separate empty numbered driver slot', () => {
-    expect(parsePlanningStaffing('D1: , VD1: Luz').driver).toMatchObject({ names: ['Luz'], slots: 2 });
-    expect(parsePlanningStaffing('D: (VD: Luz)').driver).toMatchObject({ names: ['Luz'], slots: 1 });
+    expect(parsePlanningStaffing('D1: , VD1: Luz').driver).toMatchObject({ names: [], slots: 1, emptySlots: 1, vanNames: ['Luz'] });
+    expect(parsePlanningStaffing('D: (VD: Luz)').driver).toMatchObject({ listed: false, names: [], slots: 0, vanNames: ['Luz'] });
   });
 
   it('only adds people when part of the cell is unclear', () => {
@@ -914,7 +916,7 @@ describe('Copilot review: type lines satisfy the save schema', () => {
 describe("staffing counts in the sheet's convention (V: names, V2 = 2 still needed)", () => {
   it('reads colon-less codes as open spots and colon codes as names', () => {
     expect(parsePlanningStaffing('V: Jane, V2').volunteer).toMatchObject({ names: ['Jane'], open: 2, countStated: true });
-    expect(parsePlanningStaffing('VD: Luz, VD1').driver).toMatchObject({ names: ['Luz'], open: 1, countStated: true, van: true });
+    expect(parsePlanningStaffing('D: Luz, D1').driver).toMatchObject({ names: ['Luz'], open: 1, countStated: true, van: false });
     expect(parsePlanningStaffing('D, V').volunteer).toMatchObject({ open: 1, countStated: false });
     expect(parsePlanningStaffing('V: Jane').volunteer).toMatchObject({ open: 0, emptySlots: 0, countStated: false });
   });
@@ -974,22 +976,24 @@ describe("staffing counts in the sheet's convention (V: names, V2 = 2 still need
 
 describe('staffing review fixes (mixed styles, same person twice)', () => {
   it('counts an older empty slot alongside an open-need code', () => {
-    const p = parsePlanningStaffing('D1:, VD1');
+    const p = parsePlanningStaffing('D1:, D1');
     expect(p.driver).toMatchObject({ open: 1, emptySlots: 1, countStated: false });
-    expect(staffingForNewEvent('D1:, VD1').driversNeeded).toBe(2);
+    expect(staffingForNewEvent('D1:, D1').driversNeeded).toBe(2);
+    // A van slot is not a driver slot.
+    expect(staffingForNewEvent('D1:, VD1').driversNeeded).toBe(1);
   });
 
   it('never lowers the count from a cell that mixes old and new styles', () => {
     const plan = buildRowUpdatePlan(
       makeEvent({ driversNeeded: 3 }),
-      makeRow({ Staffing: 'D1:, VD1' }),
+      makeRow({ Staffing: 'D1:, D1' }),
       USERS
     );
     expect(plan.updates.driversNeeded).toBeUndefined();
   });
 
   it('a mixed cell can still raise the count, including the empty slot', () => {
-    const plan = buildRowUpdatePlan(makeEvent({ driversNeeded: 1 }), makeRow({ Staffing: 'D1:, VD1' }), USERS);
+    const plan = buildRowUpdatePlan(makeEvent({ driversNeeded: 1 }), makeRow({ Staffing: 'D1:, D1' }), USERS);
     expect(plan.updates.driversNeeded).toBe(2);
   });
 
