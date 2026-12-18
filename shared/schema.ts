@@ -2150,6 +2150,10 @@ export const insertSandwichCollectionSchema = createInsertSchema(
       )
       .max(100)
       .optional(),
+    // Counts can't be negative: they add up into every sandwich total.
+    individualSandwiches: z.number().int().min(0).optional(),
+    group1Count: z.number().int().min(0).nullable().optional(),
+    group2Count: z.number().int().min(0).nullable().optional(),
     // Optional breakdown for individual sandwiches
     individualDeli: z.number().int().min(0).optional(),
     individualTurkey: z.number().int().min(0).optional(),

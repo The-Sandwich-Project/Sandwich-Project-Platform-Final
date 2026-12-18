@@ -101,6 +101,7 @@ import { findEventIdBySyncId, storePlanningSheetSyncId } from '../services/plann
 import { sheetGroupNameMatchesEvent, sheetGroupNameMatchesEventSql } from '../services/planning-sheet-group-name';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
+import { mergeContactAttemptsLog } from '../../shared/contact-attempts-merge';
 import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
@@ -2967,6 +2968,32 @@ router.patch(
 
       // Process pickup time fields for data migration
       const pickupProcessedUpdates = processPickupTimeFields(updates, originalEvent);
+
+      // Contact attempts: apply only this person's change to the saved log, so
+      // an attempt someone else logged after this page loaded isn't erased.
+      // Forms send the log they started from as contactAttemptsLogBase
+      // (shared/contact-attempts-merge.ts).
+      const contactPatch = pickupProcessedUpdates as Record<string, unknown>;
+      if (
+        Array.isArray(contactPatch.contactAttemptsLog) &&
+        Array.isArray(contactPatch.contactAttemptsLogBase)
+      ) {
+        const merged = mergeContactAttemptsLog(
+          originalEvent.contactAttemptsLog,
+          contactPatch.contactAttemptsLogBase,
+          contactPatch.contactAttemptsLog
+        );
+        if (!merged.ok) {
+          return res.status(409).json({
+            message: merged.reason,
+            code: 'CONTACT_ATTEMPTS_CHANGED',
+          });
+        }
+        contactPatch.contactAttemptsLog = merged.log;
+        contactPatch.contactAttempts = merged.contactAttempts;
+        contactPatch.lastContactAttempt = merged.lastContactAttempt;
+      }
+      delete contactPatch.contactAttemptsLogBase;
 
       // Process timestamp fields to ensure they're proper Date objects
       const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch({ ...pickupProcessedUpdates })), originalEvent), originalEvent);

@@ -329,7 +329,7 @@ Error: Timeout acquiring client from pool
 **Solution:**
 
 ```typescript
-// server/utils/db.ts
+// server/db.ts
 
 // Increase pool size
 const pool = new Pool({
@@ -883,7 +883,7 @@ FAIL tests/integration/...
 npm run test -- --verbose
 
 # Run specific test file
-npm run test -- tests/integration/auth.test.ts
+npm run test -- tests/integration/routes/auth.test.ts
 ```
 
 **Common causes:**
@@ -914,7 +914,7 @@ npm run test -- tests/integration/auth.test.ts
 npm run test:e2e:ui
 
 # Debug specific test
-npm run test:e2e -- --debug tests/e2e/auth.spec.ts
+npm run test:e2e -- --debug e2e/auth.spec.ts
 ```
 
 **Solutions:**

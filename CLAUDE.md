@@ -116,6 +116,8 @@ Fallback for legacy records: `group1Count + group2Count`
 
 Centralized calculation utilities: `client/src/lib/analytics-utils.ts`
 
+Counts can't be negative or fractional (create, edit and batch edit all check with `invalidCollectionCount()` in `shared/collection-checks.ts`). A new entry with the same host, day and counts as one already logged gets a 409 `POSSIBLE_DUPLICATE_COLLECTION`; the forms ask "Save it again anyway?" and resend with `confirmDuplicate: true` (`submitCollection()` in `client/src/lib/collection-submit.ts`, use it for any new form that logs collections).
+
 ### Volunteer Event Hub
 Intended to replace SignupGenius. Volunteers browse events and sign up for roles (driver, speaker, general). Events must have `showOnVolunteerHub = true` to appear. Coordinator approves signups. Confirmation emails sent on signup and approval.
 

@@ -45,6 +45,8 @@ interface LogContactAttemptDialogProps {
       loggedBy?: string;
       loggedByName?: string;
     }>;
+    // The log this form started from, so the server keeps attempts others logged meanwhile
+    contactAttemptsLogBase?: unknown[];
     // Legacy field - kept for backward compatibility but no longer written to
     unresponsiveNotes?: string;
   }) => Promise<void>;
@@ -216,6 +218,7 @@ export default function LogContactAttemptDialog({
         contactMethod,
         contactOutcome,
         contactAttemptsLog: updatedLog,
+        contactAttemptsLogBase: existingLog,
         // No longer writing to unresponsiveNotes - using structured format only
       });
 

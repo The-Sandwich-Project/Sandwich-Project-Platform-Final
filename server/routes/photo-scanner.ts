@@ -8,6 +8,7 @@ import { requirePermission } from '../middleware/auth';
 import { logger } from '../utils/production-safe-logger';
 import { QueryOptimizer } from '../performance/query-optimizer';
 import { getSocketInstance } from '../socket-chat';
+import { LoggedCollections } from '../utils/collection-duplicates';
 
 const photoScannerRouter = Router();
 
@@ -206,6 +207,9 @@ photoScannerRouter.post(
 
       const user = req.user || req.session?.user;
       const createdCollections = [];
+      // Pressing Save twice (or saving the same photo again) must not log it twice.
+      const loggedCollections = await LoggedCollections.load();
+      let alreadyLoggedCount = 0;
 
       // Create a collection record for each entry
       for (const entry of validatedData.entries) {
@@ -220,6 +224,11 @@ photoScannerRouter.post(
             : user?.email || 'Photo Scanner',
           submissionMethod: 'photo-scanner',
         };
+
+        if (loggedCollections.claimDuplicate(collectionData, collectionData)) {
+          alreadyLoggedCount++;
+          continue;
+        }
 
         const collection = await storage.createSandwichCollection(collectionData);
         createdCollections.push(collection);
@@ -254,8 +263,13 @@ photoScannerRouter.post(
 
       res.json({
         success: true,
-        message: `Successfully saved ${createdCollections.length} collection${createdCollections.length !== 1 ? 's' : ''} with ${totalSandwiches} total sandwiches`,
+        message:
+          `Successfully saved ${createdCollections.length} collection${createdCollections.length !== 1 ? 's' : ''} with ${totalSandwiches} total sandwiches` +
+          (alreadyLoggedCount > 0
+            ? ` (${alreadyLoggedCount} already logged, skipped)`
+            : ''),
         collections: createdCollections,
+        alreadyLoggedCount,
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

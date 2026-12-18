@@ -443,6 +443,8 @@ export const InProcessTab: React.FC = () => {
                     contactMethod: mostRecentAttempt?.method || null,
                     contactOutcome: mostRecentAttempt?.outcome || null,
                     contactAttemptsLog: renumberedLog || [],
+                    // So the server only removes this attempt and keeps any logged since
+                    contactAttemptsLogBase: request.contactAttemptsLog || [],
                   },
                 });
 

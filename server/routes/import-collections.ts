@@ -4,6 +4,7 @@ import fs from 'fs/promises';
 import { storage } from '../storage-wrapper';
 import { logger } from '../middleware/logger';
 import { upload } from '../middleware/uploads';
+import { LoggedCollections } from '../utils/collection-duplicates';
 
 const importCollectionsRouter = Router();
 
@@ -124,6 +125,9 @@ importCollectionsRouter.post(
 
       let successCount = 0;
       let errorCount = 0;
+      // Uploading the same file twice must not double every count.
+      const loggedCollections = await LoggedCollections.load();
+      let skippedDuplicates = 0;
       const errors: string[] = [];
 
       // Process each record
@@ -216,14 +220,20 @@ importCollectionsRouter.post(
             }
           }
 
-          // Create sandwich collection
-          await storage.createSandwichCollection({
+          const newRow = {
             hostName: hostName.trim(),
             individualSandwiches: sandwichCount,
             collectionDate: collectionDate.trim(),
             groupCollections: groupCollections,
             submittedAt: submittedAt,
-          });
+          };
+          if (loggedCollections.claimDuplicate(newRow)) {
+            skippedDuplicates++;
+            continue;
+          }
+
+          // Create sandwich collection
+          await storage.createSandwichCollection(newRow);
 
           successCount++;
         } catch (error) {
@@ -243,6 +253,7 @@ importCollectionsRouter.post(
         totalRecords: records.length,
         successCount,
         errorCount,
+        skippedDuplicates,
         errors: errors.slice(0, 10), // Return first 10 errors
       };
 
