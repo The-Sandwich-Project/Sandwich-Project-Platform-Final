@@ -488,3 +488,25 @@ describe('Toolkit full-form saves', () => {
     expect(payload.toolkitSentDate).toBeNull();
   });
 });
+
+describe('Correcting the date on a completed event', () => {
+  const editCompleted = (hasScheduledDate: boolean) =>
+    buildEventDataForServer({ ...baseFormData, eventDate: '2026-08-29' }, {
+      mode: 'edit',
+      hasEventRequest: true,
+      eventRequestStatus: 'completed',
+      sandwichMode: 'total',
+      actualSandwichMode: 'total',
+      hasScheduledDate,
+    });
+
+  it('updates the confirmed date too when the event has one, so the card shows the fix', () => {
+    const payload = editCompleted(true);
+    expect(payload.desiredEventDate).toBe('2026-08-29');
+    expect(payload.scheduledEventDate).toBe('2026-08-29');
+  });
+
+  it('does not add a confirmed date to a completed event that never had one', () => {
+    expect(editCompleted(false)).not.toHaveProperty('scheduledEventDate');
+  });
+});

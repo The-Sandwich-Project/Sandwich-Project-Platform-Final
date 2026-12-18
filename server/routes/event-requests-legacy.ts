@@ -30,7 +30,7 @@ import {
 } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
-import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture } from '@shared/date-utils';
+import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture, isPlausibleYear, MIN_PLAUSIBLE_YEAR, MAX_PLAUSIBLE_YEAR } from '@shared/date-utils';
 
 /** Today through `days` days from now, as YYYY-MM-DD strings in Eastern time. */
 function upcomingDayRange(days: number): { start: string; end: string } {
@@ -46,7 +46,7 @@ import { requirePermission } from '../middleware/auth';
 import { isAuthenticated } from '../auth';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
 import { AuditLogger } from '../audit-logger';
-import { db } from '../db';
+import { db, executeRawSql } from '../db';
 import { eq, desc, and, sql, gte, lte, or, isNull, ne, isNotNull, inArray } from 'drizzle-orm';
 import { EmailNotificationService } from '../services/email-notification-service';
 import { logger } from '../middleware/logger';
@@ -153,6 +153,17 @@ const EVENT_REQUEST_TIMESTAMP_FIELDS = [
   'followUpOneDayDate',
   'followUpOneMonthDate',
 ];
+
+/** True when an incoming date is the value the row already holds (same instant or same day). */
+function sameDateAsStored(incoming: Date, stored: unknown): boolean {
+  if (stored === null || stored === undefined || stored === '') return false;
+  const storedDate = stored instanceof Date ? stored : new Date(String(stored));
+  if (isNaN(storedDate.getTime())) return false;
+  return (
+    incoming.getTime() === storedDate.getTime() ||
+    toDateOnlyString(incoming) === toDateOnlyString(storedDate)
+  );
+}
 
 // Helper functions for pickup time data migration
 const convertTimeToDateTime = (timeStr: string, baseDate?: Date | string): string | null => {
@@ -2308,7 +2319,7 @@ router.patch(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,
@@ -2460,6 +2471,11 @@ router.post(
         // Convert string date to proper Date object using timezone-safe utility
         // IMPORTANT: Do NOT use 'Z' suffix - it causes dates to shift by one day!
         updates.desiredEventDate = parseDateOnly(updates.desiredEventDate);
+        if (updates.desiredEventDate && !isPlausibleYear(updates.desiredEventDate)) {
+          return res.status(400).json({
+            message: `Year ${updates.desiredEventDate.getUTCFullYear()} isn't a valid date. Finish typing the full year and save again.`,
+          });
+        }
       }
 
       // CRITICAL FIX: Explicitly set status to 'scheduled' when completing event details
@@ -2581,7 +2597,7 @@ router.post(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,
@@ -2975,6 +2991,12 @@ router.patch(
               logger.error(`[PATCH] Invalid date value for field ${field}:`, dateString);
               droppedFields.push({ field, reason: 'Invalid date format' });
               delete processedUpdates[field]; // Remove invalid date fields
+            } else if (!isPlausibleYear(dateValue) && !sameDateAsStored(dateValue, (originalEvent as any)[field])) {
+              // A half-typed year (0001, 0002, 0202...) from the date box.
+              // An unchanged stored value is let through so old bad rows stay editable.
+              logger.warn(`[PATCH] Rejected ${field} "${dateString}": year outside ${MIN_PLAUSIBLE_YEAR}-${MAX_PLAUSIBLE_YEAR}`);
+              droppedFields.push({ field, reason: `Year ${dateValue.getUTCFullYear()} isn't valid; finish typing the full year` });
+              delete processedUpdates[field];
             } else {
               processedUpdates[field] = dateValue;
               logger.info(`[PATCH] Converted ${field} from "${dateString}" to ${dateValue.toISOString()}`);
@@ -3534,6 +3556,7 @@ router.put(
       // Convert timestamp fields that might come as strings to Date objects
       // (shared list — see EVENT_REQUEST_TIMESTAMP_FIELDS at the top of this file)
       const timestampFields = EVENT_REQUEST_TIMESTAMP_FIELDS;
+      const implausibleDates: Array<{ field: string; year: number }> = [];
 
       timestampFields.forEach((field) => {
         if (
@@ -3550,6 +3573,10 @@ router.put(
             if (!dateValue) {
               logger.error(`Invalid date value for field ${field}:`, dateString);
               delete processedUpdates[field]; // Remove invalid date fields
+            } else if (!isPlausibleYear(dateValue) && !sameDateAsStored(dateValue, (originalEvent as any)[field])) {
+              // A half-typed year (0001, 0002, 0202...) from the date box.
+              // An unchanged stored value is let through so old bad rows stay editable.
+              implausibleDates.push({ field, year: dateValue.getUTCFullYear() });
             } else {
               processedUpdates[field] = dateValue;
               logger.info(`Converted ${field} from "${dateString}" to ${dateValue.toISOString()}`);
@@ -3563,6 +3590,14 @@ router.put(
           processedUpdates[field] = null;
         }
       });
+
+      if (implausibleDates.length > 0) {
+        logger.warn(`[PUT /:id] Rejected event ${id}: implausible date year(s)`, implausibleDates);
+        return res.status(400).json({
+          message: `Year ${implausibleDates[0].year} isn't a valid date. Finish typing the full year and save again.`,
+          fields: implausibleDates,
+        });
+      }
 
       // Clean up phone field if it contains invalid data
       if (processedUpdates.phone) {

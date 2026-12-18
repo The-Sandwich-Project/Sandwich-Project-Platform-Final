@@ -569,10 +569,10 @@ function EventOperationalDashboardContent() {
             subtitle={[
               'Scheduled this week with open driver slots',
               thisWeekMetrics.vanDriversNeeded > 0
-                ? `+ ${thisWeekMetrics.vanDriversNeeded} need a van driver`
+                ? `Separately, ${thisWeekMetrics.vanDriversNeeded} ${thisWeekMetrics.vanDriversNeeded === 1 ? 'event needs' : 'events need'} a van driver`
                 : null,
               thisWeekMetrics.awaitingDriverConfirmation > 0
-                ? `${thisWeekMetrics.awaitingDriverConfirmation} awaiting a tentative driver`
+                ? `${thisWeekMetrics.awaitingDriverConfirmation} waiting on a tentative driver to confirm`
                 : null,
             ]
               .filter(Boolean)

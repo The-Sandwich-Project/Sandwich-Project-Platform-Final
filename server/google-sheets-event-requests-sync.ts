@@ -12,7 +12,6 @@ import {
   SheetWriteBlockedError,
 } from './sheets-write-guard';
 import { geocodeAddress } from './utils/geocoding';
-import { detectDateFlexibility } from './utils/date-flexibility-detection';
 import { normalizeSheetStatus } from './utils/sheet-status';
 import { isDateInPast } from '@shared/date-utils';
 
@@ -327,15 +326,8 @@ export class EventRequestsGoogleSheetsService {
         // date is in the past. Never infer 'completed' from the date: a typo
         // on the form (e.g. 2007 for 2027) would otherwise skip intake
         // entirely and land in Completed, where nobody looks for new requests.
-        if (row.desiredEventDate && row.desiredEventDate.trim()) {
-          const eventDate = new Date(row.desiredEventDate.trim());
-          if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
-            logger.warn(
-              `Sheet row ${row.rowIndex} (${row.organizationName}) has a past desired date "${row.desiredEventDate.trim()}"; importing as 'new' for intake to review`
-            );
-          }
-        }
-
+        // (The past-date warning is logged only when the row is actually
+        // created; see syncFromGoogleSheets.)
         return 'new';
       })(),
       message: row.message,
@@ -506,6 +498,9 @@ export class EventRequestsGoogleSheetsService {
 
       let rowsWithExternalId = 0;
       let rowsWithoutExternalId = 0;
+      // Rows whose insert hit an existing external_id and was skipped without
+      // creating anything. These are the only rows that can silently go missing.
+      const droppedOnConflict: string[] = [];
 
       for (const row of sheetRows) {
         // Normalize values for hash generation
@@ -541,9 +536,6 @@ export class EventRequestsGoogleSheetsService {
         // Convert row to event request data
         const eventRequestData = this.sheetRowToEventRequest(row);
 
-        // Detect date flexibility from message text
-        const flexibilityResult = detectDateFlexibility(eventRequestData.message);
-
         // Ensure dates are valid before saving to database
         const safeCreatedAt =
           eventRequestData.createdAt &&
@@ -555,8 +547,6 @@ export class EventRequestsGoogleSheetsService {
           createdBy: 'google_sheets_sync',
           googleSheetRowId: row.rowIndex?.toString(),
           lastSyncedAt: new Date(),
-          // Auto-detect date flexibility from message (null if no clear indicator)
-          dateFlexible: flexibilityResult.dateFlexible,
           // Ensure all date fields are either valid Date objects or null
           desiredEventDate:
             eventRequestData.desiredEventDate &&
@@ -568,15 +558,13 @@ export class EventRequestsGoogleSheetsService {
           updatedAt: new Date(),
         };
 
-        // Log when flexibility is detected for visibility
-        if (flexibilityResult.dateFlexible !== null) {
-          logger.info(`📅 Date flexibility detected for ${eventRequestData.organizationName}: ${flexibilityResult.dateFlexible ? 'FLEXIBLE' : 'FIXED'} (matched: "${flexibilityResult.matchedPhrase}")`);
-        }
-
         try {
           // PRIORITY 0: Google Sheet Row ID — most stable identifier since rows don't move
           // This catches re-imports of the same row even when dates/hashes change
           const rowIdStr = row.rowIndex?.toString();
+          // Set when this row's sheet row number belongs to a different group
+          // in the database (row numbers restart when the sheet is replaced).
+          let rowNumberPreviouslyUsedBy: string | null = null;
           if (rowIdStr) {
             const existingByRowId = await db
               .select({
@@ -599,7 +587,11 @@ export class EventRequestsGoogleSheetsService {
               const incomingOrg = ((sanitizedData as any).organizationName || '').trim().toLowerCase();
               const existingOrg = (existing.organizationName || '').trim().toLowerCase();
               if (incomingOrg && existingOrg && incomingOrg !== existingOrg) {
-                logger.info(`⚠️ Row ID ${rowIdStr} matched existing entry "${existing.organizationName}" but incoming org is "${(sanitizedData as any).organizationName}" — treating as new entry`);
+                // Routine after a sheet replacement: re-check this row by email,
+                // submission date, org and contact below. Only worth a log line
+                // if that re-check ends up creating a request.
+                rowNumberPreviouslyUsedBy = existing.organizationName;
+                logger.debug(`Sheet row ${rowIdStr}: row number was used by "${existing.organizationName}"; re-checking "${(sanitizedData as any).organizationName}" by its details`);
                 // fall through to hash-based duplicate detection below
               } else {
                 // Same org — safe to treat as existing record, backfill message if needed
@@ -787,8 +779,21 @@ export class EventRequestsGoogleSheetsService {
             }
             
             createdCount++;
+            logger.info(`🆕 Sheet sync created event request ${result[0].id} from sheet row ${row.rowIndex} (${row.organizationName})${rowNumberPreviouslyUsedBy ? ` — that row number previously belonged to "${rowNumberPreviouslyUsedBy}"` : ''}`);
+            if (row.desiredEventDate && row.desiredEventDate.trim()) {
+              const eventDate = new Date(row.desiredEventDate.trim());
+              if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
+                logger.warn(
+                  `Sheet row ${row.rowIndex} (${row.organizationName}) has a past desired date "${row.desiredEventDate.trim()}"; imported as 'new' for intake to review`
+                );
+              }
+            }
+          } else {
+            // The insert hit an existing external_id that the checks above
+            // didn't treat as this row (e.g. a stale ID carried over from an old
+            // sheet). Nothing was created, so say so.
+            droppedOnConflict.push(`row ${row.rowIndex} (${row.organizationName}, external_id ${externalIdTrimmed})`);
           }
-          // Note: If result is empty, external_id conflict detected - already counted in early continue above
         } catch (error) {
           logger.error(`❌ Failed to upsert record for external_id: ${row.externalId} - ${row.organizationName}:`, error);
           logger.error(`❌ Row details:`, {
@@ -806,9 +811,13 @@ export class EventRequestsGoogleSheetsService {
       logger.log(`Sync complete: ${createdCount} created, ${updatedCount} skipped`);
       logger.log(`External ID stats: ${rowsWithExternalId} rows had externalId, ${rowsWithoutExternalId} rows had auto-generated externalId`);
       
-      if (createdCount === 0 && sheetRows.length > 0) {
-        logger.warn(`⚠️ No new records created from ${sheetRows.length} rows - all may already exist in database`);
-        logger.warn(`⚠️ This could indicate: 1) All rows already imported, 2) External ID generation issue, or 3) Conflict detection too aggressive`);
+      logger.info(
+        `Sheet sync: ${sheetRows.length} rows checked, ${createdCount} new, ${updatedCount} already in the app`
+      );
+      if (droppedOnConflict.length > 0) {
+        logger.warn(
+          `⚠️ Sheet sync: ${droppedOnConflict.length} row(s) were NOT imported because their external_id already belongs to another event request: ${droppedOnConflict.join('; ')}`
+        );
       }
 
       return {

@@ -130,7 +130,11 @@ export function isWeekComplete(fridayStart: Date, referenceDate: Date = new Date
  * Calculate weekly data buckets from collections for accurate weekly analytics.
  * Weeks run Friday to Thursday (with Thursday being distribution day).
  */
-export function calculateWeeklyData(collections: SandwichCollection[]): Array<{
+export function calculateWeeklyData(
+  collections: SandwichCollection[],
+  /** "Now", for deciding which weeks are over. Defaults to the current time. */
+  referenceDate: Date = new Date()
+): Array<{
   weekStartDate: string;
   weekEndDate: string;
   weekLabel: string;
@@ -193,7 +197,7 @@ export function calculateWeeklyData(collections: SandwichCollection[]): Array<{
       totalSandwiches: week.totalSandwiches,
       totalCollections: week.totalCollections,
       uniqueHosts: week.hosts.size,
-      isComplete: isWeekComplete(week.fridayStart),
+      isComplete: isWeekComplete(week.fridayStart, referenceDate),
     }))
     .sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate));
 }
@@ -279,6 +283,81 @@ export function compareRecentWeeks(
 }
 
 /**
+ * Is this Friday–Thursday week a holiday week with no collection
+ * (Thanksgiving, Christmas, New Year's, July 4, Memorial Day; see
+ * excluded-weeks.ts)? Decided by the collection Wednesday INSIDE the week,
+ * which is the Friday it starts + 5 days.
+ *
+ * @param weekStartDate - YYYY-MM-DD of the Friday the week starts
+ */
+export function isHolidayCollectionWeek(weekStartDate: string): { excluded: boolean; reason?: string } {
+  return isInExcludedWeek(collectionWednesdayOf(weekStartDate).key);
+}
+
+/**
+ * The last `count` finished, non-holiday weeks for a weekly trend chart, plus
+ * the holiday weeks skipped inside that stretch. Holiday weeks are left out
+ * (not drawn as zeros or dips), so the line and its Low / Avg / High reflect
+ * ordinary weeks; the window reaches back far enough to still show `count`.
+ *
+ * Each week is labelled by its collection Wednesday (`week`, "Dec 3"), not the
+ * Friday it starts: the team thinks of a week by the day they collect, and a
+ * Friday label put Thanksgiving week under "Nov 20" and the week after it
+ * under "Nov 27", which read as Thanksgiving.
+ */
+export function recentWeeklyTrend(
+  collections: SandwichCollection[],
+  count = 12,
+  referenceDate: Date = new Date()
+): {
+  weeks: Array<{ weekStartDate: string; collectionDay: string; week: string; weekFull: string; sandwiches: number }>;
+  skipped: Array<{ weekStartDate: string; collectionDay: string; weekFull: string; reason: string }>;
+} {
+  const finished = calculateWeeklyData(collections, referenceDate).filter((w) => w.isComplete);
+  const ordinary = finished.filter((w) => !isHolidayCollectionWeek(w.weekStartDate).excluded).slice(-count);
+  if (!ordinary.length) return { weeks: [], skipped: [] };
+  const from = ordinary[0].weekStartDate;
+  const skipped = finished
+    .filter((w) => w.weekStartDate >= from)
+    .map((w) => ({ w, holiday: isHolidayCollectionWeek(w.weekStartDate) }))
+    .filter(({ holiday }) => holiday.excluded)
+    .map(({ w, holiday }) => ({
+      weekStartDate: w.weekStartDate,
+      collectionDay: collectionWednesdayOf(w.weekStartDate).key,
+      weekFull: collectionWednesdayOf(w.weekStartDate).full,
+      reason: holiday.reason ?? 'Holiday week',
+    }));
+  return {
+    weeks: ordinary.map((w) => {
+      const wed = collectionWednesdayOf(w.weekStartDate);
+      return {
+        weekStartDate: w.weekStartDate,
+        collectionDay: wed.key,
+        week: wed.short, // x-axis: "Dec 3"
+        weekFull: wed.full, // tooltip: "Wed Dec 3, 2025 (week of Nov 28 – Dec 4)"
+        sandwiches: w.totalSandwiches,
+      };
+    }),
+    skipped,
+  };
+}
+
+/** The collection Wednesday inside the Friday–Thursday week starting `weekStartDate`. */
+function collectionWednesdayOf(weekStartDate: string): { key: string; short: string; full: string } {
+  const [y, m, d] = weekStartDate.split('-').map(Number);
+  const friday = new Date(y, m - 1, d);
+  const wednesday = new Date(y, m - 1, d + 5);
+  const thursday = new Date(y, m - 1, d + 6);
+  const md = (x: Date) => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const key = `${wednesday.getFullYear()}-${String(wednesday.getMonth() + 1).padStart(2, '0')}-${String(wednesday.getDate()).padStart(2, '0')}`;
+  return {
+    key,
+    short: md(wednesday),
+    full: `Wed ${md(wednesday)}, ${wednesday.getFullYear()} (week of ${md(friday)} – ${md(thursday)})`,
+  };
+}
+
+/**
  * Calculate actual average weekly sandwiches from collections data.
  * Only includes complete weeks (past Thursday) to avoid skewing the average.
  * Excludes no-collection weeks (Thanksgiving, holidays on Wed/Thu).
@@ -288,17 +367,10 @@ export function calculateActualWeeklyAverage(
 ): number {
   const weeklyData = calculateWeeklyData(collections);
 
-  // Filter to only complete weeks and exclude no-collection weeks (Thanksgiving, holidays)
-  const activeWeeks = weeklyData.filter(week => {
-    if (!week.isComplete) return false;
-    // Check if this is an excluded week (uses Wednesday of the week)
-    // weekStartDate is Friday, so we need to go back 2 days to get Wednesday
-    const fridayDate = new Date(week.weekStartDate + 'T12:00:00');
-    const wednesdayDate = new Date(fridayDate);
-    wednesdayDate.setDate(fridayDate.getDate() - 2);
-    const wednesdayStr = wednesdayDate.toISOString().split('T')[0];
-    return !isInExcludedWeek(wednesdayStr).excluded;
-  });
+  // Only complete weeks, minus the holiday weeks with no collection.
+  const activeWeeks = weeklyData.filter(
+    (week) => week.isComplete && !isHolidayCollectionWeek(week.weekStartDate).excluded
+  );
 
   if (activeWeeks.length === 0) return 0;
 
