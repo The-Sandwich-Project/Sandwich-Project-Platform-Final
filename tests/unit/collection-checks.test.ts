@@ -73,3 +73,25 @@ describe('isLikelyDuplicateCollection with groups sent as JSON text', () => {
     ).toBe(true);
   });
 });
+
+describe('isLikelyDuplicateCollection with legacy group fields', () => {
+  const legacy = { collectionDate: '2026-02-10', hostName: 'Canterbury Court', individualSandwiches: 100, groupCollections: [], group1Count: 40, group2Count: 0 };
+
+  it('matches a legacy row re-entered with the groups list', () => {
+    expect(
+      isLikelyDuplicateCollection(
+        { collectionDate: '2026-02-10', hostName: 'Canterbury Court', individualSandwiches: 100, groupCollections: [{ name: 'Scouts', count: 40 }] },
+        legacy,
+      ),
+    ).toBe(true);
+  });
+
+  it('does not match when the legacy group counts differ', () => {
+    expect(isLikelyDuplicateCollection({ ...legacy, groupCollections: '[]', group1Count: 55 }, legacy)).toBe(false);
+    expect(isLikelyDuplicateCollection({ ...legacy, group1Count: null }, legacy)).toBe(false);
+  });
+
+  it('counts legacy groups in the entry total', () => {
+    expect(collectionEntryTotal(legacy)).toBe(140);
+  });
+});

@@ -16,6 +16,9 @@ export interface CollectionLike {
   hostName?: string | null;
   individualSandwiches?: number | null;
   groupCollections?: unknown;
+  /** Legacy group fields, used when groupCollections is empty. */
+  group1Count?: number | null;
+  group2Count?: number | null;
 }
 
 const COUNT_FIELDS = [
@@ -57,23 +60,34 @@ function dateKey(value: string | null | undefined): string {
   return (value ?? '').trim().slice(0, 10);
 }
 
-function groupsKey(groups: unknown): string {
-  // Some importers pass the groups as a JSON string.
+/**
+ * The group counts of an entry, the same way the totals read them: the
+ * groupCollections list when it has anything (it can arrive as JSON text, and
+ * older rows used sandwichCount), otherwise the legacy group1Count/group2Count.
+ */
+function groupCounts(c: CollectionLike): number[] {
+  let groups: unknown = c.groupCollections;
   if (typeof groups === 'string') {
     try {
       groups = JSON.parse(groups);
     } catch {
-      return '';
+      groups = [];
     }
   }
-  if (!Array.isArray(groups)) return '';
-  return groups
-    .map((g) => {
-      const name = typeof g?.name === 'string' ? g.name.trim().toLowerCase() : '';
-      const count = Number(g?.count) || 0;
-      return `${name}:${count}`;
-    })
-    .sort()
+  if (Array.isArray(groups) && groups.length > 0) {
+    return groups.map((g: any) => Number(g?.count || g?.sandwichCount || 0));
+  }
+  return [Number(c.group1Count) || 0, Number(c.group2Count) || 0];
+}
+
+/**
+ * Compared by counts only: group names are stored under different fields
+ * depending on where the entry came from (name, description, group1Name).
+ */
+function groupsKey(c: CollectionLike): string {
+  return groupCounts(c)
+    .filter((n) => n !== 0)
+    .sort((x, y) => x - y)
     .join('|');
 }
 
@@ -90,11 +104,10 @@ export function isLikelyDuplicateCollection(a: CollectionLike, b: CollectionLike
   if (dayA !== dateKey(b.collectionDate)) return false;
   if (hostA !== (b.hostName ?? '').trim().toLowerCase()) return false;
   if ((Number(a.individualSandwiches) || 0) !== (Number(b.individualSandwiches) || 0)) return false;
-  return groupsKey(a.groupCollections) === groupsKey(b.groupCollections);
+  return groupsKey(a) === groupsKey(b);
 }
 
 /** Total sandwiches in one entry: individual plus every group. */
 export function collectionEntryTotal(c: CollectionLike): number {
-  const groups = Array.isArray(c.groupCollections) ? c.groupCollections : [];
-  return (Number(c.individualSandwiches) || 0) + groups.reduce((sum: number, g: any) => sum + (Number(g?.count) || 0), 0);
+  return (Number(c.individualSandwiches) || 0) + groupCounts(c).reduce((sum, n) => sum + n, 0);
 }
