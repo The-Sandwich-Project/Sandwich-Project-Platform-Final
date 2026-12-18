@@ -6,7 +6,7 @@
  * with full audit trail for rollback capability.
  */
 
-import { db } from '../../db';
+import { db, executeRawSql } from '../../db';
 import {
   eventRequests,
   sandwichCollections,
@@ -81,58 +81,58 @@ export async function mergeOrganizations(
       reason,
     });
 
-    // Execute all updates sequentially using raw SQL (no transaction support in HTTP driver)
-    // Note: db.execute() returns { rows: [...], rowCount: n }, NOT an array directly
+    // Execute all updates sequentially using raw SQL (no transaction support in HTTP driver).
+    // executeRawSql returns the row array on both drivers (Neon HTTP and node-postgres).
 
     // DEBUG: Check what organization names actually exist in database
-    const similarOrgsResultQuery = await db.execute(
+    const similarOrgsResultQuery = await executeRawSql<any>(
       sql`SELECT DISTINCT organization_name FROM event_requests WHERE LOWER(organization_name) LIKE LOWER(${`%${sourceName.substring(0, Math.min(5, sourceName.length))}%`}) LIMIT 20`
     );
-    const similarOrgsResult = (similarOrgsResultQuery as any).rows || [];
+    const similarOrgsResult = similarOrgsResultQuery;
     logger.info('DEBUG: Similar organization names in event_requests', {
       searchTerm: sourceName,
       similar: similarOrgsResult,
     });
 
-    const exactMatchResultQuery = await db.execute(
+    const exactMatchResultQuery = await executeRawSql<any>(
       sql`SELECT organization_name FROM event_requests WHERE organization_name = ${sourceName} LIMIT 5`
     );
-    const exactMatchResult = (exactMatchResultQuery as any).rows || [];
+    const exactMatchResult = exactMatchResultQuery;
     logger.info('DEBUG: Exact match check in event_requests', {
       sourceName,
       exactMatches: exactMatchResult,
     });
 
     // Also check collections
-    const collectionsGroup1ResultQuery = await db.execute(
+    const collectionsGroup1ResultQuery = await executeRawSql<any>(
       sql`SELECT DISTINCT group1_name FROM sandwich_collections WHERE group1_name = ${sourceName} LIMIT 5`
     );
-    const collectionsGroup1Result = (collectionsGroup1ResultQuery as any).rows || [];
+    const collectionsGroup1Result = collectionsGroup1ResultQuery;
     
-    const collectionsGroup2ResultQuery = await db.execute(
+    const collectionsGroup2ResultQuery = await executeRawSql<any>(
       sql`SELECT DISTINCT group2_name FROM sandwich_collections WHERE group2_name = ${sourceName} LIMIT 5`
     );
-    const collectionsGroup2Result = (collectionsGroup2ResultQuery as any).rows || [];
+    const collectionsGroup2Result = collectionsGroup2ResultQuery;
 
     // Check if it exists in groupCollections JSON array using proper JSONB query
-    const jsonArrayResultQuery = await db.execute(
+    const jsonArrayResultQuery = await executeRawSql<any>(
       sql`SELECT id, group_collections FROM sandwich_collections
           WHERE group_collections IS NOT NULL AND EXISTS (
             SELECT 1 FROM jsonb_array_elements(group_collections) AS elem
             WHERE elem->>'name' = ${sourceName}
           ) LIMIT 5`
     );
-    const jsonArrayResult = (jsonArrayResultQuery as any).rows || [];
+    const jsonArrayResult = jsonArrayResultQuery;
 
     // Also try case-insensitive search
-    const jsonArrayLowerResultQuery = await db.execute(
+    const jsonArrayLowerResultQuery = await executeRawSql<any>(
       sql`SELECT id, group_collections FROM sandwich_collections
           WHERE group_collections IS NOT NULL AND EXISTS (
             SELECT 1 FROM jsonb_array_elements(group_collections) AS elem
             WHERE LOWER(elem->>'name') = LOWER(${sourceName})
           ) LIMIT 5`
     );
-    const jsonArrayLowerResult = (jsonArrayLowerResultQuery as any).rows || [];
+    const jsonArrayLowerResult = jsonArrayLowerResultQuery;
 
     logger.info('DEBUG: Exact match check in sandwich_collections', {
       sourceName,
@@ -149,16 +149,16 @@ export async function mergeOrganizations(
     });
 
     // Count records BEFORE updating (to get accurate affected count)
-    const eventCountResultQuery = await db.execute(
+    const eventCountResultQuery = await executeRawSql<any>(
       sql`SELECT COUNT(*)::int as count FROM event_requests WHERE organization_name = ${sourceName}`
     );
-    const eventCountRows = (eventCountResultQuery as any).rows || [];
+    const eventCountRows = eventCountResultQuery;
     const eventCount = eventCountRows[0]?.count || 0;
 
     // Count collections where org appears in group1_name, group2_name, OR groupCollections JSON
     // Note: The JSON stores "name" field, not "groupName" (client transforms to groupName for display)
     // Use proper JSONB query with EXISTS subquery instead of brittle LIKE pattern
-    const collectionCountResultQuery = await db.execute(
+    const collectionCountResultQuery = await executeRawSql<any>(
       sql`SELECT COUNT(*)::int as count FROM sandwich_collections
           WHERE group1_name = ${sourceName}
              OR group2_name = ${sourceName}
@@ -167,7 +167,7 @@ export async function mergeOrganizations(
                WHERE elem->>'name' = ${sourceName}
              ))`
     );
-    const collectionCountRows = (collectionCountResultQuery as any).rows || [];
+    const collectionCountRows = collectionCountResultQuery;
     const collectionCount = collectionCountRows[0]?.count || 0;
 
     logger.info('Pre-merge counts', {
@@ -178,24 +178,24 @@ export async function mergeOrganizations(
     });
 
     // 1. Update event_requests
-    await db.execute(
+    await executeRawSql(
       sql`UPDATE event_requests SET organization_name = ${targetName} WHERE organization_name = ${sourceName}`
     );
 
     // 2. Update sandwich_collections.group1Name
-    await db.execute(
+    await executeRawSql(
       sql`UPDATE sandwich_collections SET group1_name = ${targetName} WHERE group1_name = ${sourceName}`
     );
 
     // 3. Update sandwich_collections.group2Name
-    await db.execute(
+    await executeRawSql(
       sql`UPDATE sandwich_collections SET group2_name = ${targetName} WHERE group2_name = ${sourceName}`
     );
 
     // 4. Update groupCollections JSON arrays
     // Note: The JSON stores "name" field, not "groupName" (client transforms to groupName for display)
     // Use proper JSONB query with EXISTS subquery instead of brittle LIKE pattern
-    await db.execute(sql`
+    await executeRawSql(sql`
       UPDATE sandwich_collections
       SET group_collections = (
         SELECT jsonb_agg(
@@ -216,11 +216,10 @@ export async function mergeOrganizations(
     // 5. Update or create organization record with alternate name
     // Note: The organizations table uses 'name' column (not 'organization_name')
     // and alternate_names is a text[] array (not JSONB)
-    // Note: db.execute() returns { rows: [...], rowCount: n }, NOT an array directly
-    const existingOrgResultQuery = await db.execute(
+    const existingOrgResultQuery = await executeRawSql<any>(
       sql`SELECT id, name, alternate_names FROM organizations WHERE name = ${targetName} LIMIT 1`
     );
-    const existingOrgResult = (existingOrgResultQuery as any).rows || [];
+    const existingOrgResult = existingOrgResultQuery;
 
     if (existingOrgResult && existingOrgResult.length > 0) {
       // Update existing organization to add alternate name
@@ -230,13 +229,13 @@ export async function mergeOrganizations(
       // Add sourceName to alternateNames if not already there
       if (!currentAltNames.includes(sourceName)) {
         // Use array_append for PostgreSQL text[] array type
-        await db.execute(
+        await executeRawSql(
           sql`UPDATE organizations SET alternate_names = array_append(COALESCE(alternate_names, ARRAY[]::text[]), ${sourceName}) WHERE id = ${org.id}`
         );
       }
     } else {
       // Create new organization record with text[] array
-      await db.execute(
+      await executeRawSql(
         sql`INSERT INTO organizations (name, alternate_names) VALUES (${targetName}, ARRAY[${sourceName}]::text[])`
       );
     }
@@ -333,13 +332,11 @@ export async function previewMerge(
 
     try {
       // Use raw SQL for counts to avoid schema issues
-      // Note: db.execute() returns { rows: [...], rowCount: n }, NOT an array directly
-      const eventCountResult = await db.execute(
+        const eventCountResult = await executeRawSql<any>(
         sql`SELECT COUNT(*)::int as count FROM event_requests WHERE organization_name = ${sourceName}`
       );
 
-      // Extract rows from QueryResult object
-      const eventCountRows = (eventCountResult as any).rows || [];
+      const eventCountRows = eventCountResult;
       eventCount = eventCountRows[0]?.count || 0;
 
       logger.info('Preview: Event count query result', { 
@@ -349,11 +346,11 @@ export async function previewMerge(
       });
 
       // Get sample events with raw SQL
-      const sampleEventsResult = await db.execute(
+      const sampleEventsResult = await executeRawSql<any>(
         sql`SELECT id, event_date, department_name FROM event_requests WHERE organization_name = ${sourceName} LIMIT 5`
       );
 
-      sampleEvents = (sampleEventsResult as any).rows || [];
+      sampleEvents = sampleEventsResult;
     } catch (error) {
       logger.error('Error querying event requests', { sourceName, error });
       // Continue with collections even if events fail
@@ -367,8 +364,7 @@ export async function previewMerge(
       // Count collections where org appears in group1_name, group2_name, OR groupCollections JSON
       // Note: The JSON stores "name" field, not "groupName" (client transforms to groupName for display)
       // Use proper JSONB query with EXISTS subquery instead of brittle LIKE pattern
-      // Note: db.execute() returns { rows: [...], rowCount: n }, NOT an array directly
-      const collectionCountResult = await db.execute(
+        const collectionCountResult = await executeRawSql<any>(
         sql`SELECT COUNT(*)::int as count FROM sandwich_collections
             WHERE group1_name = ${sourceName}
                OR group2_name = ${sourceName}
@@ -378,8 +374,7 @@ export async function previewMerge(
                ))`
       );
 
-      // Extract rows from QueryResult object
-      const collectionCountRows = (collectionCountResult as any).rows || [];
+      const collectionCountRows = collectionCountResult;
       collectionCount = collectionCountRows[0]?.count || 0;
 
       logger.info('Preview: Collection count query result', { 
@@ -389,7 +384,7 @@ export async function previewMerge(
       });
 
       // Get sample collections with raw SQL
-      const sampleCollectionsResult = await db.execute(
+      const sampleCollectionsResult = await executeRawSql<any>(
         sql`SELECT id, date_collected, group1_name, group2_name FROM sandwich_collections
             WHERE group1_name = ${sourceName}
                OR group2_name = ${sourceName}
@@ -400,7 +395,7 @@ export async function previewMerge(
             LIMIT 5`
       );
 
-      sampleCollections = (sampleCollectionsResult as any).rows || [];
+      sampleCollections = sampleCollectionsResult;
     } catch (error) {
       logger.error('Error querying collections', { sourceName, error });
       // Continue with what we have

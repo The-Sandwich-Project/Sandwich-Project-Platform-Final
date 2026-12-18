@@ -48,6 +48,7 @@ interface EditContactAttemptDialogProps {
     contactMethod: string;
     contactOutcome: string;
     contactAttemptsLog: Array<ContactAttempt>;
+    contactAttemptsLogBase?: Array<ContactAttempt>;
   }) => Promise<void>;
 }
 
@@ -222,6 +223,8 @@ export default function EditContactAttemptDialog({
         contactMethod: mostRecentAttempt.method,
         contactOutcome: mostRecentAttempt.outcome,
         contactAttemptsLog: renumberedLog,
+        // The log this form started from, so the server keeps attempts others logged meanwhile
+        contactAttemptsLogBase: existingLog,
       });
 
       const methodLabel = CONTACT_METHODS.find(m => m.value === contactMethod)?.label || contactMethod;

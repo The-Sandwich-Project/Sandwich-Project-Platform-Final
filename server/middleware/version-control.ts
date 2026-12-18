@@ -124,7 +124,7 @@ export class VersionControl {
       let currentData: any;
       switch (entityType) {
         case 'sandwich_collection':
-          currentData = await storage.getSandwichCollection(entityId);
+          currentData = await storage.getSandwichCollectionById(entityId);
           break;
         case 'host':
           currentData = await storage.getHost(entityId);
@@ -227,7 +227,7 @@ export class VersionControl {
       let currentData: any;
       switch (request.entityType) {
         case 'sandwich_collection':
-          currentData = await storage.getSandwichCollection(request.entityId);
+          currentData = await storage.getSandwichCollectionById(request.entityId);
           break;
         case 'host':
           currentData = await storage.getHost(request.entityId);

@@ -116,7 +116,7 @@ Test React components in isolation with mocked dependencies.
 
 **Example:**
 ```typescript
-// client/src/components/__tests__/button.test.tsx
+// client/src/components/ui/__tests__/button.test.tsx
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button } from '../button';

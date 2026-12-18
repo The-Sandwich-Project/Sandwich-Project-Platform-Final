@@ -125,6 +125,7 @@ import workLogPayRouter from './work-log-pay';
 import shoutoutsRouter from './shoutouts';
 import { RouterDependencies } from '../types';
 import { createPageProxyHandler } from './page-proxy';
+import { onlySheetsImportRequests } from '../utils/sheets-import-route';
 
 export function createMainRoutes(deps: RouterDependencies) {
   const router = Router();
@@ -629,21 +630,13 @@ export function createMainRoutes(deps: RouterDependencies) {
   );
   router.use('/api/activities', createErrorHandler('activities'));
 
-  // Google Sheets Import route - MUST be before authenticated routes
-  // This endpoint uses its own API key authentication (bypasses session auth)
-  // Mount at /api/event-requests so the router's /import-from-sheets path matches
+  // Google Sheets import routes (POST /import-from-sheets and its
+  // /preview-update and /apply-update) - MUST be before the authenticated
+  // mount. The Apps Script has no session; those routes check an API key.
+  // Every other /api/event-requests request skips this and needs a login.
   router.use(
     '/api/event-requests',
-    (req, res, next) => {
-      // Only allow unauthenticated access to the import-from-sheets endpoint
-      if (req.path === '/import-from-sheets' && req.method === 'POST') {
-        return next();
-      }
-      // All other paths need authentication - skip to next middleware
-      return next('route');
-    },
-    ...createStandardMiddleware(),
-    eventRequestsRouter
+    onlySheetsImportRequests(...createStandardMiddleware(), eventRequestsRouter)
   );
 
   // Event Requests routes (authenticated)

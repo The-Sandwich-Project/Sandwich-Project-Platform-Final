@@ -572,40 +572,6 @@ export function createGoogleSheetsRouter(deps: RouterDependencies) {
   }
 );
 
-// Bidirectional sync between database and Google Sheet
-  router.post('/sync/bidirectional', isAuthenticated, async (req, res) => {
-  try {
-    const { GoogleSheetsSyncService } = await import('../google-sheets-sync');
-    const { storage } = await import('../storage-wrapper');
-    const syncService = new GoogleSheetsSyncService(storage);
-
-    const {
-      importFrom = 'Sheet1',
-      exportTo = 'Database_Export',
-      direction = 'both',
-    } = req.body;
-
-    const result = await syncService.syncWithGoogleSheet({
-      importFrom,
-      exportTo,
-      direction,
-    });
-
-    res.json({
-      success: true,
-      result,
-      message: `Sync complete: ${result.syncSummary}`,
-    });
-  } catch (error) {
-    logger.error('Error syncing with Google Sheet:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Google Sheets sync failed',
-      error: error.message,
-    });
-  }
-});
-
 // Event Request Management Sync Endpoints
 // =======================================
 

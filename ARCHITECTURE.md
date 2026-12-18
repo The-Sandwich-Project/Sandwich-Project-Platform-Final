@@ -474,7 +474,7 @@ CREATE INDEX idx_activity_logs_user_time ON user_activity_logs(user_id, timestam
 **Production (PostgreSQL via Neon):**
 
 ```typescript
-// server/utils/db.ts
+// server/db.ts
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 
@@ -748,7 +748,7 @@ export async function sendSMS(to: string, message: string) {
 
 ### Google Sheets Sync
 
-**Location:** `server/services/google-sheets-sync.ts`
+**Location:** `server/google-sheets-sync.ts`
 
 **Purpose:** Bidirectional sync for project data and event requests
 

@@ -80,6 +80,7 @@ import CollectiveLearningAutoLogCard from '@/components/collective-learning-auto
 import CollectionFormSelector from '@/components/collection-form-selector';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { submitCollection, DuplicateCollectionNotSaved } from '@/lib/collection-submit';
 import { useAuth } from '@/hooks/useAuth';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
@@ -122,6 +123,7 @@ interface ImportResult {
   totalRecords: number;
   successCount: number;
   errorCount: number;
+  skippedDuplicates?: number;
   errors: string[];
 }
 
@@ -1463,11 +1465,7 @@ export default function SandwichCollectionLog() {
       logger.log('Submitting data:', JSON.stringify(data, null, 2));
       trackDataEntry('sandwich_collection', 'collections_log');
       try {
-        const result = await apiRequest(
-          'POST',
-          '/api/sandwich-collections',
-          data
-        );
+        const result = await submitCollection(data);
         logger.log('API call successful, result:', result);
         return result;
       } catch (error) {
@@ -1509,6 +1507,10 @@ export default function SandwichCollectionLog() {
       });
     },
     onError: (error) => {
+      if (error instanceof DuplicateCollectionNotSaved) {
+        toast({ title: 'Not saved', description: 'That collection was already logged.' });
+        return;
+      }
       // Track failed form submission
       trackFormSubmit('collection_form', 'Collections', 'Collection Log', false);
       trackActivity({
@@ -1554,7 +1556,11 @@ export default function SandwichCollectionLog() {
       });
       toast({
         title: 'Import completed',
-        description: `Successfully imported ${result.successCount} of ${result.totalRecords} records.`,
+        description:
+          `Successfully imported ${result.successCount} of ${result.totalRecords} records.` +
+          (result.skippedDuplicates
+            ? ` ${result.skippedDuplicates} were already logged and skipped.`
+            : ''),
       });
       if (result.errorCount > 0) {
         logger.log('Import errors:', result.errors);

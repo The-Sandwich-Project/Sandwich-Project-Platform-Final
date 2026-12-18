@@ -8,6 +8,14 @@ import { ESTIMATE_FIELDS, resolveEstimatePatch, touchesEstimate } from '@shared/
 import { hasEventContactPatch } from '@shared/event-contact-resolution';
 import { normalizeToolkitPatch } from '@shared/toolkit-state';
 import { normalizeVanPatch, touchesVanRules } from '@shared/van-rules';
+import { usersMatchingMentions } from './utils/user-mention-match';
+import {
+  ASSIGNMENT_FIELDS,
+  ASSIGNMENT_ROLES,
+  cleanIdList,
+  detailsPatchForIdChanges,
+  touchesAssignmentIdsOnly,
+} from '@shared/assignment-details';
 import {
   users,
   projects,
@@ -171,7 +179,7 @@ import {
   type HostResource,
   type InsertHostResource,
 } from '@shared/schema';
-import { db } from './db';
+import { db, executeRawSql } from './db';
 import {
   eq,
   desc,
@@ -300,6 +308,17 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(users).orderBy(users.createdAt);
   }
 
+  /**
+   * Users an @mention in a comment refers to (server/utils/user-mention-match.ts).
+   * This was missing here, so the storage wrapper fell back to the empty
+   * in-memory store and @mentions found nobody.
+   */
+  async getUsersByNameOrEmail(searchTerms: string[]): Promise<User[]> {
+    if (!searchTerms || searchTerms.length === 0) return [];
+    const activeUsers = await db.select().from(users).where(eq(users.isActive, true));
+    return usersMatchingMentions(activeUsers, searchTerms);
+  }
+
   async findUserByPhoneNumber(phoneNumber: string): Promise<User | undefined> {
     // Query the metadata JSON column for users with matching SMS phone number
     // Uses PostgreSQL's JSON operators to search nested field: metadata->'smsConsent'->>'phoneNumber'
@@ -360,9 +379,7 @@ export class DatabaseStorage implements IStorage {
   async getOnlineUsers(sinceMinutes: number = 5): Promise<Pick<User, 'id' | 'firstName' | 'lastName' | 'displayName' | 'email' | 'profileImageUrl' | 'lastActiveAt'>[]> {
     const cutoff = new Date(Date.now() - sinceMinutes * 60 * 1000);
     
-    // Use raw SQL for Neon serverless compatibility
-    // Neon's execute returns an array directly, not { rows: [...] }
-    const rawResult = await db.execute(sql`
+    const rows = await executeRawSql<Record<string, any>>(sql`
       SELECT id, first_name, last_name, display_name, email, profile_image_url, last_active_at
       FROM users
       WHERE is_active = true
@@ -370,10 +387,7 @@ export class DatabaseStorage implements IStorage {
         AND last_active_at >= ${cutoff}
       ORDER BY last_active_at DESC
     `);
-    
-    // Handle both array and object response formats
-    const rows = Array.isArray(rawResult) ? rawResult : (rawResult.rows || []);
-    
+
     // Map to expected format
     const onlineUsers = rows.map((row: any) => ({
       id: row.id,
@@ -2983,12 +2997,12 @@ export class DatabaseStorage implements IStorage {
 
       // Check and add missing sender column if needed
       try {
-        await db.execute(sql`SELECT sender FROM messages LIMIT 1`);
+        await executeRawSql(sql`SELECT sender FROM messages LIMIT 1`);
         logger.log('Sender column exists');
       } catch (error) {
         logger.log('Adding missing sender column to messages table...');
         try {
-          await db.execute(
+          await executeRawSql(
             sql`ALTER TABLE messages ADD COLUMN sender TEXT DEFAULT 'Unknown User'`
           );
           logger.log('Sender column added successfully');
@@ -4403,6 +4417,36 @@ export class DatabaseStorage implements IStorage {
         const vanBefore = await this.getEventRequest(id);
         rawUpdateData = normalizeVanPatch(rawUpdateData as Record<string, any>, vanBefore ?? null) as Partial<EventRequest>;
       }
+      // Assignment lists: drop blank ids and repeats, and when a list is saved
+      // without its details map, update the map too so the event card (which
+      // reads the map) shows the same people (shared/assignment-details.ts).
+      // The derived maps are guarded like the estimate fields: if someone else
+      // changed a map meanwhile, the write misses and is re-done from a fresh read.
+      let assignmentGuards: SQL[] = [];
+      for (const role of ASSIGNMENT_ROLES) {
+        for (const field of [ASSIGNMENT_FIELDS[role].ids, ASSIGNMENT_FIELDS[role].tentative] as const) {
+          const value = (rawUpdateData as Record<string, unknown>)[field];
+          if (value !== undefined && cleanIdList(value) !== value) {
+            rawUpdateData = { ...rawUpdateData, [field]: cleanIdList(value) } as Partial<EventRequest>;
+          }
+        }
+      }
+      if (touchesAssignmentIdsOnly(rawUpdateData as Record<string, unknown>)) {
+        const assignmentBefore = await this.getEventRequest(id);
+        const detailsPatch = detailsPatchForIdChanges(
+          assignmentBefore as Record<string, unknown> | undefined,
+          rawUpdateData as Record<string, unknown>
+        );
+        if (assignmentBefore && Object.keys(detailsPatch).length > 0) {
+          rawUpdateData = { ...rawUpdateData, ...detailsPatch } as Partial<EventRequest>;
+          assignmentGuards = (Object.keys(detailsPatch) as Array<keyof typeof detailsPatch>).map((field) => {
+            const was = (assignmentBefore as any)[field] ?? null;
+            return was === null
+              ? sql`${eventRequests[field]} IS NULL`
+              : sql`${eventRequests[field]} = ${JSON.stringify(typeof was === 'string' ? JSON.parse(was) : was)}::jsonb`;
+          });
+        }
+      }
       const previousEvent = hasEventContactPatch(rawUpdateData) || (typeof rawUpdateData.toolkitSent === 'boolean' && !rawUpdateData.toolkitStatus)
         ? await this.getEventRequest(id)
         : undefined;
@@ -4469,7 +4513,7 @@ export class DatabaseStorage implements IStorage {
           ...filteredData,
           updatedAt: new Date(),
         })
-        .where(and(eq(eventRequests.id, id), ...noteGuards, ...estimateGuards, ...versionGuards))
+        .where(and(eq(eventRequests.id, id), ...noteGuards, ...estimateGuards, ...assignmentGuards, ...versionGuards))
         .returning();
 
       if (updatedRows.length === 0 && versionGuards.length) {
@@ -4484,7 +4528,7 @@ export class DatabaseStorage implements IStorage {
 
       // A conditional write that matched no row must never enter the fallback
       // that merges intended values into a read. Re-read and normalize again.
-      if (noteGuards.length || estimateGuards.length) continue;
+      if (noteGuards.length || estimateGuards.length || assignmentGuards.length) continue;
 
       // FALLBACK: RETURNING came back empty. Rare. Re-read to find out what actually
       // happened — and never report success for a row we can't confirm.
