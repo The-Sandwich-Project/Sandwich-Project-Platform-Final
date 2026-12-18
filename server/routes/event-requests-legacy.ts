@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { storage } from '../storage-wrapper';
 import {
   insertEventRequestSchema,
+  eventRequestCrossFieldIssues,
   insertOrganizationSchema,
   insertEventVolunteerSchema,
   importFromSheetsSchema,
@@ -47,9 +48,16 @@ import {
 } from '../utils/status-change-validation';
 import { recordStatusOverride } from '../utils/status-rule-override';
 import { parseSandwichCountInput } from '@shared/sandwich-count-utils';
+import { normalizeIdList, normalizeRecipientAllocations } from '../utils/assignment-input';
 import { eventRequestPatchSchema } from '@shared/event-request-patch';
 import { requirePermission } from '../middleware/auth';
 import { isAuthenticated } from '../auth';
+import {
+  eventPatchIssues,
+  patchValidationError,
+  patchValidationMode,
+  type PatchIssue,
+} from '../utils/event-patch-validation';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
 import { AuditLogger } from '../audit-logger';
 import { db, executeRawSql } from '../db';
@@ -2179,6 +2187,17 @@ router.post(
         });
       }
 
+      // Rules that compare two fields (estimate min/max, attendance breakdown,
+      // end time after start) — see eventRequestCrossFieldIssues.
+      const crossFieldIssues = eventRequestCrossFieldIssues(validatedData);
+      if (crossFieldIssues.length > 0) {
+        return res.status(400).json({
+          error: 'Validation failed',
+          details: crossFieldIssues,
+          message: `${crossFieldIssues[0].message} (field: ${crossFieldIssues[0].path})`,
+        });
+      }
+
       // Check for organization duplicates
       const duplicateCheck = { exists: false, matches: [] as Array<{ name: string }> };
 
@@ -2913,38 +2932,6 @@ router.patch(
       // Each entry: { field: 'fieldName', reason: 'human-readable explanation' }
       const droppedFields: Array<{ field: string; reason: string }> = [];
 
-      // SHADOW VALIDATION (save-path consolidation PR-A — log-only, never rejects).
-      // Parse the incoming body against the shared eventRequestPatchSchema and log
-      // any violations so we can see what real payloads would fail BEFORE enforcement
-      // is turned on (see docs/event-request-save-path-consolidation.md). safeParse
-      // never throws and the result is intentionally discarded — this cannot affect
-      // the save. Set EVENT_PATCH_SHADOW_VALIDATION=off to silence.
-      if (process.env.EVENT_PATCH_SHADOW_VALIDATION !== 'off') {
-        try {
-          const shadow = eventRequestPatchSchema.safeParse(updates);
-          if (!shadow.success) {
-            const issues = shadow.error.issues.map((issue) => ({
-              path: issue.path.join('.') || '(root)',
-              code: issue.code,
-              message: issue.message,
-            }));
-            logger.warn(
-              `[PATCH /:id] SHADOW VALIDATION: event ${id} body would fail eventRequestPatchSchema (${issues.length} issue(s)): ${JSON.stringify(issues)}`
-            );
-          }
-        } catch (shadowError) {
-          // Defensive: a bug in shadow validation must never break a real save.
-          // Serialize the error into the message string — passing an Error as a
-          // second arg to the production logger loses the stack and can render as
-          // "{}" (Error's own props are non-enumerable).
-          const detail =
-            shadowError instanceof Error
-              ? `${shadowError.message}${shadowError.stack ? `\n${shadowError.stack}` : ''}`
-              : String(shadowError);
-          logger.warn(`[PATCH /:id] SHADOW VALIDATION threw (ignored): ${detail}`);
-        }
-      }
-
       // DEBUG: Log department field specifically
       logger.info(`[PATCH /:id] DEPARTMENT DEBUG: department in updates = "${updates.department}", type = ${typeof updates.department}`);
       // DEBUG: Log van driver fields
@@ -3024,6 +3011,33 @@ router.patch(
           error: 'EVENT_NOT_FOUND',
           details: 'The event request may have been deleted or the ID is incorrect. Please refresh the page and try again.'
         });
+      }
+
+      // Value rules for edits (save-path PR-C). EVENT_PATCH_VALIDATION=shadow
+      // (default) only logs; =enforce refuses the save. Cross-field rules use the
+      // saved event for the side that isn't being sent. See
+      // server/utils/event-patch-validation.ts.
+      const patchMode = patchValidationMode();
+      if (patchMode !== 'off') {
+        let patchIssues: PatchIssue[] = [];
+        try {
+          patchIssues = eventPatchIssues(updates, originalEvent as Record<string, unknown>);
+        } catch (validationError) {
+          // A bug in the checker must never block a save.
+          const detail =
+            validationError instanceof Error
+              ? `${validationError.message}${validationError.stack ? `\n${validationError.stack}` : ''}`
+              : String(validationError);
+          logger.warn(`[PATCH /:id] PATCH VALIDATION threw (ignored): ${detail}`);
+        }
+        if (patchIssues.length > 0) {
+          logger.warn(
+            `[PATCH /:id] PATCH VALIDATION (${patchMode}): event ${id} edit breaks ${patchIssues.length} rule(s): ${JSON.stringify(patchIssues)}`
+          );
+          if (patchMode === 'enforce') {
+            return res.status(400).json(patchValidationError(patchIssues));
+          }
+        }
       }
 
       // Process pickup time fields for data migration
@@ -4319,8 +4333,8 @@ router.patch('/:id/drivers', isAuthenticated, async (req, res) => {
   try {
     const eventId = parseInt(req.params.id);
     const {
-      assignedDriverIds,
-      tentativeDriverIds,
+      assignedDriverIds: rawAssignedDriverIds,
+      tentativeDriverIds: rawTentativeDriverIds,
       driverPickupTime,
       driverNotes,
       driversArranged,
@@ -4331,6 +4345,21 @@ router.patch('/:id/drivers', isAuthenticated, async (req, res) => {
       vanDriverNotes,
       isDhlVan,
     } = req.body;
+
+    // Driver IDs: trimmed, blanks dropped, duplicates removed; a non-list is
+    // refused (EF-21). Undefined means "not sent".
+    let assignedDriverIds: string[] | undefined;
+    let tentativeDriverIds: string[] | undefined;
+    for (const [raw, label] of [
+      [rawAssignedDriverIds, 'assignedDriverIds'],
+      [rawTentativeDriverIds, 'tentativeDriverIds'],
+    ] as const) {
+      if (raw === undefined) continue;
+      const parsed = normalizeIdList(raw, label);
+      if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+      if (label === 'assignedDriverIds') assignedDriverIds = parsed.value;
+      else tentativeDriverIds = parsed.value;
+    }
 
     // Validate that the event exists first
     const existingEvent = await storage.getEventRequestById(eventId);
@@ -5051,6 +5080,14 @@ router.patch('/:id/recipients', isAuthenticated, async (req, res) => {
       return res.status(403).json({ error: 'Insufficient permissions to assign recipients' });
     }
 
+    // Recipient IDs trimmed / de-duplicated; allocations need a recipient and
+    // a whole, non-negative count, with no recipient listed twice (EF-23).
+    const parsedIds = assignedRecipientIds !== undefined ? normalizeIdList(assignedRecipientIds, 'assignedRecipientIds') : undefined;
+    if (parsedIds && !parsedIds.ok) return res.status(400).json({ error: parsedIds.error });
+    const parsedAllocations =
+      recipientAllocations !== undefined ? normalizeRecipientAllocations(recipientAllocations) : undefined;
+    if (parsedAllocations && !parsedAllocations.ok) return res.status(400).json({ error: parsedAllocations.error });
+
     // Validate that the event exists
     const existingEvent = await storage.getEventRequestById(eventId);
     if (!existingEvent) {
@@ -5062,14 +5099,11 @@ router.patch('/:id/recipients', isAuthenticated, async (req, res) => {
       updatedAt: new Date(),
     };
 
-    // Update assignedRecipientIds if provided
-    if (assignedRecipientIds !== undefined) {
-      updateData.assignedRecipientIds = assignedRecipientIds || [];
+    if (parsedIds) {
+      updateData.assignedRecipientIds = parsedIds.value;
     }
-
-    // Update recipientAllocations if provided
-    if (recipientAllocations !== undefined) {
-      updateData.recipientAllocations = recipientAllocations || [];
+    if (parsedAllocations) {
+      updateData.recipientAllocations = parsedAllocations.value;
     }
 
     // Update the event with recipient assignment
