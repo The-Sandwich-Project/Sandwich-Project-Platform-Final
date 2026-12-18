@@ -10,6 +10,12 @@ import {
 import { upload } from '../../middleware/uploads';
 import { QueryOptimizer } from '../../performance/query-optimizer';
 import { insertSandwichCollectionSchema } from '@shared/schema';
+import {
+  DUPLICATE_COLLECTION_CODE,
+  collectionEntryTotal,
+  invalidCollectionCount,
+  isLikelyDuplicateCollection,
+} from '@shared/collection-checks';
 import historicalImportRouter from './historical-import';
 import { logger } from '../../utils/production-safe-logger';
 import { onboardingService } from '../../services/onboarding-service';
@@ -350,8 +356,38 @@ collectionsRouter.post(
         }
       }
 
+      const badCount = invalidCollectionCount(processedBody);
+      if (badCount) {
+        return res.status(400).json({
+          message: 'Sandwich counts must be whole numbers, 0 or more',
+          field: badCount,
+        });
+      }
+
       const collectionData =
         insertSandwichCollectionSchema.parse(processedBody);
+
+      // The same host, day and counts already logged? Ask before saving it twice
+      // (the form resends with confirmDuplicate: true if the person says yes).
+      if (req.body.confirmDuplicate !== true) {
+        const existing = (await storage.getAllSandwichCollections()).find((c) =>
+          isLikelyDuplicateCollection(collectionData as any, c as any)
+        );
+        if (existing) {
+          return res.status(409).json({
+            code: DUPLICATE_COLLECTION_CODE,
+            message: 'This collection looks like it was already logged',
+            existing: {
+              id: existing.id,
+              collectionDate: existing.collectionDate,
+              hostName: existing.hostName,
+              total: collectionEntryTotal(existing as any),
+              createdByName: existing.createdByName,
+              submittedAt: existing.submittedAt,
+            },
+          });
+        }
+      }
 
       // Add user attribution to the collection
       const user = req.user || req.session?.user;
@@ -1063,6 +1099,14 @@ collectionsRouter.patch(
         return res.status(400).json({ message: 'No updates provided' });
       }
 
+      const badCount = invalidCollectionCount(updates);
+      if (badCount) {
+        return res.status(400).json({
+          message: 'Sandwich counts must be whole numbers, 0 or more',
+          field: badCount,
+        });
+      }
+
       let updatedCount = 0;
       const errors = [];
 
@@ -1211,6 +1255,13 @@ collectionsRouter.put(
     try {
       const id = parseInt(req.params.id);
       const updates = req.body;
+      const badCount = updates && typeof updates === 'object' ? invalidCollectionCount(updates) : null;
+      if (badCount) {
+        return res.status(400).json({
+          message: 'Sandwich counts must be whole numbers, 0 or more',
+          field: badCount,
+        });
+      }
       const collection = await storage.updateSandwichCollection(id, updates);
       if (!collection) {
         return res.status(404).json({ message: 'Collection not found' });
@@ -1337,6 +1388,13 @@ collectionsRouter.patch(
       }
 
       const updates = req.body;
+      const badCount = updates && typeof updates === 'object' ? invalidCollectionCount(updates) : null;
+      if (badCount) {
+        return res.status(400).json({
+          message: 'Sandwich counts must be whole numbers, 0 or more',
+          field: badCount,
+        });
+      }
       const collection = await storage.updateSandwichCollection(id, updates);
       if (!collection) {
         return res.status(404).json({ message: 'Collection not found' });

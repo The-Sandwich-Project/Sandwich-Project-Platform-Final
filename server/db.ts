@@ -6,6 +6,12 @@ import * as schema from '@shared/schema';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { createSqlClient, getPgPool, isNeonDatabaseUrl } from './sql-client';
+import {
+  compileQuery,
+  createNeonExecute,
+  toExecuteResult,
+  type NeonQueryFn,
+} from './db-execute';
 import { logger } from './utils/production-safe-logger';
 import {
   getDatabaseUrl,
@@ -79,36 +85,63 @@ const db: DB = useNeonDriver
       logger: false,
     }) as unknown as DB);
 
+// Raw `db.execute(...)` returns the same thing on both drivers: an array of
+// rows that also has `.rows` and `.rowCount` (see server/db-execute.ts).
 if (useNeonDriver) {
-  // Preserve the legacy raw-query helper used by existing callers.
-  (db as any).execute = async (query: any) => {
-    return await (sqlClient as any)(query);
-  };
+  // The raw Neon client only takes SQL text. Passing it a Drizzle sql`` object
+  // sent an empty query, so compile first.
+  (db as any).execute = createNeonExecute(
+    pgDialect,
+    sqlClient as unknown as NeonQueryFn
+  );
 } else {
-  // node-postgres returns a QueryResult ({ rows, rowCount }). Some callers
-  // read `.rows`, others treat the result as an array — support both.
+  // node-postgres returns a QueryResult ({ rows, rowCount }).
   const pgExecute = (db as any).execute.bind(db);
   (db as any).execute = async (query: any) => {
     const result =
       typeof query === 'string'
         ? await getPgPool(configuredDatabaseUrl).query(query)
         : await pgExecute(query);
-    const rows: any = [...result.rows];
-    rows.rows = result.rows;
-    rows.rowCount = result.rowCount;
-    return rows;
+    return toExecuteResult(result.rows, result.rowCount);
   };
 }
 
 /**
- * Execute a Drizzle SQL expression through Neon's parameterized query API.
- * The Neon client does not accept Drizzle SQL objects directly.
+ * Runs `fn` in a database transaction: every write in it is saved, or none is.
+ * Use it whenever one action writes more than one row or table.
+ *
+ * `db` can't do this in production: the Neon HTTP driver has no transactions.
+ * So on Neon this uses a small node-postgres pool to the same database (Neon
+ * also speaks ordinary Postgres). Its connections close after 10 seconds idle,
+ * so it doesn't keep the database awake. Elsewhere (dev) it uses `db` itself.
+ *
+ * Inside `fn`, use `tx` for every query, not `db`: `db` runs outside the
+ * transaction. Don't send email or texts inside it; send after it returns.
+ */
+let transactionDb: ReturnType<typeof drizzlePg<typeof schema>> | null = null;
+export async function withTransaction<T>(fn: (tx: DB) => Promise<T>): Promise<T> {
+  if (!useNeonDriver) {
+    return (db as any).transaction((tx: unknown) => fn(tx as DB));
+  }
+  if (!transactionDb) {
+    transactionDb = drizzlePg(
+      getPgPool(configuredDatabaseUrl, { max: 3, idleTimeoutMillis: 10_000 }),
+      { schema, logger: false }
+    );
+  }
+  return transactionDb.transaction((tx) => fn(tx as unknown as DB));
+}
+
+/**
+ * Execute a Drizzle SQL expression and return its rows, on either driver.
+ * Prefer this over `db.execute` for raw SQL. Writes that need a count should
+ * use `RETURNING` and read `.length`.
  */
 export async function executeRawSql<T extends Record<string, unknown>>(
   query: SQL
 ): Promise<T[]> {
-  const compiled = pgDialect.sqlToQuery(query);
-  return sqlClient(compiled.sql, compiled.params) as Promise<T[]>;
+  const { text, params } = compileQuery(pgDialect, query);
+  return sqlClient(text, params) as Promise<T[]>;
 }
 
 export { db, sqlClient };

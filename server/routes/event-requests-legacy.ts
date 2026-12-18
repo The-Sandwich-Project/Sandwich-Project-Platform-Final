@@ -31,7 +31,7 @@ import {
 } from '@shared/schema';
 import { PERMISSIONS } from '@shared/auth-utils';
 import { hasPermission } from '@shared/unified-auth-utils';
-import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture } from '@shared/date-utils';
+import { parseDateOnly, getTodayString, toDateOnlyString, isDateInFuture, isPlausibleYear, MIN_PLAUSIBLE_YEAR, MAX_PLAUSIBLE_YEAR } from '@shared/date-utils';
 
 /** Today through `days` days from now, as YYYY-MM-DD strings in Eastern time. */
 function upcomingDayRange(days: number): { start: string; end: string } {
@@ -54,7 +54,7 @@ import {
 } from '../utils/event-patch-validation';
 import { getEventRequestsGoogleSheetsService } from '../google-sheets-event-requests-sync';
 import { AuditLogger } from '../audit-logger';
-import { db } from '../db';
+import { db, executeRawSql } from '../db';
 import { eq, desc, and, sql, gte, lte, or, isNull, ne, isNotNull, inArray } from 'drizzle-orm';
 import { EmailNotificationService } from '../services/email-notification-service';
 import { logger } from '../middleware/logger';
@@ -109,6 +109,7 @@ import { findEventIdBySyncId, storePlanningSheetSyncId } from '../services/plann
 import { sheetGroupNameMatchesEvent, sheetGroupNameMatchesEventSql } from '../services/planning-sheet-group-name';
 import { getEffectiveEventDate, getAssignmentUrgentGaps, daysSinceSubmitted, daysUntilEventDate } from '../../shared/event-validation-utils';
 import { filterEventsByWeekScope, parseWeekScopeOffset } from '../lib/event-week-filter';
+import { mergeContactAttemptsLog } from '../../shared/contact-attempts-merge';
 import { computeEventStatusCounts, needsStatusReview, NEEDS_REVIEW_TAB } from '../../shared/event-status-counts';
 import {
   buildRowUpdatePlan,
@@ -161,6 +162,17 @@ const EVENT_REQUEST_TIMESTAMP_FIELDS = [
   'followUpOneDayDate',
   'followUpOneMonthDate',
 ];
+
+/** True when an incoming date is the value the row already holds (same instant or same day). */
+function sameDateAsStored(incoming: Date, stored: unknown): boolean {
+  if (stored === null || stored === undefined || stored === '') return false;
+  const storedDate = stored instanceof Date ? stored : new Date(String(stored));
+  if (isNaN(storedDate.getTime())) return false;
+  return (
+    incoming.getTime() === storedDate.getTime() ||
+    toDateOnlyString(incoming) === toDateOnlyString(storedDate)
+  );
+}
 
 // Helper functions for pickup time data migration
 const convertTimeToDateTime = (timeStr: string, baseDate?: Date | string): string | null => {
@@ -437,8 +449,6 @@ const validateSheetsApiKey = (req: any, res: any, next: any) => {
     logger.warn('⚠️ Google Sheets import API key validation failed', {
       hasApiKey: !!apiKey,
       apiKeyPrefix: apiKey ? `${apiKey.substring(0, 4)}...` : 'missing',
-      expectedKeyPrefix: expectedKey ? `${expectedKey.substring(0, 4)}...` : 'missing',
-      matches: apiKey === expectedKey,
       timestamp: new Date().toISOString(),
     });
     return res.status(401).json({ error: 'Invalid or missing API key' });
@@ -2327,7 +2337,7 @@ router.patch(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,
@@ -2479,6 +2489,11 @@ router.post(
         // Convert string date to proper Date object using timezone-safe utility
         // IMPORTANT: Do NOT use 'Z' suffix - it causes dates to shift by one day!
         updates.desiredEventDate = parseDateOnly(updates.desiredEventDate);
+        if (updates.desiredEventDate && !isPlausibleYear(updates.desiredEventDate)) {
+          return res.status(400).json({
+            message: `Year ${updates.desiredEventDate.getUTCFullYear()} isn't a valid date. Finish typing the full year and save again.`,
+          });
+        }
       }
 
       // CRITICAL FIX: Explicitly set status to 'scheduled' when completing event details
@@ -2600,7 +2615,7 @@ router.post(
       }
 
       // Atomically update with row-level locking using CTE to prevent race conditions
-      await db.execute(
+      await executeRawSql(
         sql`WITH locked AS (
               SELECT 
                 id,
@@ -2966,6 +2981,32 @@ router.patch(
       // Process pickup time fields for data migration
       const pickupProcessedUpdates = processPickupTimeFields(updates, originalEvent);
 
+      // Contact attempts: apply only this person's change to the saved log, so
+      // an attempt someone else logged after this page loaded isn't erased.
+      // Forms send the log they started from as contactAttemptsLogBase
+      // (shared/contact-attempts-merge.ts).
+      const contactPatch = pickupProcessedUpdates as Record<string, unknown>;
+      if (
+        Array.isArray(contactPatch.contactAttemptsLog) &&
+        Array.isArray(contactPatch.contactAttemptsLogBase)
+      ) {
+        const merged = mergeContactAttemptsLog(
+          originalEvent.contactAttemptsLog,
+          contactPatch.contactAttemptsLogBase,
+          contactPatch.contactAttemptsLog
+        );
+        if (!merged.ok) {
+          return res.status(409).json({
+            message: merged.reason,
+            code: 'CONTACT_ATTEMPTS_CHANGED',
+          });
+        }
+        contactPatch.contactAttemptsLog = merged.log;
+        contactPatch.contactAttempts = merged.contactAttempts;
+        contactPatch.lastContactAttempt = merged.lastContactAttempt;
+      }
+      delete contactPatch.contactAttemptsLogBase;
+
       // Process timestamp fields to ensure they're proper Date objects
       const processedUpdates = normalizeToolkitPatch(normalizeVanPatch(normalizeNextDayPickupPatch(normalizeAttendancePatch({ ...pickupProcessedUpdates })), originalEvent), originalEvent);
 
@@ -2989,6 +3030,12 @@ router.patch(
               logger.error(`[PATCH] Invalid date value for field ${field}:`, dateString);
               droppedFields.push({ field, reason: 'Invalid date format' });
               delete processedUpdates[field]; // Remove invalid date fields
+            } else if (!isPlausibleYear(dateValue) && !sameDateAsStored(dateValue, (originalEvent as any)[field])) {
+              // A half-typed year (0001, 0002, 0202...) from the date box.
+              // An unchanged stored value is let through so old bad rows stay editable.
+              logger.warn(`[PATCH] Rejected ${field} "${dateString}": year outside ${MIN_PLAUSIBLE_YEAR}-${MAX_PLAUSIBLE_YEAR}`);
+              droppedFields.push({ field, reason: `Year ${dateValue.getUTCFullYear()} isn't valid; finish typing the full year` });
+              delete processedUpdates[field];
             } else {
               processedUpdates[field] = dateValue;
               logger.info(`[PATCH] Converted ${field} from "${dateString}" to ${dateValue.toISOString()}`);
@@ -3548,6 +3595,7 @@ router.put(
       // Convert timestamp fields that might come as strings to Date objects
       // (shared list — see EVENT_REQUEST_TIMESTAMP_FIELDS at the top of this file)
       const timestampFields = EVENT_REQUEST_TIMESTAMP_FIELDS;
+      const implausibleDates: Array<{ field: string; year: number }> = [];
 
       timestampFields.forEach((field) => {
         if (
@@ -3564,6 +3612,10 @@ router.put(
             if (!dateValue) {
               logger.error(`Invalid date value for field ${field}:`, dateString);
               delete processedUpdates[field]; // Remove invalid date fields
+            } else if (!isPlausibleYear(dateValue) && !sameDateAsStored(dateValue, (originalEvent as any)[field])) {
+              // A half-typed year (0001, 0002, 0202...) from the date box.
+              // An unchanged stored value is let through so old bad rows stay editable.
+              implausibleDates.push({ field, year: dateValue.getUTCFullYear() });
             } else {
               processedUpdates[field] = dateValue;
               logger.info(`Converted ${field} from "${dateString}" to ${dateValue.toISOString()}`);
@@ -3577,6 +3629,14 @@ router.put(
           processedUpdates[field] = null;
         }
       });
+
+      if (implausibleDates.length > 0) {
+        logger.warn(`[PUT /:id] Rejected event ${id}: implausible date year(s)`, implausibleDates);
+        return res.status(400).json({
+          message: `Year ${implausibleDates[0].year} isn't a valid date. Finish typing the full year and save again.`,
+          fields: implausibleDates,
+        });
+      }
 
       // Clean up phone field if it contains invalid data
       if (processedUpdates.phone) {
@@ -4160,72 +4220,9 @@ router.post(
 // Routes moved: POST /check-duplicates, GET /organizations/all, POST /organizations
 
 // Google Sheets Sync Routes - MOVED to ./event-requests/sync.ts
-// Routes moved: GET /debug/auth, POST /sync/to-sheets, POST /sync/from-sheets,
+// Routes moved: POST /sync/to-sheets, POST /sync/from-sheets,
 //               GET /sync/status, GET /sync/analyze, GET /sync/find-missing
 // NOTE: The import endpoint (/import-from-sheets) STAYS in this file - it's critical!
-
-// Get organizations catalog - aggregated data from event requests
-router.get('/orgs-catalog-test', async (req, res) => {
-  try {
-    const user = req.user;
-
-    // TEMP: Completely bypass auth for testing
-
-    // Get all event requests and aggregate by organization and contact
-    const allEventRequests = await storage.getAllEventRequests();
-
-    // Create a map to aggregate organizations and contacts
-    const organizationMap = new Map<string, any>();
-
-    allEventRequests.forEach((request) => {
-      const key = `${request.organizationName}-${request.email}`;
-
-      if (organizationMap.has(key)) {
-        const existing = organizationMap.get(key);
-        existing.totalRequests += 1;
-
-        // Update to latest request date if this one is newer
-        if (
-          new Date(request.createdAt) > new Date(existing.latestRequestDate)
-        ) {
-          existing.latestRequestDate = request.createdAt;
-          existing.status = request.status;
-        }
-
-        // If any request has been contacted, update status
-        if (request.contactedAt && existing.status === 'new') {
-          existing.status = 'contacted';
-        }
-      } else {
-        organizationMap.set(key, {
-          organizationName: request.organizationName,
-          firstName: request.firstName,
-          lastName: request.lastName,
-          email: request.email,
-          phone: request.phone,
-          department: request.department,
-          latestRequestDate: request.createdAt,
-          totalRequests: 1,
-          status: request.contactedAt ? 'contacted' : request.status,
-        });
-      }
-    });
-
-    // Convert map to array
-    const organizations = Array.from(organizationMap.values());
-
-    logActivity(
-      req,
-      res,
-      PERMISSIONS.ORGANIZATIONS_VIEW,
-      `Retrieved organizations catalog: ${organizations.length} organizations`
-    );
-    res.json(organizations);
-  } catch (error) {
-    logger.error('Error fetching organizations catalog:', error);
-    res.status(500).json({ message: 'Failed to fetch organizations catalog' });
-  }
-});
 
 // Mark follow-up as completed for an event
 router.patch(

@@ -15,7 +15,7 @@ import { MobileShell } from '../components/mobile-shell';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { apiRequest } from '@/lib/queryClient';
+import { submitCollection, DuplicateCollectionNotSaved } from '@/lib/collection-submit';
 
 import { usePageSession } from '@/hooks/usePageSession';
 interface Host {
@@ -85,7 +85,7 @@ export function MobileCollectionEntry() {
       individualSandwiches: number;
       collectionDate: string;
     }) => {
-      return apiRequest('POST', '/api/sandwich-collections', data);
+      return submitCollection(data);
     },
     onSuccess: () => {
       toast({
@@ -103,6 +103,10 @@ export function MobileCollectionEntry() {
       navigate('/collections');
     },
     onError: (error: any) => {
+      if (error instanceof DuplicateCollectionNotSaved) {
+        toast({ title: 'Not saved', description: 'That collection was already logged.' });
+        return;
+      }
       toast({
         title: 'Failed to log collection',
         description: error.message || 'Please try again',

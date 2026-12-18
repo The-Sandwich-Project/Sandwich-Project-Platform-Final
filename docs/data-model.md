@@ -312,7 +312,7 @@ erDiagram
     hosts ||--o{ drivers : "host_id (no FK)"
     hosts ||--o{ volunteers : "host_id (no FK)"
     drivers ||--o{ driver_vehicles : "driver_id (no FK)"
-    users ||--o{ event_volunteers : "volunteer_user_id (no FK)"
+    users ||--o{ event_volunteers : "volunteer_user_id (FK, set null)"
     recipients ||--o{ recipient_tsp_contacts : "recipient_id"
     users ||--o{ recipients : "tsp_contact_user_id (no FK)"
 ```
@@ -399,10 +399,10 @@ reminders"). Timing rules: `server/services/event-alerts/rules.ts`. Runner:
 
 ```mermaid
 erDiagram
-    event_requests ||--o{ event_check_in_reminders : "event_request_id (no FK yet)"
-    users ||--o{ event_check_in_reminders : "user_id (no FK yet)"
-    event_requests ||--o{ event_reminder_snoozes : "event_request_id (no FK yet)"
-    users ||--o{ event_reminder_snoozes : "user_id (no FK yet)"
+    event_requests ||--o{ event_check_in_reminders : "event_request_id (FK, cascade)"
+    users ||--o{ event_check_in_reminders : "user_id (FK, cascade)"
+    event_requests ||--o{ event_reminder_snoozes : "event_request_id (FK, cascade)"
+    users ||--o{ event_reminder_snoozes : "user_id (FK, cascade)"
     users ||--o{ event_alert_digest_sends : "user_id (FK, cascade)"
 
     event_check_in_reminders {
@@ -440,9 +440,10 @@ Sheet sync or cron jobs (which do bump `updated_at`). New events default to
 `npm run alerts:backfill` (dry run first); until then the alert falls back to
 `updated_at`.
 
-Both tables predate the schema rules: their `event_request_id` / `user_id`
-links have no foreign keys yet (listed in the baseline). Adding them needs a
-cleanup of orphaned rows first, so it's left for its own PR.
+Both tables' `event_request_id` / `user_id` links are foreign keys with
+`ON DELETE CASCADE` (`migrations/20261213_event_domain_foreign_keys.sql`):
+an alert's state means nothing without its event or its person. See
+section 10 for the rest of the event tables.
 
 ---
 
@@ -595,6 +596,231 @@ erDiagram
 | `work_log_pay_events` | One thing that happened to a pay run | The audit trail: created, approved, reopened, each report delivery attempt (sent or failed, with the error), and each payment record (initiated, paid, issue, reset) with who recorded it, the date it says it happened and the source note. Append-only. |
 | `work_log_timers` | A running "Start work" stopwatch | Exists while running or paused. Paused time is excluded from the elapsed total. Stopping it turns the tracked time into a `work_logs` row and removes the timer in one statement. |
 
+---
+
+## 10. Event requests and their child tables
+
+`event_requests` is the main table: one row per request from a group. The
+tables below hang off it. Links are foreign keys
+(`migrations/20261213_event_domain_foreign_keys.sql` and earlier ones), each
+with a deliberate delete rule:
+
+- **CASCADE** for rows that mean nothing without their event or person
+  (signups, "can't help" marks, alert state, edit locks).
+- **SET NULL** for rows worth keeping on their own (a collection keeps its
+  count, a reply keeps its text, a reminder or signup keeps the typed name).
+- **RESTRICT** for history (comments, post-event notes, edit revisions):
+  a user who wrote any of these can't be deleted; deactivate them instead.
+
+Events are normally soft-deleted (`deleted_at`), so the event-side delete
+rules only matter for a hard delete.
+
+```mermaid
+erDiagram
+    event_requests ||--o{ event_volunteers : "event_request_id (cascade)"
+    users ||--o{ event_volunteers : "volunteer_user_id (set null)"
+    event_requests ||--o{ event_volunteer_declines : "event_request_id (cascade)"
+    users ||--o{ event_volunteer_declines : "volunteer_user_id (cascade)"
+    event_requests ||--o{ event_reminders : "event_request_id (cascade)"
+    users ||--o{ event_reminders : "assigned_to_user_id (set null)"
+    event_requests ||--o{ sandwich_collections : "event_request_id (set null)"
+    event_requests ||--o{ event_collaboration_comments : "event_request_id (cascade)"
+    users ||--o{ event_collaboration_comments : "user_id (restrict)"
+    event_collaboration_comments ||--o{ event_collaboration_comments : "parent_comment_id (set null)"
+    event_collaboration_comments ||--o{ event_collaboration_comment_likes : "comment_id (cascade)"
+    users ||--o{ event_collaboration_comment_likes : "user_id (cascade)"
+    event_requests ||--o{ event_post_event_notes : "event_request_id (cascade)"
+    users ||--o{ event_post_event_notes : "user_id (restrict)"
+    event_requests ||--o{ event_field_locks : "event_request_id (cascade)"
+    users ||--o{ event_field_locks : "locked_by (cascade)"
+    event_requests ||--o{ event_edit_revisions : "event_request_id (cascade)"
+    users ||--o{ event_edit_revisions : "changed_by (restrict)"
+    event_requests ||--o{ proposed_sheet_changes : "event_request_id (cascade)"
+    event_requests ||--o{ tsp_contact_followups : "event_request_id (cascade)"
+    users ||--o{ tsp_contact_followups : "tsp_contact_user_id (cascade)"
+    event_requests ||--o{ email_logs : "event_id (set null)"
+    users ||--o{ email_logs : "sent_by (set null)"
+```
+
+| Table | One row is | Notes |
+|---|---|---|
+| `event_requests` | One event request from a group | `status` has a CHECK limiting it to the values in `EVENT_STATUSES` (`shared/event-status-workflow.ts`). It limits values only: staff can still move any event to any status. Many `*_by` columns (`declined_by`, `deleted_by`, ...) hold user ids with no FK yet: rule 4 needs them renamed to `*_by_id` first, and the completed-event "Recorded By" box writes typed names into `actual_sandwich_count_recorded_by`. `assigned_*_ids` arrays and `assigned_van_driver_id` mix ids from several tables, so they can't be FKs (see section 2). |
+| `event_volunteers` | One person signed up for one role at one event (Volunteer Hub) | `volunteer_name` / `volunteer_email` keep who it was if the user link is cleared. |
+| `event_volunteer_declines` | One person saying they can't help with one event | So coordinators don't ask them again. Unique per event + person. |
+| `event_reminders` | One follow-up to-do on an event | Older to-do list; no rows in production as of 2026-12-08. `completed_by` / `created_by` are legacy `*_by` columns with no FK. |
+| `event_collaboration_comments` | One team comment on an event | `parent_comment_id` makes it a reply. Deleting a comment keeps its replies as top-level comments. |
+| `event_collaboration_comment_likes` | One person's like on one comment | Unique per comment + person. |
+| `event_post_event_notes` | One retrospective note on a completed event | Separate from comments (no replies or likes). |
+| `event_field_locks` | One person currently editing one field of an event | Expires after a few minutes; stops two people overwriting each other. |
+| `event_edit_revisions` | One field change on an event | Old and new value, who changed it, when. |
+| `proposed_sheet_changes` | One change the app wants to write to a Google Sheet | Waits for a person to approve it before it's written. `proposed_by` / `reviewed_by` are legacy `*_by` names (FK, no delete rule yet). |
+| `tsp_contact_followups` | One follow-up reminder sent to an event's TSP contact | Approaching-event and toolkit follow-ups; unique per event + contact + type. |
+| `email_logs` | One email a team member sent to an event's contact from one of their saved templates | Written by `server/routes/user-email-templates.ts`. Subject, body and recipient as sent. `sent_by` is a legacy `*_by` name. |
+
 ## Application settings
 
 The `app_settings` table stores application-wide key–value settings such as the annual sandwich goal. The setting key is the primary key. Each row records its most recent update time and editor.
+
+## 11. Other tables (reference)
+
+Every table in `shared/schema.ts` that isn't covered above, with what one row is. Most predate the schema rules, so their links to `users` and to each other live in app code (bare `*_by` / `user_id` text columns with no foreign key); `scripts/schema-integrity-baseline.json` lists those gaps. Read the table's definition in `shared/schema.ts` before relying on a column.
+
+### System and infrastructure
+
+| Table | One row is |
+|---|---|
+| `_migrations` | A migration file that has been run (`server/migrate.ts`). Never drop it: `db:push` would empty it and every migration would run again |
+| `sessions` | A signed-in browser session (`connect-pg-simple`; `sid`, `sess`, `expire`) |
+| `password_reset_tokens` | A password-reset or first-password link: the token, who it's for, when it expires and when it was used |
+| `api_keys` | A key an outside app uses to call the API: a hash of the key, its first characters, permissions, expiry |
+| `feature_flags` | A feature switch: on/off, or on for listed users, roles or a percentage |
+| `audit_logs` | One recorded change: action, table, record id, old and new values (JSON text), who and when |
+| `user_activity_logs` | One thing a user did in the app (page view, feature used, search), for usage analytics |
+| `application_error_logs` | A server-side error (SMS, integrations, cron jobs, API), with severity and whether it was emailed |
+| `client_error_logs` | A crash caught by the React error boundary: message, stack, page and user, and whether it was emailed |
+| `user_issue_reports` | A "Report a problem" submission: what the user was doing, expected and actual result, page and record |
+| `search_analytics` | One SmartSearch query: the text, result count, whether a result was clicked, time taken |
+| `imported_external_ids` | An external id (e.g. a Google Sheet row id) that has ever been imported, so it's never imported again even if the record is deleted |
+
+### Messaging and chat
+
+The app has grown several separate messaging systems; each table belongs to one of them.
+
+| Table | One row is |
+|---|---|
+| `conversations` | A conversation: direct, group or channel |
+| `conversation_participants` | A user's membership in a conversation, with when they last read it |
+| `messages` | A message in a conversation, optionally tied to a record (`context_type` / `context_id`), with edit, delete and reply fields |
+| `message_recipients` | A message's delivery to one recipient, for read tracking |
+| `message_likes` | A user liking a message |
+| `chat_messages` | A message in one of the fixed team chat channels (`general`, `core-team`, `host`, `driver`, `recipient`) |
+| `chat_message_likes` | A user liking a chat message |
+| `chat_message_reads` | A user having read a chat message |
+| `instant_messages` | A one-to-one direct message |
+| `instant_message_likes` | An emoji reaction to a direct message |
+| `email_messages` | A message in the in-app, inbox-style mail: sender, recipient, subject, read/starred/archived/trashed/draft flags, optional related record |
+| `email_drafts` | A saved draft of an in-app mail message |
+| `stream_users` | A user's Stream Chat identity (Stream's user id and token) |
+| `stream_channels` | A user's access to a Stream Chat channel, with its folder and last-read time |
+| `stream_messages` | This app's metadata on a Stream Chat message for one user (starred, draft, folder) |
+| `stream_threads` | A Stream Chat thread: title, participants, reply count |
+| `kudos_tracking` | Kudos one user sent another for a project or task (kept so the same kudos isn't sent twice) |
+
+### Activities (threaded work items)
+
+| Table | One row is |
+|---|---|
+| `activities` | A task, event, project, collection, message or kudos as one threaded item; replies point at their parent (`parent_id`, `root_id`) |
+| `activity_participants` | A user's role on an activity (assignee, follower, mentioned, creator) and when they last read it |
+| `activity_reactions` | A reaction (like, celebrate, helpful, …) to an activity |
+| `activity_attachments` | A file attached to an activity |
+
+### Notifications
+
+| Table | One row is |
+|---|---|
+| `notifications` | An in-app notification for one user: title, message, priority, read/archived, link to the related record |
+| `notification_preferences` | A user's delivery settings for one notification category or type: channels, frequency, quiet hours |
+| `notification_rules` | A rule for when and how a kind of notification is delivered (batching, quiet hours, daily limits) |
+| `notification_history` | One delivery attempt of a notification on one channel, and what the user did with it (opened, clicked, dismissed) |
+| `notification_action_history` | An action a user took from a notification (approve, decline, mark complete, …), its result and any undo |
+| `notification_analytics` | Delivery and engagement totals for one period, category, type and channel |
+| `notification_ab_tests` | An A/B test of notification timing, content or channel |
+| `user_notification_patterns` | A user's learned activity pattern (active hours and days, response time, preferred channels) |
+| `alert_requests` | A user's request for a new kind of alert, with an admin's review |
+| `announcements` | A banner announcement with a start and end date |
+| `dismissed_announcements` | A user having dismissed a one-time announcement or popup |
+| `tsp_contact_followups` | An automated reminder sent to an event's TSP contact, kept so the same reminder isn't sent twice |
+
+### Email templates and logs
+
+| Table | One row is |
+|---|---|
+| `email_template_sections` | One editable text section (greeting, intro, closing, …) of an HTML email template, with its default and current text |
+| `user_email_templates` | A user's own subject and body for the new-organization and returning-contact emails |
+| `email_logs` | An email sent from the event email composer: event, sender, recipient, subject, body, template |
+
+### Projects, tasks and the team board
+
+| Table | One row is |
+|---|---|
+| `projects` | A project: status, priority, category, assignees, dates, progress, budget |
+| `archived_projects` | A completed project that was archived |
+| `project_assignments` | A person on a project, as owner or support |
+| `project_tasks` | A task, inside a project or standalone: status, priority, assignees, due date |
+| `task_assignments` | A person assigned to a project task, as assignee or reviewer |
+| `task_completions` | A person marking a task done, with optional notes |
+| `project_comments` | A comment or update on a project |
+| `project_documents` | A file uploaded to a project |
+| `team_board_items` | A post on the team bulletin board (task, note or idea), with assignees and status |
+| `team_board_assignments` | A person assigned to a team board item |
+| `team_board_comments` | A comment on a team board item |
+| `team_board_item_likes` | A user liking a team board item |
+| `team_board_item_categories` | A team board item being in a category (item–category link) |
+| `holding_zone_categories` | A category for team board items |
+
+### Meetings and committees
+
+| Table | One row is |
+|---|---|
+| `meetings` | A meeting (weekly, committee, core group, …): date, time, location, status |
+| `agenda_items` | An item submitted for a meeting's agenda, in a section, with approval status |
+| `compiled_agendas` | A meeting's assembled agenda: sections with their items, items deferred to next time |
+| `agenda_sections` | One section of a compiled agenda and its items |
+| `meeting_projects` | A project on a meeting's agenda: discussion points, decisions, outcome |
+| `meeting_notes` | A note taken for a meeting, optionally about a project, optionally turned into a task |
+| `meeting_minutes` | Uploaded or written minutes of a meeting, by committee |
+| `committees` | A committee (Marketing, Grant, …) |
+| `committee_memberships` | A user's membership of a committee and their role in it |
+| `availability_slots` | A time range a team member marked as available or unavailable |
+
+### Documents, files and resources
+
+| Table | One row is |
+|---|---|
+| `documents` | An uploaded document, by category |
+| `document_permissions` | One user's access (view, download, edit, admin) to one document, optionally expiring |
+| `document_access_logs` | One view, download, upload, delete or share of a document |
+| `confidential_documents` | A sensitive document only the listed email addresses can open |
+| `dashboard_documents` | A document chosen to show on the dashboard, and its position |
+| `hosted_files` | A downloadable file (toolkit, forms, guides), with a download count |
+| `host_resources` | A document, image or link offered to hosts |
+| `resources` | An entry in the Resources page: a file, link or Google Drive item, with pinning and usage counts |
+| `resource_tags` | A tag for resources |
+| `resource_tag_assignments` | A tag on a resource (resource–tag link) |
+| `user_resource_favorites` | A user's favorite resource |
+| `drive_links` | A link to a Google Drive item, with its icon |
+| `google_sheets` | A Google Sheet registered in the app, with its embed and direct links |
+| `promotion_graphics` | A social media graphic for hosts and volunteers to share, with when to use it |
+
+### Organizations and outreach
+
+| Table | One row is |
+|---|---|
+| `organizations` | A known organization (with department), its alternate names, addresses and email domains, for duplicate detection |
+| `organization_engagement_scores` | An organization's engagement score and its parts (frequency, recency, volume, completion, consistency) |
+| `ambassador_candidates` | An organization being considered as an ambassador, with outreach status and follow-ups |
+
+### Collections, reports and planning
+
+| Table | One row is |
+|---|---|
+| `authoritative_weekly_collections` | One location's sandwich total for one week, imported from the historical Excel tracker (2020–2025) |
+| `weekly_reports` | A weekly sandwich count report: week ending, count, notes |
+| `impact_reports` | A generated monthly, quarterly, annual or custom impact report: period, summary, full text, metrics |
+| `user_collection_favorites` | A user starring a sandwich collection entry |
+| `cooler_types` | A kind of cooler (e.g. "Large rolling cooler") |
+| `cooler_inventory` | A count of one cooler type at one host home, as last reported |
+| `expenses` | An expense with its receipt, for an event, a project or general use |
+| `wishlist_suggestions` | A suggested Amazon wishlist item and its review |
+| `yearly_calendar_items` | A planning item on the yearly calendar for a month, optionally with dates |
+| `tracked_calendar_items` | A dated item to plan around, such as a school break or holiday |
+
+### Feedback and onboarding
+
+| Table | One row is |
+|---|---|
+| `suggestions` | A suggestion or feature request from a user, with status and votes |
+| `suggestion_responses` | A reply on a suggestion, from an admin or the submitter (or an internal admin note) |
+| `onboarding_challenges` | An onboarding challenge (a feature to try) and its points |
+| `onboarding_progress` | A user having completed an onboarding challenge |

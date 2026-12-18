@@ -255,9 +255,11 @@ export function normalizeSheetDate(raw: unknown): string | null {
 
 export interface ParsedStaffing {
   /**
-   * `names` includes names written under VD. The push writes the event's
-   * drivers as "VD: ..." on van events, so VD names ARE drivers.
-   * `vanNames` is just the VD ones; `plainListed` is whether a plain "D" appeared.
+   * Regular drivers only: `listed`, `names`, `slots`, `open`, `emptySlots` and
+   * `countStated` count plain "D" (and "V/D") entries. The van driver is a
+   * separate need (shared/driver-coverage.ts): a "VD" entry only sets `van`
+   * (a van driver is needed) and `vanNames` (who drives it), never a regular
+   * driver slot. `plainListed` is the same as `listed`, kept for callers.
    */
   driver: { listed: boolean; names: string[]; van: boolean; vanNames: string[]; plainListed: boolean; slots: number; open: number; emptySlots: number; countStated: boolean };
   /** Always empty: "S" is read as a volunteer. Kept so callers' shapes don't change. */
@@ -425,6 +427,13 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
   // so it can't be trusted to state the count exactly.
   const legacySlots = { driver: false, volunteer: false };
   for (const seg of merged) {
+    // The van driver is its own need, separate from regular drivers: a VD
+    // entry only sets the van fields and never counts as a driver slot.
+    if (seg.van) {
+      out.driver.van = true;
+      out.driver.vanNames.push(...seg.names);
+      continue;
+    }
     for (const role of rolesOf(seg)) {
       const r = out[role];
       r.listed = true;
@@ -434,21 +443,19 @@ export function parsePlanningStaffing(raw: unknown): ParsedStaffing {
       if (seg.colon && (seg.names.length === 0 || /\d\s*$/.test(seg.head))) legacySlots[role] = true;
       if (seg.openNumbered) r.countStated = true;
       r.names.push(...seg.names);
-      if (role === 'driver') {
-        if (seg.van) {
-          out.driver.van = true;
-          out.driver.vanNames.push(...seg.names);
-        } else {
-          out.driver.plainListed = true;
-        }
-      }
+      if (role === 'driver') out.driver.plainListed = true;
     }
   }
   for (const role of ['driver', 'volunteer'] as const) {
     if (legacySlots[role]) out[role].countStated = false;
   }
   // A code with nothing at all (a label merged away) still means the role is listed.
-  for (const seg of segments) for (const role of rolesOf(seg)) out[role].listed = true;
+  // "D: (VD: Luz)" is a label for the van driver, so it lists no regular driver.
+  for (const [i, seg] of segments.entries()) {
+    const labelsVan = !merged.includes(seg) && !!segments[i + 1]?.van;
+    if (seg.van || labelsVan) out.driver.van = true;
+    else for (const role of rolesOf(seg)) out[role].listed = true;
+  }
   return out;
 }
 
@@ -831,7 +838,7 @@ export function buildRowUpdatePlan(
   // A blank Staffing cell means "not filled in", so leave staffing alone.
   const staffingCell = staffingCellOf(row);
   const staffingRead = clean(staffingCell) ? parsePlanningStaffing(staffingCell) : null;
-  if (staffingRead && !staffingRead.driver.listed && !staffingRead.volunteer.listed) {
+  if (staffingRead && !staffingRead.driver.listed && !staffingRead.driver.van && !staffingRead.volunteer.listed) {
     // Something is in the cell but no role code could be read from it. Never
     // treat that as "roles removed": leave staffing alone and say so.
     notes.push(
@@ -861,6 +868,16 @@ export function buildRowUpdatePlan(
       if (!sheet.listed) {
         // Role was taken off the sheet (only trusted when the whole cell was read).
         if (partlyUnread) continue;
+        // A cell that names only the van ("VD", "VD: Sam", "V: Ann, VD") says
+        // nothing about regular drivers: older pushes wrote a van event's
+        // drivers under VD, so a missing "D" there doesn't mean "no drivers".
+        // Leave the app's regular drivers alone.
+        if (role === 'driver' && staffing.driver.van) {
+          if (appIds.length || appNeeded) {
+            notes.push('The staffing cell lists only a van driver, so the regular drivers in the app were left alone. Add "D: name" (or D1 for an open spot) to change them from the sheet.');
+          }
+          continue;
+        }
         newIds = [];
         newNeeded = 0;
       } else {
@@ -1049,9 +1066,13 @@ export function buildRowUpdatePlan(
     // skip it, and the next push would blank both cells).
     const sheetWantsVan = !!sheetTime || (!!jCell && /refrig|transport/i.test(jCell));
     if (sheetWantsVan && event.vanDriverNeeded !== true) {
-      changes.push({ field: 'vanDriverNeeded', label: 'Van needed', from: 'No', to: 'Yes', kind: 'update' });
-      set('vanDriverNeeded', 'vanDriverNeeded', true);
-      // Saving the van time or purpose alone also marks the van needed.
+      // Not offered twice when the Staffing cell's VD already offered it.
+      if (!updatesByField.vanDriverNeeded) {
+        changes.push({ field: 'vanDriverNeeded', label: 'Van needed', from: 'No', to: 'Yes', kind: 'update' });
+        set('vanDriverNeeded', 'vanDriverNeeded', true);
+      }
+      // Saving the van time or purpose alone also marks the van needed, even
+      // when the "van needed" change itself is declined.
       if (updatesByField.vanTimeOverride) updatesByField.vanTimeOverride.vanDriverNeeded = true;
       if (updatesByField.vanNeededFor) updatesByField.vanNeededFor.vanDriverNeeded = true;
     }

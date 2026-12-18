@@ -25,6 +25,7 @@ The app runs on a single port — Express serves both the API and the Vite-built
 
 ## Database
 - **Production**: Neon Postgres. **Dev**: Replit's built-in Postgres (host `helium`, supplied as `DATABASE_URL` in the workspace; `DEV_DATABASE_URL` is not set)
+- **Transactions**: `db` can't run them in production (Neon HTTP driver). When one action writes more than one row or table, use `withTransaction(async (tx) => ...)` from `server/db.ts` and run every query in it through `tx`; it opens a small node-postgres pool to the same database. Send email/texts after it returns, not inside. Example: `server/services/volunteer-hub-writes.ts`
 - **Driver**: `server/sql-client.ts` picks it by host — Neon hosts (`*.neon.tech`) use the Neon HTTP driver; anything else (e.g. `helium`) uses node-postgres. The Neon HTTP driver cannot talk to plain Postgres; when it was used against `helium`, every query failed and storage silently fell back to in-memory (`server/storage-wrapper.ts`)
 - **Connection logic** is in `server/db-url.ts` — the SINGLE source of truth:
   - Production (`NODE_ENV=production`): Uses `DATABASE_URL` or `PRODUCTION_DATABASE_URL`
@@ -116,6 +117,8 @@ Fallback for legacy records: `group1Count + group2Count`
 
 Centralized calculation utilities: `client/src/lib/analytics-utils.ts`
 
+Counts can't be negative or fractional (create, edit and batch edit all check with `invalidCollectionCount()` in `shared/collection-checks.ts`). A new entry with the same host, day and counts as one already logged gets a 409 `POSSIBLE_DUPLICATE_COLLECTION`; the forms ask "Save it again anyway?" and resend with `confirmDuplicate: true` (`submitCollection()` in `client/src/lib/collection-submit.ts`, use it for any new form that logs collections).
+
 ### Volunteer Event Hub
 Intended to replace SignupGenius. Volunteers browse events and sign up for roles (driver, speaker, general). Events must have `showOnVolunteerHub = true` to appear. Coordinator approves signups. Confirmation emails sent on signup and approval.
 
@@ -136,7 +139,7 @@ Intended to replace SignupGenius. Volunteers browse events and sign up for roles
 Boolean fields on event cards (isConfirmed, addedToOfficialSheet, showOnVolunteerHub) use a `quickToggleBoolean` function that sends `{ [field]: !currentValue }` to the PATCH endpoint. No special server logic needed.
 
 ### Driver coverage ("needs drivers")
-Every page decides "does this event still need drivers" with `getDriverCoverage()` in `shared/driver-coverage.ts` (Dashboard `/operational-stats`, the `needsDriver` list filter, Events Ops Dashboard, Driver Planning, Action Center, Missing Drivers modal, volunteer opportunities). Rules: regular drivers and the van driver are **separate needs** (a van driver or DHL van never fills a regular slot; an unfilled van slot means not covered); a **tentative** driver holds their slot (no recruiting) but doesn't fill it; self-transport needs neither. Don't hand-roll this math or add the van to `assignedDriverIds.length`. The `drivers_arranged` column is unused (no UI sets it); don't read it. The Dashboard's Need Drivers tile and staffing chips (and the list the tile opens, `readyForStaffing=true`) only count events that are *ready to staff*: scheduled, today or later, with time, address, sandwich count and types filled in (`isReadyForStaffing()` in `server/utils/staffing-ready.ts`, which reuses the missing-info alert's check).
+Every page decides "does this event still need drivers" with `getDriverCoverage()` in `shared/driver-coverage.ts` (Dashboard `/operational-stats`, the `needsDriver` list filter, Events Ops Dashboard, Driver Planning, Action Center, Missing Drivers modal, volunteer opportunities). Rules: regular drivers and the van driver are **separate needs** (a van driver or DHL van never fills a regular slot; an unfilled van slot means not covered); a **tentative** driver holds their slot (no recruiting) but doesn't fill it; self-transport needs neither. Don't hand-roll this math or add the van to `assignedDriverIds.length`. The `drivers_arranged` column is unused (no UI sets it); don't read it. Screens read the details maps (`driverDetails` / `speakerDetails` / `volunteerDetails`) before the `assigned*Ids` arrays, so the two must name the same people: `storage.updateEventRequest` and the Volunteer Hub writes update the map whenever a list is saved without it (`shared/assignment-details.ts`). A tentative person may be on both lists and keeps their map entry. A writer that bypasses storage must apply `detailsPatchForIdChanges()` itself. The Dashboard's Need Drivers tile and staffing chips (and the list the tile opens, `readyForStaffing=true`) only count events that are *ready to staff*: scheduled, today or later, with time, address, sandwich count and types filled in (`isReadyForStaffing()` in `server/utils/staffing-ready.ts`, which reuses the missing-info alert's check).
 
 ### Cron Jobs
 All in `server/services/cron-jobs.ts` (node-cron, `America/New_York`). Key jobs:
@@ -150,7 +153,7 @@ All in `server/services/cron-jobs.ts` (node-cron, `America/New_York`). Key jobs:
 - Monthly AI impact report and prediction alert; daily integration health check; Monday host-availability scrape
 - **Disabled jobs** (volunteer reminders, TSP/corporate follow-ups, event-approaching, etc.) are log-only stubs. Note: they pass `{ scheduled: false }`, but node-cron 4.x ignores that option and starts them anyway — if you restore a real body, it will run on schedule immediately.
 
-Separately, `server/background-sync-service.ts` reads the Event Requests Google Sheet into the DB every 30 minutes, except during quiet hours (11pm–6am Eastern, set in `server/config/sheet-sync-quiet-hours.ts`). Manual "sync now" works anytime, and the first run after 6am catches up (every sync reads the whole sheet).
+Separately, `server/background-sync-service.ts` reads the Event Requests Google Sheet into the DB every 30 minutes, except during quiet hours (11pm–6am Eastern, set in `server/config/sheet-sync-quiet-hours.ts`). Manual "sync now" works anytime, and the first run after 6am catches up (every sync reads the whole sheet). That sheet has no ID column and rows move, so a row number alone never says a row was already imported: a row is the same request as a stored event when it has the same organization, email and submission time (within 6 hours, to cover old timezone parsing) and the same message, and no other row still on the sheet owns that event by id (a group can send two requests a few hours apart), via `server/utils/sheet-request-identity.ts`. The sync only inserts; it never edits an imported event.
 
 ### Sending Email
 Every email goes through `server/services/email` (`sendEmail` / `sendEmailWithResult` / `sendEmailOrThrow`). Never call Twilio or any email API directly.

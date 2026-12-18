@@ -12,6 +12,7 @@ import {
 import { Calculator, Plus, HelpCircle, AlertCircle, CheckCircle, Calendar, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
+import { submitCollection, DuplicateCollectionNotSaved } from '@/lib/collection-submit';
 import {
   Tooltip,
   TooltipContent,
@@ -221,15 +222,7 @@ export default function CompactCollectionForm({
   };
 
   const submitMutation = useMutation({
-    mutationFn: async (data: any) => {
-      const response = await fetch('/api/sandwich-collections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw new Error('Failed to submit');
-      return response.json();
-    },
+    mutationFn: async (data: any) => submitCollection(data),
     onSuccess: () => {
       toast({ title: 'Collection submitted successfully!' });
       queryClient.invalidateQueries({
@@ -254,7 +247,11 @@ export default function CompactCollectionForm({
       setShowGroupBreakdown(false);
       setLocation('');
     },
-    onError: () => {
+    onError: (error) => {
+      if (error instanceof DuplicateCollectionNotSaved) {
+        toast({ title: 'Not saved', description: 'That collection was already logged.' });
+        return;
+      }
       toast({ title: 'Failed to submit collection', variant: 'destructive' });
     },
   });

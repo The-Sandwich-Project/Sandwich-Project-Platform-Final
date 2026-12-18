@@ -190,7 +190,7 @@ export function formatVanNeededForCell(
  *
  * Roles:
  * - D: Driver (regular)
- * - VD: Van Driver (special type of driver, checked before D)
+ * - VD: Van Driver (a separate need from D: never counted as a regular driver)
  * - S: Speaker
  * - V: Volunteer
  *
@@ -199,6 +199,8 @@ export function formatVanNeededForCell(
  * - "D: John, Jane, S: Bob" = Drivers assigned to John AND Jane, Speaker assigned to Bob
  * - "D:, S:" = Driver and Speaker needed but unassigned
  * - "VD: Bob Jones, V:" = Van Driver assigned to Bob, Volunteer needed but unassigned
+ * - "D: Katie, VD: Bob" = regular driver Katie AND van driver Bob. The van
+ *   driver is a separate need: a VD entry never counts as a regular driver.
  * - "" = No roles needed
  *
  * Note: When parsing, VD must be checked before D to avoid false matches.
@@ -206,7 +208,12 @@ export function formatVanNeededForCell(
  * Note: Comma-separated names within a role are preserved as a single string.
  */
 export interface StaffingInfo {
-  driver: { needed: boolean; assigned: string | null; isVanDriver: boolean; count?: number; names?: string[] };
+  /**
+   * Regular drivers. `isVanDriver` means the event also needs a van driver,
+   * a separate need written as its own "VD" entry (with `vanNames` when
+   * someone is driving the van); it never changes how the drivers are written.
+   */
+  driver: { needed: boolean; assigned: string | null; isVanDriver: boolean; count?: number; names?: string[]; vanNames?: string[] };
   speaker: { needed: boolean; assigned: string | null; count?: number; names?: string[] };
   volunteer: { needed: boolean; assigned: string | null; count?: number; names?: string[] };
 }
@@ -236,7 +243,7 @@ export function parseStaffingColumn(staffingStr: string): StaffingInfo {
   const p = parsePlanningStaffing(staffingStr);
   const joined = (names: string[]) => (names.length ? names.join(', ') : null);
   return {
-    driver: { needed: p.driver.listed, assigned: joined(p.driver.names), isVanDriver: p.driver.van },
+    driver: { needed: p.driver.listed, assigned: joined(p.driver.names), isVanDriver: p.driver.van, ...(p.driver.vanNames.length ? { vanNames: p.driver.vanNames } : {}) },
     speaker: { needed: p.speaker.listed, assigned: joined(p.speaker.names) },
     volunteer: { needed: p.volunteer.listed, assigned: joined(p.volunteer.names) },
   };
@@ -273,8 +280,13 @@ export function formatStaffingColumn(staffing: StaffingInfo): string {
     if (open > 0) parts.push(`${prefix}${open}`);
   };
 
-  // Driver or Van Driver
-  writeRole(staffing.driver.isVanDriver ? 'VD' : 'D', staffing.driver);
+  // Regular drivers, then the van driver as its own entry ("VD: Sam", or
+  // "VD1" while nobody is driving it). The van never fills a driver slot.
+  writeRole('D', staffing.driver);
+  if (staffing.driver.isVanDriver) {
+    const vanNames = staffing.driver.vanNames ?? [];
+    writeRole('VD', { needed: true, assigned: vanNames.join(', ') || null, count: Math.max(vanNames.length, 1), names: vanNames });
+  }
   // Speaker (retired role; still written for old rows that have one)
   writeRole('S', staffing.speaker);
   // Volunteer
@@ -303,18 +315,23 @@ export function staffingInfoForEvent(
     volunteersNeeded?: number | null;
     speakersNeeded?: number | null;
     vanDriverNeeded?: boolean | null;
+    isDhlVan?: boolean | null;
   },
   driverNames: string[],
-  volunteerNames: string[]
+  volunteerNames: string[],
+  /** Who drives the van: the linked van driver's name, else the typed one. */
+  vanDriverNames: string[] = []
 ): StaffingInfo {
   const volunteerCount = Math.max(e.volunteersNeeded || 0, e.speakersNeeded || 0);
   return {
     driver: {
       needed: (e.driversNeeded || 0) > 0 || driverNames.length > 0,
       assigned: driverNames.length > 0 ? driverNames.join(', ') : null,
-      isVanDriver: e.vanDriverNeeded || false,
+      // A DHL van comes with its own driver, so there's no van driver to find.
+      isVanDriver: !!e.vanDriverNeeded && !e.isDhlVan,
       count: e.driversNeeded || 0,
       names: driverNames,
+      vanNames: vanDriverNames,
     },
     speaker: { needed: false, assigned: null },
     volunteer: {
@@ -1122,10 +1139,14 @@ export class PlanningSheetSyncService {
     const staffVolunteerIds = Array.from(
       new Set([...(e.assignedVolunteerIds || []), ...(e.assignedSpeakerIds || [])].filter(Boolean))
     );
+    const linkedVanName = e.assignedVanDriverId ? (await this.getAssignedNames([e.assignedVanDriverId]))[0] : '';
+    const vanDriverName =
+      linkedVanName && linkedVanName !== 'Unknown' ? linkedVanName : (e.customVanDriverName || '').trim();
     const staffing = staffingInfoForEvent(
       e,
       driverNames,
-      staffVolunteerIds.length ? await this.getAssignedNames(staffVolunteerIds) : []
+      staffVolunteerIds.length ? await this.getAssignedNames(staffVolunteerIds) : [],
+      vanDriverName ? [vanDriverName] : []
     );
 
     // Format date with 2-digit year (M/D/YY)

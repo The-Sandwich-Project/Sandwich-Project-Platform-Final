@@ -5,16 +5,31 @@ import type { IStorage } from './storage';
 import { EventRequest, eventRequests } from '@shared/schema';
 import { AuditLogger } from './audit-logger';
 import { db } from './db';
-import { eq, sql, and } from 'drizzle-orm';
+import { eq, sql, and, gte, lte } from 'drizzle-orm';
 import { logger } from './utils/production-safe-logger';
+import {
+  isSameSubmission,
+  normalizeIdentityText,
+  rowNumberMatchIsSameRequest,
+  SAME_SUBMISSION_WINDOW_MS,
+  type IncomingRequestIdentity,
+} from './utils/sheet-request-identity';
+import { normalizePreviouslyHosted } from '@shared/previously-hosted';
 import {
   assertSheetWriteAllowed,
   SheetWriteBlockedError,
 } from './sheets-write-guard';
 import { geocodeAddress } from './utils/geocoding';
-import { detectDateFlexibility } from './utils/date-flexibility-detection';
 import { normalizeSheetStatus } from './utils/sheet-status';
 import { isDateInPast } from '@shared/date-utils';
+import {
+  assertRecognizedHeaders,
+  describeSheetSyncResult,
+  eventSheetDataRange,
+  isImportableSheetRow,
+  UNKNOWN_CONTACT_PLACEHOLDER,
+  mapEventSheetColumns,
+} from './utils/event-sheet-columns';
 
 export interface EventRequestSheetRow {
   externalId: string;
@@ -283,6 +298,25 @@ export class EventRequestsGoogleSheetsService {
   /**
    * Convert Google Sheets row to EventRequest format
    */
+  /**
+   * The ids a sheet row can be stored under. Unchanged formulas: existing events
+   * were saved under these, so changing them would re-import every row.
+   * - ownId: the sheet's id column if filled, else newStyleHash (what new rows are saved as)
+   * - newStyleHash: SHA-256 of email | submitted on | organization | name
+   * - oldStyleHash: base64 of the email only (older events; shared by every row with that email)
+   */
+  private sheetRowIds(row: EventRequestSheetRow) {
+    const normalizedEmail = (row.email || 'no-email').trim().toLowerCase();
+    const normalizedSubmittedOn = (row.submittedOn || 'no-date').trim();
+    const normalizedOrg = (row.organizationName || 'no-org').trim();
+    const normalizedName = (row.contactName || 'no-name').trim();
+    const uniqueParts = [normalizedEmail, normalizedSubmittedOn, normalizedOrg, normalizedName].join('|');
+    const oldStyleHash = `auto-${Buffer.from(normalizedEmail).toString('base64').substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`;
+    const newStyleHash = `auto-${createHash('sha256').update(uniqueParts).digest('hex').substring(0, 16)}`;
+    const ownId = row.externalId && row.externalId.trim() ? row.externalId.trim() : newStyleHash;
+    return { normalizedEmail, normalizedOrg, oldStyleHash, newStyleHash, ownId };
+  }
+
   private sheetRowToEventRequest(
     row: EventRequestSheetRow
   ): Partial<EventRequest> {
@@ -327,19 +361,13 @@ export class EventRequestsGoogleSheetsService {
         // date is in the past. Never infer 'completed' from the date: a typo
         // on the form (e.g. 2007 for 2027) would otherwise skip intake
         // entirely and land in Completed, where nobody looks for new requests.
-        if (row.desiredEventDate && row.desiredEventDate.trim()) {
-          const eventDate = new Date(row.desiredEventDate.trim());
-          if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
-            logger.warn(
-              `Sheet row ${row.rowIndex} (${row.organizationName}) has a past desired date "${row.desiredEventDate.trim()}"; importing as 'new' for intake to review`
-            );
-          }
-        }
-
+        // (The past-date warning is logged only when the row is actually
+        // created; see syncFromGoogleSheets.)
         return 'new';
       })(),
       message: row.message,
-      previouslyHosted: row.previouslyHosted,
+      // The form says Yes / No / Not Sure; store the app's values.
+      previouslyHosted: normalizePreviouslyHosted(row.previouslyHosted),
       organizationExists: row.duplicateCheck === 'Yes',
       duplicateNotes: row.notes,
       createdAt: submissionDate, // Map Google Sheet submission date to createdAt
@@ -481,6 +509,10 @@ export class EventRequestsGoogleSheetsService {
     message: string;
     updated?: number;
     created?: number;
+    /** Rows with no organization, email or name (not imported). */
+    skippedUnusable?: number;
+    /** Rows whose insert threw; retried on the next sync. */
+    failed?: number;
   }> {
     try {
       await this.ensureInitialized();
@@ -506,27 +538,35 @@ export class EventRequestsGoogleSheetsService {
 
       let rowsWithExternalId = 0;
       let rowsWithoutExternalId = 0;
+      let unusableCount = 0;
+      let failedCount = 0;
+      // Rows whose insert hit an existing external_id and was skipped without
+      // creating anything. These are the only rows that can silently go missing.
+      const droppedOnConflict: string[] = [];
+
+      // The ids each row on the sheet owns (its sheet id, else its content hash).
+      // A stored event under one of these belongs to that row, so the
+      // same-submission check below must not hand it to a different row (two
+      // real requests from one group a few hours apart). Old-style hashes are
+      // left out: they're email-only, so every row with that email shares one.
+      const claimedIdOwner = new Map<string, number | undefined>();
+      for (const sheetRow of sheetRows) {
+        if (!isImportableSheetRow(sheetRow)) continue;
+        const ids = this.sheetRowIds(sheetRow);
+        for (const id of [ids.ownId, ids.newStyleHash]) {
+          if (!claimedIdOwner.has(id)) claimedIdOwner.set(id, sheetRow.rowIndex);
+        }
+      }
 
       for (const row of sheetRows) {
-        // Normalize values for hash generation
-        const normalizedEmail = (row.email || 'no-email').trim().toLowerCase();
-        const normalizedSubmittedOn = (row.submittedOn || 'no-date').trim();
-        const normalizedOrg = (row.organizationName || 'no-org').trim();
-        const normalizedName = (row.contactName || 'no-name').trim();
-        
-        const uniqueParts = [
-          normalizedEmail,
-          normalizedSubmittedOn,
-          normalizedOrg,
-          normalizedName
-        ].join('|');
-        
-        // Generate BOTH hash formats to check for existing records
-        // Old format: base64 of EMAIL ONLY (broken but existing records have this hash format)
-        const oldStyleHash = `auto-${Buffer.from(normalizedEmail).toString('base64').substring(0, 20).replace(/[^a-zA-Z0-9]/g, '')}`;
-        // New format: SHA256 (correct - all fields contribute to uniqueness)
-        const newStyleHash = `auto-${createHash('sha256').update(uniqueParts).digest('hex').substring(0, 16)}`;
-        
+        if (!isImportableSheetRow(row)) {
+          unusableCount++;
+          logger.warn(`⚠️ Sheet row ${row.rowIndex} has no organization, email or name; not imported`);
+          continue;
+        }
+
+        const { normalizedEmail, normalizedOrg, oldStyleHash, newStyleHash } = this.sheetRowIds(row);
+
         // Use new-style hash for new records, but check for both when detecting duplicates
         if (!row.externalId || !row.externalId.trim()) {
           rowsWithoutExternalId++;
@@ -541,9 +581,6 @@ export class EventRequestsGoogleSheetsService {
         // Convert row to event request data
         const eventRequestData = this.sheetRowToEventRequest(row);
 
-        // Detect date flexibility from message text
-        const flexibilityResult = detectDateFlexibility(eventRequestData.message);
-
         // Ensure dates are valid before saving to database
         const safeCreatedAt =
           eventRequestData.createdAt &&
@@ -555,8 +592,6 @@ export class EventRequestsGoogleSheetsService {
           createdBy: 'google_sheets_sync',
           googleSheetRowId: row.rowIndex?.toString(),
           lastSyncedAt: new Date(),
-          // Auto-detect date flexibility from message (null if no clear indicator)
-          dateFlexible: flexibilityResult.dateFlexible,
           // Ensure all date fields are either valid Date objects or null
           desiredEventDate:
             eventRequestData.desiredEventDate &&
@@ -568,57 +603,67 @@ export class EventRequestsGoogleSheetsService {
           updatedAt: new Date(),
         };
 
-        // Log when flexibility is detected for visibility
-        if (flexibilityResult.dateFlexible !== null) {
-          logger.info(`📅 Date flexibility detected for ${eventRequestData.organizationName}: ${flexibilityResult.dateFlexible ? 'FLEXIBLE' : 'FIXED'} (matched: "${flexibilityResult.matchedPhrase}")`);
-        }
+        // Who sent this row and when: the sheet has no ID column, so this is
+        // what identifies a request (see server/utils/sheet-request-identity.ts).
+        const incomingIdentity: IncomingRequestIdentity = {
+          organizationName: (sanitizedData as any).organizationName,
+          email: (sanitizedData as any).email,
+          submittedAt: this.parseExcelDate(row.submittedOn, 'submission date', true),
+          externalIds: [externalIdTrimmed, oldStyleHash, newStyleHash],
+          message: (sanitizedData as any).message,
+        };
 
         try {
-          // PRIORITY 0: Google Sheet Row ID — most stable identifier since rows don't move
-          // This catches re-imports of the same row even when dates/hashes change
+          // PRIORITY 0: Google Sheet row number. Catches re-imports of the same row
+          // even when its date (and so its hash) was edited. Row numbers move and get
+          // reused, so a stored event only counts if it is this row's request.
           const rowIdStr = row.rowIndex?.toString();
+          // Set when this row's sheet row number belongs to a different request
+          // in the database (row numbers restart when the sheet is replaced).
+          let rowNumberPreviouslyUsedBy: string | null = null;
           if (rowIdStr) {
             const existingByRowId = await db
               .select({
                 id: eventRequests.id,
                 externalId: eventRequests.externalId,
                 organizationName: eventRequests.organizationName,
+                email: eventRequests.email,
+                createdAt: eventRequests.createdAt,
                 message: eventRequests.message,
               })
               .from(eventRequests)
-              .where(eq(eventRequests.googleSheetRowId, rowIdStr))
-              .limit(1);
+              .where(eq(eventRequests.googleSheetRowId, rowIdStr));
 
-            if (existingByRowId.length > 0) {
-              const existing = existingByRowId[0];
+            const existing = existingByRowId.find((candidate) =>
+              rowNumberMatchIsSameRequest(candidate, incomingIdentity)
+            );
 
-              // Guard against false matches when a NEW sheet resets row numbers.
-              // If the org names differ, this is a brand-new entry that happens to share
-              // a row index with an old entry from a previous sheet — fall through to
-              // hash-based detection so it gets created rather than silently skipped.
-              const incomingOrg = ((sanitizedData as any).organizationName || '').trim().toLowerCase();
-              const existingOrg = (existing.organizationName || '').trim().toLowerCase();
-              if (incomingOrg && existingOrg && incomingOrg !== existingOrg) {
-                logger.info(`⚠️ Row ID ${rowIdStr} matched existing entry "${existing.organizationName}" but incoming org is "${(sanitizedData as any).organizationName}" — treating as new entry`);
-                // fall through to hash-based duplicate detection below
-              } else {
-                // Same org — safe to treat as existing record, backfill message if needed
-                const sheetMessage = (sanitizedData as any).message?.trim();
-                const dbMessage = existing.message?.trim();
-                if ((!dbMessage || dbMessage === '') && sheetMessage && sheetMessage.length > 0) {
-                  try {
-                    await db
-                      .update(eventRequests)
-                      .set({ message: sheetMessage, updatedAt: new Date() })
-                      .where(eq(eventRequests.id, existing.id));
-                    logger.info(`📝 Backfilled message for event ${existing.id} (${existing.organizationName}) via row ID match`);
-                  } catch (backfillError) {
-                    logger.warn(`Failed to backfill message for event ${existing.id}: ${backfillError}`);
-                  }
+            if (existingByRowId.length > 0 && !existing) {
+              // A different organization, or the same organization submitting at a
+              // different time (e.g. a returning group's next request). Fall through
+              // to the id and submission checks so it gets created, not skipped.
+              // Routine after a sheet replacement; only worth a log line if
+              // the checks below end up creating a request.
+              rowNumberPreviouslyUsedBy = existingByRowId[0].organizationName;
+              logger.debug(`Sheet row ${rowIdStr}: row number was used by "${existingByRowId[0].organizationName}"; re-checking "${(sanitizedData as any).organizationName}" by its details`);
+            }
+            if (existing) {
+              // This row's request is already imported. Backfill the message if the event has none.
+              const sheetMessage = (sanitizedData as any).message?.trim();
+              const dbMessage = existing.message?.trim();
+              if ((!dbMessage || dbMessage === '') && sheetMessage && sheetMessage.length > 0) {
+                try {
+                  await db
+                    .update(eventRequests)
+                    .set({ message: sheetMessage, updatedAt: new Date() })
+                    .where(eq(eventRequests.id, existing.id));
+                  logger.info(`📝 Backfilled message for event ${existing.id} (${existing.organizationName}) via row ID match`);
+                } catch (backfillError) {
+                  logger.warn(`Failed to backfill message for event ${existing.id}: ${backfillError}`);
                 }
-                updatedCount++;
-                continue;
               }
+              updatedCount++;
+              continue;
             }
           }
 
@@ -691,10 +736,10 @@ export class EventRequestsGoogleSheetsService {
           const contactFirst = (sanitizedData as any).firstName?.trim().toLowerCase();
           const contactLast = (sanitizedData as any).lastName?.trim().toLowerCase();
           
-          let existingByOrgDateName: { id: number; externalId: string | null; message: string | null }[] = [];
+          let existingByOrgDateName: { id: number; externalId: string | null; organizationName: string | null; message: string | null }[] = [];
           if (normalizedOrg && desiredDate && (contactFirst || contactLast)) {
             existingByOrgDateName = await db
-              .select({ id: eventRequests.id, externalId: eventRequests.externalId, message: eventRequests.message })
+              .select({ id: eventRequests.id, externalId: eventRequests.externalId, organizationName: eventRequests.organizationName, message: eventRequests.message })
               .from(eventRequests)
               .where(
                 and(
@@ -706,13 +751,59 @@ export class EventRequestsGoogleSheetsService {
               .limit(1);
           }
 
+          // LAST: the same form submission stored under a different id, wherever its
+          // row is now. Catches a row that moved AND had its date edited (the hash
+          // changes with the date, and the row number no longer points at it).
+          let existingBySubmission: { id: number; organizationName: string | null; message: string | null }[] = [];
+          if (
+            existingByHash.length === 0 &&
+            existingByOrgDateName.length === 0 &&
+            incomingIdentity.submittedAt &&
+            normalizeIdentityText(incomingIdentity.organizationName) &&
+            normalizeIdentityText(incomingIdentity.email)
+          ) {
+            const submittedMs = incomingIdentity.submittedAt.getTime();
+            const candidates = await db
+              .select({
+                id: eventRequests.id,
+                externalId: eventRequests.externalId,
+                organizationName: eventRequests.organizationName,
+                email: eventRequests.email,
+                createdAt: eventRequests.createdAt,
+                message: eventRequests.message,
+              })
+              .from(eventRequests)
+              .where(
+                and(
+                  sql`LOWER(TRIM(${eventRequests.organizationName})) = ${normalizeIdentityText(incomingIdentity.organizationName)}`,
+                  sql`LOWER(TRIM(${eventRequests.email})) = ${normalizeIdentityText(incomingIdentity.email)}`,
+                  gte(eventRequests.createdAt, new Date(submittedMs - SAME_SUBMISSION_WINDOW_MS)),
+                  lte(eventRequests.createdAt, new Date(submittedMs + SAME_SUBMISSION_WINDOW_MS))
+                )
+              );
+            existingBySubmission = candidates.filter((candidate) => {
+              // Owned by another row still on the sheet: that row's request, not this one.
+              const owner = candidate.externalId ? claimedIdOwner.get(candidate.externalId.trim()) : undefined;
+              if (owner !== undefined && owner !== row.rowIndex) return false;
+              return isSameSubmission(candidate, incomingIdentity);
+            });
+            if (existingBySubmission.length > 0) {
+              logger.info(`🔁 Sheet row ${row.rowIndex} is the same submission as event ${existingBySubmission[0].id} (same organization, email and submission time) — not importing again`);
+            }
+          }
+
           const recordExisted = (existingByHash && existingByHash.length > 0) ||
-                                (existingByOrgDateName && existingByOrgDateName.length > 0);
+                                (existingByOrgDateName && existingByOrgDateName.length > 0) ||
+                                existingBySubmission.length > 0;
 
           // Skip if already exists, BUT check for message backfill opportunity
           if (recordExisted) {
             // Determine which existing record to use for backfill - prioritize exact hash match
-            const existingRecord = existingByHash.length > 0 ? existingByHash[0] : existingByOrgDateName[0];
+            const existingRecord = existingByHash.length > 0
+              ? existingByHash[0]
+              : existingByOrgDateName.length > 0
+                ? existingByOrgDateName[0]
+                : existingBySubmission[0];
             const sheetMessage = (sanitizedData as any).message?.trim();
             const dbMessage = existingRecord.message?.trim();
             
@@ -787,8 +878,21 @@ export class EventRequestsGoogleSheetsService {
             }
             
             createdCount++;
+            logger.info(`🆕 Sheet sync created event request ${result[0].id} from sheet row ${row.rowIndex} (${row.organizationName})${rowNumberPreviouslyUsedBy ? ` — that row number previously belonged to "${rowNumberPreviouslyUsedBy}"` : ''}`);
+            if (row.desiredEventDate && row.desiredEventDate.trim()) {
+              const eventDate = new Date(row.desiredEventDate.trim());
+              if (!isNaN(eventDate.getTime()) && isDateInPast(eventDate)) {
+                logger.warn(
+                  `Sheet row ${row.rowIndex} (${row.organizationName}) has a past desired date "${row.desiredEventDate.trim()}"; imported as 'new' for intake to review`
+                );
+              }
+            }
+          } else {
+            // The insert hit an existing external_id that the checks above
+            // didn't treat as this row (e.g. a stale ID carried over from an old
+            // sheet). Nothing was created, so say so.
+            droppedOnConflict.push(`row ${row.rowIndex} (${row.organizationName}, external_id ${externalIdTrimmed})`);
           }
-          // Note: If result is empty, external_id conflict detected - already counted in early continue above
         } catch (error) {
           logger.error(`❌ Failed to upsert record for external_id: ${row.externalId} - ${row.organizationName}:`, error);
           logger.error(`❌ Row details:`, {
@@ -799,23 +903,40 @@ export class EventRequestsGoogleSheetsService {
             submittedOn: row.submittedOn
           });
           logger.error(`❌ Error details:`, error);
-          // Continue processing other records
+          // Continue processing other records; the count goes in the result
+          // so a run that couldn't save some rows doesn't read as clean.
+          failedCount++;
         }
       }
 
       logger.log(`Sync complete: ${createdCount} created, ${updatedCount} skipped`);
       logger.log(`External ID stats: ${rowsWithExternalId} rows had externalId, ${rowsWithoutExternalId} rows had auto-generated externalId`);
       
-      if (createdCount === 0 && sheetRows.length > 0) {
-        logger.warn(`⚠️ No new records created from ${sheetRows.length} rows - all may already exist in database`);
-        logger.warn(`⚠️ This could indicate: 1) All rows already imported, 2) External ID generation issue, or 3) Conflict detection too aggressive`);
+      logger.info(
+        `Sheet sync: ${sheetRows.length} rows checked, ${createdCount} new, ${updatedCount} already in the app`
+      );
+      if (droppedOnConflict.length > 0) {
+        logger.warn(
+          `⚠️ Sheet sync: ${droppedOnConflict.length} row(s) were NOT imported because their external_id already belongs to another event request: ${droppedOnConflict.join('; ')}`
+        );
+      }
+
+      if (failedCount > 0) {
+        logger.error(`❌ ${failedCount} sheet row(s) could not be saved this run`);
       }
 
       return {
         success: true,
-        message: `Successfully synced from Google Sheets: ${createdCount} created, ${updatedCount} skipped (existing)`,
+        message: describeSheetSyncResult({
+          created: createdCount,
+          existing: updatedCount,
+          unusable: unusableCount,
+          failed: failedCount,
+        }),
         created: createdCount,
         updated: updatedCount,
+        skippedUnusable: unusableCount,
+        failed: failedCount,
       };
     } catch (error) {
       logger.error('Error syncing from Google Sheets:', error);
@@ -997,43 +1118,8 @@ export class EventRequestsGoogleSheetsService {
 
     const headers = headerResponse.data.values?.[0] || [];
 
-    // Build header to index mapping (case-insensitive)
-    const headerMap = new Map<string, number>();
-    headers.forEach((header: string, index: number) => {
-      if (header && header.trim()) {
-        const normalizedHeader = header.trim().toLowerCase();
-        headerMap.set(normalizedHeader, index);
-      }
-    });
-
-    // Define expected headers and their possible variations
-    const getColumnIndex = (possibleHeaders: string[]): number => {
-      for (const header of possibleHeaders) {
-        const index = headerMap.get(header.toLowerCase());
-        if (index !== undefined) {
-          return index;
-        }
-      }
-      return -1;
-    };
-
-    // Map expected fields to their column indices - Updated for new sheet structure
-    const columnMapping = {
-      externalId: getColumnIndex(['external_id', 'external id', 'id', 'unique_id', 'unique id', 'record_id', 'record id']),
-      submittedOn: getColumnIndex(['submitted on', 'timestamp', 'submission date', 'date submitted', 'created']),
-      name: getColumnIndex(['name', 'full name', 'contact name', 'your name']), // Single name field
-      firstName: getColumnIndex(['first name', 'fname', 'first']), // Legacy support
-      lastName: getColumnIndex(['last name', 'lname', 'last']), // Legacy support
-      email: getColumnIndex(['your email', 'email', 'email address', 'e-mail', 'contact email']),
-      organizationName: getColumnIndex(['grouporganization name  department', 'grouporganization name', 'group/organization name', 'group organization name', 'grouporganization', 'organization', 'group', 'organization name', 'company', 'org name', 'group / organization name', 'group/organization', 'org']),
-      department: getColumnIndex(['department/team if applicable', 'department/team', 'department team', 'departmentteam', 'department', 'team', 'dept', 'division', 'department / team']),
-      eventLocation: getColumnIndex(['event location', 'location', 'event site', 'venue', 'sandwich location', 'where will the event take place?', 'event address']),
-      phone: getColumnIndex(['phone number', 'phone', 'contact phone', 'telephone', 'mobile', 'cell phone']),
-      desiredEventDate: getColumnIndex(['proposed event date', 'desired event date', 'event date', 'date requested', 'preferred date', 'requested date', 'preferred event date', 'date of event', 'event date requested', 'desired date', 'sandwich event date', 'host event date']),
-      previouslyHosted: getColumnIndex(['has your organization done an event with us before', 'has your organization done an event with us before?', 'previously hosted', 'previous event', 'hosted before', 'past event']),
-      message: getColumnIndex(['message', 'additional details', 'details', 'description', 'comments', 'notes', 'additional information']),
-      status: getColumnIndex(['status', 'current status', 'state', 'event status']),
-    };
+    // Header name -> column index (server/utils/event-sheet-columns.ts)
+    const columnMapping = mapEventSheetColumns(headers);
 
     // Log detected headers and column mapping for debugging (logger.info = visible in production)
     logger.info('📋 Detected sheet headers:', JSON.stringify(headers));
@@ -1048,30 +1134,11 @@ export class EventRequestsGoogleSheetsService {
       department: columnMapping.department >= 0 ? `Found at column ${columnMapping.department}` : 'NOT FOUND',
     }));
 
-    // Check if we failed to detect most headers - might need fallback to fixed positions
-    const mappedColumnsCount = Object.values(columnMapping).filter(idx => idx >= 0).length;
-    const useFixedPositions = mappedColumnsCount < 5; // If less than 5 columns were found, use fixed positions
+    // A header row we don't recognize stops the sync (it used to guess fixed
+    // column positions and import misaligned rows).
+    assertRecognizedHeaders(columnMapping, headers);
 
-    if (useFixedPositions) {
-      logger.warn('⚠️ Header detection failed for most columns. Using fallback fixed column positions.');
-      logger.warn('⚠️ Detected headers:', headers);
-      logger.warn('⚠️ This may indicate the Google Sheet headers have changed.');
-
-      // Common Squarespace form export column order (adjust based on your actual sheet)
-      // These are typical positions - you may need to adjust based on your actual sheet
-      columnMapping.submittedOn = 0; // Column A - Timestamp/Submitted On
-      columnMapping.name = 1; // Column B - Name
-      columnMapping.email = 2; // Column C - Email
-      columnMapping.phone = 3; // Column D - Phone
-      columnMapping.organizationName = 4; // Column E - Organization
-      columnMapping.department = 5; // Column F - Department
-      columnMapping.desiredEventDate = 6; // Column G - Desired Event Date
-      columnMapping.message = 7; // Column H - Message
-      columnMapping.previouslyHosted = 8; // Column I - Previously Hosted
-      columnMapping.status = 9; // Column J - Status (if exists)
-
-      logger.info('📋 Using FIXED column positions:', JSON.stringify(columnMapping));
-    } else if (columnMapping.desiredEventDate < 0) {
+    if (columnMapping.desiredEventDate < 0) {
       logger.warn('⚠️ desiredEventDate column NOT FOUND in sheet headers — event dates will be null for all rows');
       logger.warn('⚠️ Searched for variations of: desired event date, event date, date requested, preferred date, requested date, preferred event date, date of event, desired date, date');
     }
@@ -1079,7 +1146,7 @@ export class EventRequestsGoogleSheetsService {
     // Read data rows
     const response = await this.sheets.spreadsheets.values.get({
       spreadsheetId: this.spreadsheetId,
-      range: `${this.worksheetName}!A2:AZ1000`,
+      range: eventSheetDataRange(this.worksheetName),
     });
 
     const rows = response.data.values || [];
@@ -1180,7 +1247,7 @@ export class EventRequestsGoogleSheetsService {
       const result = {
         externalId: getFieldValue(columnMapping.externalId),
         submittedOn: getFieldValue(columnMapping.submittedOn),
-        contactName: contactName || 'Unknown Contact',
+        contactName: contactName || UNKNOWN_CONTACT_PLACEHOLDER,
         email: getFieldValue(columnMapping.email),
         organizationName: getFieldValue(columnMapping.organizationName),
         eventLocation: eventLocationValue,
@@ -1229,7 +1296,7 @@ export class EventRequestsGoogleSheetsService {
 
       const dataResponse = await this.sheets.spreadsheets.values.get({
         spreadsheetId: this.spreadsheetId,
-        range: `${this.worksheetName}!A2:AZ1000`,
+        range: eventSheetDataRange(this.worksheetName),
       });
 
       const rowCount = dataResponse.data.values?.length || 0;

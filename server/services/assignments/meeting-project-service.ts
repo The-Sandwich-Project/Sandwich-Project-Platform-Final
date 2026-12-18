@@ -1,4 +1,4 @@
-import { db } from '../../db';
+import { db, withTransaction } from '../../db';
 import {
   meetingProjects,
   type MeetingProject,
@@ -385,26 +385,28 @@ export class MeetingProjectService implements IMeetingProjectService {
     orders: Array<{ projectId: number; agendaOrder: number }>
   ): Promise<MeetingProject[]> {
     try {
-      const results: MeetingProject[] = [];
-
-      // NOTE: db.transaction() is NOT used because the Neon HTTP driver
-      // (used in production) does not support transactions. Updates run sequentially.
-      for (const { projectId, agendaOrder } of orders) {
-        const [updated] = await db
-          .update(meetingProjects)
-          .set({ agendaOrder })
-          .where(
-            and(
-              eq(meetingProjects.meetingId, meetingId),
-              eq(meetingProjects.projectId, projectId)
+      // All orders are saved together or none are, so a failure can't leave
+      // the agenda half reordered.
+      const results = await withTransaction(async (tx) => {
+        const saved: MeetingProject[] = [];
+        for (const { projectId, agendaOrder } of orders) {
+          const [updated] = await tx
+            .update(meetingProjects)
+            .set({ agendaOrder })
+            .where(
+              and(
+                eq(meetingProjects.meetingId, meetingId),
+                eq(meetingProjects.projectId, projectId)
+              )
             )
-          )
-          .returning();
+            .returning();
 
-        if (updated) {
-          results.push(updated);
+          if (updated) {
+            saved.push(updated);
+          }
         }
-      }
+        return saved;
+      });
 
       logger.info(`Updated agenda orders for ${results.length} projects in meeting ${meetingId}`);
       return results;

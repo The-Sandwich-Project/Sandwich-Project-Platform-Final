@@ -616,7 +616,7 @@ export function createGroupEngagementRoutes(deps: GroupEngagementDependencies) {
         organizationName,
         canonicalName,
         category,
-        addedBy: user?.id ? parseInt(user.id) : null,
+        addedBy: user?.id ?? null, // a users.id (text), not a number
         addedReason,
         priority: priority || 'normal',
         notes,
@@ -657,7 +657,7 @@ export function createGroupEngagementRoutes(deps: GroupEngagementDependencies) {
       if (updates.recordContact) {
         delete updates.recordContact;
         updates.lastContactedAt = new Date();
-        updates.lastContactedBy = user?.id ? parseInt(user.id) : null;
+        updates.lastContactedBy = user?.id ?? null;
       }
 
       const candidate = await storage.updateAmbassadorCandidate(id, updates);

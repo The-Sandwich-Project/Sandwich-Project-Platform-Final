@@ -199,7 +199,7 @@ grep -o "User [a-z0-9-]* has numeric permissions" /var/log/app.log | sort -u
 - `shared/types.ts` - Added security documentation to type definitions
 
 ### Related Documentation
-- `/docs/typescript-any-removal-progress.md` - Main project documentation
+- `/docs/archive/typescript-any-removal-progress.md` - Main project documentation
 - `/docs/SECURITY-NUMERIC-PERMISSIONS.md` - This file
 
 ## Prevention
