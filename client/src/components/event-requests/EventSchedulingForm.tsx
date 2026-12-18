@@ -62,6 +62,7 @@ import {
 import { TspShoppingCheckbox } from './TspShopping';
 import { vanReasonMissing, withEventDate } from './form-sections/VanDetailsPanel';
 import { effectiveNextDayPickup } from '@shared/next-day-pickup';
+import { normalizePreviouslyHosted } from '@shared/previously-hosted';
 import { ExpectedAttendeesField } from './form-sections/ExpectedAttendeesField';
 import { NeedsReviewDates } from './form-sections/NeedsReviewDates';
 import {
@@ -171,7 +172,7 @@ function buildFormDataFromEventRequest(
     backupContactEmail: (eventRequest as any)?.backupContactEmail || '',
     backupContactPhone: (eventRequest as any)?.backupContactPhone || '',
     backupContactRole: (eventRequest as any)?.backupContactRole || '',
-    previouslyHosted: (eventRequest as any)?.previouslyHosted || 'i_dont_know',
+    previouslyHosted: normalizePreviouslyHosted((eventRequest as any)?.previouslyHosted),
     deliveryTimeWindow: (eventRequest as any)?.deliveryTimeWindow || '',
     deliveryParkingAccess: (eventRequest as any)?.deliveryParkingAccess || '',
     assignedVanDriverId: eventRequest?.assignedVanDriverId || '',

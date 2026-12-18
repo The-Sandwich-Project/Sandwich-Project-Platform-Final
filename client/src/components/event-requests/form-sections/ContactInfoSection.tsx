@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { ChevronDown, User, CheckCircle2 } from 'lucide-react';
 import type { FormSectionProps } from './types';
+import { normalizePreviouslyHosted } from '@shared/previously-hosted';
 
 interface ContactInfoSectionProps extends FormSectionProps {
   /** Whether section is expanded */
@@ -148,7 +149,7 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
           <div>
             <Label htmlFor="previouslyHosted">Previously Hosted?</Label>
             <Select
-              value={formData.previouslyHosted || 'i_dont_know'}
+              value={normalizePreviouslyHosted(formData.previouslyHosted)}
               onValueChange={(value) => setFormData(prev => ({ ...prev, previouslyHosted: value }))}
             >
               <SelectTrigger id="previouslyHosted">

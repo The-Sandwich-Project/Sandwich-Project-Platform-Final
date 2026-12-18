@@ -3,6 +3,7 @@ import type { EventRequest } from '@shared/schema';
 import { logger } from '../../utils/production-safe-logger';
 import { getEffectiveEventDate } from '../../../shared/event-validation-utils';
 import { isScheduledOrRescheduled } from '../../../shared/event-status-workflow';
+import { normalizePreviouslyHosted } from '../../../shared/previously-hosted';
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -352,7 +353,7 @@ const VALIDATION_RULES: ValidationRule[] = [
     category: 'verification',
     severity: 'critical',
     check: (event) => {
-      if (!event.previouslyHosted || event.previouslyHosted === 'i_dont_know') {
+      if (normalizePreviouslyHosted(event.previouslyHosted) === 'i_dont_know') {
         return {
           category: 'verification',
           severity: 'critical',

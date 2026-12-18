@@ -70,6 +70,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { getEffectiveEventDate } from '@shared/event-validation-utils';
+import { normalizePreviouslyHosted, PREVIOUSLY_HOSTED_LABELS } from '@shared/previously-hosted';
 import { InfoBadge, CardActionRow, ActionRowSpacer } from './card-ui';
 import { EventNotesSection } from './EventNotesSection';
 import { TspShoppingBadge } from '../TspShopping';
@@ -1098,12 +1099,12 @@ export const NewRequestCard: React.FC<NewRequestCardProps> = ({
                   </span>
                   <Badge
                     className={
-                      request.previouslyHosted === 'yes'
+                      normalizePreviouslyHosted(request.previouslyHosted) === 'yes'
                         ? 'inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-[#007E8C] text-white border-0 shadow-lg hover:bg-[#47B3CB] transition-all duration-200 text-sm'
                         : 'inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-[#236383] text-white border-0 shadow-lg hover:bg-[#007E8C] transition-all duration-200 text-sm'
                     }
                   >
-                    {request.previouslyHosted === 'yes' ? 'Yes' : 'No - First Time'}
+                    {PREVIOUSLY_HOSTED_LABELS[normalizePreviouslyHosted(request.previouslyHosted)]}
                   </Badge>
                 </div>
               </div>
