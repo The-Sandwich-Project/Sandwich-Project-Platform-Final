@@ -21,7 +21,12 @@ const mockStorage = {
 const quiet = { log: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 const mockExecute = jest.fn().mockResolvedValue({ rows: [] });
 
-jest.mock('../../server/db', () => ({ db: { execute: mockExecute } }));
+// Raw SQL goes through executeRawSql (it returns the rows array).
+const mockRawSql = jest.fn().mockResolvedValue([]);
+jest.mock('../../server/db', () => ({
+  db: { execute: mockExecute },
+  executeRawSql: (...args: unknown[]) => mockRawSql(...args),
+}));
 jest.mock('../../server/storage-wrapper', () => ({ storage: mockStorage }));
 jest.mock('../../server/storage', () => ({ storage: mockStorage }));
 jest.mock('../../server/utils/production-safe-logger', () => ({ logger: quiet }));
@@ -121,14 +126,14 @@ describe('PATCH /:id/toolkit-sent', () => {
 // ---------------------------------------------------------------------------
 describe('POST /follow-up', () => {
   const sqlText = () => {
-    const query = mockExecute.mock.calls[0][0];
+    const query = mockRawSql.mock.calls[0][0];
     return JSON.stringify(query.queryChunks ?? query);
   };
 
   it('only moves a new request to in_process, inside the atomic update', async () => {
     mockStorage.getEventRequestById.mockResolvedValue(event({ status: 'scheduled' }));
     await request(app()).post('/api/event-requests/follow-up').send({ id: 7, method: 'call', notes: 'Spoke to them' });
-    expect(mockExecute).toHaveBeenCalled();
+    expect(mockRawSql).toHaveBeenCalled();
     const text = sqlText();
     expect(text).toContain("status = CASE WHEN er.status = 'new' THEN 'in_process' ELSE er.status END");
     expect(text).toContain("status_changed_at = CASE WHEN er.status = 'new' THEN NOW() ELSE er.status_changed_at END");
