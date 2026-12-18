@@ -16,43 +16,9 @@ const activityLogSchema = z.object({
 export function createActivityLogRoutes(storage: IStorage) {
   const router = Router();
 
-  // Get activity logs with optional date filtering
-  router.get('/', async (req, res) => {
-    try {
-      const user = (req as any).user;
-
-      if (!user?.id) {
-        return res.status(401).json({ error: 'User not authenticated' });
-      }
-
-      const { startDate, endDate, action, section, limit = '100' } = req.query;
-
-      // Build filter options
-      const options: any = {
-        userId: user.id,
-        limit: parseInt(limit as string),
-      };
-
-      if (startDate) {
-        options.startDate = new Date(startDate as string);
-      }
-      if (endDate) {
-        options.endDate = new Date(endDate as string);
-      }
-      if (action) {
-        options.action = action as string;
-      }
-      if (section) {
-        options.section = section as string;
-      }
-
-      const logs = await storage.getUserActivityLogs(options);
-      res.json(logs || []);
-    } catch (error) {
-      logger.error('Failed to fetch activity logs:', error);
-      res.status(500).json({ error: 'Failed to fetch activity logs' });
-    }
-  });
+  // There is no GET here. The old one called storage.getUserActivityLogs,
+  // which never existed, so it always failed; nothing in the app read it.
+  // The activity monitor reads GET /api/enhanced-user-activity/logs.
 
   // Log client-side activity
   router.post('/', async (req, res) => {
