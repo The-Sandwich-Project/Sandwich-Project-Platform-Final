@@ -34,26 +34,6 @@ const logActivity = async (
 // Google Sheets Sync Routes
 // ============================================================================
 
-// DEBUG: Test endpoint to check authentication
-router.get('/debug/auth', (req, res) => {
-  res.json({
-    user: req.user
-      ? {
-          id: req.user.id,
-          email: req.user.email,
-          role: req.user.role,
-          permissionCount: req.user.permissions?.length || 0,
-        }
-      : null,
-    session: req.session?.user
-      ? {
-          email: req.session.user.email,
-          role: req.session.user.role,
-        }
-      : null,
-  });
-});
-
 // Sync event requests TO Google Sheets
 router.post(
   '/sync/to-sheets',
