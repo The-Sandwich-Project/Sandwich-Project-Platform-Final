@@ -150,19 +150,26 @@ function ComprehensivePersonSelector({
     hostContactNameLookup.set(`host-contact-${contact.id}`, contact.displayName || contact.name || 'Unknown Contact');
   });
 
+  // Picking the van driver: only people approved to drive the van, from every list.
+  const vanOnly = assignmentType === 'driver' && vanDriverNeeded;
+
   // Deactivated volunteers (including hosts unmarked as volunteers) can't be picked
   const activeVolunteers = volunteers.filter((v: any) => v.isActive !== false);
-  const hostContactIdsListedAsVolunteers = new Set(
-    activeVolunteers.map((v: any) => v.hostContactId).filter((id: any) => id != null)
+  const listedVolunteers = activeVolunteers.filter(
+    (v: any) => !vanOnly || v.vanApproved === true
   );
-
-  // Picking the van driver: only people approved to drive the van, from every
-  // list. Team member logins have no van approval, so they're left out.
-  const vanOnly = assignmentType === 'driver' && vanDriverNeeded;
+  // A host contact is hidden only when their linked volunteer record is actually
+  // listed. A linked volunteer copy may lack the host contact's van approval, so
+  // in van mode the approved host contact must still show.
+  const hostContactIdsListedAsVolunteers = new Set(
+    listedVolunteers.map((v: any) => v.hostContactId).filter((id: any) => id != null)
+  );
 
   // Filter all people based on search term
   const allPeople = [
-    ...(vanOnly ? [] : users).map((user: any) => ({
+    ...users
+      .filter((user: any) => !vanOnly || user.vanApproved === true)
+      .map((user: any) => ({
       id: user.id,
       displayName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.displayName || user.email || 'Unknown User',
       email: user.email,
@@ -189,9 +196,7 @@ function ComprehensivePersonSelector({
         section: 'Drivers',
         vanApproved: driver.vanApproved
       })),
-    ...activeVolunteers
-      .filter((volunteer: any) => !vanOnly || volunteer.vanApproved === true)
-      .map((volunteer: any) => ({
+    ...listedVolunteers.map((volunteer: any) => ({
       id: `volunteer-${volunteer.id}`,
       displayName: `${volunteer.firstName || ''} ${volunteer.lastName || ''}`.trim() || volunteer.name || 'Unknown Volunteer',
       email: volunteer.email,
